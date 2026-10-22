@@ -323,16 +323,16 @@ export default function AdminFAQPage() {
   return (
     <div className="space-y-8 animate-fade-in max-w-7xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b dark:border-[#272732] border-stone-200">
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-amber-600 dark:text-amber-400 uppercase tracking-wider mb-1">
             <HelpCircle className="w-3.5 h-3.5" />
             <span>Support &amp; Student Guidance</span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
             FAQ &amp; Help Center Manager
           </h1>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
             Manage student-facing knowledge base entries, categorized question answers, and help guides.
           </p>
         </div>
@@ -341,7 +341,7 @@ export default function AdminFAQPage() {
           <button
             onClick={loadFAQs}
             title="Refresh FAQs"
-            className="p-2.5 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 rounded-xl text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 transition-colors cursor-pointer shadow-xs"
+            className="p-2.5 bg-white dark:bg-[#12121a] bg-stone-50 hover:bg-zinc-100 dark:hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 rounded-xl text-zinc-600 dark:text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-800 dark:text-stone-200 transition-colors cursor-pointer shadow-xs"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin text-amber-500" : ""}`} />
           </button>
@@ -352,7 +352,7 @@ export default function AdminFAQPage() {
                 setIsCreateModalOpen(true);
                 setNewDisplayOrder(faqs.length + 1);
               }}
-              className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer"
+              className="px-4 py-2.5 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>+ Create FAQ</span>
@@ -380,7 +380,7 @@ export default function AdminFAQPage() {
           </div>
           <button
             onClick={() => setActionNotice(null)}
-            className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 text-sm font-bold px-1"
+            className="text-stone-500 dark:text-stone-400 hover:text-zinc-600 dark:hover:text-stone-800 dark:text-stone-200 text-sm font-bold px-1"
           >
             ×
           </button>
@@ -389,16 +389,16 @@ export default function AdminFAQPage() {
 
       {/* Metrics Overview Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs">
-          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider block">
+        <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xs">
+          <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400 uppercase tracking-wider block">
             Total FAQs
           </span>
-          <div className="text-2xl font-bold text-zinc-900 dark:text-zinc-100 mt-1 font-mono">
+          <div className="text-2xl font-bold text-stone-900 dark:text-stone-100 mt-1 font-mono">
             {faqs.length}
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+        <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xs">
           <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">
             Published Live
           </span>
@@ -407,7 +407,7 @@ export default function AdminFAQPage() {
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+        <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xs">
           <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400 uppercase tracking-wider block">
             Drafts &amp; Hidden
           </span>
@@ -416,7 +416,7 @@ export default function AdminFAQPage() {
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+        <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xs">
           <span className="text-[11px] font-medium text-violet-600 dark:text-violet-400 uppercase tracking-wider block">
             Categories
           </span>
@@ -429,7 +429,7 @@ export default function AdminFAQPage() {
       {/* Category Summary Cards Grid */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+          <span className="text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300">
             Browse By Category
           </span>
           {categoryFilter !== "ALL" && (
@@ -455,22 +455,22 @@ export default function AdminFAQPage() {
                 className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${
                   isSelected
                     ? "bg-amber-50 border-amber-400 ring-2 ring-amber-400/50 dark:bg-amber-950/20 dark:border-amber-500/60 shadow-md"
-                    : "bg-white hover:bg-zinc-50 border-zinc-200 dark:bg-zinc-900/60 dark:hover:bg-zinc-900/90 dark:border-zinc-800"
+                    : "bg-white hover:bg-zinc-50 border-stone-200 dark:bg-[#12121a] bg-white dark:hover:dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200"
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <div className={`p-1.5 rounded-lg ${
-                      isSelected ? "bg-amber-500/20 text-amber-600 dark:text-amber-400" : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400"
+                      isSelected ? "bg-amber-500/20 text-amber-600 dark:text-amber-400" : "bg-zinc-100 dark:dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400"
                     }`}>
                       <Icon className="w-4 h-4" />
                     </div>
-                    <span className="text-sm font-bold font-mono text-zinc-900 dark:text-zinc-100">
+                    <span className="text-sm font-bold font-mono text-stone-900 dark:text-stone-100">
                       {stat.total}
                     </span>
                   </div>
 
-                  <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
+                  <p className="text-xs font-bold text-stone-900 dark:text-white truncate">
                     {c.label}
                   </p>
                 </div>
@@ -479,7 +479,7 @@ export default function AdminFAQPage() {
                   <span className="text-emerald-600 dark:text-emerald-400">
                     {stat.published} pub
                   </span>
-                  <span className="text-zinc-300 dark:text-zinc-700">•</span>
+                  <span className="text-stone-700 dark:text-stone-300 dark:text-zinc-700">•</span>
                   <span className="text-amber-600 dark:text-amber-400">
                     {stat.draft} draft
                   </span>
@@ -491,15 +491,15 @@ export default function AdminFAQPage() {
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 p-3 rounded-2xl shadow-xs">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 p-3 rounded-2xl shadow-xs">
         <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-stone-500 dark:text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search FAQs by question or answer..."
-            className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-amber-500 transition-colors"
+            className="w-full bg-zinc-50 dark:dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl pl-9 pr-3 py-1.5 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-500 dark:text-stone-400 focus:border-amber-500 transition-colors"
           />
         </div>
 
@@ -508,7 +508,7 @@ export default function AdminFAQPage() {
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-zinc-800 dark:text-zinc-200 focus:border-amber-500 transition-colors"
+            className="bg-zinc-50 dark:dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-1.5 text-xs text-zinc-800 dark:text-stone-800 dark:text-stone-200 focus:border-amber-500 transition-colors"
           >
             <option value="ALL">All Categories ({faqs.length})</option>
             {CATEGORIES.map((c) => (
@@ -522,7 +522,7 @@ export default function AdminFAQPage() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-zinc-800 dark:text-zinc-200 focus:border-amber-500 transition-colors"
+            className="bg-zinc-50 dark:dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-1.5 text-xs text-zinc-800 dark:text-stone-800 dark:text-stone-200 focus:border-amber-500 transition-colors"
           >
             <option value="ALL">All Statuses</option>
             <option value="PUBLISHED">Published Only</option>
@@ -534,12 +534,12 @@ export default function AdminFAQPage() {
 
       {/* Categorized FAQ Display */}
       {isLoading ? (
-        <div className="py-16 text-center text-xs text-zinc-500 flex flex-col items-center justify-center gap-2">
+        <div className="py-16 text-center text-xs text-stone-400 dark:text-stone-500 flex flex-col items-center justify-center gap-2">
           <RefreshCw className="w-5 h-5 animate-spin text-amber-500" />
           <span>Loading knowledge base entries...</span>
         </div>
       ) : filteredFAQs.length === 0 ? (
-        <div className="py-16 text-center text-xs text-zinc-500 bg-white dark:bg-zinc-900/50 rounded-2xl border border-zinc-200 dark:border-zinc-800">
+        <div className="py-16 text-center text-xs text-stone-400 dark:text-stone-500 dark:bg-[#12121a] bg-white rounded-2xl border dark:border-[#272732] border-stone-200">
           No FAQs match your search or filter criteria.
         </div>
       ) : (
@@ -557,19 +557,19 @@ export default function AdminFAQPage() {
             return (
               <section
                 key={cat.value}
-                className="rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 p-5 sm:p-6 shadow-xs space-y-4"
+                className="rounded-3xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 p-5 sm:p-6 shadow-xs space-y-4"
               >
                 {/* Category Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-100 dark:border-zinc-800/80 pb-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-100 dark:border-[#272732] border-stone-200 pb-4">
                   <div className="flex items-center gap-3">
                     <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-600/30 text-amber-600 dark:text-amber-400">
                       <Icon className="w-4 h-4" />
                     </div>
                     <div>
-                      <h2 className="text-base font-bold text-zinc-900 dark:text-white tracking-tight">
+                      <h2 className="text-base font-bold text-stone-900 dark:text-white tracking-tight">
                         {cat.label}
                       </h2>
-                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                         {cat.description}
                       </p>
                     </div>
@@ -588,22 +588,22 @@ export default function AdminFAQPage() {
                 </div>
 
                 {/* FAQ Cards List */}
-                <div className="divide-y divide-zinc-100 dark:divide-zinc-800/60">
+                <div className="divide-y divide-zinc-100 dark:dark:divide-[#272732] divide-stone-200">
                   {sectionFAQs.map((faq) => (
                     <div
                       key={faq.id}
-                      className="py-3.5 first:pt-1 last:pb-1 flex flex-col md:flex-row md:items-start justify-between gap-4 hover:bg-zinc-50/60 dark:hover:bg-zinc-800/30 -mx-2 px-2 rounded-xl transition-colors"
+                      className="py-3.5 first:pt-1 last:pb-1 flex flex-col md:flex-row md:items-start justify-between gap-4 hover:bg-zinc-50/60 dark:hover:dark:bg-[#181824] bg-stone-100/30 -mx-2 px-2 rounded-xl transition-colors"
                     >
                       <div className="space-y-1.5 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-[10px] text-zinc-400 bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded">
+                          <span className="font-mono text-[10px] text-stone-500 dark:text-stone-400 bg-zinc-100 dark:dark:bg-[#181824] bg-stone-100 px-1.5 py-0.5 rounded">
                             #{faq.displayOrder}
                           </span>
-                          <h3 className="text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                          <h3 className="text-xs sm:text-sm font-semibold text-stone-900 dark:text-stone-100">
                             {faq.question}
                           </h3>
                         </div>
-                        <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed max-w-3xl whitespace-pre-line">
+                        <p className="text-xs text-zinc-600 dark:text-stone-500 dark:text-stone-400 leading-relaxed max-w-3xl whitespace-pre-line">
                           {faq.answer}
                         </p>
                       </div>
@@ -619,7 +619,7 @@ export default function AdminFAQPage() {
                                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30 hover:opacity-80"
                                 : faq.status === "DRAFT"
                                 ? "bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/30 hover:opacity-80"
-                                : "bg-zinc-100 text-zinc-500 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700"
+                                : "bg-zinc-100 text-stone-400 dark:text-stone-500 border border-stone-200 dark:dark:bg-[#181824] bg-stone-100 dark:text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-300"
                             }`}
                           >
                             {faq.status === "PUBLISHED" ? (
@@ -643,7 +643,7 @@ export default function AdminFAQPage() {
                                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30"
                                 : faq.status === "DRAFT"
                                 ? "bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/30"
-                                : "bg-zinc-100 text-zinc-500 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700"
+                                : "bg-zinc-100 text-stone-400 dark:text-stone-500 border border-stone-200 dark:dark:bg-[#181824] bg-stone-100 dark:text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-300"
                             }`}
                           >
                             {faq.status === "PUBLISHED" ? (
@@ -666,7 +666,7 @@ export default function AdminFAQPage() {
                         {canEdit && (
                           <button
                             onClick={() => handleOpenEdit(faq)}
-                            className="p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:dark:bg-[#181824] bg-stone-100 dark:hover:bg-zinc-700 dark:text-stone-700 dark:text-stone-300 transition-colors cursor-pointer"
                             title="Edit FAQ"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
@@ -703,7 +703,7 @@ export default function AdminFAQPage() {
         >
           <form onSubmit={handleCreateFAQ} className="p-6 space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+              <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">
                 Question <span className="text-rose-500">*</span>
               </label>
               <input
@@ -712,12 +712,12 @@ export default function AdminFAQPage() {
                 onChange={(e) => setNewQuestion(e.target.value)}
                 placeholder="e.g. How does the 24-hour trial work?"
                 required
-                className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-amber-500 transition-colors"
+                className="w-full bg-zinc-50 dark:dark:bg-[#181824] bg-stone-50 border border-zinc-300 dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-500 dark:text-stone-400 focus:border-amber-500 transition-colors"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+              <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">
                 Answer <span className="text-rose-500">*</span>
               </label>
               <textarea
@@ -726,17 +726,17 @@ export default function AdminFAQPage() {
                 placeholder="Provide a clear, detailed answer..."
                 rows={5}
                 required
-                className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-amber-500 transition-colors resize-y"
+                className="w-full bg-zinc-50 dark:dark:bg-[#181824] bg-stone-50 border border-zinc-300 dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-500 dark:text-stone-400 focus:border-amber-500 transition-colors resize-y"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Category</label>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">Category</label>
                 <select
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
-                  className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-900 dark:text-zinc-200 focus:border-amber-500 transition-colors"
+                  className="w-full bg-zinc-50 dark:dark:bg-[#181824] bg-stone-50 border border-zinc-300 dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-800 dark:text-stone-200 focus:border-amber-500 transition-colors"
                 >
                   {CATEGORIES.map((c) => (
                     <option key={c.value} value={c.value}>
@@ -747,11 +747,11 @@ export default function AdminFAQPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Status</label>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">Status</label>
                 <select
                   value={newStatus}
                   onChange={(e) => setNewStatus(e.target.value as any)}
-                  className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-900 dark:text-zinc-200 focus:border-amber-500 transition-colors"
+                  className="w-full bg-zinc-50 dark:dark:bg-[#181824] bg-stone-50 border border-zinc-300 dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-800 dark:text-stone-200 focus:border-amber-500 transition-colors"
                 >
                   <option value="PUBLISHED">Published</option>
                   <option value="DRAFT">Draft</option>
@@ -760,29 +760,29 @@ export default function AdminFAQPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Display Order</label>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">Display Order</label>
                 <input
                   type="number"
                   value={newDisplayOrder}
                   onChange={(e) => setNewDisplayOrder(Number(e.target.value))}
                   min={0}
-                  className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 focus:border-amber-500 transition-colors font-mono"
+                  className="w-full bg-zinc-50 dark:dark:bg-[#181824] bg-stone-50 border border-zinc-300 dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 focus:border-amber-500 transition-colors font-mono"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-200 dark:border-zinc-800">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
-                className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:dark:bg-[#181824] bg-stone-100 dark:hover:bg-zinc-700 dark:text-stone-700 dark:text-stone-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting || !canCreate}
-                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? (
                   <span className="w-3.5 h-3.5 border-2 border-zinc-950/30 border-t-zinc-950 rounded-full animate-spin" />
@@ -808,7 +808,7 @@ export default function AdminFAQPage() {
         >
           <form onSubmit={handleUpdateFAQ} className="p-6 space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+              <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">
                 Question <span className="text-rose-500">*</span>
               </label>
               <input
@@ -816,12 +816,12 @@ export default function AdminFAQPage() {
                 value={editQuestion}
                 onChange={(e) => setEditQuestion(e.target.value)}
                 required
-                className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-amber-500 transition-colors"
+                className="w-full bg-zinc-50 dark:dark:bg-[#181824] bg-stone-50 border border-zinc-300 dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-500 dark:text-stone-400 focus:border-amber-500 transition-colors"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+              <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">
                 Answer <span className="text-rose-500">*</span>
               </label>
               <textarea
@@ -829,17 +829,17 @@ export default function AdminFAQPage() {
                 onChange={(e) => setEditAnswer(e.target.value)}
                 rows={5}
                 required
-                className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-amber-500 transition-colors resize-y"
+                className="w-full bg-zinc-50 dark:dark:bg-[#181824] bg-stone-50 border border-zinc-300 dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-500 dark:text-stone-400 focus:border-amber-500 transition-colors resize-y"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Category</label>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">Category</label>
                 <select
                   value={editCategory}
                   onChange={(e) => setEditCategory(e.target.value)}
-                  className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-900 dark:text-zinc-200 focus:border-amber-500 transition-colors"
+                  className="w-full bg-zinc-50 dark:dark:bg-[#181824] bg-stone-50 border border-zinc-300 dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-800 dark:text-stone-200 focus:border-amber-500 transition-colors"
                 >
                   {CATEGORIES.map((c) => (
                     <option key={c.value} value={c.value}>
@@ -850,11 +850,11 @@ export default function AdminFAQPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Status</label>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">Status</label>
                 <select
                   value={editStatus}
                   onChange={(e) => setEditStatus(e.target.value as any)}
-                  className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-900 dark:text-zinc-200 focus:border-amber-500 transition-colors"
+                  className="w-full bg-zinc-50 dark:dark:bg-[#181824] bg-stone-50 border border-zinc-300 dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-800 dark:text-stone-200 focus:border-amber-500 transition-colors"
                 >
                   <option value="PUBLISHED">Published</option>
                   <option value="DRAFT">Draft</option>
@@ -863,29 +863,29 @@ export default function AdminFAQPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Display Order</label>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">Display Order</label>
                 <input
                   type="number"
                   value={editDisplayOrder}
                   onChange={(e) => setEditDisplayOrder(Number(e.target.value))}
                   min={0}
-                  className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 focus:border-amber-500 transition-colors font-mono"
+                  className="w-full bg-zinc-50 dark:dark:bg-[#181824] bg-stone-50 border border-zinc-300 dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 focus:border-amber-500 transition-colors font-mono"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-200 dark:border-zinc-800">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setEditingFAQ(null)}
-                className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:dark:bg-[#181824] bg-stone-100 dark:hover:bg-zinc-700 dark:text-stone-700 dark:text-stone-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isUpdating || !canEdit}
-                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isUpdating ? (
                   <span className="w-3.5 h-3.5 border-2 border-zinc-950/30 border-t-zinc-950 rounded-full animate-spin" />
@@ -910,17 +910,17 @@ export default function AdminFAQPage() {
           maxWidth="max-w-md"
         >
           <div className="p-6 space-y-4">
-            <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+            <p className="text-xs text-zinc-600 dark:text-stone-700 dark:text-stone-300 leading-relaxed">
               Are you sure you want to permanently delete this FAQ?
             </p>
-            <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs font-medium text-zinc-800 dark:text-zinc-200">
+            <div className="p-3 rounded-xl bg-zinc-50 dark:dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 text-xs font-medium text-zinc-800 dark:text-stone-800 dark:text-stone-200">
               &quot;{deletingFAQ.question}&quot;
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-200 dark:border-zinc-800">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t dark:border-[#272732] border-stone-200">
               <button
                 onClick={() => setDeletingFAQ(null)}
-                className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:dark:bg-[#181824] bg-stone-100 dark:hover:bg-zinc-700 dark:text-stone-700 dark:text-stone-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>

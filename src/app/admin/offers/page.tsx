@@ -249,13 +249,13 @@ export default function AdminOffersPage() {
   return (
     <div className="space-y-6 animate-fade-in max-w-7xl mx-auto">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b dark:border-[#272732] border-stone-200">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100 flex items-center gap-2">
             <Sparkles className="w-6 h-6 text-amber-400" />
             <span>Offers &amp; Promotions</span>
           </h1>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
             Configure student membership plans, course allowances, loyalty point bonuses, and promotion eligibility.
           </p>
         </div>
@@ -273,39 +273,39 @@ export default function AdminOffersPage() {
 
       {/* KPI Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-5 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl flex items-center gap-4">
+        <div className="p-5 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xl flex items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
             <Sparkles className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-2xl font-extrabold text-zinc-100">{activeCount}</div>
-            <div className="text-xs text-zinc-400 font-medium">Active Offers</div>
+            <div className="text-2xl font-extrabold text-stone-900 dark:text-stone-100">{activeCount}</div>
+            <div className="text-xs text-stone-500 dark:text-stone-400 font-medium">Active Offers</div>
           </div>
         </div>
 
-        <div className="p-5 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl flex items-center gap-4">
+        <div className="p-5 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xl flex items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
             <Users className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-2xl font-extrabold text-zinc-100">{totalRedemptions}</div>
-            <div className="text-xs text-zinc-400 font-medium">Total Activations</div>
+            <div className="text-2xl font-extrabold text-stone-900 dark:text-stone-100">{totalRedemptions}</div>
+            <div className="text-xs text-stone-500 dark:text-stone-400 font-medium">Total Activations</div>
           </div>
         </div>
 
-        <div className="p-5 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl flex items-center gap-4">
+        <div className="p-5 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xl flex items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center text-violet-400 shrink-0">
             <Award className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-2xl font-extrabold text-zinc-100">{offers.length}</div>
-            <div className="text-xs text-zinc-400 font-medium">Total Catalog Offers</div>
+            <div className="text-2xl font-extrabold text-stone-900 dark:text-stone-100">{offers.length}</div>
+            <div className="text-xs text-stone-500 dark:text-stone-400 font-medium">Total Catalog Offers</div>
           </div>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-xl bg-zinc-900/40 border border-zinc-800">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
         <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto">
           {["ALL", "ACTIVE", "PAUSED", "DRAFT", "ARCHIVED"].map((tab) => (
             <button
@@ -314,7 +314,7 @@ export default function AdminOffersPage() {
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
                 statusFilter === tab
                   ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+                  : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100"
               }`}
             >
               {tab}
@@ -323,31 +323,31 @@ export default function AdminOffersPage() {
         </div>
 
         <div className="relative w-full sm:w-64">
-          <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-2.5" />
+          <Search className="w-4 h-4 text-stone-400 dark:text-stone-500 absolute left-3 top-2.5" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search offers..."
-            className="w-full pl-9 pr-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:border-amber-500"
+            className="w-full pl-9 pr-3 py-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-stone-800 dark:text-stone-200 focus:border-amber-500"
           />
         </div>
       </div>
 
       {/* Offers Table */}
-      <div className="rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl overflow-hidden">
+      <div className="rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xl overflow-hidden">
         {isLoading ? (
-          <div className="p-8 text-center text-zinc-500 text-xs font-mono">
+          <div className="p-8 text-center text-stone-400 dark:text-stone-500 text-xs font-mono">
             Loading offer catalog...
           </div>
         ) : filteredOffers.length === 0 ? (
-          <div className="p-8 text-center text-zinc-500 text-xs">
+          <div className="p-8 text-center text-stone-400 dark:text-stone-500 text-xs">
             No offers found matching your filters.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-zinc-950 border-b border-zinc-800 text-[11px] font-mono text-zinc-400 uppercase tracking-wider">
+              <thead className="dark:bg-[#181824] bg-stone-50 border-b dark:border-[#272732] border-stone-200 text-[11px] font-mono text-stone-500 dark:text-stone-400 uppercase tracking-wider">
                 <tr>
                   <th className="py-3.5 px-4">Offer Details</th>
                   <th className="py-3.5 px-4">Duration</th>
@@ -360,7 +360,7 @@ export default function AdminOffersPage() {
                   <th className="py-3.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y dark:divide-[#272732] divide-stone-200">
                 {filteredOffers.map((item) => {
                   const isFree = item.priceMinor === 0;
                   const priceFormatted = isFree
@@ -370,12 +370,12 @@ export default function AdminOffersPage() {
                   return (
                     <tr
                       key={item.id}
-                      className="hover:bg-zinc-800/30 transition-colors"
+                      className="hover:dark:bg-[#181824] bg-stone-100/30 transition-colors"
                     >
                       <td className="py-3.5 px-4">
                         <div className="space-y-0.5">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-zinc-100 text-sm">
+                            <span className="font-bold text-stone-900 dark:text-stone-100 text-sm">
                               {item.name}
                             </span>
                             {item.badge && (
@@ -385,19 +385,19 @@ export default function AdminOffersPage() {
                             )}
                           </div>
                           {item.studentDescription && (
-                            <p className="text-[11px] text-zinc-400 line-clamp-1 max-w-xs">
+                            <p className="text-[11px] text-stone-500 dark:text-stone-400 line-clamp-1 max-w-xs">
                               {item.studentDescription}
                             </p>
                           )}
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4 font-mono text-zinc-300">
+                      <td className="py-3.5 px-4 font-mono text-stone-700 dark:text-stone-300">
                         {item.durationDays} Days
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <span className="font-semibold text-zinc-200">
+                        <span className="font-semibold text-stone-800 dark:text-stone-200">
                           {item.baseAllowance} Courses
                         </span>
                         {item.bonusAllowance > 0 && (
@@ -407,7 +407,7 @@ export default function AdminOffersPage() {
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4 font-mono font-bold text-zinc-200">
+                      <td className="py-3.5 px-4 font-mono font-bold text-stone-800 dark:text-stone-200">
                         {priceFormatted}
                       </td>
 
@@ -422,7 +422,7 @@ export default function AdminOffersPage() {
                               ? "bg-indigo-500/10 text-indigo-300 border border-indigo-500/30"
                               : item.eligibility === "RETURNING_SUBSCRIBERS"
                               ? "bg-purple-500/10 text-purple-300 border border-purple-500/30"
-                              : "bg-zinc-800 text-zinc-300"
+                              : "dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300"
                           }`}
                         >
                           {item.eligibility.replace(/_/g, " ")}
@@ -438,14 +438,14 @@ export default function AdminOffersPage() {
                               ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
                               : item.status === "ARCHIVED"
                               ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
-                              : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                              : "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-300"
                           }`}
                         >
                           {item.status}
                         </span>
                       </td>
 
-                      <td className="py-3.5 px-4 font-mono text-zinc-300">
+                      <td className="py-3.5 px-4 font-mono text-stone-700 dark:text-stone-300">
                         {item.redemptionCount}
                         {item.maxRedemptions ? ` / ${item.maxRedemptions}` : ""}
                       </td>
@@ -456,7 +456,7 @@ export default function AdminOffersPage() {
                             {canToggleActive && (
                               <button
                                 onClick={() => handleToggleStatus(item)}
-                                className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors cursor-pointer"
+                                className="p-1.5 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 transition-colors cursor-pointer"
                                 title={item.status === "ACTIVE" ? "Pause Offer" : "Activate Offer"}
                               >
                                 {item.status === "ACTIVE" ? (
@@ -470,7 +470,7 @@ export default function AdminOffersPage() {
                             {canEdit && (
                               <button
                                 onClick={() => openEditModal(item)}
-                                className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors cursor-pointer"
+                                className="p-1.5 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 transition-colors cursor-pointer"
                                 title="Edit Offer Details"
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
@@ -480,7 +480,7 @@ export default function AdminOffersPage() {
                             {canDelete && item.status !== "ARCHIVED" && (
                               <button
                                 onClick={() => handleArchive(item)}
-                                className="p-1.5 rounded-lg bg-zinc-800 hover:bg-rose-950/60 text-zinc-400 hover:text-rose-300 transition-colors cursor-pointer"
+                                className="p-1.5 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-rose-950/60 text-stone-500 dark:text-stone-400 hover:text-rose-300 transition-colors cursor-pointer"
                                 title="Archive Offer"
                               >
                                 <Archive className="w-3.5 h-3.5" />
@@ -509,7 +509,7 @@ export default function AdminOffersPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Offer Name *
               </label>
               <input
@@ -518,12 +518,12 @@ export default function AdminOffersPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Welcome Offer"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:border-amber-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 focus:border-amber-500"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Badge / Tag (Optional)
               </label>
               <input
@@ -531,13 +531,13 @@ export default function AdminOffersPage() {
                 value={badge}
                 onChange={(e) => setBadge(e.target.value)}
                 placeholder="e.g. WELCOME OFFER, POPULAR"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:border-amber-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 focus:border-amber-500"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-zinc-300 uppercase mb-1">
+            <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
               Student-Facing Description
             </label>
             <input
@@ -545,13 +545,13 @@ export default function AdminOffersPage() {
               value={studentDescription}
               onChange={(e) => setStudentDescription(e.target.value)}
               placeholder="e.g. 45 days full access with 5 course selections included."
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:border-amber-500"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 focus:border-amber-500"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Duration (Days)
               </label>
               <input
@@ -561,12 +561,12 @@ export default function AdminOffersPage() {
                 required
                 value={durationDays}
                 onChange={(e) => setDurationDays(Number(e.target.value))}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 font-mono focus:border-amber-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 font-mono focus:border-amber-500"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Base Course Allowance
               </label>
               <input
@@ -576,12 +576,12 @@ export default function AdminOffersPage() {
                 required
                 value={baseAllowance}
                 onChange={(e) => setBaseAllowance(Number(e.target.value))}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 font-mono focus:border-amber-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 font-mono focus:border-amber-500"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Bonus Course Allowance
               </label>
               <input
@@ -590,14 +590,14 @@ export default function AdminOffersPage() {
                 max={20}
                 value={bonusAllowance}
                 onChange={(e) => setBonusAllowance(Number(e.target.value))}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 font-mono focus:border-amber-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 font-mono focus:border-amber-500"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Price in Cents (0 = Free)
               </label>
               <input
@@ -606,12 +606,12 @@ export default function AdminOffersPage() {
                 value={priceMinor}
                 onChange={(e) => setPriceMinor(Number(e.target.value))}
                 placeholder="1900 = $19.00"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 font-mono focus:border-amber-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 font-mono focus:border-amber-500"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Bonus Loyalty Points
               </label>
               <input
@@ -620,18 +620,18 @@ export default function AdminOffersPage() {
                 value={bonusLoyaltyPoints}
                 onChange={(e) => setBonusLoyaltyPoints(Number(e.target.value))}
                 placeholder="e.g. 50"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 font-mono focus:border-amber-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 font-mono focus:border-amber-500"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Eligibility
               </label>
               <select
                 value={eligibility}
                 onChange={(e) => setEligibility(e.target.value as any)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:border-amber-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 focus:border-amber-500"
               >
                 <option value="EVERYONE">Everyone</option>
                 <option value="FIRST_SUBSCRIPTION_ONLY">First Subscription Only (Welcome)</option>
@@ -642,13 +642,13 @@ export default function AdminOffersPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Status
               </label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as any)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 focus:border-amber-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 focus:border-amber-500"
               >
                 <option value="ACTIVE">Active</option>
                 <option value="PAUSED">Paused</option>
@@ -658,7 +658,7 @@ export default function AdminOffersPage() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Per-User Limit
               </label>
               <input
@@ -666,12 +666,12 @@ export default function AdminOffersPage() {
                 min={1}
                 value={perUserLimit}
                 onChange={(e) => setPerUserLimit(Number(e.target.value))}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 font-mono focus:border-amber-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 font-mono focus:border-amber-500"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Max Total Redemptions
               </label>
               <input
@@ -680,16 +680,16 @@ export default function AdminOffersPage() {
                 value={maxRedemptions}
                 onChange={(e) => setMaxRedemptions(e.target.value)}
                 placeholder="Unlimited"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 font-mono focus:border-amber-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 font-mono focus:border-amber-500"
               />
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-4 border-t border-zinc-800">
+          <div className="flex justify-end gap-2 pt-4 border-t dark:border-[#272732] border-stone-200">
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold cursor-pointer"
+              className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 rounded-xl text-xs font-semibold cursor-pointer"
             >
               Cancel
             </button>

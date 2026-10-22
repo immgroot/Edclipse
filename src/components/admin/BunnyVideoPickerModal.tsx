@@ -266,22 +266,22 @@ export function BunnyVideoPickerModal({
       >
         <div className="space-y-4">
           {/* Top Bar: Search, Filters & Page Size */}
-          <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between pb-3 border-b border-zinc-800">
+          <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between pb-3 border-b dark:border-[#272732] border-stone-200">
             {/* Search Input */}
             <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-stone-500 dark:text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search videos by title..."
-                className="w-full pl-9 pr-8 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-amber-500 transition-colors"
+                className="w-full pl-9 pr-8 py-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:outline-none focus:border-amber-500 transition-colors"
               />
               {searchInput && (
                 <button
                   type="button"
                   onClick={() => setSearchInput("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:text-stone-300"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -306,8 +306,8 @@ export function BunnyVideoPickerModal({
                   className={cn(
                     "px-3 py-1.5 rounded-lg font-medium transition-colors whitespace-nowrap",
                     activeTab === tab.id
-                      ? "bg-amber-500 text-zinc-950 font-semibold shadow-sm"
-                      : "bg-zinc-800/80 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+                      ? "bg-violet-600 text-white font-bold shadow-sm"
+                      : "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100"
                   )}
                 >
                   {tab.label}
@@ -316,7 +316,7 @@ export function BunnyVideoPickerModal({
             </div>
 
             {/* Items Per Page Selector */}
-            <div className="flex items-center gap-2 text-xs text-zinc-400 shrink-0 self-end md:self-auto">
+            <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400 shrink-0 self-end md:self-auto">
               <span>Show:</span>
               <select
                 value={itemsPerPage}
@@ -324,7 +324,7 @@ export function BunnyVideoPickerModal({
                   setItemsPerPage(Number(e.target.value));
                   setCurrentPage(1);
                 }}
-                className="bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:border-amber-500 transition-colors"
+                className="dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg px-2.5 py-1.5 text-xs text-stone-800 dark:text-stone-200 focus:border-amber-500 transition-colors"
               >
                 <option value={12}>12</option>
                 <option value={24}>24</option>
@@ -340,7 +340,7 @@ export function BunnyVideoPickerModal({
               <div className="text-sm font-semibold text-amber-300">
                 Bunny Stream Library Unconfigured
               </div>
-              <p className="text-xs text-zinc-400 max-w-md mx-auto">
+              <p className="text-xs text-stone-500 dark:text-stone-400 max-w-md mx-auto">
                 Bunny Stream credentials are not configured on this server. Please ensure{" "}
                 <code className="text-amber-400 font-mono">BUNNY_STREAM_LIBRARY_ID</code> and{" "}
                 <code className="text-amber-400 font-mono">BUNNY_STREAM_API_KEY</code> are set.
@@ -350,11 +350,11 @@ export function BunnyVideoPickerModal({
             <div className="p-8 rounded-xl bg-rose-950/20 border border-rose-800/40 text-center space-y-3">
               <AlertCircle className="w-8 h-8 text-rose-400 mx-auto" />
               <div className="text-sm font-semibold text-rose-300">Failed to Load Videos</div>
-              <p className="text-xs text-zinc-400 max-w-md mx-auto">{fetchError}</p>
+              <p className="text-xs text-stone-500 dark:text-stone-400 max-w-md mx-auto">{fetchError}</p>
               <button
                 type="button"
                 onClick={fetchLibrary}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-100 rounded-lg transition-colors inline-flex items-center gap-2"
+                className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-xs font-semibold text-stone-900 dark:text-stone-100 rounded-lg transition-colors inline-flex items-center gap-2"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Retry</span>
@@ -366,23 +366,23 @@ export function BunnyVideoPickerModal({
               {Array.from({ length: itemsPerPage }).map((_, i) => (
                 <div
                   key={i}
-                  className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3 space-y-3 animate-pulse"
+                  className="rounded-xl border dark:border-[#272732] border-stone-200 dark:bg-[#181824] bg-stone-100 p-3 space-y-3 animate-pulse"
                 >
-                  <div className="w-full aspect-video bg-zinc-900 rounded-lg" />
-                  <div className="h-4 bg-zinc-800 rounded w-3/4" />
+                  <div className="w-full aspect-video dark:bg-[#12121a] bg-stone-50 rounded-lg" />
+                  <div className="h-4 dark:bg-[#181824] bg-stone-100 rounded w-3/4" />
                   <div className="flex items-center justify-between pt-1">
-                    <div className="h-3 bg-zinc-800 rounded w-1/4" />
-                    <div className="h-3 bg-zinc-800 rounded w-1/4" />
+                    <div className="h-3 dark:bg-[#181824] bg-stone-100 rounded w-1/4" />
+                    <div className="h-3 dark:bg-[#181824] bg-stone-100 rounded w-1/4" />
                   </div>
                 </div>
               ))}
             </div>
           ) : videos.length === 0 ? (
             /* Empty State */
-            <div className="p-12 rounded-xl bg-zinc-950/40 border border-zinc-800/60 text-center space-y-3">
+            <div className="p-12 rounded-xl dark:bg-[#181824] bg-stone-50/40 border dark:border-[#272732] border-stone-200 text-center space-y-3">
               <Film className="w-10 h-10 text-zinc-600 mx-auto" />
-              <div className="text-sm font-medium text-zinc-300">No videos found</div>
-              <p className="text-xs text-zinc-500 max-w-sm mx-auto">
+              <div className="text-sm font-medium text-stone-700 dark:text-stone-300">No videos found</div>
+              <p className="text-xs text-stone-400 dark:text-stone-500 max-w-sm mx-auto">
                 {debouncedSearch
                   ? `No video titles matched "${debouncedSearch}". Try a different search term or filter.`
                   : "No videos match the selected filter tab."}
@@ -394,7 +394,7 @@ export function BunnyVideoPickerModal({
                     setSearchInput("");
                     setActiveTab("ALL");
                   }}
-                  className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-200 rounded-lg transition-colors"
+                  className="px-3 py-1.5 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-xs font-medium text-stone-800 dark:text-stone-200 rounded-lg transition-colors"
                 >
                   Clear Filters
                 </button>
@@ -416,14 +416,14 @@ export function BunnyVideoPickerModal({
                     onMouseEnter={() => setHoveredVideoId(video.id)}
                     onMouseLeave={() => setHoveredVideoId(null)}
                     className={cn(
-                      "group relative rounded-xl border bg-zinc-950/80 p-3 flex flex-col justify-between transition-all hover:border-zinc-600 hover:shadow-lg",
+                      "group relative rounded-xl border dark:bg-[#181824] bg-stone-100 p-3 flex flex-col justify-between transition-all hover:border-zinc-600 hover:shadow-lg",
                       isCurrent
                         ? "border-amber-500/80 ring-1 ring-amber-500/50 bg-amber-950/10"
-                        : "border-zinc-800/80"
+                        : "dark:border-[#272732] border-stone-200"
                     )}
                   >
                     {/* Thumbnail Section with Badges */}
-                    <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-zinc-900 border border-zinc-800/60">
+                    <div className="relative aspect-video w-full rounded-lg overflow-hidden dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200">
                       {video.thumbnailUrl ? (
                         <img
                           src={
@@ -471,7 +471,7 @@ export function BunnyVideoPickerModal({
                       {/* Top Right: Resolution Badge */}
                       {resolution && (
                         <div className="absolute top-2 right-2">
-                          <span className="px-1.5 py-0.5 rounded bg-zinc-900/90 backdrop-blur-md text-zinc-300 font-mono text-[10px] border border-zinc-700/60 shadow">
+                          <span className="px-1.5 py-0.5 rounded dark:bg-[#12121a] bg-white backdrop-blur-md text-stone-700 dark:text-stone-300 font-mono text-[10px] border dark:border-[#272732] border-stone-300/60 shadow">
                             {resolution}
                           </span>
                         </div>
@@ -480,7 +480,7 @@ export function BunnyVideoPickerModal({
                       {/* Bottom Right: Duration Badge */}
                       {video.length > 0 && (
                         <div className="absolute bottom-2 right-2">
-                          <span className="px-2 py-0.5 rounded bg-black/85 backdrop-blur-md text-zinc-200 font-mono text-[10px] font-semibold border border-white/10 shadow">
+                          <span className="px-2 py-0.5 rounded bg-black/85 backdrop-blur-md text-stone-800 dark:text-stone-200 font-mono text-[10px] font-semibold border border-white/10 shadow">
                             {formatTime(video.length)}
                           </span>
                         </div>
@@ -491,7 +491,7 @@ export function BunnyVideoPickerModal({
                         <button
                           type="button"
                           onClick={(e) => handleOpenPreview(video, e)}
-                          className="px-3 py-1.5 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 text-zinc-100 text-xs font-semibold flex items-center gap-1.5 border border-zinc-700 shadow-xl transition-transform active:scale-95"
+                          className="px-3 py-1.5 rounded-lg dark:bg-[#12121a] bg-white hover:dark:bg-[#181824] bg-stone-100 text-stone-900 dark:text-stone-100 text-xs font-semibold flex items-center gap-1.5 border dark:border-[#272732] border-stone-300 shadow-xl transition-transform active:scale-95"
                         >
                           <Play className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
                           <span>Preview</span>
@@ -503,7 +503,7 @@ export function BunnyVideoPickerModal({
                     <div className="pt-3 space-y-1.5">
                       <div className="flex items-start justify-between gap-2">
                         <h4
-                          className="text-xs font-semibold text-zinc-100 line-clamp-1 title"
+                          className="text-xs font-semibold text-stone-900 dark:text-stone-100 line-clamp-1 title"
                           title={video.title}
                         >
                           {video.title || "Untitled Video"}
@@ -519,13 +519,13 @@ export function BunnyVideoPickerModal({
                               <span>Assigned ({video.assignedLectures.length})</span>
                             </span>
                             {/* Hover tooltip showing lecture assignments */}
-                            <div className="hidden group-hover/assigned:block absolute z-20 left-0 bottom-full mb-1 w-64 p-2.5 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl text-[10px] text-zinc-300 space-y-1 pointer-events-none">
-                              <span className="font-semibold text-zinc-100 block border-b border-zinc-800 pb-1">
+                            <div className="hidden group-hover/assigned:block absolute z-20 left-0 bottom-full mb-1 w-64 p-2.5 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-300 rounded-lg shadow-2xl text-[10px] text-stone-700 dark:text-stone-300 space-y-1 pointer-events-none">
+                              <span className="font-semibold text-stone-900 dark:text-stone-100 block border-b dark:border-[#272732] border-stone-200 pb-1">
                                 Linked Curricula:
                               </span>
                               {video.assignedLectures.map((lec, idx) => (
-                                <div key={idx} className="truncate text-zinc-400">
-                                  <span className="text-zinc-200">{lec.courseTitle}</span>
+                                <div key={idx} className="truncate text-stone-500 dark:text-stone-400">
+                                  <span className="text-stone-800 dark:text-stone-200">{lec.courseTitle}</span>
                                   {" › "}
                                   <span>{lec.sectionTitle}</span>
                                   {" › "}
@@ -535,7 +535,7 @@ export function BunnyVideoPickerModal({
                             </div>
                           </div>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-900 text-zinc-400 border border-zinc-800 text-[10px]">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md dark:bg-[#12121a] bg-stone-50 text-stone-500 dark:text-stone-400 border dark:border-[#272732] border-stone-200 text-[10px]">
                             <Check className="w-3 h-3 text-emerald-400" />
                             <span>Unassigned</span>
                           </span>
@@ -543,7 +543,7 @@ export function BunnyVideoPickerModal({
                       </div>
 
                       {/* Video GUID snippet */}
-                      <div className="pt-1 flex items-center justify-between text-[10px] text-zinc-500 font-mono">
+                      <div className="pt-1 flex items-center justify-between text-[10px] text-stone-400 dark:text-stone-500 font-mono">
                         <span className="truncate max-w-[140px]" title={video.id}>
                           {video.id.substring(0, 8)}...{video.id.substring(video.id.length - 6)}
                         </span>
@@ -564,7 +564,7 @@ export function BunnyVideoPickerModal({
                       <button
                         type="button"
                         onClick={(e) => handleOpenPreview(video, e)}
-                        className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded-lg transition-colors text-xs flex items-center gap-1"
+                        className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:text-stone-100 hover:dark:bg-[#181824] bg-stone-100 rounded-lg transition-colors text-xs flex items-center gap-1"
                         title="Staff Preview"
                       >
                         <Eye className="w-3.5 h-3.5" />
@@ -593,7 +593,7 @@ export function BunnyVideoPickerModal({
 
           {/* Pagination Controls */}
           {totalItems > 0 && (
-            <div className="flex items-center justify-between pt-3 border-t border-zinc-800 text-xs text-zinc-400">
+            <div className="flex items-center justify-between pt-3 border-t dark:border-[#272732] border-stone-200 text-xs text-stone-500 dark:text-stone-400">
               <span className="font-mono">
                 Showing {Math.min((currentPage - 1) * itemsPerPage + 1, totalItems)}–
                 {Math.min(currentPage * itemsPerPage, totalItems)} of {totalItems} videos
@@ -604,7 +604,7 @@ export function BunnyVideoPickerModal({
                   type="button"
                   disabled={currentPage <= 1 || isLoading}
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  className="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  className="px-2.5 py-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -617,7 +617,7 @@ export function BunnyVideoPickerModal({
                   type="button"
                   disabled={currentPage >= totalPages || isLoading}
                   onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  className="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  className="px-2.5 py-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -637,9 +637,9 @@ export function BunnyVideoPickerModal({
           maxWidth="max-w-4xl"
         >
           <div className="space-y-4">
-            <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-zinc-800 flex items-center justify-center">
+            <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border dark:border-[#272732] border-stone-200 flex items-center justify-center">
               {isPreviewLoading ? (
-                <div className="flex flex-col items-center gap-2 text-zinc-400">
+                <div className="flex flex-col items-center gap-2 text-stone-500 dark:text-stone-400">
                   <RefreshCw className="w-6 h-6 animate-spin text-amber-500" />
                   <span className="text-xs font-mono">Generating secure signed embed URL...</span>
                 </div>
@@ -659,15 +659,15 @@ export function BunnyVideoPickerModal({
               ) : null}
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-zinc-800 text-xs">
-              <span className="text-zinc-500 font-mono text-[11px]">
+            <div className="flex items-center justify-between pt-2 border-t dark:border-[#272732] border-stone-200 text-xs">
+              <span className="text-stone-400 dark:text-stone-500 font-mono text-[11px]">
                 Authorized staff preview token (expires in 5 minutes)
               </span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleClosePreview}
-                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg font-medium transition-colors"
+                  className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 rounded-lg font-medium transition-colors"
                 >
                   Close Preview
                 </button>
@@ -678,7 +678,7 @@ export function BunnyVideoPickerModal({
                     handleClosePreview();
                     handleInitiateSelect(vid);
                   }}
-                  className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold rounded-lg transition-colors flex items-center gap-1.5"
+                  className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white font-bold rounded-lg transition-colors flex items-center gap-1.5"
                 >
                   <Link2 className="w-4 h-4" />
                   <span>Attach This Video</span>
@@ -704,7 +704,7 @@ export function BunnyVideoPickerModal({
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>Video Already in Use</span>
               </div>
-              <p className="text-xs text-zinc-300 leading-relaxed">
+              <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed">
                 <strong>&quot;{pendingSelection.title}&quot;</strong> is currently attached to:
               </p>
               <ul className="list-disc list-inside text-xs text-amber-200/90 pl-1 space-y-1">
@@ -715,16 +715,16 @@ export function BunnyVideoPickerModal({
                   </li>
                 ))}
               </ul>
-              <p className="text-[11px] text-zinc-400 pt-1">
+              <p className="text-[11px] text-stone-500 dark:text-stone-400 pt-1">
                 Attaching the same video to multiple lectures is permitted, but ensure this is intentional before proceeding.
               </p>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-800">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setPendingSelection(null)}
-                className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-300 transition-colors"
+                className="px-4 py-2 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-xs font-medium text-stone-700 dark:text-stone-300 transition-colors"
               >
                 Cancel
               </button>

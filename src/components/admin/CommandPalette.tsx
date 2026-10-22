@@ -157,11 +157,11 @@ export function CommandPalette() {
       onClick={() => setIsOpen(false)}
     >
       <div
-        className="w-full max-w-xl bg-zinc-950 border border-zinc-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh] animate-in fade-in zoom-in-95 duration-150"
+        className="w-full max-w-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh] animate-in fade-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input Bar */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-zinc-800 bg-zinc-900/60">
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b dark:border-[#272732] border-stone-200 dark:bg-[#181824]/60 bg-stone-50">
           <Search className="w-5 h-5 text-zinc-400 shrink-0" />
           <input
             ref={inputRef}
@@ -173,7 +173,7 @@ export function CommandPalette() {
             }}
             onKeyDown={handleInputKeyDown}
             placeholder="Search tickets (#XT8R7H), students, courses, or jump to..."
-            className="flex-1 bg-transparent text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none"
+            className="flex-1 bg-transparent text-sm text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none"
           />
           {loading ? (
             <Loader2 className="w-4 h-4 text-violet-400 animate-spin shrink-0" />
@@ -224,7 +224,7 @@ export function CommandPalette() {
           {/* Navigation Section */}
           {results.navigation.length > 0 && (
             <div>
-              <div className="px-3 py-1.5 text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
+              <div className="px-3 py-1.5 text-[10px] font-mono font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
                 Navigation
               </div>
               <div className="space-y-0.5">
@@ -244,8 +244,8 @@ export function CommandPalette() {
                             ? "bg-amber-950/30 text-amber-300 border border-amber-800/40 opacity-80"
                             : "text-zinc-400 hover:bg-zinc-900/60 border border-transparent opacity-75"
                           : isSelected
-                            ? "bg-violet-600/20 text-violet-200 border border-violet-500/30"
-                            : "text-zinc-300 hover:bg-zinc-900 border border-transparent"
+                            ? "dark:bg-violet-950/40 bg-violet-50 text-violet-700 dark:text-violet-300 border border-violet-500/30 font-medium"
+                            : "text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-[#181824] border border-transparent"
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -274,7 +274,7 @@ export function CommandPalette() {
           {/* Support Tickets Section */}
           {results.tickets.length > 0 && (
             <div>
-              <div className="px-3 py-1.5 text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
+              <div className="px-3 py-1.5 text-[10px] font-mono font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
                 Support Tickets
               </div>
               <div className="space-y-0.5">
@@ -287,9 +287,7 @@ export function CommandPalette() {
                       type="button"
                       onClick={() => navigateTo(t.href)}
                       className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs transition-colors cursor-pointer ${
-                        isSelected
-                          ? "bg-violet-600/20 text-violet-200 border border-violet-500/30"
-                          : "text-zinc-300 hover:bg-zinc-900 border border-transparent"
+                        isSelected ? "dark:bg-violet-950/40 bg-violet-50 text-violet-700 dark:text-violet-300 border border-violet-500/30 font-medium" : "text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-[#181824] border border-transparent"
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -297,10 +295,10 @@ export function CommandPalette() {
                         <span className="font-mono font-bold text-amber-400 shrink-0">
                           {t.ref}
                         </span>
-                        <span className="font-medium truncate text-zinc-200">{t.title}</span>
+                        <span className="font-medium truncate text-stone-900 dark:text-stone-100">{t.title}</span>
                         <span className="text-[11px] text-zinc-500 shrink-0 truncate">({t.student})</span>
                       </div>
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700 shrink-0">
+                      <span className="text-[10px] px-2 py-0.5 rounded dark:bg-[#181824] bg-stone-100 text-stone-600 dark:text-stone-400 border dark:border-[#272732] border-stone-200 shrink-0">
                         {t.status}
                       </span>
                     </button>
@@ -313,7 +311,7 @@ export function CommandPalette() {
           {/* Students Section */}
           {results.students.length > 0 && (
             <div>
-              <div className="px-3 py-1.5 text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
+              <div className="px-3 py-1.5 text-[10px] font-mono font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
                 Students & Accounts
               </div>
               <div className="space-y-0.5">
@@ -326,14 +324,12 @@ export function CommandPalette() {
                       type="button"
                       onClick={() => navigateTo(s.href)}
                       className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs transition-colors cursor-pointer ${
-                        isSelected
-                          ? "bg-violet-600/20 text-violet-200 border border-violet-500/30"
-                          : "text-zinc-300 hover:bg-zinc-900 border border-transparent"
+                        isSelected ? "dark:bg-violet-950/40 bg-violet-50 text-violet-700 dark:text-violet-300 border border-violet-500/30 font-medium" : "text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-[#181824] border border-transparent"
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <User className="w-4 h-4 text-emerald-400 shrink-0" />
-                        <span className="font-medium text-zinc-200 truncate">{s.title}</span>
+                        <span className="font-medium text-stone-900 dark:text-stone-100 truncate">{s.title}</span>
                         <span className="text-[11px] text-zinc-500 truncate">{s.subtitle}</span>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
@@ -352,7 +348,7 @@ export function CommandPalette() {
           {/* Courses Section */}
           {results.courses.length > 0 && (
             <div>
-              <div className="px-3 py-1.5 text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
+              <div className="px-3 py-1.5 text-[10px] font-mono font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
                 Courses
               </div>
               <div className="space-y-0.5">
@@ -365,14 +361,12 @@ export function CommandPalette() {
                       type="button"
                       onClick={() => navigateTo(c.href)}
                       className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs transition-colors cursor-pointer ${
-                        isSelected
-                          ? "bg-violet-600/20 text-violet-200 border border-violet-500/30"
-                          : "text-zinc-300 hover:bg-zinc-900 border border-transparent"
+                        isSelected ? "dark:bg-violet-950/40 bg-violet-50 text-violet-700 dark:text-violet-300 border border-violet-500/30 font-medium" : "text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-[#181824] border border-transparent"
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <BookOpen className="w-4 h-4 text-violet-400 shrink-0" />
-                        <span className="font-medium text-zinc-200 truncate">{c.title}</span>
+                        <span className="font-medium text-stone-900 dark:text-stone-100 truncate">{c.title}</span>
                       </div>
                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700 shrink-0">
                         {c.subtitle}

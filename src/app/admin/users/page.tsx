@@ -193,22 +193,22 @@ export default function AdminUsersPage() {
   return (
     <div className="space-y-8 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b dark:border-[#272732] border-stone-200">
         <div>
-          <div className="flex items-center gap-2 text-xs font-mono text-amber-400 uppercase tracking-wider mb-1">
+          <div className="flex items-center gap-2 text-xs font-mono text-violet-500 dark:text-violet-400 uppercase tracking-wider mb-1 font-bold">
             <Shield className="w-3.5 h-3.5" />
             <span>Platform Administration</span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-100">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
             Users &amp; Access Control
           </h1>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-stone-600 dark:text-stone-400 mt-1">
             Approve registrations, manage memberships, track active sessions and override course enrollments.
           </p>
         </div>
 
         <div className="flex items-center gap-3 self-start sm:self-auto">
-          <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-zinc-400">
+          <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-[11px] font-mono text-stone-600 dark:text-stone-400">
             <span className="flex h-2 w-2 relative">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
@@ -220,7 +220,7 @@ export default function AdminUsersPage() {
             type="button"
             onClick={() => loadUsers(true)}
             disabled={isRefreshing}
-            className="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 text-xs transition-colors cursor-pointer"
+            className="p-2.5 rounded-xl dark:bg-[#181824] bg-stone-100 hover:dark:bg-[#202030] hover:bg-stone-200 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-200 text-xs transition-colors cursor-pointer shadow-xs active:scale-95"
             title="Refresh Users"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-amber-400" : ""}`} />
@@ -229,7 +229,7 @@ export default function AdminUsersPage() {
           {canCreate && (
             <button
               onClick={() => setIsCreateModalOpen(true)}
-              className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer"
+              className="px-4 py-2.5 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-violet-600/20 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
               <span>+ Add User</span>
@@ -240,43 +240,43 @@ export default function AdminUsersPage() {
 
       {/* Metrics Row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800">
-          <span className="text-[11px] font-medium text-zinc-400 uppercase">
+        <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xs">
+          <span className="text-[11px] font-mono font-bold text-stone-500 dark:text-stone-400 uppercase">
             Total Users
           </span>
-          <div className="text-2xl font-extrabold text-zinc-100 mt-1">
+          <div className="text-2xl font-bold font-mono text-stone-900 dark:text-stone-100 mt-1">
             {totalCount}
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-amber-950/20 border border-amber-800/40">
+        <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-amber-800/40 border-amber-200 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-amber-300 uppercase">
+            <span className="text-[11px] font-mono font-bold text-amber-600 dark:text-amber-400 uppercase">
               Pending Approvals
             </span>
             {pendingCount > 0 && (
               <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
             )}
           </div>
-          <div className="text-2xl font-extrabold text-amber-400 mt-1">
+          <div className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1">
             {pendingCount}
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-emerald-950/20 border border-emerald-800/40">
-          <span className="text-[11px] font-medium text-emerald-300 uppercase">
+        <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-emerald-800/40 border-emerald-200 shadow-xs">
+          <span className="text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400 uppercase">
             Active Accounts
           </span>
-          <div className="text-2xl font-extrabold text-emerald-400 mt-1">
+          <div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">
             {activeCount}
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-rose-950/20 border border-rose-800/40">
-          <span className="text-[11px] font-medium text-rose-300 uppercase">
+        <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-rose-800/40 border-rose-200 shadow-xs">
+          <span className="text-[11px] font-mono font-bold text-rose-600 dark:text-rose-400 uppercase">
             Suspended
           </span>
-          <div className="text-2xl font-extrabold text-rose-400 mt-1">
+          <div className="text-2xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-1">
             {suspendedCount}
           </div>
         </div>
@@ -285,7 +285,7 @@ export default function AdminUsersPage() {
       {/* Filter Tabs & Search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         {/* Status Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1 bg-zinc-900/80 rounded-xl border border-zinc-800 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 p-1 dark:bg-[#181824] bg-stone-100 rounded-xl border dark:border-[#272732] border-stone-200 text-xs p-1">
           {[
             { id: "ALL", label: "All Users" },
             { id: "UNVERIFIED", label: unverifiedCount > 0 ? `Unverified (${unverifiedCount})` : "Unverified" },
@@ -305,8 +305,8 @@ export default function AdminUsersPage() {
                 !canFilter
                   ? "opacity-50 cursor-not-allowed text-zinc-600"
                   : selectedStatus === tab.id
-                  ? "bg-zinc-800 text-zinc-100 shadow cursor-pointer"
-                  : "text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                  ? "dark:bg-[#12121a] bg-white text-stone-900 dark:text-stone-100 shadow-xs cursor-pointer font-bold"
+                  : "text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200 cursor-pointer font-medium"
               }`}
             >
               {tab.label}
@@ -324,7 +324,7 @@ export default function AdminUsersPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={canSearch ? "Search email or name..." : "Search restricted"}
-              className={`w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-9 pr-3 py-2 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-amber-500 transition-colors ${
+              className={`w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-violet-500 transition-colors ${
                 !canSearch ? "opacity-50 cursor-not-allowed" : ""
               }`}
             />
@@ -340,7 +340,7 @@ export default function AdminUsersPage() {
             title={canExport ? "Export Users CSV" : "Export restricted"}
             className={`px-3 py-2 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap ${
               canExport
-                ? "bg-zinc-900 hover:bg-zinc-800 border-zinc-800 text-zinc-300 hover:text-white cursor-pointer"
+                ? "dark:bg-[#181824] bg-stone-100 hover:dark:bg-[#202030] hover:bg-stone-200 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white cursor-pointer shadow-xs"
                 : "bg-zinc-900/40 border-zinc-800/50 text-zinc-600 cursor-not-allowed"
             }`}
           >
@@ -350,20 +350,20 @@ export default function AdminUsersPage() {
       </div>
 
       {/* Users Table */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 overflow-hidden shadow-xl">
+      <div className="rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-zinc-900/90 border-b border-zinc-800 text-zinc-400 uppercase font-mono text-[10px] tracking-wider">
+            <thead className="dark:bg-[#181824] bg-stone-50 border-b dark:border-[#272732] border-stone-200 dark:text-stone-400 text-stone-500 uppercase font-mono text-[10px] tracking-wider">
               <tr>
-                <th className="py-3.5 px-4 font-semibold">User</th>
-                <th className="py-3.5 px-4 font-semibold">Status</th>
-                <th className="py-3.5 px-4 font-semibold">Access / Plan</th>
-                <th className="py-3.5 px-4 font-semibold">Trial / Allowance</th>
-                <th className="py-3.5 px-4 font-semibold">Enrollments</th>
-                <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
+                <th className="py-2.5 px-4 font-bold">User</th>
+                <th className="py-2.5 px-4 font-bold">Status</th>
+                <th className="py-2.5 px-4 font-bold">Access / Plan</th>
+                <th className="py-2.5 px-4 font-bold">Trial / Allowance</th>
+                <th className="py-2.5 px-4 font-bold">Enrollments</th>
+                <th className="py-2.5 px-4 font-bold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-800/60">
+            <tbody className="divide-y dark:divide-[#272732] divide-stone-100">
               {isLoading ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-zinc-500">
@@ -386,17 +386,17 @@ export default function AdminUsersPage() {
                   return (
                     <tr
                       key={u.id}
-                      className="hover:bg-zinc-900/50 transition-colors group"
+                      className="h-10 hover:dark:bg-[#181824]/60 hover:bg-stone-50/80 transition-colors group"
                     >
                       {/* Name & Email */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-2 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-lg bg-zinc-800 flex items-center justify-center text-xs font-bold text-zinc-300 shrink-0">
+                          <div className="w-7 h-7 rounded-lg dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 flex items-center justify-center text-xs font-bold text-stone-700 dark:text-stone-300 shrink-0">
                             {u.name ? u.name[0].toUpperCase() : "U"}
                           </div>
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="font-semibold text-zinc-100 group-hover:text-amber-300 transition-colors">
+                              <span className="font-semibold text-stone-900 dark:text-stone-100 group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
                                 {u.name}
                               </span>
                               {u.role === "ADMIN" && (
@@ -405,7 +405,7 @@ export default function AdminUsersPage() {
                                 </span>
                               )}
                             </div>
-                            <span className="text-[11px] text-zinc-400 font-mono">
+                            <span className="text-[11px] text-stone-500 dark:text-stone-400 font-mono">
                               {u.email}
                             </span>
                           </div>
@@ -413,7 +413,7 @@ export default function AdminUsersPage() {
                       </td>
 
                       {/* Status */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-2 px-4">
                         <span
                           className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                             u.status === "ACTIVE"
@@ -445,7 +445,7 @@ export default function AdminUsersPage() {
                       </td>
 
                       {/* Access / Plan */}
-                      <td className="py-3.5 px-4 text-zinc-300">
+                      <td className="py-2 px-4 text-stone-700 dark:text-stone-300">
                         {u.membershipType === "UNLIMITED" ? (
                           <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/30">
                             Unlimited
@@ -463,7 +463,7 @@ export default function AdminUsersPage() {
                             </span>
                           </div>
                         ) : u.accessTier === "FREE_TIER" || (!u.hasActiveMembership && !u.membershipExpiresAt) ? (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-200 whitespace-nowrap">
                             <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
                             <span>Free Tier</span>
                           </span>
@@ -478,7 +478,7 @@ export default function AdminUsersPage() {
                       </td>
 
                       {/* Trial / Allowance */}
-                      <td className="py-3.5 px-4 font-mono text-zinc-300">
+                      <td className="py-2 px-4 font-mono text-stone-700 dark:text-stone-300">
                         {u.isUnlimitedFreeCourses ? (
                           <span className="text-violet-400">Unlimited</span>
                         ) : u.accessTier === "FREE_TIER" || !u.hasActiveMembership ? (
@@ -514,7 +514,7 @@ export default function AdminUsersPage() {
                       </td>
 
                       {/* Enrollments Count */}
-                      <td className="py-3.5 px-4 font-mono text-xs">
+                      <td className="py-2 px-4 font-mono text-xs">
                         <div className="space-y-0.5">
                           <div className="flex items-center gap-1.5 font-semibold text-emerald-400">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -537,7 +537,7 @@ export default function AdminUsersPage() {
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-2 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           {isPending && (
                             <>
@@ -584,7 +584,7 @@ export default function AdminUsersPage() {
 
                           <Link
                             href={`/admin/users/${u.id}`}
-                            className="px-2.5 py-1 text-zinc-300 hover:text-white bg-zinc-800 hover:bg-zinc-700 rounded-lg text-xs font-medium transition-colors inline-flex items-center gap-1"
+                            className="px-2.5 py-1 text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white dark:bg-[#181824] bg-stone-100 hover:dark:bg-[#202030] hover:bg-stone-200 border dark:border-[#272732] border-stone-200 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1 shadow-xs"
                           >
                             <span>Manage</span>
                             <ChevronRight className="w-3 h-3" />
@@ -617,7 +617,7 @@ export default function AdminUsersPage() {
               onChange={(e) => setNewUserName(e.target.value)}
               placeholder="e.g. John Doe"
               required
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-violet-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 transition-colors"
             />
           </div>
 
@@ -631,7 +631,7 @@ export default function AdminUsersPage() {
               onChange={(e) => setNewUserEmail(e.target.value)}
               placeholder="e.g. john@example.com"
               required
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-violet-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 transition-colors"
             />
           </div>
 
@@ -645,7 +645,7 @@ export default function AdminUsersPage() {
               onChange={(e) => setNewUserPassword(e.target.value)}
               placeholder="Min 6 characters"
               required
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-violet-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 transition-colors"
             />
           </div>
 
@@ -654,7 +654,7 @@ export default function AdminUsersPage() {
               <label className="block text-zinc-400 font-medium mb-1">
                 Account Type
               </label>
-              <div className="w-full bg-zinc-950/80 border border-zinc-800 rounded-xl px-3 py-2 text-zinc-300 font-medium">
+              <div className="w-full dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-stone-700 dark:text-stone-300 font-medium">
                 Student (Learner)
               </div>
             </div>
@@ -666,7 +666,7 @@ export default function AdminUsersPage() {
               <select
                 value={newUserStatus}
                 onChange={(e) => setNewUserStatus(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-violet-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 transition-colors"
               >
                 <option value="ACTIVE">Active</option>
                 <option value="PENDING">Pending</option>
@@ -685,7 +685,7 @@ export default function AdminUsersPage() {
                 onChange={(e) => setNewUserMembershipDays(Number(e.target.value))}
                 min={1}
                 max={3650}
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-violet-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 transition-colors"
               />
             </div>
 
@@ -699,7 +699,7 @@ export default function AdminUsersPage() {
                 onChange={(e) => setNewUserAllowance(Number(e.target.value))}
                 min={0}
                 max={100}
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-violet-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 transition-colors"
               />
             </div>
           </div>
@@ -714,14 +714,14 @@ export default function AdminUsersPage() {
             <button
               type="button"
               onClick={() => setIsCreateModalOpen(false)}
-              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+              className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:dark:bg-[#202030] hover:bg-stone-200 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-200 rounded-xl transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmittingNewUser}
-              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold rounded-xl shadow-lg transition-all cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white font-bold rounded-xl shadow-lg shadow-violet-600/25 transition-all cursor-pointer disabled:opacity-50"
             >
               {isSubmittingNewUser ? "Creating..." : "Create Account"}
             </button>

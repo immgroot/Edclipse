@@ -329,7 +329,7 @@ export default function AdminMembershipTiersPage() {
           <AlertCircle className="w-6 h-6" />
         </div>
         <h2 className="text-xl font-bold text-white">Access Denied</h2>
-        <p className="text-sm text-zinc-400">
+        <p className="text-sm text-stone-500 dark:text-stone-400">
           You do not have permission to view or manage membership tiers (<code className="text-rose-300">membership.tiers.view</code> required).
         </p>
       </div>
@@ -339,21 +339,21 @@ export default function AdminMembershipTiersPage() {
   return (
     <div className="space-y-8 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b dark:border-[#272732] border-stone-200">
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-violet-400 uppercase tracking-wider mb-1">
             <Layers className="w-3.5 h-3.5" />
             <span>Commerce &amp; Monetization</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-white">Membership Tiers</h1>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
             Configure dynamic subscription plans, pricing, course allowances, and commercial snapshots.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           {!canManage && (
-            <span className="px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-400 text-xs font-mono border border-zinc-700">
+            <span className="px-2.5 py-1 rounded-full dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 text-xs font-mono border dark:border-[#272732] border-stone-300">
               Read-Only
             </span>
           )}
@@ -361,7 +361,7 @@ export default function AdminMembershipTiersPage() {
           {canViewAccessMatrix && (
             <Link
               href="/admin/access-matrix"
-              className="px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-violet-400 border border-violet-500/30 text-xs font-semibold transition-colors flex items-center gap-2"
+              className="px-3.5 py-2.5 rounded-xl dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-violet-400 border border-violet-500/30 text-xs font-semibold transition-colors flex items-center gap-2"
             >
               <Layers className="w-4 h-4 text-violet-400" />
               <span>Access Matrix</span>
@@ -371,7 +371,7 @@ export default function AdminMembershipTiersPage() {
           <button
             type="button"
             onClick={loadTiers}
-            className="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 text-xs transition-colors cursor-pointer"
+            className="p-2.5 rounded-xl dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-200 text-xs transition-colors cursor-pointer"
             title="Refresh Tiers"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin text-violet-400" : ""}`} />
@@ -403,14 +403,14 @@ export default function AdminMembershipTiersPage() {
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-64 rounded-2xl bg-zinc-900/40 border border-zinc-800 animate-pulse" />
+            <div key={i} className="h-64 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 animate-pulse" />
           ))}
         </div>
       ) : tiers.length === 0 ? (
-        <div className="p-12 rounded-2xl bg-zinc-900/40 border border-zinc-800 text-center space-y-3">
+        <div className="p-12 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 text-center space-y-3">
           <Layers className="w-10 h-10 text-zinc-600 mx-auto" />
-          <h3 className="text-base font-semibold text-zinc-300">No membership tiers configured</h3>
-          <p className="text-xs text-zinc-500 max-w-md mx-auto">
+          <h3 className="text-base font-semibold text-stone-700 dark:text-stone-300">No membership tiers configured</h3>
+          <p className="text-xs text-stone-400 dark:text-stone-500 max-w-md mx-auto">
             Click &quot;+ Add Plan Tier&quot; above to create your first subscription tier.
           </p>
         </div>
@@ -419,17 +419,17 @@ export default function AdminMembershipTiersPage() {
           {tiers.map((tier) => (
             <div
               key={tier.id}
-              className={`p-6 rounded-2xl bg-zinc-900/80 border transition-all flex flex-col justify-between space-y-5 ${
+              className={`p-6 rounded-2xl dark:bg-[#12121a] bg-white border transition-all flex flex-col justify-between space-y-5 ${
                 tier.isFeatured
                   ? "border-violet-500/80 shadow-lg shadow-violet-950/30"
-                  : "border-zinc-800 hover:border-zinc-700"
+                  : "dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300"
               }`}
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs text-zinc-500 font-bold">#{tier.displayOrder}</span>
-                    <span className="font-bold text-white text-base">{tier.name}</span>
+                    <span className="font-mono text-xs text-stone-400 dark:text-stone-500 font-bold">#{tier.displayOrder}</span>
+                    <span className="font-bold text-stone-900 dark:text-stone-100 text-base">{tier.name}</span>
                   </div>
                   {tier.badgeText && (
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-violet-600 text-white">
@@ -439,32 +439,32 @@ export default function AdminMembershipTiersPage() {
                 </div>
 
                 <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-black font-mono text-white">
+                  <span className="text-3xl font-black font-mono text-stone-900 dark:text-stone-100">
                     ${(tier.priceMinor / 100).toFixed(2)}
                   </span>
-                  <span className="text-xs text-zinc-400 font-mono">
+                  <span className="text-xs text-stone-500 dark:text-stone-400 font-mono">
                     / {tier.durationDays} Days
                   </span>
                 </div>
 
-                <p className="text-xs text-zinc-400 leading-relaxed min-h-[32px]">
+                <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed min-h-[32px]">
                   {tier.description || "No description provided."}
                 </p>
 
-                <div className="space-y-2 pt-3 border-t border-zinc-800 text-xs">
-                  <div className="flex items-center gap-2 text-zinc-200">
+                <div className="space-y-2 pt-3 border-t dark:border-[#272732] border-stone-200 text-xs">
+                  <div className="flex items-center gap-2 text-stone-800 dark:text-stone-200">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
                     <span>
                       {tier.isUnlimited ? "Unlimited courses" : `${tier.courseAllowance} Course allowance`}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 text-zinc-400">
-                    <span className="font-mono text-[11px] text-zinc-500">Slug:</span>
-                    <span className="font-mono text-[11px] text-zinc-300">{tier.slug}</span>
+                  <div className="flex items-center gap-2 text-stone-500 dark:text-stone-400">
+                    <span className="font-mono text-[11px] text-stone-400 dark:text-stone-500">Slug:</span>
+                    <span className="font-mono text-[11px] text-stone-700 dark:text-stone-300">{tier.slug}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-zinc-400">
-                    <span className="font-mono text-[11px] text-zinc-500">Status:</span>
-                    <span className={`text-[11px] font-bold ${tier.isActive ? "text-emerald-400" : "text-zinc-500"}`}>
+                  <div className="flex items-center gap-2 text-stone-500 dark:text-stone-400">
+                    <span className="font-mono text-[11px] text-stone-400 dark:text-stone-500">Status:</span>
+                    <span className={`text-[11px] font-bold ${tier.isActive ? "text-emerald-400" : "text-stone-400 dark:text-stone-500"}`}>
                       {tier.isActive ? "ACTIVE" : "INACTIVE"}
                     </span>
                   </div>
@@ -472,14 +472,14 @@ export default function AdminMembershipTiersPage() {
               </div>
 
               {(canEdit || canDeprecate) && (
-                <div className="flex items-center gap-2 pt-4 border-t border-zinc-800">
+                <div className="flex items-center gap-2 pt-4 border-t dark:border-[#272732] border-stone-200">
                   {canEdit && (
                     <button
                       type="button"
                       onClick={() => handleOpenEdit(tier)}
-                      className="flex-1 py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      className="flex-1 py-2 px-3 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      <Edit2 className="w-3.5 h-3.5 text-zinc-400" />
+                      <Edit2 className="w-3.5 h-3.5 text-stone-500 dark:text-stone-400" />
                       <span>Edit Plan</span>
                     </button>
                   )}
@@ -487,7 +487,7 @@ export default function AdminMembershipTiersPage() {
                     <button
                       type="button"
                       onClick={() => handleDelete(tier)}
-                      className="p-2 rounded-lg bg-zinc-800 hover:bg-rose-950/40 text-zinc-400 hover:text-rose-400 border border-zinc-700 transition-colors cursor-pointer"
+                      className="p-2 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-rose-950/40 text-stone-500 dark:text-stone-400 hover:text-rose-400 border dark:border-[#272732] border-stone-300 transition-colors cursor-pointer"
                       title="Archive / Delete"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -501,15 +501,15 @@ export default function AdminMembershipTiersPage() {
       )}
 
       {/* Plan Comparison Table Builder */}
-      <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
+      <div className="p-6 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b dark:border-[#272732] border-stone-200">
           <div>
             <div className="flex items-center gap-2 text-xs font-mono text-violet-400 uppercase tracking-wider mb-1">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Public Storefront Merchandising</span>
             </div>
             <h2 className="text-lg font-bold text-white">Membership Comparison Builder</h2>
-            <p className="text-xs text-zinc-400 mt-0.5">
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
               Customize the feature rows displayed on the public /subscribe plan comparison table. Factual rows (Access Mode, Allowance, Duration, Price) are derived automatically.
             </p>
           </div>
@@ -527,7 +527,7 @@ export default function AdminMembershipTiersPage() {
                   };
                   setCustomComparisonRows([...customComparisonRows, newRow]);
                 }}
-                className="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="px-3 py-2 rounded-xl dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 text-violet-400" />
                 <span>Add Feature Row</span>
@@ -558,22 +558,22 @@ export default function AdminMembershipTiersPage() {
         )}
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-zinc-300">
+          <table className="w-full text-left text-xs text-stone-700 dark:text-stone-300">
             <thead>
-              <tr className="border-b border-zinc-800 text-zinc-400 uppercase font-mono text-[11px]">
+              <tr className="border-b dark:border-[#272732] border-stone-200 text-stone-500 dark:text-stone-400 uppercase font-mono text-[11px]">
                 <th className="py-2.5 px-3 min-w-[180px]">Feature Name</th>
                 <th className="py-2.5 px-3 min-w-[140px]">Free Tier Value</th>
                 {tiers.map((t) => (
-                  <th key={t.id} className="py-2.5 px-3 min-w-[150px] text-zinc-300">
+                  <th key={t.id} className="py-2.5 px-3 min-w-[150px] text-stone-700 dark:text-stone-300">
                     {t.name}
                   </th>
                 ))}
                 {canEditComparisonMatrix && <th className="py-2.5 px-3 w-16 text-right">Actions</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-800/60 font-sans">
+            <tbody className="divide-y dark:divide-[#272732] divide-stone-200 font-sans">
               {customComparisonRows.map((row, idx) => (
-                <tr key={row.id || idx} className="hover:bg-zinc-800/10 transition-colors">
+                <tr key={row.id || idx} className="hover:dark:bg-[#181824] bg-stone-100/10 transition-colors">
                   <td className="py-2 px-3">
                     <input
                       type="text"
@@ -584,7 +584,7 @@ export default function AdminMembershipTiersPage() {
                         updated[idx].featureName = e.target.value;
                         setCustomComparisonRows(updated);
                       }}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-xs text-white focus:border-violet-500 font-medium disabled:opacity-75 disabled:cursor-not-allowed"
+                      className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2 text-xs text-white focus:border-violet-500 font-medium disabled:opacity-75 disabled:cursor-not-allowed"
                     />
                   </td>
                   <td className="py-2 px-3">
@@ -597,7 +597,7 @@ export default function AdminMembershipTiersPage() {
                         updated[idx].freeTierValue = e.target.value;
                         setCustomComparisonRows(updated);
                       }}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-xs text-zinc-300 focus:border-violet-500 disabled:opacity-75 disabled:cursor-not-allowed"
+                      className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2 text-xs text-stone-700 dark:text-stone-300 focus:border-violet-500 disabled:opacity-75 disabled:cursor-not-allowed"
                     />
                   </td>
                   {tiers.map((t) => (
@@ -617,7 +617,7 @@ export default function AdminMembershipTiersPage() {
                           updated[idx].tierValues[t.id] = e.target.value;
                           setCustomComparisonRows(updated);
                         }}
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-xs text-zinc-300 focus:border-violet-500 disabled:opacity-75 disabled:cursor-not-allowed"
+                        className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2 text-xs text-stone-700 dark:text-stone-300 focus:border-violet-500 disabled:opacity-75 disabled:cursor-not-allowed"
                       />
                     </td>
                   ))}
@@ -629,7 +629,7 @@ export default function AdminMembershipTiersPage() {
                           const updated = customComparisonRows.filter((_, i) => i !== idx);
                           setCustomComparisonRows(updated);
                         }}
-                        className="p-1.5 rounded-lg bg-zinc-800 hover:bg-rose-950/40 text-zinc-400 hover:text-rose-400 border border-zinc-700 transition-colors"
+                        className="p-1.5 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-rose-950/40 text-stone-500 dark:text-stone-400 hover:text-rose-400 border dark:border-[#272732] border-stone-300 transition-colors"
                         title="Delete row"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -658,7 +658,7 @@ export default function AdminMembershipTiersPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-zinc-300 font-semibold mb-1">Plan Name *</label>
+              <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Plan Name *</label>
               <input
                 type="text"
                 required
@@ -670,37 +670,37 @@ export default function AdminMembershipTiersPage() {
                   }
                 }}
                 placeholder="e.g. Pro Access"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-zinc-100 focus:border-violet-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-stone-900 dark:text-stone-100 focus:border-violet-500"
               />
             </div>
 
             <div>
-              <label className="block text-zinc-300 font-semibold mb-1">Slug (URL / Key) *</label>
+              <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Slug (URL / Key) *</label>
               <input
                 type="text"
                 required
                 value={slug}
                 onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))}
                 placeholder="e.g. pro"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 font-mono text-zinc-100 focus:border-violet-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 font-mono text-stone-900 dark:text-stone-100 focus:border-violet-500"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-zinc-300 font-semibold mb-1">Description</label>
+            <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Description</label>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Brief summary of who this plan is best suited for..."
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-zinc-100 focus:border-violet-500"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-stone-900 dark:text-stone-100 focus:border-violet-500"
             />
           </div>
 
           <div className="grid grid-cols-3 gap-4">
             <div>
-              <label className="block text-zinc-300 font-semibold mb-1">Price (USD) *</label>
+              <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Price (USD) *</label>
               <input
                 type="number"
                 step="0.01"
@@ -708,38 +708,38 @@ export default function AdminMembershipTiersPage() {
                 required
                 value={priceDollars}
                 onChange={(e) => setPriceDollars(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 font-mono text-zinc-100 focus:border-violet-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 font-mono text-stone-900 dark:text-stone-100 focus:border-violet-500"
               />
             </div>
 
             <div>
-              <label className="block text-zinc-300 font-semibold mb-1">Duration (Days) *</label>
+              <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Duration (Days) *</label>
               <input
                 type="number"
                 min="1"
                 required
                 value={durationDays}
                 onChange={(e) => setDurationDays(parseInt(e.target.value, 10) || 30)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 font-mono text-zinc-100 focus:border-violet-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 font-mono text-stone-900 dark:text-stone-100 focus:border-violet-500"
               />
             </div>
 
             <div>
-              <label className="block text-zinc-300 font-semibold mb-1">Course Allowance</label>
+              <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Course Allowance</label>
               <input
                 type="number"
                 min="0"
                 disabled={isUnlimited}
                 value={isUnlimited ? 0 : courseAllowance}
                 onChange={(e) => setCourseAllowance(parseInt(e.target.value, 10) || 0)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 font-mono text-zinc-100 disabled:opacity-40 focus:border-violet-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 font-mono text-stone-900 dark:text-stone-100 disabled:opacity-40 focus:border-violet-500"
               />
             </div>
           </div>
 
           {/* Visual Radio Cards for Access Mode */}
           <div className="space-y-2">
-            <label className="block text-zinc-300 font-semibold mb-1">
+            <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">
               Curriculum Access Mode *
             </label>
             <div className="grid grid-cols-1 gap-2.5">
@@ -766,7 +766,7 @@ export default function AdminMembershipTiersPage() {
                   className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
                     accessMode === opt.value
                       ? "bg-violet-950/40 border-violet-500 shadow-md shadow-violet-950/20"
-                      : "bg-zinc-950/60 border-zinc-800 hover:border-zinc-700"
+                      : "dark:bg-[#181824] bg-stone-100 dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300"
                   }`}
                 >
                   <input
@@ -777,8 +777,8 @@ export default function AdminMembershipTiersPage() {
                     className="mt-0.5 text-violet-600 focus:ring-violet-500 cursor-pointer"
                   />
                   <div className="space-y-0.5">
-                    <span className="font-bold text-zinc-100 text-xs block">{opt.title}</span>
-                    <span className="text-[11px] text-zinc-400 block leading-relaxed">{opt.desc}</span>
+                    <span className="font-bold text-stone-900 dark:text-stone-100 text-xs block">{opt.title}</span>
+                    <span className="text-[11px] text-stone-500 dark:text-stone-400 block leading-relaxed">{opt.desc}</span>
                   </div>
                 </div>
               ))}
@@ -786,22 +786,22 @@ export default function AdminMembershipTiersPage() {
           </div>
 
           {/* Regional Price Overrides */}
-          <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-3">
+          <div className="p-3.5 rounded-xl dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-zinc-200 uppercase tracking-wider">
+              <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
                 Regional Price Overrides (Optional)
               </span>
-              <span className="text-[10px] text-zinc-500">
+              <span className="text-[10px] text-stone-400 dark:text-stone-500">
                 Fallback: USD default price
               </span>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-zinc-400 font-medium mb-1">
+                <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                   Pakistan Price (PKR Rs)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-2.5 text-xs text-zinc-500 font-mono">Rs</span>
+                  <span className="absolute left-3 top-2.5 text-xs text-stone-400 dark:text-stone-500 font-mono">Rs</span>
                   <input
                     type="number"
                     step="1"
@@ -809,20 +809,20 @@ export default function AdminMembershipTiersPage() {
                     value={pricePKR}
                     onChange={(e) => setPricePKR(e.target.value)}
                     placeholder="e.g. 1999"
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 pl-9 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500"
+                    className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 pl-9 font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500"
                   />
                 </div>
-                <span className="text-[10px] text-zinc-500 mt-0.5 block">
+                <span className="text-[10px] text-stone-400 dark:text-stone-500 mt-0.5 block">
                   Leave blank to use default USD price.
                 </span>
               </div>
 
               <div>
-                <label className="block text-zinc-400 font-medium mb-1">
+                <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                   India Price (INR ₹)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-2.5 text-xs text-zinc-500 font-mono">₹</span>
+                  <span className="absolute left-3 top-2.5 text-xs text-stone-400 dark:text-stone-500 font-mono">₹</span>
                   <input
                     type="number"
                     step="1"
@@ -830,10 +830,10 @@ export default function AdminMembershipTiersPage() {
                     value={priceINR}
                     onChange={(e) => setPriceINR(e.target.value)}
                     placeholder="e.g. 799"
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 pl-8 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500"
+                    className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 pl-8 font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500"
                   />
                 </div>
-                <span className="text-[10px] text-zinc-500 mt-0.5 block">
+                <span className="text-[10px] text-stone-400 dark:text-stone-500 mt-0.5 block">
                   Leave blank to use default USD price.
                 </span>
               </div>
@@ -846,9 +846,9 @@ export default function AdminMembershipTiersPage() {
                 type="checkbox"
                 checked={isUnlimited}
                 onChange={(e) => setIsUnlimited(e.target.checked)}
-                className="rounded border-zinc-700 bg-zinc-900 text-violet-600 focus:ring-violet-500"
+                className="rounded dark:border-[#272732] border-stone-300 dark:bg-[#12121a] bg-stone-50 text-violet-600 focus:ring-violet-500"
               />
-              <span className="text-zinc-300 font-medium">Unlimited Courses (No Allowance Limit)</span>
+              <span className="text-stone-700 dark:text-stone-300 font-medium">Unlimited Courses (No Allowance Limit)</span>
             </label>
 
             <label className="flex items-center gap-2 cursor-pointer">
@@ -856,9 +856,9 @@ export default function AdminMembershipTiersPage() {
                 type="checkbox"
                 checked={isFeatured}
                 onChange={(e) => setIsFeatured(e.target.checked)}
-                className="rounded border-zinc-700 bg-zinc-900 text-violet-600 focus:ring-violet-500"
+                className="rounded dark:border-[#272732] border-stone-300 dark:bg-[#12121a] bg-stone-50 text-violet-600 focus:ring-violet-500"
               />
-              <span className="text-zinc-300 font-medium">Featured (Highlight Card)</span>
+              <span className="text-stone-700 dark:text-stone-300 font-medium">Featured (Highlight Card)</span>
             </label>
 
             <label className="flex items-center gap-2 cursor-pointer">
@@ -866,38 +866,38 @@ export default function AdminMembershipTiersPage() {
                 type="checkbox"
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
-                className="rounded border-zinc-700 bg-zinc-900 text-violet-600 focus:ring-violet-500"
+                className="rounded dark:border-[#272732] border-stone-300 dark:bg-[#12121a] bg-stone-50 text-violet-600 focus:ring-violet-500"
               />
-              <span className="text-zinc-300 font-medium">Active (Visible to Students)</span>
+              <span className="text-stone-700 dark:text-stone-300 font-medium">Active (Visible to Students)</span>
             </label>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-zinc-300 font-semibold mb-1">Badge Text (Optional)</label>
+              <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Badge Text (Optional)</label>
               <input
                 type="text"
                 value={badgeText}
                 onChange={(e) => setBadgeText(e.target.value)}
                 placeholder="e.g. MOST POPULAR, BEST VALUE"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-zinc-100 focus:border-violet-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-stone-900 dark:text-stone-100 focus:border-violet-500"
               />
             </div>
 
             <div>
-              <label className="block text-zinc-300 font-semibold mb-1">Display Order</label>
+              <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Display Order</label>
               <input
                 type="number"
                 value={displayOrder}
                 onChange={(e) => setDisplayOrder(parseInt(e.target.value, 10) || 0)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 font-mono text-zinc-100 focus:border-violet-500"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 font-mono text-stone-900 dark:text-stone-100 focus:border-violet-500"
               />
             </div>
           </div>
 
           {/* Standard Benefit Checklist */}
-          <div className="space-y-2 p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80">
-            <span className="text-xs font-semibold text-zinc-200 uppercase tracking-wider block">
+          <div className="space-y-2 p-3.5 rounded-xl dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200">
+            <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 uppercase tracking-wider block">
               Standard Benefits Checklist
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
@@ -914,14 +914,14 @@ export default function AdminMembershipTiersPage() {
                     className={`flex items-center gap-2 p-2 rounded-lg text-left text-xs transition-colors cursor-pointer border ${
                       isSelected
                         ? "bg-violet-950/40 text-violet-300 border-violet-500/50"
-                        : "bg-zinc-900/60 text-zinc-400 border-zinc-800 hover:text-zinc-200"
+                        : "dark:bg-[#12121a] bg-white text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-200 hover:text-stone-800 dark:text-stone-200"
                     }`}
                   >
                     <div
                       className={`w-4 h-4 rounded flex items-center justify-center border text-[10px] shrink-0 ${
                         isSelected
                           ? "bg-violet-600 border-violet-500 text-white"
-                          : "border-zinc-700 bg-zinc-950"
+                          : "dark:border-[#272732] border-stone-300 dark:bg-[#181824] bg-stone-50"
                       }`}
                     >
                       {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
@@ -935,7 +935,7 @@ export default function AdminMembershipTiersPage() {
 
           {/* Custom Benefits Textarea */}
           <div>
-            <label className="block text-zinc-300 font-semibold mb-1">
+            <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">
               All Active Benefits (One per line)
             </label>
             <textarea
@@ -943,7 +943,7 @@ export default function AdminMembershipTiersPage() {
               value={benefitsText}
               onChange={(e) => setBenefitsText(e.target.value)}
               placeholder="Full HD video streaming&#10;Downloadable resources&#10;Multi-device sessions"
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 font-mono text-zinc-100 focus:border-violet-500 leading-relaxed"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 font-mono text-stone-900 dark:text-stone-100 focus:border-violet-500 leading-relaxed"
             />
           </div>
 
@@ -972,7 +972,7 @@ export default function AdminMembershipTiersPage() {
                     </span>
                   </div>
                   {isHealthy ? (
-                    <p className="text-zinc-400 text-[11px]">
+                    <p className="text-stone-500 dark:text-stone-400 text-[11px]">
                       Access mode, allowance quotas, and pricing consistency verified.
                     </p>
                   ) : (
@@ -988,13 +988,13 @@ export default function AdminMembershipTiersPage() {
           })()}
 
           {/* Live Student Preview Card */}
-          <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 space-y-3">
+          <div className="p-4 rounded-xl dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase tracking-wider flex items-center gap-1.5">
                 <Eye className="w-3.5 h-3.5 text-violet-400" />
                 <span>Live Student Preview (/subscribe)</span>
               </span>
-              <div className="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800 text-[10px] font-mono">
+              <div className="flex items-center gap-1 dark:bg-[#12121a] bg-stone-50 p-0.5 rounded-lg border dark:border-[#272732] border-stone-200 text-[10px] font-mono">
                 {(["USD", "PKR", "INR"] as const).map((curr) => (
                   <button
                     key={curr}
@@ -1003,7 +1003,7 @@ export default function AdminMembershipTiersPage() {
                     className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
                       previewRegion === curr
                         ? "bg-violet-600 text-white font-bold"
-                        : "text-zinc-400 hover:text-zinc-200"
+                        : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
                     }`}
                   >
                     {curr}
@@ -1013,11 +1013,11 @@ export default function AdminMembershipTiersPage() {
             </div>
 
             {/* Preview Card Body */}
-            <div className="p-5 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-4">
+            <div className="p-5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h4 className="text-base font-bold text-white">{name || "Untitled Tier"}</h4>
-                  <p className="text-xs text-zinc-400 mt-0.5 line-clamp-2">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 line-clamp-2">
                     {description || "Access to high-performance curriculum tracks."}
                   </p>
                 </div>
@@ -1029,7 +1029,7 @@ export default function AdminMembershipTiersPage() {
               </div>
 
               <div className="flex items-baseline gap-1.5">
-                <span className="text-3xl font-black font-mono text-white">
+                <span className="text-3xl font-black font-mono text-stone-900 dark:text-stone-100">
                   {previewRegion === "PKR"
                     ? pricePKR.trim()
                       ? `Rs ${Number(pricePKR).toLocaleString()}`
@@ -1040,7 +1040,7 @@ export default function AdminMembershipTiersPage() {
                       : `$${parseFloat(priceDollars || "0").toFixed(2)}`
                     : `$${parseFloat(priceDollars || "0").toFixed(2)}`}
                 </span>
-                <span className="text-xs text-zinc-400 font-mono">/ {durationDays} Days</span>
+                <span className="text-xs text-stone-500 dark:text-stone-400 font-mono">/ {durationDays} Days</span>
               </div>
 
               <div className="text-[11px] text-emerald-400 font-mono flex items-center gap-1.5">
@@ -1055,14 +1055,14 @@ export default function AdminMembershipTiersPage() {
               </div>
 
               {benefitsText.trim() && (
-                <div className="space-y-1 pt-1 border-t border-zinc-800">
+                <div className="space-y-1 pt-1 border-t dark:border-[#272732] border-stone-200">
                   {benefitsText
                     .split("\n")
                     .map((b) => b.trim())
                     .filter(Boolean)
                     .slice(0, 3)
                     .map((b, idx) => (
-                      <div key={idx} className="flex items-center gap-2 text-xs text-zinc-300">
+                      <div key={idx} className="flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300">
                         <Check className="w-3 h-3 text-emerald-400 shrink-0" />
                         <span className="truncate">{b}</span>
                       </div>
@@ -1072,11 +1072,11 @@ export default function AdminMembershipTiersPage() {
             </div>
           </div>
 
-          <div className="flex justify-end gap-3 pt-3 border-t border-zinc-800">
+          <div className="flex justify-end gap-3 pt-3 border-t dark:border-[#272732] border-stone-200">
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg font-medium"
+              className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 rounded-lg font-medium"
             >
               Cancel
             </button>

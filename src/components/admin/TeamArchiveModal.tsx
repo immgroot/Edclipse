@@ -59,18 +59,18 @@ export function TeamArchiveModal({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl shadow-2xl p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+      <div className="w-full max-w-md dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-2xl shadow-2xl p-6 space-y-4">
+        <div className="flex items-center justify-between border-b dark:border-[#272732] border-stone-200 pb-3">
           <div className="flex items-center space-x-2.5">
             <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-300">
               <Archive className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-white text-base">Archive Operational Team</h3>
-              <p className="text-xs text-zinc-400">{team.name} ({team.code})</p>
+              <h3 className="font-bold text-stone-900 dark:text-white text-base">Archive Operational Team</h3>
+              <p className="text-xs text-stone-500 dark:text-stone-400">{team.name} ({team.code})</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-zinc-400 hover:text-white">
+          <button onClick={onClose} className="text-stone-500 dark:text-stone-400 hover:text-white">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -94,14 +94,13 @@ export function TeamArchiveModal({
             <div className="space-y-2">
               <label
                 className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition ${
-                  resolution === "UNASSIGN"
-                    ? "bg-purple-950/20 border-purple-500 text-white"
-                    : "bg-zinc-900 border-zinc-800 text-zinc-400"
+                  resolution === "UNASSIGN" ? "dark:bg-purple-950/20 bg-purple-50 border-purple-500 text-purple-950 dark:text-purple-100"
+                    : "dark:bg-[#12121a] bg-stone-50 dark:border-[#272732] border-stone-200 text-stone-500 dark:text-stone-400"
                 }`}
               >
                 <div>
                   <div className="font-semibold">Unassign from Team</div>
-                  <div className="text-[11px] text-zinc-500">Tickets remain in unassigned general queue</div>
+                  <div className="text-[11px] text-stone-400 dark:text-stone-500">Tickets remain in unassigned general queue</div>
                 </div>
                 <input
                   type="radio"
@@ -114,14 +113,13 @@ export function TeamArchiveModal({
 
               <label
                 className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition ${
-                  resolution === "TRANSFER"
-                    ? "bg-purple-950/20 border-purple-500 text-white"
-                    : "bg-zinc-900 border-zinc-800 text-zinc-400"
+                  resolution === "TRANSFER" ? "dark:bg-purple-950/20 bg-purple-50 border-purple-500 text-purple-950 dark:text-purple-100"
+                    : "dark:bg-[#12121a] bg-stone-50 dark:border-[#272732] border-stone-200 text-stone-500 dark:text-stone-400"
                 }`}
               >
                 <div>
                   <div className="font-semibold">Transfer to Another Team</div>
-                  <div className="text-[11px] text-zinc-500">Move all tickets to another active team queue</div>
+                  <div className="text-[11px] text-stone-400 dark:text-stone-500">Move all tickets to another active team queue</div>
                 </div>
                 <input
                   type="radio"
@@ -135,11 +133,11 @@ export function TeamArchiveModal({
 
             {resolution === "TRANSFER" && (
               <div>
-                <label className="block text-zinc-300 font-semibold mb-1">Target Team</label>
+                <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Target Team</label>
                 <select
                   value={transferTeamId}
                   onChange={(e) => setTransferTeamId(e.target.value)}
-                  className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-zinc-200 text-xs focus:outline-none focus:border-purple-500"
+                  className="w-full px-3 py-2 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-800 dark:text-stone-200 text-xs focus:outline-none focus:border-purple-500"
                 >
                   <option value="">Select destination team...</option>
                   {otherTeams
@@ -154,16 +152,16 @@ export function TeamArchiveModal({
             )}
           </div>
         ) : (
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-stone-500 dark:text-stone-400">
             This team has no active open tickets. Archiving will hide it from operational dispatch while preserving historical logs.
           </p>
         )}
 
-        <div className="flex items-center justify-end space-x-2 pt-3 border-t border-zinc-800">
+        <div className="flex items-center justify-end space-x-2 pt-3 border-t dark:border-[#272732] border-stone-200">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-zinc-400 hover:text-white text-xs font-semibold"
+            className="px-4 py-2 rounded-xl text-stone-500 dark:text-stone-400 hover:text-white text-xs font-semibold"
           >
             Cancel
           </button>

@@ -407,26 +407,26 @@ export function LockedPageShell({
 }) {
   return (
     <div className="flex-1 flex flex-col items-center justify-center min-h-[60vh] p-6 text-center select-none">
-      <div className="w-16 h-16 rounded-2xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-center text-amber-400 mb-5 shadow-xl shadow-black/40">
+      <div className="w-16 h-16 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 flex items-center justify-center text-amber-400 mb-5 shadow-xl shadow-black/20">
         <Lock className="w-8 h-8" />
       </div>
 
-      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-zinc-400 mb-3">
+      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-[11px] font-mono text-stone-600 dark:text-stone-400 mb-3">
         <span>{section}</span>
         <span>/</span>
         <span className="text-zinc-200 font-semibold">{title}</span>
       </div>
 
-      <h1 className="text-xl sm:text-2xl font-bold text-white mb-2">
+      <h1 className="text-xl sm:text-2xl font-bold text-stone-900 dark:text-stone-100 mb-2">
         {title} is Locked
       </h1>
 
-      <p className="text-sm text-zinc-400 max-w-md mb-6 leading-relaxed">
+      <p className="text-sm text-stone-600 dark:text-stone-400 max-w-md mb-6 leading-relaxed">
         {description}
       </p>
 
       {requiredCapability && (
-        <div className="mb-6 px-3.5 py-2 rounded-xl bg-zinc-950/80 border border-zinc-800 text-xs text-zinc-500 font-mono flex items-center gap-2 max-w-md">
+        <div className="mb-6 px-3.5 py-2 rounded-xl dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-xs text-stone-500 font-mono flex items-center gap-2 max-w-md">
           <Shield className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
           <span className="truncate">Required: {requiredCapability}</span>
         </div>

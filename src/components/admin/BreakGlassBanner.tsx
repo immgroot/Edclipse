@@ -120,7 +120,7 @@ export function BreakGlassBanner({ onSessionChanged }: BreakGlassBannerProps) {
                 "{activeSession.justification}"
               </span>
               <span className="mx-2 text-red-400/60">|</span>
-              <span className="font-mono text-zinc-300">
+              <span className="font-mono text-zinc-200">
                 Expires: {new Date(activeSession.expiresAt).toLocaleTimeString()}
               </span>
             </div>
@@ -139,13 +139,13 @@ export function BreakGlassBanner({ onSessionChanged }: BreakGlassBannerProps) {
       {/* Trigger Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-zinc-950 border border-red-500/40 rounded-2xl shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+          <div className="w-full max-w-lg dark:bg-[#181824] bg-stone-50 border border-red-500/40 rounded-2xl shadow-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between border-b dark:border-[#272732] border-stone-200 pb-3">
               <div className="flex items-center space-x-2">
                 <Flame className="w-5 h-5 text-red-400" />
                 <h3 className="font-bold text-white text-base">Emergency Break-Glass Access Elevation</h3>
               </div>
-              <button onClick={() => setModalOpen(false)} className="text-zinc-400 hover:text-white">
+              <button onClick={() => setModalOpen(false)} className="text-stone-500 dark:text-stone-400 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -166,11 +166,11 @@ export function BreakGlassBanner({ onSessionChanged }: BreakGlassBannerProps) {
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block text-zinc-300 font-semibold mb-1">Emergency Scope</label>
+                <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Emergency Scope</label>
                 <select
                   value={scope}
                   onChange={(e) => setScope(e.target.value)}
-                  className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-zinc-200 text-xs focus:outline-none focus:border-red-500"
+                  className="w-full px-3 py-2 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-800 dark:text-stone-200 text-xs focus:outline-none focus:border-red-500"
                 >
                   <option value="SECURITY_INCIDENT">SECURITY_INCIDENT (Account takeover, breach investigation)</option>
                   <option value="CRITICAL_SUPPORT">CRITICAL_SUPPORT (Outage, high-priority ticket blocking)</option>
@@ -179,7 +179,7 @@ export function BreakGlassBanner({ onSessionChanged }: BreakGlassBannerProps) {
               </div>
 
               <div>
-                <label className="block text-zinc-300 font-semibold mb-1">
+                <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">
                   Business Justification * (Mandatory & Audited)
                 </label>
                 <textarea
@@ -187,28 +187,28 @@ export function BreakGlassBanner({ onSessionChanged }: BreakGlassBannerProps) {
                   placeholder="Detail the operational crisis necessitating emergency privilege elevation..."
                   value={justification}
                   onChange={(e) => setJustification(e.target.value)}
-                  className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-zinc-200 text-xs focus:outline-none focus:border-red-500"
+                  className="w-full px-3 py-2 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-800 dark:text-stone-200 text-xs focus:outline-none focus:border-red-500"
                 />
               </div>
 
               <div>
-                <label className="block text-zinc-300 font-semibold mb-1">Duration (Minutes, max 240m / 4h)</label>
+                <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Duration (Minutes, max 240m / 4h)</label>
                 <input
                   type="number"
                   min={15}
                   max={240}
                   value={durationMinutes}
                   onChange={(e) => setDurationMinutes(parseInt(e.target.value) || 60)}
-                  className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-zinc-200 font-mono text-xs focus:outline-none focus:border-red-500"
+                  className="w-full px-3 py-2 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-800 dark:text-stone-200 font-mono text-xs focus:outline-none focus:border-red-500"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end space-x-2 pt-3 border-t border-zinc-800">
+            <div className="flex items-center justify-end space-x-2 pt-3 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-zinc-400 hover:text-white text-xs font-semibold"
+                className="px-4 py-2 rounded-xl text-stone-500 dark:text-stone-400 hover:text-white text-xs font-semibold"
               >
                 Cancel
               </button>

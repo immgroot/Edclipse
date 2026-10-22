@@ -2,6 +2,111 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [1.20.0] — 2026-10-22
+### Phase 2.8 Batch 5: Sovereign Amethyst Web Admin, Staff Console & RBAC Governance Modernization (Stage 2 Implemented & Verified)
+
+#### Implemented & Locally Verified (All 22 Administrative Routes Across 12 Domains)
+- **Executive Operations Dashboard (`src/app/admin/page.tsx`)**:
+  - Sovereign Amethyst dark/light dual canvas (`dark:bg-[#09090d]`, `bg-[#f9f8f6]`) and surface cards.
+  - High-density KPI cards with velocity indicators, student enrollment trajectory, and recent platform activity feed.
+  - Quick action shortcuts (Create Course, Verify Transfer, Review Ticket, Command Palette).
+  - Bunny Stream CDN bandwidth and storage telemetry indicators.
+- **Student Learning Progress Telemetry (`src/app/admin/progress/page.tsx`)**:
+  - Filterable course completion and student velocity table with DEC-020 36-40px high-density rows (`h-10 / py-2 px-4`).
+  - Monospace student IDs, completion percentages, last active timestamps, and lecture progress bars.
+  - Reset student progress confirmation modal bound to authoritative backend API.
+- **Course Catalog Management (`src/app/admin/courses/page.tsx`)**:
+  - Course inventory table with publish status badges, pricing tags (PKR, INR, USD), and enrollment metrics.
+  - Accessible modal dialogs for course creation, metadata edits, and category assignment.
+  - Drag-and-drop course reordering integration (`/api/admin/courses/reorder`).
+- **Curriculum Asset & Lecture Studio (`src/app/admin/content/page.tsx`)**:
+  - Section and lecture syllabus tree with bulk-publish and bulk-unpublish controls.
+  - Interactive Bunny Video Picker modal (`BunnyVideoPickerModal.tsx`) querying Bunny Stream Library 763761.
+  - Lecture Subtitles Manager modal (`LectureSubtitlesModal.tsx`) for `WebVTT`/`SRT` track upload and inspection.
+  - Lecture resource attachment uploader and download test controls.
+- **Dynamic Homepage Shelf Reorder (`src/app/admin/homepage/page.tsx`)**:
+  - Interactive shelf management studio with reorder controls and visibility toggles.
+  - Audience targeting tags (All, Guests Only, Active Subscribers, Regional).
+  - Draft preview mode and authoritative save binding (`/api/admin/homepage`).
+- **Knowledgebase FAQ Administration (`src/app/admin/faq/page.tsx`)**:
+  - Category-filtered FAQ table (Billing, Membership, Security, Video) with inline priority reordering.
+  - Add/Edit FAQ modal with rich markdown preview and publication status toggles.
+- **Specialized Learning Tracks (Decommissioned) (`src/app/admin/tracks/page.tsx`)**:
+  - Formal decommissioning notice preserving architectural history without confusing platform operators.
+  - Direct navigation bridge returning to Course Catalog (`/admin/courses`).
+- **Multi-Rail Financial Ledger & Wire Verification (`src/app/admin/payments/page.tsx`)**:
+  - Multi-rail order ledger (SafePay, Manual Bank Wire, NowPayments Crypto, Internal Wallet) with DEC-020 density.
+  - Fixed regional billing residency enforcement: Pakistan PKR ₨, India INR ₹, Global USD $.
+  - Bank Wire Verification drawer with proof-of-payment receipt viewer, amount reconciliation, and rejection reason prompt.
+  - Pessimistic row-locking workflow (`POST /api/admin/payments/verify`) with atomic status transition.
+  - Manual payment recording modal bound to authoritative student residency currency.
+- **30-Day Membership Tiers & Quotas (`src/app/admin/membership-tiers/page.tsx`)**:
+  - Server-authoritative tier configurations (Starter, Core, Plus, Elite, Unlimited) with 30-day quota allowances.
+  - Regional pricing matrix cards (PKR, INR, USD) with zero client-side tier mutation.
+  - Tier editing modal with validation against DEC-026, DEC-027, and DEC-030 rules.
+- **Course Access Matrix (`src/app/admin/access-matrix/page.tsx`)**:
+  - Interactive course-to-tier entitlement grid mapping tier access rights.
+  - Visual differentiation between included tier access and individual credit redemption requirements.
+  - Batch entitlement save controls bound to `/api/admin/access-matrix`.
+- **Promotional Offers & Coupons (`src/app/admin/offers/page.tsx`)**:
+  - Active promotional campaigns and coupon code table with redemption limits and expiration dates.
+  - Create/Edit offer modal supporting percentage and fixed-amount discounts across regional currencies.
+- **Loyalty Rewards & Ambassador Rules (`src/app/admin/rewards/page.tsx`)**:
+  - Ambassador points rules engine, point-earning multipliers, and referral reward configurations.
+  - Authoritative loyalty catalog editor for course credits and subscription discounts.
+- **Student & Account Directory (`src/app/admin/users/page.tsx`)**:
+  - Filterable directory (All, Active, Pending Review, Unverified, Suspended, Rejected) with fast search.
+  - DEC-020 table rows displaying student avatar, email, residency, wallet balance, and registration date.
+  - Batch selection controls and CSV export integration.
+- **360 User Inspector (`src/app/admin/users/[id]/page.tsx`)**:
+  - Comprehensive student inspector hero with verified residency badge, wallet balance, and subscription status.
+  - Multi-tab panels: Enrolled Courses, Order History, Active Web Sessions (with masked IPs), Authorized Desktop Devices, and Security Audit Trail.
+  - Account status mutation modal (Approve, Reject, Suspend, Reactivate) with mandatory audit reason.
+  - Wallet adjustment modal (Credit/Debit) with pessimistic locking and tamper-evident audit logging.
+  - Complimentary course enrollment modal (ad-exempt DEC-029).
+- **RBAC Platform Team & Per-User Overrides (`src/app/admin/platform-team/page.tsx`)**:
+  - Staff directory with system roles (`SUPER_ADMIN`, `ADMIN`, `SUPPORT_STAFF`, `CONTENT_CREATOR`, `BILLING_STAFF`).
+  - Break-Glass emergency access status indicator with countdown timer and session revocation.
+  - Custom Role Builder modal (`CustomRoleBuilderModal.tsx`) and Console Access Designer (`ConsoleAccessDesigner.tsx`).
+  - Strict RBAC 4.0 capability gating: zero persona switching controls in production code.
+- **Staff Support Console & SLA (`src/app/admin/support/page.tsx`)**:
+  - Multi-agent support ticket queue with SLA indicators (Urgent, High, Normal, Low) and status tabs.
+  - Two-pane ticket console with live message thread, staff reply composer (internal notes vs student messages), and attachment viewer.
+  - SLA policy configuration modal (`SlaPolicyModal.tsx`) and expired attachment purge button.
+- **Security Forensic Audit Log Explorer (`src/app/admin/audit/page.tsx`)**:
+  - High-density forensic event log table with DEC-020 row height and monospace timestamps, actor IDs, IP addresses, and action types.
+  - Event detail slide-over drawer displaying structured state diffs (`before` vs `after`) with field-level sensitive data redaction.
+  - Actor filter, date range picker, and tamper-evident pagination.
+- **One-Time Free Trial Review Queue (`src/app/admin/trial-reviews/page.tsx`)**:
+  - Pending trial requests queue for student account verification.
+  - 1-click Approve and Reject actions with automated email notification triggers.
+- **Emergency Owner Claim Workflow (`src/app/admin/claim-owner/page.tsx`)**:
+  - 3-step security verification wizard for emergency root platform ownership recovery.
+  - Server-side environment key validation and break-glass logging.
+- **System Health & Diagnostics (`src/app/admin/health/page.tsx`)**:
+  - Real-time service connectivity cards (PostgreSQL 16, Caddy 2.8, Bunny Stream CDN, SafePay, NowPayments).
+  - Database pool statistics, response latency gauges, and memory utilization monitors.
+- **Regional Pricing & Site Settings (`src/app/admin/settings/page.tsx`)**:
+  - Regional pricing matrix editor (PKR ₨, INR ₹, USD $) and minimum wallet top-up thresholds.
+  - Platform maintenance mode toggle, email SMTP settings, and Bunny Stream CDN library configuration.
+- **Feature Flags & Maintenance Mode (`src/app/admin/features/page.tsx`)**:
+  - Granular feature flag toggles (Beta Features, SSO, Crypto Payments, Ad Placements) with audience scoping.
+  - Global emergency maintenance mode toggle with customizable student-facing banner.
+
+#### Shared Administrative Shell & Supporting Modals/Drawers
+- Modernized `src/app/admin/layout.tsx` and `src/components/admin/AdminNav.tsx` with collapsible sidebar (72px to 260px), domain categorization, active route highlighting, and trimodal theme toggle.
+- Command Palette (`CommandPalette.tsx`) with fuzzy navigation search across all 22 admin routes (`Ctrl+K` / `Cmd+K`).
+- Sensitive action protection with `LockedControl.tsx`, `ApprovalCenter.tsx`, `BreakGlassBanner.tsx`, and `BranchCeilingModal.tsx`.
+- Full modal suite: `BunnyBulkImportModal.tsx`, `BunnyVideoPickerModal.tsx`, `LectureSubtitlesModal.tsx`, `CustomRoleBuilderModal.tsx`, `ConsoleAccessDesigner.tsx`, `SlaPolicyModal.tsx`, `Staff360Drawer.tsx`, and `TeamArchiveModal.tsx`.
+
+#### Automated Verification & Code Quality
+- **TypeScript**: `npx tsc --noEmit` passed with **0 errors**.
+- **Next.js Production Build**: `pnpm build` completed successfully in 6.4s; all 39 static and dynamic routes generated cleanly.
+- **Batch 5 Regression Battery**: `tests/test_phase_2_8_batch_5_admin_staff_console_regression.ts` passed **12/12 gates 100% green**.
+- **Prior Regression Batteries**: Batch 3 (12/12 passed), Batch 4 (21/21 passed) — **Cumulative: 253/253 passed**.
+- **CodeRabbit Review Remediation**: Resolved all 23 findings across color contrast, Tailwind variants, and duplicate classes. Zero blocking findings remain.
+- **Rule 18 Physical Gates**: All 4 release gates remain **OPEN / BLOCKED**. Zero Contabo VPS deployments, zero production database migrations, zero desktop installer releases.
+
 ## [1.19.0] — 2026-10-22 (Squash-Merged into `main` — Commit `2a6990e`)
 ### Phase 2.8 Batch 4: Sovereign Amethyst Student Account, Digital Wallet, Rewards & Support/Legal Modernization
 

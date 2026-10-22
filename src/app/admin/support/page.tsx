@@ -162,14 +162,14 @@ const STATUS_CONFIGS: Record<string, { label: string; badgeClass: string }> = {
   WAITING_FOR_USER: { label: "Waiting on User", badgeClass: "bg-purple-500/10 text-purple-300 border-purple-500/30" },
   WAITING_FOR_SUPPORT: { label: "Waiting on Staff", badgeClass: "bg-amber-500/10 text-amber-400 border-amber-500/30" },
   RESOLVED: { label: "Resolved", badgeClass: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30" },
-  CLOSED: { label: "Closed", badgeClass: "bg-zinc-800 text-zinc-400 border-zinc-700" },
+  CLOSED: { label: "Closed", badgeClass: "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-300" },
 };
 
 const PRIORITY_CONFIGS: Record<string, { label: string; badgeClass: string }> = {
   URGENT: { label: "Urgent", badgeClass: "bg-red-500/20 text-red-300 border-red-500/40" },
   HIGH: { label: "High", badgeClass: "bg-amber-500/20 text-amber-300 border-amber-500/40" },
-  NORMAL: { label: "Normal", badgeClass: "bg-zinc-800 text-zinc-300 border-zinc-700" },
-  LOW: { label: "Low", badgeClass: "bg-zinc-900 text-zinc-500 border-zinc-800" },
+  NORMAL: { label: "Normal", badgeClass: "dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 dark:border-[#272732] border-stone-300" },
+  LOW: { label: "Low", badgeClass: "dark:bg-[#12121a] bg-stone-50 text-stone-400 dark:text-stone-500 dark:border-[#272732] border-stone-200" },
 };
 
 interface StaffUser {
@@ -699,7 +699,7 @@ export default function AdminSupportPage() {
   const activeSelected = tickets.find((t) => t.id === selectedTicketId) || selectedTicket;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-80px)] overflow-hidden bg-zinc-950 text-white">
+    <div className="flex flex-col h-[calc(100vh-80px)] overflow-hidden dark:bg-[#181824] bg-stone-50 text-stone-900 dark:text-stone-100">
       {/* Top Bar Notifications */}
       {error && (
         <div className="px-4 py-2.5 bg-red-950/80 border-b border-red-800/80 text-xs text-red-200 flex items-center justify-between shrink-0">
@@ -707,7 +707,7 @@ export default function AdminSupportPage() {
             <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
             <span>{error}</span>
           </div>
-          <button onClick={() => setError(null)} className="text-zinc-400 hover:text-white">
+          <button onClick={() => setError(null)} className="text-stone-500 dark:text-stone-400 hover:text-white">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -719,7 +719,7 @@ export default function AdminSupportPage() {
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{successMsg}</span>
           </div>
-          <button onClick={() => setSuccessMsg(null)} className="text-zinc-400 hover:text-white">
+          <button onClick={() => setSuccessMsg(null)} className="text-stone-500 dark:text-stone-400 hover:text-white">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -734,16 +734,16 @@ export default function AdminSupportPage() {
             mobileView === "QUEUE" ? "flex" : "hidden md:flex"
           } ${
             queueCollapsed ? "w-14 shrink-0" : "w-full md:w-80 xl:w-[28%] min-w-[280px] max-w-[420px] shrink-0"
-          } flex-col border-r border-zinc-800 bg-zinc-950 overflow-hidden transition-all duration-200`}
+          } flex-col border-r dark:border-[#272732] border-stone-200 dark:bg-[#181824] bg-stone-50 overflow-hidden transition-all duration-200`}
         >
           {queueCollapsed ? (
-            <div className="h-full flex flex-col items-center py-4 justify-between bg-zinc-950">
+            <div className="h-full flex flex-col items-center py-4 justify-between dark:bg-[#181824] bg-stone-50">
               <div className="flex flex-col items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setQueueCollapsed(false)}
                   title="Expand Ticket Queue"
-                  className="p-2 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-lg cursor-pointer"
+                  className="p-2 text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] bg-stone-100 rounded-lg cursor-pointer"
                 >
                   <ChevronRight className="w-5 h-5 text-purple-400" />
                 </button>
@@ -755,7 +755,7 @@ export default function AdminSupportPage() {
                 type="button"
                 onClick={fetchTickets}
                 title="Refresh Queue"
-                className="p-2 text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg cursor-pointer"
+                className="p-2 text-stone-400 dark:text-stone-500 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 rounded-lg cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" />
               </button>
@@ -763,19 +763,19 @@ export default function AdminSupportPage() {
           ) : (
             <>
               {/* Queue Header & Search */}
-              <div className="p-3.5 border-b border-zinc-800 space-y-2.5">
+              <div className="p-3.5 border-b dark:border-[#272732] border-stone-200 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <h1 className="text-sm font-bold text-white flex items-center gap-2">
+                  <h1 className="text-sm font-bold text-stone-900 dark:text-white flex items-center gap-2">
                     <LifeBuoy className="w-4 h-4 text-purple-400" />
                     Support Queue
                   </h1>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] text-zinc-500 font-mono">
+                    <span className="text-[11px] text-stone-400 dark:text-stone-500 font-mono">
                       {tickets.length} ticket{tickets.length !== 1 ? "s" : ""}
                     </span>
                     <button
                       onClick={fetchTickets}
-                      className="p-1 text-zinc-400 hover:text-white rounded hover:bg-zinc-800 transition-colors"
+                      className="p-1 text-stone-500 dark:text-stone-400 hover:text-white rounded hover:dark:bg-[#181824] bg-stone-100 transition-colors"
                       title="Refresh"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
@@ -783,7 +783,7 @@ export default function AdminSupportPage() {
                     <button
                       type="button"
                       onClick={() => setQueueCollapsed(true)}
-                      className="hidden md:flex p-1 text-zinc-500 hover:text-zinc-300 rounded hover:bg-zinc-800 transition-colors"
+                      className="hidden md:flex p-1 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:text-stone-300 rounded hover:dark:bg-[#181824] bg-stone-100 transition-colors"
                       title="Collapse Queue"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
@@ -793,18 +793,18 @@ export default function AdminSupportPage() {
 
             {/* Search Input */}
             <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-zinc-500" />
+              <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-stone-400 dark:text-stone-500" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search ID, subject, student..."
-                className="w-full pl-8 pr-7 py-1.5 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500"
+                className="w-full pl-8 pr-7 py-1.5 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:border-purple-500"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-2 top-2 text-zinc-500 hover:text-zinc-300"
+                  className="absolute right-2 top-2 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:text-stone-300"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -812,7 +812,7 @@ export default function AdminSupportPage() {
             </div>
 
             {/* 4 Primary Views with Badge Counts */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 bg-zinc-900/80 rounded-xl border border-zinc-800 text-[11px]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 dark:bg-[#12121a] bg-white rounded-xl border dark:border-[#272732] border-stone-200 text-[11px]">
               {PRIMARY_SUPPORT_VIEWS.map((v) => {
                 const count = queueCounts[v.id] ?? 0;
                 const isActive = primaryView === v.id;
@@ -824,13 +824,13 @@ export default function AdminSupportPage() {
                     className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
                       isActive
                         ? "bg-purple-600 text-white shadow-xs font-semibold"
-                        : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60"
+                        : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100"
                     }`}
                   >
                     <span>{v.label}</span>
                     <span
                       className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                        isActive ? "bg-purple-800 text-purple-100" : "bg-zinc-800 text-zinc-400"
+                        isActive ? "bg-purple-800 text-purple-100" : "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400"
                       }`}
                     >
                       {count}
@@ -845,7 +845,7 @@ export default function AdminSupportPage() {
               <select
                 value={assignedFilter}
                 onChange={(e) => setAssignedFilter(e.target.value)}
-                className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-300 text-[11px] focus:outline-none focus:border-purple-500"
+                className="px-2 py-1 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg text-stone-700 dark:text-stone-300 text-[11px] focus:outline-none focus:border-purple-500"
               >
                 <option value="ALL">All Assignees</option>
                 <option value="ME">Assigned to Me</option>
@@ -860,7 +860,7 @@ export default function AdminSupportPage() {
               <select
                 value={priorityFilter}
                 onChange={(e) => setPriorityFilter(e.target.value)}
-                className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-300 text-[11px] focus:outline-none focus:border-purple-500"
+                className="px-2 py-1 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg text-stone-700 dark:text-stone-300 text-[11px] focus:outline-none focus:border-purple-500"
               >
                 <option value="ALL">All Priorities</option>
                 <option value="URGENT">Urgent</option>
@@ -872,7 +872,7 @@ export default function AdminSupportPage() {
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-300 text-[11px] focus:outline-none focus:border-purple-500"
+                className="px-2 py-1 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg text-stone-700 dark:text-stone-300 text-[11px] focus:outline-none focus:border-purple-500"
               >
                 <option value="ALL">All Categories</option>
                 <option value="ACCOUNT">Account</option>
@@ -887,7 +887,7 @@ export default function AdminSupportPage() {
               <select
                 value={slaFilter}
                 onChange={(e) => setSlaFilter(e.target.value)}
-                className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-300 text-[11px] focus:outline-none focus:border-purple-500"
+                className="px-2 py-1 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg text-stone-700 dark:text-stone-300 text-[11px] focus:outline-none focus:border-purple-500"
               >
                 <option value="ALL">All SLA Status</option>
                 <option value="BREACHED">Breached</option>
@@ -899,21 +899,21 @@ export default function AdminSupportPage() {
           </div>
 
           {/* Ticket List Cards */}
-          <div className="flex-1 overflow-y-auto divide-y divide-zinc-800/60">
+          <div className="flex-1 overflow-y-auto divide-y dark:divide-[#272732] divide-stone-200">
             {loading ? (
-              <div className="p-8 text-center text-zinc-500 text-xs flex items-center justify-center gap-2">
+              <div className="p-8 text-center text-stone-400 dark:text-stone-500 text-xs flex items-center justify-center gap-2">
                 <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
                 <span>Loading tickets...</span>
               </div>
             ) : displayedTickets.length === 0 ? (
-              <div className="p-8 text-center text-zinc-500 text-xs">
+              <div className="p-8 text-center text-stone-400 dark:text-stone-500 text-xs">
                 No tickets match the current queue filters.
               </div>
             ) : (
               displayedTickets.map((t) => {
                 const isSelected = t.id === selectedTicketId;
                 const isUrgent = t.priority === "URGENT";
-                const statusCfg = STATUS_CONFIGS[t.status] || { label: t.status, badgeClass: "bg-zinc-800 text-zinc-400" };
+                const statusCfg = STATUS_CONFIGS[t.status] || { label: t.status, badgeClass: "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400" };
                 const isAssignedToMe = t.assignedTo?.id === currentUserId;
                 const humanRef = t.reference || `#${t.id.slice(-6).toUpperCase()}`;
 
@@ -924,7 +924,7 @@ export default function AdminSupportPage() {
                     className={`p-3.5 cursor-pointer transition-colors ${
                       isSelected
                         ? "bg-purple-950/40 border-l-4 border-l-purple-500"
-                        : "hover:bg-zinc-900/60"
+                        : "hover:dark:bg-[#12121a] bg-white"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -935,14 +935,14 @@ export default function AdminSupportPage() {
                             title="Unread updates from student"
                           />
                         )}
-                        <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-zinc-300 shrink-0">
+                        <span className="px-1.5 py-0.5 rounded dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-[10px] font-mono text-stone-700 dark:text-stone-300 shrink-0">
                           {humanRef}
                         </span>
-                        <span className="font-semibold text-xs text-white truncate">
+                        <span className="font-semibold text-xs text-stone-900 dark:text-white truncate">
                           {t.user.name || "Student"}
                         </span>
                       </div>
-                      <span className="text-[10px] text-zinc-500 font-mono shrink-0">
+                      <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono shrink-0">
                         {new Date(t.updatedAt).toLocaleTimeString([], {
                           hour: "2-digit",
                           minute: "2-digit",
@@ -950,12 +950,12 @@ export default function AdminSupportPage() {
                       </span>
                     </div>
 
-                    <div className="text-xs text-zinc-300 font-medium line-clamp-1 mt-1">
+                    <div className="text-xs text-stone-700 dark:text-stone-300 font-medium line-clamp-1 mt-1">
                       {t.subject}
                     </div>
 
                     {t.lastMessage && (
-                      <div className="text-[11px] text-zinc-500 line-clamp-1 mt-1 flex items-center gap-1">
+                      <div className="text-[11px] text-stone-400 dark:text-stone-500 line-clamp-1 mt-1 flex items-center gap-1">
                         {t.lastMessage.isInternalNote && (
                           <span className="text-[10px] text-amber-400 font-bold">[NOTE]</span>
                         )}
@@ -973,7 +973,7 @@ export default function AdminSupportPage() {
                         className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border flex items-center gap-1 ${
                           isUrgent
                             ? "bg-red-500/20 text-red-300 border-red-500/40"
-                            : PRIORITY_CONFIGS[t.priority]?.badgeClass || "bg-zinc-800 text-zinc-400"
+                            : PRIORITY_CONFIGS[t.priority]?.badgeClass || "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400"
                         }`}
                       >
                         {isUrgent && <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />}
@@ -985,7 +985,7 @@ export default function AdminSupportPage() {
                           className={`px-1.5 py-0.5 rounded text-[10px] font-medium border ${
                             isAssignedToMe
                               ? "bg-purple-500/10 text-purple-300 border-purple-500/30"
-                              : "bg-zinc-900 text-zinc-400 border-zinc-800"
+                              : "dark:bg-[#12121a] bg-stone-50 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-200"
                           }`}
                         >
                           {isAssignedToMe ? "You" : t.assignedTo.name || t.assignedTo.email}
@@ -1008,15 +1008,15 @@ export default function AdminSupportPage() {
         {/* RIGHT AREA: CONVERSATION & DETAILS OR UNIFIED OPERATIONAL COMMAND CENTER (Bug #4 Fix) */}
         {!selectedTicketId ? (
           /* UNIFIED OPERATIONAL COMMAND CENTER WORKSPACE */
-          <div className="flex-1 flex flex-col overflow-y-auto bg-zinc-950 p-6 lg:p-8 space-y-6">
+          <div className="flex-1 flex flex-col overflow-y-auto dark:bg-[#181824] bg-stone-50 p-6 lg:p-8 space-y-6">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-zinc-800/80">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b dark:border-[#272732] border-stone-200">
               <div>
-                <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
+                <h2 className="text-xl font-bold text-stone-900 dark:text-white flex items-center gap-2.5">
                   <LifeBuoy className="w-6 h-6 text-purple-400" />
                   Support Operations 2.0 Command Center
                 </h2>
-                <p className="text-xs text-zinc-400 mt-1">
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                   Real-time ticket triage, SLA monitoring, and operational team routing.
                 </p>
               </div>
@@ -1033,7 +1033,7 @@ export default function AdminSupportPage() {
                 <button
                   type="button"
                   onClick={fetchTickets}
-                  className="px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-xl text-xs font-medium text-zinc-300 flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-3 py-1.5 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 rounded-xl text-xs font-medium text-stone-700 dark:text-stone-300 flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Refresh Queue</span>
@@ -1043,48 +1043,48 @@ export default function AdminSupportPage() {
 
             {/* 4 KPI Metric Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800/80">
-                <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
+              <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+                <div className="flex items-center justify-between text-xs text-stone-500 dark:text-stone-400 mb-2">
                   <span>Total Active</span>
                   <MessageSquare className="w-4 h-4 text-purple-400" />
                 </div>
                 <div className="text-2xl font-bold text-white font-mono">
                   {tickets.filter((t) => !["RESOLVED", "CLOSED"].includes(t.status)).length}
                 </div>
-                <div className="text-[11px] text-zinc-500 mt-1">In progress & waiting</div>
+                <div className="text-[11px] text-stone-400 dark:text-stone-500 mt-1">In progress & waiting</div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800/80">
-                <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
+              <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+                <div className="flex items-center justify-between text-xs text-stone-500 dark:text-stone-400 mb-2">
                   <span>Waiting on Staff</span>
                   <Clock className="w-4 h-4 text-amber-400" />
                 </div>
                 <div className="text-2xl font-bold text-amber-400 font-mono">
                   {tickets.filter((t) => t.status === "WAITING_FOR_SUPPORT" || t.isUnread).length}
                 </div>
-                <div className="text-[11px] text-zinc-500 mt-1">Needs attention</div>
+                <div className="text-[11px] text-stone-400 dark:text-stone-500 mt-1">Needs attention</div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800/80">
-                <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
+              <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+                <div className="flex items-center justify-between text-xs text-stone-500 dark:text-stone-400 mb-2">
                   <span>Escalated & High SLA</span>
                   <ShieldAlert className="w-4 h-4 text-red-400" />
                 </div>
                 <div className="text-2xl font-bold text-red-400 font-mono">
                   {tickets.filter((t) => t.priority === "URGENT" || t.priority === "HIGH" || t.slaBreached).length}
                 </div>
-                <div className="text-[11px] text-zinc-500 mt-1">Specialist handling</div>
+                <div className="text-[11px] text-stone-400 dark:text-stone-500 mt-1">Specialist handling</div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800/80">
-                <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
+              <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+                <div className="flex items-center justify-between text-xs text-stone-500 dark:text-stone-400 mb-2">
                   <span>Unassigned</span>
                   <UserPlus className="w-4 h-4 text-cyan-400" />
                 </div>
                 <div className="text-2xl font-bold text-cyan-400 font-mono">
                   {tickets.filter((t) => !t.assignedTo).length}
                 </div>
-                <div className="text-[11px] text-zinc-500 mt-1">Ready to claim</div>
+                <div className="text-[11px] text-stone-400 dark:text-stone-500 mt-1">Ready to claim</div>
               </div>
             </div>
 
@@ -1092,7 +1092,7 @@ export default function AdminSupportPage() {
             <div className="p-4 rounded-2xl bg-gradient-to-r from-purple-950/30 via-zinc-900/40 to-zinc-900/60 border border-purple-800/30 flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div>
                 <div className="text-xs font-bold text-white">Fast Queue Triage</div>
-                <div className="text-[11px] text-zinc-400">
+                <div className="text-[11px] text-stone-500 dark:text-stone-400">
                   Select a quick filter or claim next available student ticket automatically.
                 </div>
               </div>
@@ -1114,14 +1114,14 @@ export default function AdminSupportPage() {
                 <button
                   type="button"
                   onClick={() => handleSelectPrimaryView("ME")}
-                  className="px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-xl text-xs font-medium transition-colors cursor-pointer"
+                  className="px-3.5 py-1.5 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-300 rounded-xl text-xs font-medium transition-colors cursor-pointer"
                 >
                   My Inquiries ({queueCounts.ME ?? tickets.filter((t) => t.assignedTo?.id === currentUserId).length})
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSelectPrimaryView("URGENT_HIGH")}
-                  className="px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-xl text-xs font-medium transition-colors cursor-pointer"
+                  className="px-3.5 py-1.5 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-300 rounded-xl text-xs font-medium transition-colors cursor-pointer"
                 >
                   Urgent & High SLA ({queueCounts.URGENT_HIGH ?? 0})
                 </button>
@@ -1132,27 +1132,27 @@ export default function AdminSupportPage() {
             {/* Dual Grid: Teams & Active Roster */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Teams Card */}
-              <div className="p-5 rounded-2xl bg-zinc-900/40 border border-zinc-800/80 space-y-3">
+              <div className="p-5 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="text-xs font-bold text-zinc-200 flex items-center gap-2">
+                  <div className="text-xs font-bold text-stone-800 dark:text-stone-200 flex items-center gap-2">
                     <Layers className="w-4 h-4 text-purple-400" />
                     <span>Operational Support Teams</span>
                   </div>
-                  <span className="text-[10px] text-zinc-500 font-mono">Routing Only (Zero Security Perms)</span>
+                  <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono">Routing Only (Zero Security Perms)</span>
                 </div>
                 {teams.length === 0 ? (
-                  <div className="text-zinc-500 text-xs py-4 text-center">No operational teams configured yet.</div>
+                  <div className="text-stone-400 dark:text-stone-500 text-xs py-4 text-center">No operational teams configured yet.</div>
                 ) : (
-                  <div className="divide-y divide-zinc-800/60 max-h-56 overflow-y-auto">
+                  <div className="divide-y dark:divide-[#272732] divide-stone-200 max-h-56 overflow-y-auto">
                     {teams.map((tm: any) => (
                       <div key={tm.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
                         <div>
-                          <div className="font-semibold text-zinc-200 flex items-center gap-1.5">
+                          <div className="font-semibold text-stone-800 dark:text-stone-200 flex items-center gap-1.5">
                             <span>{tm.name}</span>
-                            <span className="text-[10px] text-zinc-500 font-mono">({tm.code})</span>
+                            <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono">({tm.code})</span>
                           </div>
                           <div className="flex items-center gap-2 mt-1">
-                            <span className="text-[10px] text-zinc-500">Routing:</span>
+                            <span className="text-[10px] text-stone-400 dark:text-stone-500">Routing:</span>
                             <select
                               value={tm.assignmentStrategy || "MANUAL"}
                               onChange={async (e) => {
@@ -1168,7 +1168,7 @@ export default function AdminSupportPage() {
                                 });
                                 fetchTickets();
                               }}
-                              className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700/60 text-purple-300 font-mono text-[10px] focus:outline-none"
+                              className="px-1.5 py-0.5 rounded dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-300/60 text-purple-300 font-mono text-[10px] focus:outline-none"
                               title="Operational auto-assignment algorithm"
                             >
                               <option value="MANUAL">MANUAL</option>
@@ -1184,14 +1184,14 @@ export default function AdminSupportPage() {
                               setSearchQuery("");
                               fetchTickets();
                             }}
-                            className="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[10px] text-zinc-300 font-mono transition-colors"
+                            className="px-2 py-1 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 rounded text-[10px] text-stone-700 dark:text-stone-300 font-mono transition-colors"
                           >
                             Filter Queue
                           </button>
                           <button
                             type="button"
                             onClick={() => setTeamToArchive(tm)}
-                            className="p-1 hover:bg-red-500/20 text-zinc-500 hover:text-red-400 rounded transition-colors"
+                            className="p-1 hover:bg-red-500/20 text-stone-400 dark:text-stone-500 hover:text-red-400 rounded transition-colors"
                             title="Archive Operational Team"
                           >
                             <Archive className="w-3.5 h-3.5" />
@@ -1204,23 +1204,23 @@ export default function AdminSupportPage() {
               </div>
 
               {/* Online Staff Roster */}
-              <div className="p-5 rounded-2xl bg-zinc-900/40 border border-zinc-800/80 space-y-3">
+              <div className="p-5 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="text-xs font-bold text-zinc-200 flex items-center gap-2">
+                  <div className="text-xs font-bold text-stone-800 dark:text-stone-200 flex items-center gap-2">
                     <UserCheck className="w-4 h-4 text-emerald-400" />
                     <span>Active Support Agents</span>
                   </div>
-                  <span className="text-[10px] text-zinc-500 font-mono">{staffMembers.length} active</span>
+                  <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono">{staffMembers.length} active</span>
                 </div>
-                <div className="divide-y divide-zinc-800/60 max-h-56 overflow-y-auto">
+                <div className="divide-y dark:divide-[#272732] divide-stone-200 max-h-56 overflow-y-auto">
                   {staffMembers.map((sm) => (
                     <div key={sm.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
                       <div className="min-w-0">
-                        <div className="font-semibold text-zinc-200 truncate">{sm.name || sm.email}</div>
-                        <div className="text-[10px] text-zinc-500 truncate">{sm.role.replace(/_/g, " ")}</div>
+                        <div className="font-semibold text-stone-800 dark:text-stone-200 truncate">{sm.name || sm.email}</div>
+                        <div className="text-[10px] text-stone-400 dark:text-stone-500 truncate">{sm.role.replace(/_/g, " ")}</div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-[11px] font-mono text-zinc-400">
+                        <span className="text-[11px] font-mono text-stone-500 dark:text-stone-400">
                           {sm.activeTicketsCount || 0} active
                         </span>
                         <span className="w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-emerald-500/20" />
@@ -1237,23 +1237,23 @@ export default function AdminSupportPage() {
             <div
               className={`${
                 mobileView === "THREAD" ? "flex" : "hidden md:flex"
-              } flex-1 flex-col min-w-0 border-r border-zinc-800 bg-zinc-900/40 overflow-hidden`}
+              } flex-1 flex-col min-w-0 border-r dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white overflow-hidden`}
             >
               {selectedTicket ? (
                 <>
                   {/* Thread Header */}
-                  <div className="p-3.5 border-b border-zinc-800 bg-zinc-950/80 flex items-center justify-between gap-3 shrink-0">
+                  <div className="p-3.5 border-b dark:border-[#272732] border-stone-200 dark:bg-[#181824] bg-stone-100 flex items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <button
                     onClick={() => setMobileView("QUEUE")}
-                    className="md:hidden p-1 text-zinc-400 hover:text-white"
+                    className="md:hidden p-1 text-stone-500 dark:text-stone-400 hover:text-white"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
 
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="text-sm font-bold text-white truncate max-w-md">
+                      <h2 className="text-sm font-bold text-stone-900 dark:text-white truncate max-w-md">
                         {selectedTicket.subject}
                       </h2>
                       {(() => {
@@ -1262,7 +1262,7 @@ export default function AdminSupportPage() {
                         return (
                           <button
                             onClick={() => copyTicketReference(humanRef)}
-                            className="px-2 py-0.5 bg-zinc-900 border border-zinc-800 rounded text-[10px] font-mono text-zinc-400 hover:text-zinc-200 flex items-center gap-1.5 transition-colors"
+                            className="px-2 py-0.5 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded text-[10px] font-mono text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 flex items-center gap-1.5 transition-colors"
                             title={`Click to copy ${humanRef}`}
                           >
                             <span>{humanRef}</span>
@@ -1279,12 +1279,12 @@ export default function AdminSupportPage() {
                       })()}
                     </div>
 
-                    <div className="flex items-center gap-2 text-xs text-zinc-400 mt-0.5 flex-wrap">
+                    <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400 mt-0.5 flex-wrap">
                       <span>{selectedTicket.user?.name || selectedTicket.user?.email}</span>
                       <span>•</span>
-                      <span className="text-zinc-500">{CATEGORY_LABELS[selectedTicket.category] || selectedTicket.category}</span>
+                      <span className="text-stone-400 dark:text-stone-500">{CATEGORY_LABELS[selectedTicket.category] || selectedTicket.category}</span>
                       <span>•</span>
-                      <span className="text-zinc-500">{new Date(selectedTicket.createdAt).toLocaleDateString()}</span>
+                      <span className="text-stone-400 dark:text-stone-500">{new Date(selectedTicket.createdAt).toLocaleDateString()}</span>
                     </div>
                   </div>
                 </div>
@@ -1322,7 +1322,7 @@ export default function AdminSupportPage() {
                   {/* Mobile Context Button */}
                   <button
                     onClick={() => setMobileView("CONTEXT")}
-                    className="lg:hidden px-2.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-xs font-semibold"
+                    className="lg:hidden px-2.5 py-1.5 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 rounded-lg text-xs font-semibold"
                   >
                     Context
                   </button>
@@ -1331,7 +1331,7 @@ export default function AdminSupportPage() {
                   <button
                     type="button"
                     onClick={() => setDetailsCollapsed(!detailsCollapsed)}
-                    className="hidden lg:flex items-center gap-1 px-2 py-1 text-xs text-zinc-400 hover:text-white bg-zinc-900 border border-zinc-800 rounded-lg transition-colors cursor-pointer"
+                    className="hidden lg:flex items-center gap-1 px-2 py-1 text-xs text-stone-500 dark:text-stone-400 hover:text-white dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg transition-colors cursor-pointer"
                     title={detailsCollapsed ? "Expand Details Panel" : "Collapse Details Panel"}
                   >
                     {detailsCollapsed ? <ChevronLeft className="w-3.5 h-3.5 text-purple-400" /> : <ChevronRight className="w-3.5 h-3.5" />}
@@ -1342,12 +1342,12 @@ export default function AdminSupportPage() {
 
               {/* Legacy Handover Notice Strip */}
               {activeSelected?.handoverSummary && (
-                <div className="px-4 py-2 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between gap-3 text-xs text-zinc-300 shrink-0">
+                <div className="px-4 py-2 dark:bg-[#12121a] bg-stone-50 border-b dark:border-[#272732] border-stone-200 flex items-center justify-between gap-3 text-xs text-stone-700 dark:text-stone-300 shrink-0">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-mono text-[10px] border border-zinc-700 font-semibold">
+                    <span className="px-2 py-0.5 rounded dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 font-mono text-[10px] border dark:border-[#272732] border-stone-300 font-semibold">
                       Legacy Handover Note
                     </span>
-                    <span className="text-zinc-300">
+                    <span className="text-stone-700 dark:text-stone-300">
                       {activeSelected.handoverSummary}
                     </span>
                   </div>
@@ -1373,7 +1373,7 @@ export default function AdminSupportPage() {
                       Manage Region ↗
                     </a>
                   ) : (
-                    <span className="px-2 py-0.5 bg-zinc-800 text-zinc-400 font-mono text-[10px] rounded border border-zinc-700 shrink-0">
+                    <span className="px-2 py-0.5 dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 font-mono text-[10px] rounded border dark:border-[#272732] border-stone-300 shrink-0">
                       Region Edit Restricted
                     </span>
                   )}
@@ -1383,12 +1383,12 @@ export default function AdminSupportPage() {
               {/* Messages History List */}
               <div ref={scrollContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4">
                 {loadingThread ? (
-                  <div className="h-full flex items-center justify-center text-xs text-zinc-500 gap-2">
+                  <div className="h-full flex items-center justify-center text-xs text-stone-400 dark:text-stone-500 gap-2">
                     <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
                     <span>Loading conversation history...</span>
                   </div>
                 ) : selectedTicket.messages?.length === 0 ? (
-                  <div className="text-center text-xs text-zinc-500 py-12">
+                  <div className="text-center text-xs text-stone-400 dark:text-stone-500 py-12">
                     No messages recorded in this conversation yet.
                   </div>
                 ) : (
@@ -1428,9 +1428,9 @@ export default function AdminSupportPage() {
                           {isStaff ? (
                             <ShieldCheck className="w-3.5 h-3.5 text-purple-400" />
                           ) : (
-                            <User className="w-3.5 h-3.5 text-zinc-400" />
+                            <User className="w-3.5 h-3.5 text-stone-500 dark:text-stone-400" />
                           )}
-                          <span className="text-[11px] font-semibold text-zinc-300">
+                          <span className="text-[11px] font-semibold text-stone-700 dark:text-stone-300">
                             {isStaff ? m.sender?.name || "Staff Specialist" : selectedTicket.user?.name || "Student"}
                           </span>
                           {isStaff && (
@@ -1438,7 +1438,7 @@ export default function AdminSupportPage() {
                               STAFF
                             </span>
                           )}
-                          <span className="text-[10px] text-zinc-500">
+                          <span className="text-[10px] text-stone-400 dark:text-stone-500">
                             {new Date(m.createdAt).toLocaleTimeString([], {
                               hour: "2-digit",
                               minute: "2-digit",
@@ -1450,7 +1450,7 @@ export default function AdminSupportPage() {
                           className={`max-w-xl rounded-2xl px-4 py-3 text-xs leading-relaxed ${
                             isStaff
                               ? "bg-purple-600 text-white rounded-br-xs shadow-md"
-                              : "bg-zinc-800 border border-zinc-700/80 text-zinc-200 rounded-bl-xs"
+                              : "dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-300 text-stone-800 dark:text-stone-200 rounded-bl-xs"
                           }`}
                         >
                           {m.content && <p className="whitespace-pre-wrap">{m.content}</p>}
@@ -1461,11 +1461,11 @@ export default function AdminSupportPage() {
                               {m.attachments.map((att: any) => (
                                 <div
                                   key={att.id}
-                                  className="overflow-hidden rounded-xl border border-zinc-700/60 bg-zinc-950/80 shadow-md max-w-sm"
+                                  className="overflow-hidden rounded-xl border dark:border-[#272732] border-stone-300/60 dark:bg-[#181824] bg-stone-100 shadow-md max-w-sm"
                                 >
                                   {att.isPurged ? (
-                                    <div className="p-2.5 text-[11px] text-zinc-400 italic flex items-center gap-2 bg-zinc-900/90">
-                                      <Clock className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                                    <div className="p-2.5 text-[11px] text-stone-500 dark:text-stone-400 italic flex items-center gap-2 dark:bg-[#12121a] bg-white">
+                                      <Clock className="w-3.5 h-3.5 text-stone-400 dark:text-stone-500 shrink-0" />
                                       <span>[Image purged after 5h per retention policy]</span>
                                     </div>
                                   ) : (
@@ -1484,9 +1484,9 @@ export default function AdminSupportPage() {
                                         className="max-h-60 w-full object-contain hover:opacity-90 transition-opacity bg-black/40"
                                         loading="lazy"
                                       />
-                                      <div className="px-2.5 py-1.5 flex items-center justify-between text-[10px] text-zinc-300 bg-zinc-950/90 border-t border-zinc-800">
+                                      <div className="px-2.5 py-1.5 flex items-center justify-between text-[10px] text-stone-700 dark:text-stone-300 dark:bg-[#181824] bg-stone-50/90 border-t dark:border-[#272732] border-stone-200">
                                         <span className="truncate max-w-[180px] font-mono">{att.originalName}</span>
-                                        <span className="font-mono text-zinc-500">
+                                        <span className="font-mono text-stone-400 dark:text-stone-500">
                                           {(att.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB
                                         </span>
                                       </div>
@@ -1506,18 +1506,18 @@ export default function AdminSupportPage() {
 
               {/* Pending Attachment Chips */}
               {pendingAttachments.length > 0 && (
-                <div className="px-4 py-2 bg-zinc-900/90 border-t border-zinc-800 flex flex-wrap gap-2 shrink-0">
+                <div className="px-4 py-2 dark:bg-[#12121a] bg-white border-t dark:border-[#272732] border-stone-200 flex flex-wrap gap-2 shrink-0">
                   {pendingAttachments.map((att) => (
                     <div
                       key={att.id}
-                      className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-xs text-zinc-200"
+                      className="flex items-center gap-2 px-2.5 py-1 rounded-lg dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-300 text-xs text-stone-800 dark:text-stone-200"
                     >
                       <ImageIcon className="w-3.5 h-3.5 text-purple-400" />
                       <span className="font-mono text-[11px] truncate max-w-[160px]">{att.originalName}</span>
                       <button
                         type="button"
                         onClick={() => handleRemovePendingAttachment(att.id)}
-                        className="text-zinc-400 hover:text-rose-400 cursor-pointer ml-1"
+                        className="text-stone-500 dark:text-stone-400 hover:text-rose-400 cursor-pointer ml-1"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -1527,17 +1527,17 @@ export default function AdminSupportPage() {
               )}
 
               {/* Bottom Reply Composer */}
-              <div className="p-3.5 border-t border-zinc-800 bg-zinc-950 shrink-0 space-y-2.5">
+              <div className="p-3.5 border-t dark:border-[#272732] border-stone-200 dark:bg-[#181824] bg-stone-50 shrink-0 space-y-2.5">
                 {/* Segmented Mode Selector: Public Reply vs Internal Note */}
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-1 bg-zinc-900 border border-zinc-800 p-0.5 rounded-xl">
+                  <div className="flex items-center gap-1 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 p-0.5 rounded-xl">
                     <button
                       type="button"
                       onClick={() => setReplyMode("PUBLIC")}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                         replyMode === "PUBLIC"
                           ? "bg-purple-600 text-white shadow-sm shadow-purple-900/30"
-                          : "text-zinc-400 hover:text-zinc-200"
+                          : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
                       }`}
                     >
                       <Send className="w-3.5 h-3.5" />
@@ -1549,7 +1549,7 @@ export default function AdminSupportPage() {
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                         replyMode === "INTERNAL"
                           ? "bg-amber-600 text-white shadow-sm shadow-amber-900/30"
-                          : "text-zinc-400 hover:text-amber-400"
+                          : "text-stone-500 dark:text-stone-400 hover:text-amber-400"
                       }`}
                     >
                       <Lock className="w-3.5 h-3.5" />
@@ -1565,8 +1565,8 @@ export default function AdminSupportPage() {
                       title={hasCapability("support.ticket.macros.manage") ? "Insert Quick-Reply Canned Macro" : "Macro capability restricted"}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                         hasCapability("support.ticket.macros.manage")
-                          ? "bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white cursor-pointer"
-                          : "bg-zinc-800/40 text-zinc-600 cursor-not-allowed"
+                          ? "dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 hover:text-white cursor-pointer"
+                          : "dark:bg-[#181824] bg-stone-100/40 text-zinc-600 cursor-not-allowed"
                       }`}
                     >
                       <Sparkles className="w-3.5 h-3.5 text-amber-400" />
@@ -1576,11 +1576,11 @@ export default function AdminSupportPage() {
 
                   {/* Status On Send Dropdown */}
                   <div className="flex items-center gap-1.5 text-xs">
-                    <span className="text-zinc-500 text-[11px] hidden sm:inline">On Send:</span>
+                    <span className="text-stone-400 dark:text-stone-500 text-[11px] hidden sm:inline">On Send:</span>
                     <select
                       value={nextStatusOnSend}
                       onChange={(e) => setNextStatusOnSend(e.target.value)}
-                      className="px-2.5 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300 focus:outline-none focus:border-purple-500"
+                      className="px-2.5 py-1 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg text-xs text-stone-700 dark:text-stone-300 focus:outline-none focus:border-purple-500"
                     >
                       <option value="DEFAULT">
                         {replyMode === "PUBLIC" ? "Waiting on Student" : "Keep Current Status"}
@@ -1613,7 +1613,7 @@ export default function AdminSupportPage() {
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploadingAttachment}
-                    className="p-2.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-zinc-800 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                    className="p-2.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
                     title="Attach Image (Max 5 MB - JPG, PNG, WEBP)"
                   >
                     {uploadingAttachment ? (
@@ -1632,10 +1632,10 @@ export default function AdminSupportPage() {
                         ? "Write official reply to student..."
                         : "Write staff-only internal note..."
                     }
-                    className={`flex-1 p-2.5 bg-zinc-900 border rounded-xl text-white text-xs focus:outline-none focus:ring-1 resize-none placeholder-zinc-500 ${
+                    className={`flex-1 p-2.5 dark:bg-[#12121a] bg-stone-50 border rounded-xl text-stone-900 dark:text-white text-xs focus:outline-none focus:ring-1 resize-none placeholder-zinc-500 ${
                       replyMode === "INTERNAL"
                         ? "border-amber-800/60 focus:border-amber-500 focus:ring-amber-500 bg-amber-950/10"
-                        : "border-zinc-800 focus:border-purple-500 focus:ring-purple-500"
+                        : "dark:border-[#272732] border-stone-200 focus:border-purple-500 focus:ring-purple-500"
                     }`}
                   />
 
@@ -1662,7 +1662,7 @@ export default function AdminSupportPage() {
               </div>
                 </>
               ) : (
-                <div className="flex-1 flex items-center justify-center text-xs text-zinc-500 gap-2">
+                <div className="flex-1 flex items-center justify-center text-xs text-stone-400 dark:text-stone-500 gap-2">
                   <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
                   <span>Loading ticket thread...</span>
                 </div>
@@ -1674,23 +1674,23 @@ export default function AdminSupportPage() {
               <div
                 className={`${
                   mobileView === "CONTEXT" ? "flex" : "hidden lg:flex"
-                } w-full lg:w-80 xl:w-[24%] min-w-[280px] max-w-[380px] flex-col bg-zinc-950 shrink-0 overflow-y-auto p-4 space-y-5 border-l border-zinc-800/80 transition-all duration-200`}
+                } w-full lg:w-80 xl:w-[24%] min-w-[280px] max-w-[380px] flex-col dark:bg-[#181824] bg-stone-50 shrink-0 overflow-y-auto p-4 space-y-5 border-l dark:border-[#272732] border-stone-200 transition-all duration-200`}
               >
                 {selectedTicket ? (
                   <>
               {/* Mobile Back to Thread */}
               <button
                 onClick={() => setMobileView("THREAD")}
-                className="lg:hidden flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white pb-2 border-b border-zinc-800"
+                className="lg:hidden flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 hover:text-white pb-2 border-b dark:border-[#272732] border-stone-200"
               >
                 <ChevronLeft className="w-4 h-4" />
                 <span>Back to Conversation</span>
               </button>
 
               {/* Student Summary Card */}
-              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4 space-y-3">
+              <div className="dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">
+                  <span className="text-[11px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
                     Student Details
                   </span>
                   <div className="flex items-center gap-2">
@@ -1708,7 +1708,7 @@ export default function AdminSupportPage() {
                         href={`/admin/users/${selectedTicket.user?.id}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[11px] text-zinc-400 hover:text-zinc-200 flex items-center gap-1 font-medium"
+                        className="text-[11px] text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 flex items-center gap-1 font-medium"
                       >
                         <span>Profile</span>
                         <ExternalLink className="w-3 h-3" />
@@ -1718,35 +1718,35 @@ export default function AdminSupportPage() {
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center font-bold text-zinc-300 text-sm">
+                  <div className="w-10 h-10 rounded-full dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-300 flex items-center justify-center font-bold text-stone-700 dark:text-stone-300 text-sm">
                     {selectedTicket.user?.name ? selectedTicket.user.name.slice(0, 2).toUpperCase() : "ST"}
                   </div>
                   <div className="min-w-0">
-                    <div className="font-semibold text-xs text-white truncate">
+                    <div className="font-semibold text-xs text-stone-900 dark:text-white truncate">
                       {selectedTicket.user?.name || "Student"}
                     </div>
-                    <div className="text-[11px] text-zinc-500 truncate">{selectedTicket.user?.email}</div>
+                    <div className="text-[11px] text-stone-400 dark:text-stone-500 truncate">{selectedTicket.user?.email}</div>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-800/80 text-xs">
-                  <div className="bg-zinc-950/80 p-2 rounded-xl">
-                    <span className="text-[10px] text-zinc-500 block">Active Tier</span>
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t dark:border-[#272732] border-stone-200 text-xs">
+                  <div className="dark:bg-[#181824] bg-stone-100 p-2 rounded-xl">
+                    <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Active Tier</span>
                     <span className="font-semibold text-purple-300 text-xs">
                       {activeSelected?.user?.tierName || "None (Student)"}
                     </span>
                   </div>
 
-                  <div className="bg-zinc-950/80 p-2 rounded-xl">
-                    <span className="text-[10px] text-zinc-500 block">Enrolled Courses</span>
-                    <span className="font-semibold text-zinc-200 text-xs">
+                  <div className="dark:bg-[#181824] bg-stone-100 p-2 rounded-xl">
+                    <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Enrolled Courses</span>
+                    <span className="font-semibold text-stone-800 dark:text-stone-200 text-xs">
                       {activeSelected?.user?.enrollmentsCount || 0}
                     </span>
                   </div>
 
-                  <div className="bg-zinc-950/80 p-2 rounded-xl">
+                  <div className="dark:bg-[#181824] bg-stone-100 p-2 rounded-xl">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-zinc-500 block">Pricing Region</span>
+                      <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Pricing Region</span>
                       {hasPermission("users.detail.region.manage") && activeSelected?.user?.id && (
                         <a
                           href={`/admin/users/${activeSelected.user.id}?tab=region-pricing`}
@@ -1765,30 +1765,30 @@ export default function AdminSupportPage() {
                     </span>
                   </div>
 
-                  <div className="bg-zinc-950/80 p-2 rounded-xl">
-                    <span className="text-[10px] text-zinc-500 block">Active Devices</span>
-                    <span className="font-semibold text-zinc-200 text-xs">
+                  <div className="dark:bg-[#181824] bg-stone-100 p-2 rounded-xl">
+                    <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Active Devices</span>
+                    <span className="font-semibold text-stone-800 dark:text-stone-200 text-xs">
                       {activeSelected?.sessionSummary || "1 active session"}
                     </span>
                   </div>
 
-                  <div className="bg-zinc-950/80 p-2 rounded-xl">
-                    <span className="text-[10px] text-zinc-500 block">2FA Status</span>
-                    <span className={`font-semibold text-xs ${activeSelected?.user?.mfaEnabled ? "text-emerald-400" : "text-zinc-400"}`}>
+                  <div className="dark:bg-[#181824] bg-stone-100 p-2 rounded-xl">
+                    <span className="text-[10px] text-stone-400 dark:text-stone-500 block">2FA Status</span>
+                    <span className={`font-semibold text-xs ${activeSelected?.user?.mfaEnabled ? "text-emerald-400" : "text-stone-500 dark:text-stone-400"}`}>
                       {activeSelected?.user?.mfaEnabled ? "Enabled" : "Disabled"}
                     </span>
                   </div>
 
-                  <div className="bg-zinc-950/80 p-2 rounded-xl">
-                    <span className="text-[10px] text-zinc-500 block">Last Active</span>
-                    <span className="font-semibold text-zinc-300 text-xs truncate">
+                  <div className="dark:bg-[#181824] bg-stone-100 p-2 rounded-xl">
+                    <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Last Active</span>
+                    <span className="font-semibold text-stone-700 dark:text-stone-300 text-xs truncate">
                       {activeSelected?.user?.lastLoginAt ? new Date(activeSelected.user.lastLoginAt).toLocaleDateString() : "Recent"}
                     </span>
                   </div>
 
                   {permissions.canViewFinancialContext && (
-                    <div className="bg-zinc-950/80 p-2 rounded-xl col-span-2 flex items-center justify-between">
-                      <span className="text-[10px] text-zinc-500">Wallet Balance</span>
+                    <div className="dark:bg-[#181824] bg-stone-100 p-2 rounded-xl col-span-2 flex items-center justify-between">
+                      <span className="text-[10px] text-stone-400 dark:text-stone-500">Wallet Balance</span>
                       <span className="font-semibold text-emerald-400 text-xs">
                         {activeSelected?.walletBalanceFormatted ||
                           (activeSelected?.user?.walletBalance !== null && activeSelected?.user?.walletBalance !== undefined
@@ -1804,8 +1804,8 @@ export default function AdminSupportPage() {
                 </div>
 
                 {/* Manage Region Deep Link Button */}
-                <div className="pt-2 border-t border-zinc-800/60 flex items-center justify-between">
-                  <span className="text-[10px] text-zinc-500 font-mono">Authoritative Region</span>
+                <div className="pt-2 border-t dark:border-[#272732] border-stone-200 flex items-center justify-between">
+                  <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono">Authoritative Region</span>
                   {hasPermission("users.detail.region.manage") ? (
                     <a
                       href={`/admin/users/${selectedTicket.user?.id}?tab=region-pricing`}
@@ -1817,15 +1817,15 @@ export default function AdminSupportPage() {
                       <span>Manage Region ↗</span>
                     </a>
                   ) : (
-                    <span className="text-[10px] text-zinc-500 italic">Locked</span>
+                    <span className="text-[10px] text-stone-400 dark:text-stone-500 italic">Locked</span>
                   )}
                 </div>
               </div>
 
               {/* Linked Course Card */}
               {activeSelected?.course && (
-                <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4 space-y-2">
-                  <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block">
+                <div className="dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-2xl p-4 space-y-2">
+                  <span className="text-[11px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider block">
                     Linked Course
                   </span>
                   <div className="text-xs font-semibold text-white">
@@ -1844,19 +1844,19 @@ export default function AdminSupportPage() {
               )}
 
               {/* Staff Assignment & Actions */}
-              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4 space-y-3.5">
-                <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block">
+              <div className="dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-2xl p-4 space-y-3.5">
+                <span className="text-[11px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider block">
                   Assignment & Operational Routing
                 </span>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400 block font-medium">Assigned Staff Specialist</label>
+                  <label className="text-[11px] text-stone-500 dark:text-stone-400 block font-medium">Assigned Staff Specialist</label>
                   <div className="flex items-center gap-2">
-                    <div className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white">
+                    <div className="flex-1 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-white">
                       {selectedTicket.assignedStaff ? (
                         <div className="flex items-center justify-between">
                           <span className="font-semibold">{selectedTicket.assignedStaff.name || selectedTicket.assignedStaff.email}</span>
-                          <span className="text-[10px] text-zinc-500">{selectedTicket.assignedStaff.role.replace(/_/g, " ")}</span>
+                          <span className="text-[10px] text-stone-400 dark:text-stone-500">{selectedTicket.assignedStaff.role.replace(/_/g, " ")}</span>
                         </div>
                       ) : (
                         <span className="text-amber-400 font-semibold italic">Unassigned</span>
@@ -1878,7 +1878,7 @@ export default function AdminSupportPage() {
                   ) : selectedTicket.assignedStaff.id !== currentUserId ? (
                     <button
                       onClick={() => setTakeOverConfirmOpen(true)}
-                      className="w-full py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="w-full py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-300 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <UserCheck className="w-3.5 h-3.5 text-purple-400" />
                       <span>Take Over Ticket</span>
@@ -1892,7 +1892,7 @@ export default function AdminSupportPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       onClick={() => setTransferModalOpen(true)}
-                      className="py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="py-2 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-200 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <ArrowRight className="w-3.5 h-3.5 text-purple-400" />
                       <span>Transfer</span>
@@ -1901,7 +1901,7 @@ export default function AdminSupportPage() {
                     {hasPermission("support.ticket.escalate") && (
                       <button
                         onClick={openEscalateModal}
-                        className="py-2 bg-zinc-900 hover:bg-zinc-800 text-rose-300 border border-zinc-800 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="py-2 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-rose-300 border dark:border-[#272732] border-stone-200 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
                         <span>Escalate</span>
@@ -1912,17 +1912,17 @@ export default function AdminSupportPage() {
               </div>
 
               {/* Priority & Status Quick Controls */}
-              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4 space-y-3.5">
-                <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block">
+              <div className="dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-2xl p-4 space-y-3.5">
+                <span className="text-[11px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider block">
                   Ticket Lifecycle
                 </span>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400 block font-medium">Priority Level</label>
+                  <label className="text-[11px] text-stone-500 dark:text-stone-400 block font-medium">Priority Level</label>
                   <select
                     value={selectedTicket.priority}
                     onChange={(e) => handleUpdatePriority(selectedTicket.id, e.target.value)}
-                    className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-white focus:outline-none focus:border-purple-500"
+                    className="w-full px-3 py-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-white focus:outline-none focus:border-purple-500"
                   >
                     <option value="LOW">Low</option>
                     <option value="NORMAL">Normal</option>
@@ -1932,11 +1932,11 @@ export default function AdminSupportPage() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400 block font-medium">Status Workflow</label>
+                  <label className="text-[11px] text-stone-500 dark:text-stone-400 block font-medium">Status Workflow</label>
                   <select
                     value={selectedTicket.status}
                     onChange={(e) => handleUpdateStatus(selectedTicket.id, e.target.value)}
-                    className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-white focus:outline-none focus:border-purple-500"
+                    className="w-full px-3 py-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-white focus:outline-none focus:border-purple-500"
                   >
                     <option value="OPEN">Open</option>
                     <option value="IN_PROGRESS">In Progress</option>
@@ -1969,16 +1969,16 @@ export default function AdminSupportPage() {
               </div>
 
               {/* Support Timeline Panel */}
-              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4 space-y-3">
+              <div className="dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider flex items-center gap-1.5">
                     <History className="w-3.5 h-3.5 text-purple-400" />
                     <span>Support Timeline</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowTimeline((prev) => !prev)}
-                    className="text-xs text-zinc-400 hover:text-white flex items-center gap-1 cursor-pointer"
+                    className="text-xs text-stone-500 dark:text-stone-400 hover:text-white flex items-center gap-1 cursor-pointer"
                   >
                     <span>{showTimeline ? "Hide" : "Show"}</span>
                     {showTimeline ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -1986,16 +1986,16 @@ export default function AdminSupportPage() {
                 </div>
 
                 {showTimeline && (
-                  <div className="space-y-3 pt-2 border-t border-zinc-800/60 max-h-72 overflow-y-auto pr-1">
+                  <div className="space-y-3 pt-2 border-t dark:border-[#272732] border-stone-200 max-h-72 overflow-y-auto pr-1">
                     {/* Ticket Created */}
                     <div className="flex gap-2.5 text-xs">
                       <div className="w-2 h-2 rounded-full bg-blue-400 mt-1.5 shrink-0" />
                       <div className="min-w-0">
-                        <div className="font-semibold text-zinc-200">Ticket Created</div>
-                        <div className="text-[11px] text-zinc-400">
+                        <div className="font-semibold text-stone-800 dark:text-stone-200">Ticket Created</div>
+                        <div className="text-[11px] text-stone-500 dark:text-stone-400">
                           Opened by {selectedTicket.user?.name || selectedTicket.user?.email || "Student"}
                         </div>
-                        <div className="text-[10px] text-zinc-500 font-mono mt-0.5">
+                        <div className="text-[10px] text-stone-400 dark:text-stone-500 font-mono mt-0.5">
                           {new Date(selectedTicket.createdAt).toLocaleString()}
                         </div>
                       </div>
@@ -2013,7 +2013,7 @@ export default function AdminSupportPage() {
                             }`}
                           />
                           <div className="min-w-0">
-                            <div className="font-semibold text-zinc-200 flex items-center gap-1.5">
+                            <div className="font-semibold text-stone-800 dark:text-stone-200 flex items-center gap-1.5">
                               <span>{isNote ? "Internal Staff Note" : isStaff ? "Staff Reply" : "Student Message"}</span>
                               {isNote && (
                                 <span className="text-[9px] px-1 rounded bg-amber-500/20 text-amber-300 font-mono">
@@ -2021,10 +2021,10 @@ export default function AdminSupportPage() {
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-zinc-400 line-clamp-2">
+                            <div className="text-[11px] text-stone-500 dark:text-stone-400 line-clamp-2">
                               {m.content || "(Attachment only)"}
                             </div>
-                            <div className="text-[10px] text-zinc-500 font-mono mt-0.5">
+                            <div className="text-[10px] text-stone-400 dark:text-stone-500 font-mono mt-0.5">
                               By {m.sender?.name || m.sender?.email || "Unknown"} • {new Date(m.createdAt).toLocaleString()}
                             </div>
                           </div>
@@ -2036,7 +2036,7 @@ export default function AdminSupportPage() {
               </div>
                 </>
               ) : (
-                <div className="text-center text-xs text-zinc-500 py-12">
+                <div className="text-center text-xs text-stone-400 dark:text-stone-500 py-12">
                   Select a ticket to view metadata and controls.
                 </div>
               )}
@@ -2062,27 +2062,27 @@ export default function AdminSupportPage() {
       {/* MODAL: TRANSFER TICKET */}
       {transferModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+          <div className="w-full max-w-md dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-2xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b dark:border-[#272732] border-stone-200">
               <h2 className="text-base font-bold text-white flex items-center gap-2">
                 <ArrowRight className="w-4 h-4 text-cyan-400" />
                 Transfer Support Ticket
               </h2>
-              <button onClick={() => setTransferModalOpen(false)} className="text-zinc-500 hover:text-white">
+              <button onClick={() => setTransferModalOpen(false)} className="text-stone-400 dark:text-stone-500 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleExecuteTransfer} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1.5">
                   Select Target Staff Member
                 </label>
                 <select
                   required
                   value={transferStaffId}
                   onChange={(e) => setTransferStaffId(e.target.value)}
-                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-cyan-500"
+                  className="w-full px-3 py-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-white text-xs focus:outline-none focus:border-cyan-500"
                 >
                   <option value="">Choose a staff specialist...</option>
                   {staffMembers.map((sm) => (
@@ -2094,7 +2094,7 @@ export default function AdminSupportPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1.5">
                   Handoff Note (Recorded as Internal Note)
                 </label>
                 <textarea
@@ -2102,7 +2102,7 @@ export default function AdminSupportPage() {
                   value={transferHandoffNote}
                   onChange={(e) => setTransferHandoffNote(e.target.value)}
                   placeholder="Explain why you are transferring this ticket and what steps are needed..."
-                  className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-cyan-500 resize-none placeholder-zinc-600"
+                  className="w-full p-2.5 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-white text-xs focus:outline-none focus:border-cyan-500 resize-none placeholder-zinc-600"
                 />
               </div>
 
@@ -2110,7 +2110,7 @@ export default function AdminSupportPage() {
                 <button
                   type="button"
                   onClick={() => setTransferModalOpen(false)}
-                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold"
+                  className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 rounded-xl text-xs font-semibold"
                 >
                   Cancel
                 </button>
@@ -2131,9 +2131,9 @@ export default function AdminSupportPage() {
       {/* SIMPLIFIED ESCALATION WORKFLOW (Part 3 RC Correction) */}
       {escalateModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-xl bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-xl dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-2xl p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
             {/* Modal Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+            <div className="flex items-center justify-between pb-3 border-b dark:border-[#272732] border-stone-200">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-rose-500/10 text-rose-400">
                   <ShieldAlert className="w-5 h-5" />
@@ -2142,7 +2142,7 @@ export default function AdminSupportPage() {
                   <h2 className="text-base font-bold text-white">
                     Escalate Ticket #{selectedTicketId ? selectedTicketId.slice(-6).toUpperCase() : ""}
                   </h2>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
                     Route this ticket to the appropriate specialist operations desk.
                   </p>
                 </div>
@@ -2150,7 +2150,7 @@ export default function AdminSupportPage() {
               <button
                 type="button"
                 onClick={() => setEscalateModalOpen(false)}
-                className="text-zinc-500 hover:text-white cursor-pointer"
+                className="text-stone-400 dark:text-stone-500 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2158,7 +2158,7 @@ export default function AdminSupportPage() {
 
             {/* (A) What does this ticket need help with? */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-zinc-200">
+              <label className="block text-xs font-semibold text-stone-800 dark:text-stone-200">
                 (A) What does this ticket need help with? *
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -2172,14 +2172,14 @@ export default function AdminSupportPage() {
                       className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                         isSelected
                           ? "bg-purple-950/60 border-purple-500 text-white shadow-md shadow-purple-950/30 ring-1 ring-purple-500/40"
-                          : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700"
+                          : "dark:bg-[#181824] bg-stone-50 dark:border-[#272732] border-stone-200 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:border-[#272732] border-stone-300"
                       }`}
                     >
-                      <div className="font-semibold text-xs text-zinc-100 flex items-center justify-between">
+                      <div className="font-semibold text-xs text-stone-900 dark:text-stone-100 flex items-center justify-between">
                         <span>{cat.label}</span>
                         {isSelected && <Check className="w-3.5 h-3.5 text-purple-400" />}
                       </div>
-                      <div className="text-[10px] text-zinc-400 mt-1 line-clamp-2 leading-relaxed">
+                      <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-1 line-clamp-2 leading-relaxed">
                         {cat.description}
                       </div>
                     </button>
@@ -2190,7 +2190,7 @@ export default function AdminSupportPage() {
 
             {/* (B) Why are you escalating? */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-zinc-200">
+              <label className="block text-xs font-semibold text-stone-800 dark:text-stone-200">
                 (B) Why are you escalating? *
               </label>
               <textarea
@@ -2199,7 +2199,7 @@ export default function AdminSupportPage() {
                 value={escalateReason}
                 onChange={(e) => setEscalateReason(e.target.value)}
                 placeholder="Short note explaining why this ticket requires specialist handling and what specific outcome is needed..."
-                className="w-full p-3 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500 resize-none placeholder-zinc-600 leading-relaxed"
+                className="w-full p-3 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500 resize-none placeholder-zinc-600 leading-relaxed"
               />
             </div>
 
@@ -2209,7 +2209,7 @@ export default function AdminSupportPage() {
                 <button
                   type="button"
                   onClick={() => setShowAdvancedRouting(!showAdvancedRouting)}
-                  className="text-[11px] text-zinc-400 hover:text-zinc-200 flex items-center gap-1.5 font-medium cursor-pointer"
+                  className="text-[11px] text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 flex items-center gap-1.5 font-medium cursor-pointer"
                 >
                   <ChevronRight
                     className={`w-3.5 h-3.5 transition-transform ${
@@ -2220,16 +2220,16 @@ export default function AdminSupportPage() {
                 </button>
 
                 {showAdvancedRouting && (
-                  <div className="mt-2.5 p-3.5 bg-zinc-950/80 border border-zinc-800/80 rounded-xl space-y-3">
+                  <div className="mt-2.5 p-3.5 dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 rounded-xl space-y-3">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                        <label className="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1">
                           Priority Adjustment
                         </label>
                         <select
                           value={escalatePriority}
                           onChange={(e) => setEscalatePriority(e.target.value)}
-                          className="w-full px-2.5 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-white text-xs focus:outline-none focus:border-purple-500"
+                          className="w-full px-2.5 py-1.5 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg text-white text-xs focus:outline-none focus:border-purple-500"
                         >
                           <option value="NORMAL">Normal Priority</option>
                           <option value="HIGH">High Priority</option>
@@ -2238,13 +2238,13 @@ export default function AdminSupportPage() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                        <label className="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1">
                           Target Specialist Assignee
                         </label>
                         <select
                           value={escalateStaffId}
                           onChange={(e) => setEscalateStaffId(e.target.value)}
-                          className="w-full px-2.5 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-white text-xs focus:outline-none focus:border-purple-500"
+                          className="w-full px-2.5 py-1.5 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg text-white text-xs focus:outline-none focus:border-purple-500"
                         >
                           <option value="">Unassigned Specialist Pool</option>
                           {staffMembers
@@ -2270,11 +2270,11 @@ export default function AdminSupportPage() {
             )}
 
             {/* (C) Action Buttons */}
-            <div className="flex items-center justify-between pt-3 border-t border-zinc-800">
+            <div className="flex items-center justify-between pt-3 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setEscalateModalOpen(false)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 rounded-xl text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -2300,61 +2300,61 @@ export default function AdminSupportPage() {
           onClick={() => setStudent360Open(false)}
         >
           <div
-            className="w-full max-w-xl bg-zinc-950 border-l border-zinc-800 h-full p-6 overflow-y-auto space-y-6 shadow-2xl"
+            className="w-full max-w-xl dark:bg-[#181824] bg-stone-50 border-l dark:border-[#272732] border-stone-200 h-full p-6 overflow-y-auto space-y-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
+            <div className="flex items-center justify-between pb-4 border-b dark:border-[#272732] border-stone-200">
               <div className="flex items-center gap-2">
                 <LifeBuoy className="w-5 h-5 text-violet-400" />
                 <div>
                   <h2 className="text-base font-bold text-white">Student Context</h2>
-                  <p className="text-[10px] text-zinc-400">Context-isolated ticket student view</p>
+                  <p className="text-[10px] text-stone-500 dark:text-stone-400">Context-isolated ticket student view</p>
                 </div>
               </div>
               <button
                 onClick={() => setStudent360Open(false)}
-                className="p-1 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 cursor-pointer"
+                className="p-1 text-stone-500 dark:text-stone-400 hover:text-white rounded-lg hover:dark:bg-[#181824] bg-stone-100 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {student360Loading ? (
-              <div className="py-20 text-center text-zinc-500 text-xs flex items-center justify-center gap-2">
+              <div className="py-20 text-center text-stone-400 dark:text-stone-500 text-xs flex items-center justify-center gap-2">
                 <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
                 <span>Loading ticket student context...</span>
               </div>
             ) : !studentContextData || !studentContextData.student ? (
-              <div className="py-20 text-center text-zinc-500 text-xs">
+              <div className="py-20 text-center text-stone-400 dark:text-stone-500 text-xs">
                 Unable to load student context for this ticket.
               </div>
             ) : (
               <div className="space-y-6 text-xs">
                 {/* 1. Account & Identity Section */}
-                <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
-                  <div className="font-bold text-zinc-200 text-xs flex items-center gap-2">
+                <div className="p-4 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 space-y-3">
+                  <div className="font-bold text-stone-800 dark:text-stone-200 text-xs flex items-center gap-2">
                     <User className="w-4 h-4 text-purple-400" />
                     <span>Account & Identity</span>
                   </div>
                   <div className="grid grid-cols-2 gap-3 pt-1">
                     <div>
-                      <span className="text-[10px] text-zinc-500 block">Name</span>
-                      <span className="font-semibold text-zinc-200">
+                      <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Name</span>
+                      <span className="font-semibold text-stone-800 dark:text-stone-200">
                         {studentContextData.capabilities?.identity
                           ? studentContextData.student.name || "—"
                           : "Restricted by policy"}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-zinc-500 block">Email</span>
-                      <span className="font-mono text-zinc-300">
+                      <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Email</span>
+                      <span className="font-mono text-stone-700 dark:text-stone-300">
                         {studentContextData.capabilities?.identity
                           ? studentContextData.student.email || "—"
                           : "Restricted by policy"}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-zinc-500 block">Account Status</span>
+                      <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Account Status</span>
                       <span className="font-semibold text-emerald-400">
                         {studentContextData.capabilities?.accountStatus
                           ? studentContextData.student.status || "—"
@@ -2362,8 +2362,8 @@ export default function AdminSupportPage() {
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-zinc-500 block">Registered</span>
-                      <span className="text-zinc-400">
+                      <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Registered</span>
+                      <span className="text-stone-500 dark:text-stone-400">
                         {studentContextData.capabilities?.identity && studentContextData.student.createdAt
                           ? new Date(studentContextData.student.createdAt).toLocaleDateString()
                           : "—"}
@@ -2373,13 +2373,13 @@ export default function AdminSupportPage() {
                 </div>
 
                 {/* 2. Regional Context */}
-                <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
-                  <div className="font-bold text-zinc-200 text-xs flex items-center gap-2">
+                <div className="p-4 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 space-y-3">
+                  <div className="font-bold text-stone-800 dark:text-stone-200 text-xs flex items-center gap-2">
                     <Globe className="w-4 h-4 text-cyan-400" />
                     <span>Regional Context</span>
                   </div>
                   <div className="pt-1">
-                    <span className="text-[10px] text-zinc-500 block">Configured Pricing Region</span>
+                    <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Configured Pricing Region</span>
                     <span className="font-semibold text-cyan-300 uppercase">
                       {studentContextData.capabilities?.region
                         ? studentContextData.student.pricingRegion || "Default (US)"
@@ -2389,38 +2389,38 @@ export default function AdminSupportPage() {
                 </div>
 
                 {/* 3. Membership Summary */}
-                <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
-                  <div className="font-bold text-zinc-200 text-xs flex items-center gap-2">
+                <div className="p-4 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 space-y-3">
+                  <div className="font-bold text-stone-800 dark:text-stone-200 text-xs flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-amber-400" />
                     <span>Membership Summary</span>
                   </div>
                   {!studentContextData.capabilities?.membership ? (
-                    <div className="text-zinc-500 text-xs py-1">Restricted by policy.</div>
+                    <div className="text-stone-400 dark:text-stone-500 text-xs py-1">Restricted by policy.</div>
                   ) : !studentContextData.student.membership ? (
-                    <div className="text-zinc-500 text-xs py-1">No active membership tier (Free Tier).</div>
+                    <div className="text-stone-400 dark:text-stone-500 text-xs py-1">No active membership tier (Free Tier).</div>
                   ) : (
                     <div className="grid grid-cols-2 gap-3 pt-1">
                       <div>
-                        <span className="text-[10px] text-zinc-500 block">Tier</span>
-                        <span className="font-semibold text-zinc-200">
+                        <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Tier</span>
+                        <span className="font-semibold text-stone-800 dark:text-stone-200">
                           {studentContextData.student.membership.tierName || "Free Tier"}
                         </span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-zinc-500 block">Status</span>
+                        <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Status</span>
                         <span className="font-semibold text-emerald-400">
                           {studentContextData.student.membership.status}
                         </span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-zinc-500 block">Offer Title</span>
-                        <span className="text-zinc-300">
+                        <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Offer Title</span>
+                        <span className="text-stone-700 dark:text-stone-300">
                           {studentContextData.student.membership.offerTitle || "Standard"}
                         </span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-zinc-500 block">Expires</span>
-                        <span className="text-zinc-300">
+                        <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Expires</span>
+                        <span className="text-stone-700 dark:text-stone-300">
                           {studentContextData.student.membership.isUnlimited
                             ? "Lifetime (Unlimited)"
                             : studentContextData.student.membership.expiresAt
@@ -2433,8 +2433,8 @@ export default function AdminSupportPage() {
                 </div>
 
                 {/* 4. Learning & Courses Summary */}
-                <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
-                  <div className="font-bold text-zinc-200 text-xs flex items-center gap-2">
+                <div className="p-4 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 space-y-3">
+                  <div className="font-bold text-stone-800 dark:text-stone-200 text-xs flex items-center gap-2">
                     <BookOpen className="w-4 h-4 text-emerald-400" />
                     <span>
                       Learning & Enrollments (
@@ -2442,15 +2442,15 @@ export default function AdminSupportPage() {
                     </span>
                   </div>
                   {!studentContextData.capabilities?.enrollments ? (
-                    <div className="text-zinc-500 text-xs py-1">Restricted by policy.</div>
+                    <div className="text-stone-400 dark:text-stone-500 text-xs py-1">Restricted by policy.</div>
                   ) : studentContextData.student.enrollments?.length === 0 ? (
-                    <div className="text-zinc-500 text-xs py-2">No active enrollments.</div>
+                    <div className="text-stone-400 dark:text-stone-500 text-xs py-2">No active enrollments.</div>
                   ) : (
-                    <div className="divide-y divide-zinc-800/60 max-h-48 overflow-y-auto">
+                    <div className="divide-y dark:divide-[#272732] divide-stone-200 max-h-48 overflow-y-auto">
                       {studentContextData.student.enrollments.map((en: any) => (
                         <div key={en.id} className="py-2 flex items-center justify-between gap-2">
-                          <span className="font-medium text-zinc-200 truncate">{en.courseTitle || "Course"}</span>
-                          <span className="font-mono text-zinc-400 shrink-0 text-[11px]">{en.completedLectures || 0} lectures</span>
+                          <span className="font-medium text-stone-800 dark:text-stone-200 truncate">{en.courseTitle || "Course"}</span>
+                          <span className="font-mono text-stone-500 dark:text-stone-400 shrink-0 text-[11px]">{en.completedLectures || 0} lectures</span>
                         </div>
                       ))}
                     </div>
@@ -2458,8 +2458,8 @@ export default function AdminSupportPage() {
                 </div>
 
                 {/* 5. Purchase & Order Summary */}
-                <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
-                  <div className="font-bold text-zinc-200 text-xs flex items-center gap-2">
+                <div className="p-4 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 space-y-3">
+                  <div className="font-bold text-stone-800 dark:text-stone-200 text-xs flex items-center gap-2">
                     <Clock className="w-4 h-4 text-sky-400" />
                     <span>
                       Recent Purchases & Orders (
@@ -2467,16 +2467,16 @@ export default function AdminSupportPage() {
                     </span>
                   </div>
                   {!studentContextData.capabilities?.purchaseSummary ? (
-                    <div className="text-zinc-500 text-xs py-1">Restricted by policy.</div>
+                    <div className="text-stone-400 dark:text-stone-500 text-xs py-1">Restricted by policy.</div>
                   ) : studentContextData.student.purchaseSummary?.length === 0 ? (
-                    <div className="text-zinc-500 text-xs py-2">No purchases recorded.</div>
+                    <div className="text-stone-400 dark:text-stone-500 text-xs py-2">No purchases recorded.</div>
                   ) : (
-                    <div className="divide-y divide-zinc-800/60 max-h-48 overflow-y-auto">
+                    <div className="divide-y dark:divide-[#272732] divide-stone-200 max-h-48 overflow-y-auto">
                       {studentContextData.student.purchaseSummary.map((p: any) => (
                         <div key={p.id} className="py-2 flex items-center justify-between gap-2">
                           <div>
-                            <span className="font-medium text-zinc-200 block">{p.amountFormatted}</span>
-                            <span className="text-[10px] text-zinc-500">{new Date(p.createdAt).toLocaleDateString()}</span>
+                            <span className="font-medium text-stone-800 dark:text-stone-200 block">{p.amountFormatted}</span>
+                            <span className="text-[10px] text-stone-400 dark:text-stone-500">{new Date(p.createdAt).toLocaleDateString()}</span>
                           </div>
                           <span className="text-[10px] text-emerald-400 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30">
                             {p.status}
@@ -2499,14 +2499,14 @@ export default function AdminSupportPage() {
           onClick={() => setEnlargedImage(null)}
         >
           <div
-            className="relative max-w-4xl max-h-[90vh] bg-zinc-950 border border-zinc-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col"
+            className="relative max-w-4xl max-h-[90vh] dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-2xl overflow-hidden shadow-2xl flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-3 border-b border-zinc-800 flex items-center justify-between">
-              <span className="text-xs font-mono text-zinc-300 truncate">{enlargedImage.title}</span>
+            <div className="p-3 border-b dark:border-[#272732] border-stone-200 flex items-center justify-between">
+              <span className="text-xs font-mono text-stone-700 dark:text-stone-300 truncate">{enlargedImage.title}</span>
               <button
                 onClick={() => setEnlargedImage(null)}
-                className="p-1 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 transition-colors"
+                className="p-1 text-stone-500 dark:text-stone-400 hover:text-white rounded-lg hover:dark:bg-[#181824] bg-stone-100 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>

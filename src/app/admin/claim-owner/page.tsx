@@ -182,8 +182,8 @@ export default function ClaimOwnerPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-4">
-        <div className="flex items-center gap-3 text-zinc-400">
+      <div className="min-h-screen dark:bg-[#181824] bg-stone-50 flex items-center justify-center p-4">
+        <div className="flex items-center gap-3 text-stone-500 dark:text-stone-400">
           <RefreshCw className="w-5 h-5 animate-spin text-purple-400" />
           <span>Verifying platform owner status...</span>
         </div>
@@ -203,22 +203,22 @@ export default function ClaimOwnerPage() {
 
   if (alreadyClaimed) {
     return (
-      <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-zinc-900/90 border border-zinc-800 rounded-2xl p-6 sm:p-8 text-center shadow-2xl backdrop-blur-xl">
+      <div className="min-h-screen dark:bg-[#181824] bg-stone-50 flex items-center justify-center p-4">
+        <div className="w-full max-w-md dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-2xl p-6 sm:p-8 text-center shadow-2xl backdrop-blur-xl">
           <div className="w-14 h-14 bg-emerald-950/60 border border-emerald-500/30 rounded-2xl flex items-center justify-center mx-auto mb-4 text-emerald-400">
             <ShieldCheck className="w-7 h-7" />
           </div>
           <h1 className="text-xl font-bold text-white mb-2">Platform Owner Established</h1>
-          <p className="text-sm text-zinc-400 mb-6">
+          <p className="text-sm text-stone-500 dark:text-stone-400 mb-6">
             The single Super Admin account has already been claimed and initialized.
             {claimedAt && hasCapability("security.founder.status.view") && (
-              <span className="block mt-2 text-xs text-zinc-500">
+              <span className="block mt-2 text-xs text-stone-400 dark:text-stone-500">
                 Claimed on: {new Date(claimedAt).toLocaleDateString()}
               </span>
             )}
           </p>
-          <div className="bg-zinc-950 border border-zinc-800/80 rounded-xl p-4 text-left mb-6 text-xs text-zinc-400 space-y-1.5">
-            <div className="text-zinc-300 font-semibold mb-1">Security Enforcement Active:</div>
+          <div className="dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl p-4 text-left mb-6 text-xs text-stone-500 dark:text-stone-400 space-y-1.5">
+            <div className="text-stone-700 dark:text-stone-300 font-semibold mb-1">Security Enforcement Active:</div>
             <div>• Database partial unique index active (Exactly one SUPER_ADMIN).</div>
             <div>• Legacy admin passcodes permanently retired.</div>
             <div>• Time-based MFA & single-use recovery codes active.</div>
@@ -235,8 +235,8 @@ export default function ClaimOwnerPage() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-xl bg-zinc-900/90 border border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
+    <div className="min-h-screen dark:bg-[#181824] bg-stone-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
         {/* Header */}
         <div className="flex items-center gap-3 mb-6">
           <div className="w-12 h-12 bg-purple-950/60 border border-purple-500/30 rounded-xl flex items-center justify-center text-purple-400 flex-shrink-0">
@@ -244,7 +244,7 @@ export default function ClaimOwnerPage() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-white tracking-tight">Super Admin Owner Claim</h1>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-stone-500 dark:text-stone-400">
               One-time root ownership setup for the Edclipse platform
             </p>
           </div>
@@ -257,14 +257,14 @@ export default function ClaimOwnerPage() {
               className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
                 step >= 1
                   ? "bg-purple-600 text-white"
-                  : "bg-zinc-800 text-zinc-400"
+                  : "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400"
               }`}
             >
               1
             </div>
-            <span className="text-xs text-zinc-300 font-medium">Verify Email</span>
+            <span className="text-xs text-stone-700 dark:text-stone-300 font-medium">Verify Email</span>
           </div>
-          <div className="flex-1 h-0.5 mx-3 bg-zinc-800">
+          <div className="flex-1 h-0.5 mx-3 dark:bg-[#181824] bg-stone-100">
             <div
               className={`h-full bg-purple-600 transition-all ${
                 step === 1 ? "w-0" : step === 2 ? "w-1/2" : "w-full"
@@ -276,14 +276,14 @@ export default function ClaimOwnerPage() {
               className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
                 step >= 2
                   ? "bg-purple-600 text-white"
-                  : "bg-zinc-800 text-zinc-400"
+                  : "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400"
               }`}
             >
               2
             </div>
-            <span className="text-xs text-zinc-300 font-medium">Password & MFA</span>
+            <span className="text-xs text-stone-700 dark:text-stone-300 font-medium">Password & MFA</span>
           </div>
-          <div className="flex-1 h-0.5 mx-3 bg-zinc-800">
+          <div className="flex-1 h-0.5 mx-3 dark:bg-[#181824] bg-stone-100">
             <div
               className={`h-full bg-purple-600 transition-all ${
                 step === 3 ? "w-full" : "w-0"
@@ -295,12 +295,12 @@ export default function ClaimOwnerPage() {
               className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
                 step === 3
                   ? "bg-purple-600 text-white"
-                  : "bg-zinc-800 text-zinc-400"
+                  : "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400"
               }`}
             >
               3
             </div>
-            <span className="text-xs text-zinc-300 font-medium">Recovery Codes</span>
+            <span className="text-xs text-stone-700 dark:text-stone-300 font-medium">Recovery Codes</span>
           </div>
         </div>
 
@@ -322,27 +322,27 @@ export default function ClaimOwnerPage() {
         {step === 1 && (
           <form onSubmit={handleStartClaim} className="space-y-5">
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-2">
+              <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-2">
                 Super Admin Email Address
               </label>
               <div className="relative">
-                <Mail className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-500" />
+                <Mail className="absolute left-3.5 top-3.5 w-4 h-4 text-stone-400 dark:text-stone-500" />
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="owner@yourdomain.com"
-                  className="w-full pl-10 pr-4 py-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-600"
+                  className="w-full pl-10 pr-4 py-2.5 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-900 dark:text-white text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-600"
                 />
               </div>
-              <p className="mt-2 text-xs text-zinc-500">
+              <p className="mt-2 text-xs text-stone-400 dark:text-stone-500">
                 A 6-digit confirmation code will be dispatched to this address to verify mailbox ownership.
               </p>
             </div>
 
-            <div className="bg-zinc-950/60 border border-zinc-800/60 rounded-xl p-4 text-xs text-zinc-400 space-y-2">
-              <div className="font-semibold text-zinc-300 flex items-center gap-1.5">
+            <div className="dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 rounded-xl p-4 text-xs text-stone-500 dark:text-stone-400 space-y-2">
+              <div className="font-semibold text-stone-700 dark:text-stone-300 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-purple-400" />
                 One-Time Owner Initialization Guarantee
               </div>
@@ -376,7 +376,7 @@ export default function ClaimOwnerPage() {
         {step === 2 && (
           <form onSubmit={handleCompleteClaim} className="space-y-5">
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-2">
+              <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-2">
                 Email Verification Code (6 digits)
               </label>
               <input
@@ -386,20 +386,20 @@ export default function ClaimOwnerPage() {
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="123456"
-                className="w-full px-4 py-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-center font-mono text-lg tracking-widest focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-700"
+                className="w-full px-4 py-2.5 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-white text-center font-mono text-lg tracking-widest focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-700"
               />
-              <p className="mt-1.5 text-xs text-zinc-500">
-                Sent to <span className="text-zinc-300">{email}</span>
+              <p className="mt-1.5 text-xs text-stone-400 dark:text-stone-500">
+                Sent to <span className="text-stone-700 dark:text-stone-300">{email}</span>
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-2">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-2">
                   New Strong Password
                 </label>
                 <div className="relative">
-                  <Lock className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-500" />
+                  <Lock className="absolute left-3.5 top-3.5 w-4 h-4 text-stone-400 dark:text-stone-500" />
                   <input
                     type="password"
                     required
@@ -407,17 +407,17 @@ export default function ClaimOwnerPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    className="w-full pl-10 pr-4 py-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-600"
+                    className="w-full pl-10 pr-4 py-2.5 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-900 dark:text-white text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-600"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-2">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-2">
                   Confirm Password
                 </label>
                 <div className="relative">
-                  <Lock className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-500" />
+                  <Lock className="absolute left-3.5 top-3.5 w-4 h-4 text-stone-400 dark:text-stone-500" />
                   <input
                     type="password"
                     required
@@ -425,15 +425,15 @@ export default function ClaimOwnerPage() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    className="w-full pl-10 pr-4 py-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-600"
+                    className="w-full pl-10 pr-4 py-2.5 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-900 dark:text-white text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-600"
                   />
                 </div>
               </div>
             </div>
 
             {/* TOTP Setup */}
-            <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 space-y-4">
-              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-200">
+            <div className="p-4 rounded-xl dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 space-y-4">
+              <div className="flex items-center gap-2 text-xs font-semibold text-stone-800 dark:text-stone-200">
                 <QrCode className="w-4 h-4 text-purple-400" />
                 Scan Authenticator QR Code
               </div>
@@ -448,20 +448,20 @@ export default function ClaimOwnerPage() {
                     />
                   </div>
                 ) : (
-                  <div className="w-32 h-32 bg-zinc-900 border border-zinc-800 rounded-lg flex items-center justify-center text-xs text-zinc-500">
+                  <div className="w-32 h-32 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg flex items-center justify-center text-xs text-stone-400 dark:text-stone-500">
                     Loading QR...
                   </div>
                 )}
 
-                <div className="space-y-2 text-xs text-zinc-400 flex-1">
+                <div className="space-y-2 text-xs text-stone-500 dark:text-stone-400 flex-1">
                   <p>
                     Scan with Google Authenticator, 1Password, or Authy.
                   </p>
                   <div>
-                    <div className="text-[10px] text-zinc-500 uppercase tracking-wider mb-1">
+                    <div className="text-[10px] text-stone-400 dark:text-stone-500 uppercase tracking-wider mb-1">
                       Manual Secret Key:
                     </div>
-                    <code className="text-xs bg-zinc-900 px-2 py-1 rounded text-purple-300 font-mono select-all break-all">
+                    <code className="text-xs dark:bg-[#12121a] bg-stone-50 px-2 py-1 rounded text-purple-300 font-mono select-all break-all">
                       {mfaSecret}
                     </code>
                   </div>
@@ -469,7 +469,7 @@ export default function ClaimOwnerPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-2">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-2">
                   Enter 6-Digit Authenticator Code
                 </label>
                 <input
@@ -479,7 +479,7 @@ export default function ClaimOwnerPage() {
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value)}
                   placeholder="000000"
-                  className="w-full px-4 py-2.5 bg-zinc-900 border border-zinc-700 rounded-xl text-white text-center font-mono text-lg tracking-widest focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-600"
+                  className="w-full px-4 py-2.5 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-300 rounded-xl text-white text-center font-mono text-lg tracking-widest focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-600"
                 />
               </div>
             </div>
@@ -488,7 +488,7 @@ export default function ClaimOwnerPage() {
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="py-3 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-medium rounded-xl text-sm transition-colors"
+                className="py-3 px-4 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 font-medium rounded-xl text-sm transition-colors"
               >
                 Back
               </button>
@@ -521,18 +521,18 @@ export default function ClaimOwnerPage() {
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <h2 className="text-lg font-bold text-white">Super Admin Established!</h2>
-              <p className="text-xs text-zinc-400 max-w-sm mx-auto mt-1">
+              <p className="text-xs text-stone-500 dark:text-stone-400 max-w-sm mx-auto mt-1">
                 Your owner identity has been locked in. Save these 10 one-time recovery codes
                 in a password manager or safe vault.
               </p>
             </div>
 
-            <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-4">
+            <div className="dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl p-4">
               <div className="grid grid-cols-2 gap-2 text-center font-mono text-xs text-purple-300">
                 {recoveryCodes.map((c, i) => (
                   <div
                     key={i}
-                    className="p-2 bg-zinc-900/80 border border-zinc-800/80 rounded-lg select-all"
+                    className="p-2 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-lg select-all"
                   >
                     {c}
                   </div>
@@ -544,7 +544,7 @@ export default function ClaimOwnerPage() {
               <button
                 type="button"
                 onClick={copyAllCodes}
-                className="w-full sm:w-1/2 py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
+                className="w-full sm:w-1/2 py-2.5 px-4 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 text-xs font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
               >
                 <Copy className="w-4 h-4" />
                 <span>{copiedCodes ? "Codes Copied!" : "Copy All Codes"}</span>
@@ -552,7 +552,7 @@ export default function ClaimOwnerPage() {
               <button
                 type="button"
                 onClick={downloadCodes}
-                className="w-full sm:w-1/2 py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
+                className="w-full sm:w-1/2 py-2.5 px-4 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 text-xs font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
               >
                 <Download className="w-4 h-4" />
                 <span>Download as .TXT</span>

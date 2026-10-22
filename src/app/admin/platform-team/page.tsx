@@ -495,12 +495,12 @@ export default function PlatformTeamPage() {
   const isFounderUser = isSuperAdmin || currentUserStaff?.role === "FOUNDER";
 
   return (
-    <div className="w-full max-w-full min-w-0 space-y-6 pb-20 overflow-x-hidden text-zinc-100">
+    <div className="w-full max-w-full min-w-0 space-y-6 pb-20 overflow-x-hidden text-stone-900 dark:text-stone-100">
       {/* Emergency Break-Glass Banner */}
       <BreakGlassBanner onSessionChanged={fetchAllData} />
 
       {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-800/80 pb-6 w-full max-w-full min-w-0">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b dark:border-[#272732] border-stone-200 pb-6 w-full max-w-full min-w-0">
         <div className="min-w-0">
           <div className="flex items-center space-x-3">
             <div className="w-10 h-10 rounded-xl bg-violet-600/10 border border-violet-500/20 flex items-center justify-center text-violet-400 shrink-0">
@@ -515,7 +515,7 @@ export default function PlatformTeamPage() {
                   </span>
                 )}
               </h1>
-              <p className="text-xs text-zinc-400 truncate">
+              <p className="text-xs text-stone-500 dark:text-stone-400 truncate">
                 Manage your staff, roles, and exactly what each person can access.
               </p>
             </div>
@@ -526,7 +526,7 @@ export default function PlatformTeamPage() {
           <button
             onClick={() => fetchAllData()}
             disabled={loading}
-            className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-700 transition cursor-pointer"
+            className="p-2 rounded-xl dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-500 dark:text-stone-400 hover:text-white hover:dark:border-[#272732] border-stone-300 transition cursor-pointer"
             title="Refresh All Data"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
@@ -549,7 +549,7 @@ export default function PlatformTeamPage() {
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
-          <button onClick={() => setError(null)} className="text-zinc-500 hover:text-zinc-300">
+          <button onClick={() => setError(null)} className="text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:text-stone-300">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -561,7 +561,7 @@ export default function PlatformTeamPage() {
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{successMsg}</span>
           </div>
-          <button onClick={() => setSuccessMsg(null)} className="text-zinc-500 hover:text-zinc-300">
+          <button onClick={() => setSuccessMsg(null)} className="text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:text-stone-300">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -570,7 +570,7 @@ export default function PlatformTeamPage() {
       {/* FULL-PAGE CONSOLE ACCESS DESIGNER FOR INDIVIDUAL STAFF */}
       {designerStaffId && designerStaffMember ? (
         <div className="space-y-4">
-          <div className="flex items-center justify-between bg-zinc-900/60 p-3 px-4 rounded-xl border border-zinc-800">
+          <div className="flex items-center justify-between dark:bg-[#12121a] bg-white p-3 px-4 rounded-xl border dark:border-[#272732] border-stone-200">
             <div className="flex items-center gap-2 text-xs">
               <button
                 type="button"
@@ -582,10 +582,10 @@ export default function PlatformTeamPage() {
               <span className="text-zinc-600">/</span>
               <span className="text-white font-medium">{designerStaffMember.name || designerStaffMember.email}</span>
               <span className="text-zinc-600">/</span>
-              <span className="text-zinc-400">Personal Access Designer</span>
+              <span className="text-stone-500 dark:text-stone-400">Personal Access Designer</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">
+              <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-300">
                 {ROLE_METADATA_3_0[(designerStaffMember.staffRole?.code || designerStaffMember.role) as StaffRoleCode3]?.name || designerStaffMember.role}
               </span>
               {designerStaffMember.staffBranch && (
@@ -624,7 +624,7 @@ export default function PlatformTeamPage() {
       ) : (
         <>
           {/* Navigation Tabs (3 Primary + Optional Founder Tab) */}
-      <div className="w-full max-w-full min-w-0 border-b border-zinc-800 overflow-x-auto pb-1 text-xs font-medium scrollbar-thin">
+      <div className="w-full max-w-full min-w-0 border-b dark:border-[#272732] border-stone-200 overflow-x-auto pb-1 text-xs font-medium scrollbar-thin">
         <div className="flex items-center gap-1.5 min-w-max">
           <button
             onClick={() => {
@@ -634,12 +634,12 @@ export default function PlatformTeamPage() {
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition cursor-pointer ${
               activeTab === "staff"
                 ? "bg-violet-600/20 text-violet-300 font-semibold border border-violet-500/30"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60"
+                : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-white"
             }`}
           >
             <Users className="w-4 h-4" />
             <span>Staff Members</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700 font-mono">
+            <span className="text-[10px] px-1.5 py-0.2 rounded-full dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-300 font-mono">
               {staff.length}
             </span>
           </button>
@@ -649,12 +649,12 @@ export default function PlatformTeamPage() {
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition cursor-pointer ${
               activeTab === "roles"
                 ? "bg-violet-600/20 text-violet-300 font-semibold border border-violet-500/30"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60"
+                : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-white"
             }`}
           >
             <Shield className="w-4 h-4" />
             <span>Roles & Capabilities</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700 font-mono">
+            <span className="text-[10px] px-1.5 py-0.2 rounded-full dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-300 font-mono">
               7
             </span>
           </button>
@@ -667,7 +667,7 @@ export default function PlatformTeamPage() {
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition cursor-pointer ${
               activeTab === "invitations"
                 ? "bg-violet-600/20 text-violet-300 font-semibold border border-violet-500/30"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60"
+                : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-white"
             }`}
           >
             <Mail className="w-4 h-4" />
@@ -688,7 +688,7 @@ export default function PlatformTeamPage() {
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition cursor-pointer ${
                 activeTab === "advanced_security"
                   ? "bg-rose-600/20 text-rose-300 font-semibold border border-rose-500/30"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60"
+                  : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-white"
               }`}
             >
               <ShieldAlert className="w-4 h-4 text-rose-400" />
@@ -710,24 +710,24 @@ export default function PlatformTeamPage() {
         <div className="space-y-4 w-full max-w-full min-w-0">
           {/* Summary Stats Cards */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="p-3.5 rounded-xl bg-zinc-900/50 border border-zinc-800">
-              <span className="text-zinc-400 text-xs block">Total Staff Members</span>
+            <div className="p-3.5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+              <span className="text-stone-500 dark:text-stone-400 text-xs block">Total Staff Members</span>
               <span className="text-xl font-bold text-white font-mono mt-0.5 block">{staff.length}</span>
             </div>
-            <div className="p-3.5 rounded-xl bg-zinc-900/50 border border-zinc-800">
-              <span className="text-zinc-400 text-xs block">Active Staff</span>
+            <div className="p-3.5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+              <span className="text-stone-500 dark:text-stone-400 text-xs block">Active Staff</span>
               <span className="text-xl font-bold text-emerald-400 font-mono mt-0.5 block">
                 {staff.filter((s) => s.staffStatus === "ACTIVE").length}
               </span>
             </div>
-            <div className="p-3.5 rounded-xl bg-zinc-900/50 border border-zinc-800">
-              <span className="text-zinc-400 text-xs block">Suspended</span>
+            <div className="p-3.5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+              <span className="text-stone-500 dark:text-stone-400 text-xs block">Suspended</span>
               <span className="text-xl font-bold text-amber-400 font-mono mt-0.5 block">
                 {staff.filter((s) => s.staffStatus === "SUSPENDED").length}
               </span>
             </div>
-            <div className="p-3.5 rounded-xl bg-zinc-900/50 border border-zinc-800">
-              <span className="text-zinc-400 text-xs block">Pending Invitations</span>
+            <div className="p-3.5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+              <span className="text-stone-500 dark:text-stone-400 text-xs block">Pending Invitations</span>
               <span className="text-xl font-bold text-violet-400 font-mono mt-0.5 block">
                 {pendingInvitations.length}
               </span>
@@ -735,15 +735,15 @@ export default function PlatformTeamPage() {
           </div>
 
           {/* Search & Filter Toolbar */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-zinc-900/50 p-3 rounded-2xl border border-zinc-800 w-full max-w-full min-w-0">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 dark:bg-[#12121a] bg-white p-3 rounded-2xl border dark:border-[#272732] border-stone-200 w-full max-w-full min-w-0">
             <div className="relative w-full sm:w-80">
-              <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-stone-400 dark:text-stone-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search staff by name or email..."
-                className="w-full pl-9 pr-4 py-2 bg-zinc-950/80 border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                className="w-full pl-9 pr-4 py-2 dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500"
               />
             </div>
 
@@ -752,7 +752,7 @@ export default function PlatformTeamPage() {
                 aria-label="Filter by Role"
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value)}
-                className="px-3 py-2 bg-zinc-950/80 border border-zinc-800 rounded-xl text-xs text-zinc-300 focus:outline-none focus:border-violet-500 cursor-pointer"
+                className="px-3 py-2 dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-stone-700 dark:text-stone-300 focus:outline-none focus:border-violet-500 cursor-pointer"
               >
                 <option value="ALL">All Roles</option>
                 {STAFF_ROLES_3_0.map((r) => (
@@ -766,7 +766,7 @@ export default function PlatformTeamPage() {
                 aria-label="Filter by Status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 bg-zinc-950/80 border border-zinc-800 rounded-xl text-xs text-zinc-300 focus:outline-none focus:border-violet-500 cursor-pointer"
+                className="px-3 py-2 dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-stone-700 dark:text-stone-300 focus:outline-none focus:border-violet-500 cursor-pointer"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="ACTIVE">Active Only</option>
@@ -776,9 +776,9 @@ export default function PlatformTeamPage() {
           </div>
 
           {/* Staff Roster Table */}
-          <div className="w-full max-w-full min-w-0 overflow-x-auto border border-zinc-800 rounded-2xl bg-zinc-900/40">
-            <table className="w-full text-left text-xs text-zinc-300">
-              <thead className="bg-zinc-950/80 border-b border-zinc-800 text-[11px] uppercase tracking-wider text-zinc-400 font-mono">
+          <div className="w-full max-w-full min-w-0 overflow-x-auto border dark:border-[#272732] border-stone-200 rounded-2xl dark:bg-[#12121a] bg-white">
+            <table className="w-full text-left text-xs text-stone-700 dark:text-stone-300">
+              <thead className="dark:bg-[#181824] bg-stone-100 border-b dark:border-[#272732] border-stone-200 text-[11px] uppercase tracking-wider text-stone-500 dark:text-stone-400 font-mono">
                 <tr>
                   <th className="py-3.5 px-4 font-semibold">Staff Member</th>
                   <th className="py-3.5 px-4 font-semibold">Assigned Role</th>
@@ -788,10 +788,10 @@ export default function PlatformTeamPage() {
                   <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y dark:divide-[#272732] divide-stone-200">
                 {filteredStaff.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-zinc-500 italic">
+                    <td colSpan={6} className="py-12 text-center text-stone-400 dark:text-stone-500 italic">
                       No staff members match the selected filters.
                     </td>
                   </tr>
@@ -809,7 +809,7 @@ export default function PlatformTeamPage() {
                       <tr
                         key={member.id}
                         onClick={() => setStaff360TargetId(member.id)}
-                        className="hover:bg-zinc-800/40 transition cursor-pointer group"
+                        className="hover:dark:bg-[#181824] bg-stone-100/40 transition cursor-pointer group"
                       >
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3">
@@ -820,7 +820,7 @@ export default function PlatformTeamPage() {
                               <div className="font-semibold text-white group-hover:text-violet-300 transition-colors truncate">
                                 {member.name || "Staff Member"}
                               </div>
-                              <div className="text-[11px] text-zinc-400 truncate">{member.email}</div>
+                              <div className="text-[11px] text-stone-500 dark:text-stone-400 truncate">{member.email}</div>
                             </div>
                           </div>
                         </td>
@@ -849,7 +849,7 @@ export default function PlatformTeamPage() {
                               {overrideCount} override{overrideCount > 1 ? "s" : ""}
                             </span>
                           ) : (
-                            <span className="text-[11px] text-zinc-500 font-mono">Role Default</span>
+                            <span className="text-[11px] text-stone-400 dark:text-stone-500 font-mono">Role Default</span>
                           )}
                         </td>
 
@@ -865,7 +865,7 @@ export default function PlatformTeamPage() {
                           </span>
                         </td>
 
-                        <td className="py-3.5 px-4 font-mono text-[11px] text-zinc-400">
+                        <td className="py-3.5 px-4 font-mono text-[11px] text-stone-500 dark:text-stone-400">
                           {member.lastLoginAt ? new Date(member.lastLoginAt).toLocaleDateString() : "Never"}
                         </td>
 
@@ -887,7 +887,7 @@ export default function PlatformTeamPage() {
                                 e.stopPropagation();
                                 setStaff360TargetId(member.id);
                               }}
-                              className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-xs font-medium transition cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 hover:text-white text-xs font-medium transition cursor-pointer"
                             >
                               360 View
                             </button>
@@ -911,7 +911,7 @@ export default function PlatformTeamPage() {
           {selectedRoleCode === null ? (
             /* 7 Canonical Role Cards View */
             <div className="space-y-4">
-              <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 text-xs text-zinc-400 flex items-start gap-3">
+              <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 text-xs text-stone-500 dark:text-stone-400 flex items-start gap-3">
                 <Shield className="w-5 h-5 text-violet-400 shrink-0 mt-0.5" />
                 <div>
                   <h3 className="font-semibold text-white text-sm">7 Platform Roles</h3>
@@ -934,14 +934,14 @@ export default function PlatformTeamPage() {
                   return (
                     <div
                       key={roleCode}
-                      className="p-5 rounded-2xl bg-zinc-900/50 border border-zinc-800 hover:border-zinc-700 transition flex flex-col justify-between space-y-4"
+                      className="p-5 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300 transition flex flex-col justify-between space-y-4"
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700 font-bold">
+                          <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-300 font-bold">
                             Tier {Math.round(meta.hierarchyLevel / 10)}
                           </span>
-                          <span className="text-xs text-zinc-400 font-mono">
+                          <span className="text-xs text-stone-500 dark:text-stone-400 font-mono">
                             {memberCount} staff
                           </span>
                         </div>
@@ -950,13 +950,13 @@ export default function PlatformTeamPage() {
                           {meta.name}
                         </h4>
 
-                        <p className="text-xs text-zinc-400 leading-relaxed min-h-[48px]">
+                        <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed min-h-[48px]">
                           {meta.description}
                         </p>
                       </div>
 
-                      <div className="pt-2 border-t border-zinc-800/80 flex items-center justify-between">
-                        <span className="text-[11px] text-zinc-400 font-mono">
+                      <div className="pt-2 border-t dark:border-[#272732] border-stone-200 flex items-center justify-between">
+                        <span className="text-[11px] text-stone-500 dark:text-stone-400 font-mono">
                           {permsCount} capabilities
                         </span>
 
@@ -981,7 +981,7 @@ export default function PlatformTeamPage() {
           ) : (
             /* Dedicated Console Access Designer in Role Defaults Mode */
             <div className="space-y-4">
-              <div className="flex items-center justify-between bg-zinc-900/60 p-3 px-4 rounded-xl border border-zinc-800">
+              <div className="flex items-center justify-between dark:bg-[#12121a] bg-white p-3 px-4 rounded-xl border dark:border-[#272732] border-stone-200">
                 <div className="flex items-center gap-2 text-xs">
                   <button
                     type="button"
@@ -993,9 +993,9 @@ export default function PlatformTeamPage() {
                   <span className="text-zinc-600">/</span>
                   <span className="text-white font-medium">{ROLE_METADATA_3_0[selectedRoleCode]?.name}</span>
                   <span className="text-zinc-600">/</span>
-                  <span className="text-zinc-400">Role Defaults Designer</span>
+                  <span className="text-stone-500 dark:text-stone-400">Role Defaults Designer</span>
                 </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700 font-bold">
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-300 font-bold">
                   Tier {Math.round(ROLE_METADATA_3_0[selectedRoleCode].hierarchyLevel / 10)}
                 </span>
               </div>
@@ -1025,12 +1025,12 @@ export default function PlatformTeamPage() {
         <div className="space-y-6 w-full max-w-full min-w-0">
           {/* Section A: Pending Invitations */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between bg-zinc-900/60 p-4 rounded-2xl border border-zinc-800">
+            <div className="flex items-center justify-between dark:bg-[#12121a] bg-white p-4 rounded-2xl border dark:border-[#272732] border-stone-200">
               <div>
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <Mail className="w-4 h-4 text-violet-400" /> Pending Staff Invitations
                 </h3>
-                <p className="text-xs text-zinc-400 mt-0.5">
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                   Individuals who have been invited to join the staff team but have not yet registered.
                 </p>
               </div>
@@ -1045,9 +1045,9 @@ export default function PlatformTeamPage() {
               </button>
             </div>
 
-            <div className="w-full max-w-full min-w-0 overflow-x-auto border border-zinc-800 rounded-2xl bg-zinc-900/40">
-              <table className="w-full text-left text-xs text-zinc-300">
-                <thead className="bg-zinc-950/80 border-b border-zinc-800 text-[11px] uppercase tracking-wider text-zinc-400 font-mono">
+            <div className="w-full max-w-full min-w-0 overflow-x-auto border dark:border-[#272732] border-stone-200 rounded-2xl dark:bg-[#12121a] bg-white">
+              <table className="w-full text-left text-xs text-stone-700 dark:text-stone-300">
+                <thead className="dark:bg-[#181824] bg-stone-100 border-b dark:border-[#272732] border-stone-200 text-[11px] uppercase tracking-wider text-stone-500 dark:text-stone-400 font-mono">
                   <tr>
                     <th className="py-3 px-4 font-semibold">Invited Email</th>
                     <th className="py-3 px-4 font-semibold">Role</th>
@@ -1056,26 +1056,26 @@ export default function PlatformTeamPage() {
                     <th className="py-3 px-4 font-semibold text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-800/60">
+                <tbody className="divide-y dark:divide-[#272732] divide-stone-200">
                   {pendingInvitations.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-10 text-center text-zinc-500 italic">
+                      <td colSpan={5} className="py-10 text-center text-stone-400 dark:text-stone-500 italic">
                         No pending staff invitations.
                       </td>
                     </tr>
                   ) : (
                     pendingInvitations.map((inv) => (
-                      <tr key={inv.id} className="hover:bg-zinc-800/30">
+                      <tr key={inv.id} className="hover:dark:bg-[#181824] bg-stone-100/30">
                         <td className="py-3 px-4 font-medium text-white">{inv.email}</td>
                         <td className="py-3 px-4">
                           <span className="px-2 py-0.5 rounded bg-violet-950 text-violet-300 border border-violet-800/40 font-mono text-[10px]">
                             {ROLE_METADATA_3_0[inv.role as StaffRoleCode3]?.name || inv.role}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-zinc-400 font-mono text-[11px]">
+                        <td className="py-3 px-4 text-stone-500 dark:text-stone-400 font-mono text-[11px]">
                           {new Date(inv.createdAt).toLocaleDateString()}
                         </td>
-                        <td className="py-3 px-4 text-zinc-400 font-mono text-[11px]">
+                        <td className="py-3 px-4 text-stone-500 dark:text-stone-400 font-mono text-[11px]">
                           {new Date(inv.expiresAt).toLocaleDateString()}
                         </td>
                         <td className="py-3 px-4 text-right">
@@ -1084,7 +1084,7 @@ export default function PlatformTeamPage() {
                               type="button"
                               onClick={() => handleResendInvite(inv)}
                               disabled={resendingInviteId === inv.id}
-                              className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-medium transition cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 text-[11px] font-medium transition cursor-pointer"
                             >
                               {resendingInviteId === inv.id ? "Sending..." : "Resend"}
                             </button>
@@ -1107,17 +1107,17 @@ export default function PlatformTeamPage() {
           </div>
 
           {/* Section B: Historical Invitations / Former Staff */}
-          <div className="space-y-3 pt-4 border-t border-zinc-800/80">
+          <div className="space-y-3 pt-4 border-t dark:border-[#272732] border-stone-200">
             <div>
               <h3 className="text-sm font-bold text-white">Historical Invitations</h3>
-              <p className="text-xs text-zinc-400 mt-0.5">
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                 Audit record of past invitations that were accepted, revoked, or expired.
               </p>
             </div>
 
-            <div className="w-full max-w-full min-w-0 overflow-x-auto border border-zinc-800 rounded-2xl bg-zinc-900/40">
-              <table className="w-full text-left text-xs text-zinc-300">
-                <thead className="bg-zinc-950/80 border-b border-zinc-800 text-[11px] uppercase tracking-wider text-zinc-400 font-mono">
+            <div className="w-full max-w-full min-w-0 overflow-x-auto border dark:border-[#272732] border-stone-200 rounded-2xl dark:bg-[#12121a] bg-white">
+              <table className="w-full text-left text-xs text-stone-700 dark:text-stone-300">
+                <thead className="dark:bg-[#181824] bg-stone-100 border-b dark:border-[#272732] border-stone-200 text-[11px] uppercase tracking-wider text-stone-500 dark:text-stone-400 font-mono">
                   <tr>
                     <th className="py-3 px-4 font-semibold">Email</th>
                     <th className="py-3 px-4 font-semibold">Role</th>
@@ -1126,19 +1126,19 @@ export default function PlatformTeamPage() {
                     <th className="py-3 px-4 font-semibold">Outcome Date</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-800/60">
+                <tbody className="divide-y dark:divide-[#272732] divide-stone-200">
                   {historyInvitations.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-10 text-center text-zinc-500 italic">
+                      <td colSpan={5} className="py-10 text-center text-stone-400 dark:text-stone-500 italic">
                         No past invitation records.
                       </td>
                     </tr>
                   ) : (
                     historyInvitations.map((inv) => (
-                      <tr key={inv.id} className="hover:bg-zinc-800/30">
-                        <td className="py-3 px-4 text-zinc-300">{inv.email}</td>
+                      <tr key={inv.id} className="hover:dark:bg-[#181824] bg-stone-100/30">
+                        <td className="py-3 px-4 text-stone-700 dark:text-stone-300">{inv.email}</td>
                         <td className="py-3 px-4">
-                          <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700 font-mono text-[10px]">
+                          <span className="px-2 py-0.5 rounded dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-300 font-mono text-[10px]">
                             {ROLE_METADATA_3_0[inv.role as StaffRoleCode3]?.name || inv.role}
                           </span>
                         </td>
@@ -1149,16 +1149,16 @@ export default function PlatformTeamPage() {
                                 ? "bg-emerald-950 text-emerald-300 border border-emerald-800/40"
                                 : inv.status === "REVOKED"
                                 ? "bg-rose-950 text-rose-300 border border-rose-800/40"
-                                : "bg-zinc-800 text-zinc-400"
+                                : "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400"
                             }`}
                           >
                             {inv.status}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-zinc-500 font-mono text-[11px]">
+                        <td className="py-3 px-4 text-stone-400 dark:text-stone-500 font-mono text-[11px]">
                           {new Date(inv.createdAt).toLocaleDateString()}
                         </td>
-                        <td className="py-3 px-4 text-zinc-500 font-mono text-[11px]">
+                        <td className="py-3 px-4 text-stone-400 dark:text-stone-500 font-mono text-[11px]">
                           {inv.acceptedAt
                             ? new Date(inv.acceptedAt).toLocaleDateString()
                             : inv.revokedAt
@@ -1192,36 +1192,36 @@ export default function PlatformTeamPage() {
 
           {/* Active Staff Sessions Monitor */}
           {securityData && (
-            <div className="p-5 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-4">
+            <div className="p-5 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <Laptop className="w-4 h-4 text-violet-400" /> Active Staff Sessions Monitor
                   </h3>
-                  <p className="text-xs text-zinc-400 mt-0.5">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                     Live browser sessions and security health across staff accounts.
                   </p>
                 </div>
-                <span className="text-xs font-mono text-zinc-400">
+                <span className="text-xs font-mono text-stone-500 dark:text-stone-400">
                   {securityData.metrics?.activeSessionsTotal || 0} active sessions
                 </span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="p-3.5 bg-zinc-950/60 rounded-xl border border-zinc-800">
-                  <span className="text-zinc-500 text-xs block">Total Staff Accounts</span>
+                <div className="p-3.5 dark:bg-[#181824] bg-stone-100 rounded-xl border dark:border-[#272732] border-stone-200">
+                  <span className="text-stone-400 dark:text-stone-500 text-xs block">Total Staff Accounts</span>
                   <span className="text-lg font-bold text-white font-mono mt-0.5 block">
                     {securityData.metrics?.totalStaff || staff.length}
                   </span>
                 </div>
-                <div className="p-3.5 bg-zinc-950/60 rounded-xl border border-zinc-800">
-                  <span className="text-zinc-500 text-xs block">2FA Enforced</span>
+                <div className="p-3.5 dark:bg-[#181824] bg-stone-100 rounded-xl border dark:border-[#272732] border-stone-200">
+                  <span className="text-stone-400 dark:text-stone-500 text-xs block">2FA Enforced</span>
                   <span className="text-lg font-bold text-emerald-400 font-mono mt-0.5 block">
                     {securityData.metrics?.twoFactorCompliant || 0}
                   </span>
                 </div>
-                <div className="p-3.5 bg-zinc-950/60 rounded-xl border border-zinc-800">
-                  <span className="text-zinc-500 text-xs block">Active Sessions Total</span>
+                <div className="p-3.5 dark:bg-[#181824] bg-stone-100 rounded-xl border dark:border-[#272732] border-stone-200">
+                  <span className="text-stone-400 dark:text-stone-500 text-xs block">Active Sessions Total</span>
                   <span className="text-lg font-bold text-violet-400 font-mono mt-0.5 block">
                     {securityData.metrics?.activeSessionsTotal || 0}
                   </span>
@@ -1239,8 +1239,8 @@ export default function PlatformTeamPage() {
       {/* ---------------------------------------------------------------------- */}
       {inviteModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+          <div className="w-full max-w-md rounded-2xl dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 shadow-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between border-b dark:border-[#272732] border-stone-200 pb-3">
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <UserPlus className="w-4 h-4 text-violet-400" />
                 <span>Invite New Staff Member</span>
@@ -1248,7 +1248,7 @@ export default function PlatformTeamPage() {
               <button
                 type="button"
                 onClick={() => setInviteModalOpen(false)}
-                className="text-zinc-500 hover:text-zinc-300 cursor-pointer"
+                className="text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:text-stone-300 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1256,23 +1256,23 @@ export default function PlatformTeamPage() {
 
             <form onSubmit={handleSendInvite} className="space-y-4 text-xs">
               <div>
-                <label className="block text-zinc-300 font-semibold mb-1">Email Address</label>
+                <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Email Address</label>
                 <input
                   type="email"
                   required
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
                   placeholder="name@edclipse.com"
-                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-white focus:outline-none focus:border-violet-500"
+                  className="w-full px-3 py-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-white focus:outline-none focus:border-violet-500"
                 />
               </div>
 
               <div>
-                <label className="block text-zinc-300 font-semibold mb-1">Assign Role</label>
+                <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Assign Role</label>
                 <select
                   value={inviteRole}
                   onChange={(e) => setInviteRole(e.target.value as StaffRoleCode3)}
-                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-white focus:outline-none focus:border-violet-500 cursor-pointer"
+                  className="w-full px-3 py-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-white focus:outline-none focus:border-violet-500 cursor-pointer"
                 >
                   {STAFF_ROLES_3_0.filter((r) => r !== "FOUNDER").map((r) => (
                     <option key={r} value={r}>
@@ -1280,13 +1280,13 @@ export default function PlatformTeamPage() {
                     </option>
                   ))}
                 </select>
-                <p className="text-[11px] text-zinc-400 mt-1.5 leading-snug">
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-1.5 leading-snug">
                   {ROLE_METADATA_3_0[inviteRole].description}
                 </p>
               </div>
 
               <div>
-                <label className="block text-zinc-300 font-semibold mb-1">
+                <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">
                   Invitation Note (Optional)
                 </label>
                 <input
@@ -1294,16 +1294,16 @@ export default function PlatformTeamPage() {
                   value={inviteNote}
                   onChange={(e) => setInviteNote(e.target.value)}
                   placeholder="e.g. Welcome to the support operations team!"
-                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-white focus:outline-none focus:border-violet-500"
+                  className="w-full px-3 py-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-white focus:outline-none focus:border-violet-500"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t dark:border-[#272732] border-stone-200">
                 <button
                   type="button"
                   onClick={() => setInviteModalOpen(false)}
                   disabled={submittingInvite}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-white transition cursor-pointer"
                 >
                   Cancel
                 </button>

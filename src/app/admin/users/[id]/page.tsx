@@ -960,7 +960,7 @@ export default function AdminUserDetailPage() {
 
   if (isLoading || !user) {
     return (
-      <div className="py-20 text-center text-zinc-500">
+      <div className="py-20 text-center text-stone-500">
         <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-amber-500" />
         <span>Loading user account details...</span>
       </div>
@@ -996,17 +996,17 @@ export default function AdminUserDetailPage() {
   return (
     <div className="space-y-6 animate-fade-in max-w-7xl mx-auto">
       {/* Back button & Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-stone-200 dark:border-[#272732]">
         <div className="flex items-center gap-4">
           <Link
             href="/admin/users"
-            className="p-2.5 rounded-xl bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 transition-colors shadow-xs"
+            className="p-2.5 rounded-xl bg-white dark:bg-[#12121a] hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-stone-200 dark:border-[#272732] text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-zinc-200 transition-colors shadow-xs"
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+              <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
                 {user.name}
               </h1>
               <span
@@ -1024,7 +1024,7 @@ export default function AdminUserDetailPage() {
                 {user.role}
               </span>
             </div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 font-mono mt-0.5">{user.email}</p>
+            <p className="text-xs text-stone-500 dark:text-stone-400 font-mono mt-0.5">{user.email}</p>
           </div>
         </div>
 
@@ -1043,7 +1043,7 @@ export default function AdminUserDetailPage() {
               <LockedButton
                 capability="users.application.review"
                 onClick={() => setIsRejectModalOpen(true)}
-                className="px-3 py-2 bg-white dark:bg-zinc-900 hover:bg-rose-50 text-zinc-700 dark:text-zinc-300 hover:text-rose-600 dark:hover:text-rose-400 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs font-medium transition-colors cursor-pointer"
+                className="px-3 py-2 bg-white dark:bg-[#12121a] hover:bg-rose-50 text-stone-700 dark:text-stone-300 hover:text-rose-600 dark:hover:text-rose-400 border border-stone-200 dark:border-[#272732] rounded-xl text-xs font-medium transition-colors cursor-pointer"
               >
                 Reject Application
               </LockedButton>
@@ -1065,7 +1065,7 @@ export default function AdminUserDetailPage() {
             <LockedButton
               capability="users.account.suspend"
               onClick={() => setIsSuspendModalOpen(true)}
-              className="px-3 py-2 bg-white dark:bg-zinc-900 hover:bg-rose-50 text-zinc-700 dark:text-zinc-300 hover:text-rose-600 dark:hover:text-rose-400 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs font-medium transition-colors cursor-pointer"
+              className="px-3 py-2 bg-white dark:bg-[#12121a] hover:bg-rose-50 text-stone-700 dark:text-stone-300 hover:text-rose-600 dark:hover:text-rose-400 border border-stone-200 dark:border-[#272732] rounded-xl text-xs font-medium transition-colors cursor-pointer"
             >
               Suspend Account
             </LockedButton>
@@ -1084,7 +1084,7 @@ export default function AdminUserDetailPage() {
           <LockedButton
             capability="users.sessions.revoke"
             onClick={handleForceLogout}
-            className="px-3 py-2 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="px-3 py-2 bg-white dark:bg-[#12121a] hover:bg-zinc-100 dark:hover:bg-zinc-800 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-[#272732] rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
             title="Invalidate student's active login token immediately"
           >
             <LogOut className="w-3.5 h-3.5 text-amber-500" />
@@ -1099,14 +1099,14 @@ export default function AdminUserDetailPage() {
           <ShieldAlert className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <p className="font-bold text-rose-900 dark:text-rose-200">Account Application Rejected</p>
-            <p className="text-zinc-700 dark:text-zinc-300">
+            <p className="text-stone-700 dark:text-stone-300">
               Reason:{" "}
               <span className="font-semibold text-rose-700 dark:text-rose-300">
                 {user.rejectionReason || "Application did not meet admission requirements"}
               </span>
             </p>
             {user.rejectedAt && (
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
+              <p className="text-[11px] text-stone-500 dark:text-stone-400 font-mono">
                 Date: {new Date(user.rejectedAt).toLocaleString()}
               </p>
             )}
@@ -1119,14 +1119,14 @@ export default function AdminUserDetailPage() {
           <ShieldAlert className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <p className="font-bold text-amber-900 dark:text-amber-200">Account Suspended</p>
-            <p className="text-zinc-700 dark:text-zinc-300">
+            <p className="text-stone-700 dark:text-stone-300">
               Reason:{" "}
               <span className="font-semibold text-amber-700 dark:text-amber-300">
                 {user.suspensionReason || "Account temporarily suspended by administrator"}
               </span>
             </p>
             {user.suspendedAt && (
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
+              <p className="text-[11px] text-stone-500 dark:text-stone-400 font-mono">
                 Date: {new Date(user.suspendedAt).toLocaleString()}
               </p>
             )}
@@ -1153,7 +1153,7 @@ export default function AdminUserDetailPage() {
       )}
 
       {/* 8 Clean Structured Tabs Navigation */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-zinc-200 dark:border-zinc-800">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-stone-200 dark:border-[#272732]">
         {[
           { key: "OVERVIEW", label: "Overview", icon: User, capability: "users.detail.overview.view" },
           { key: "ACCESS_MEMBERSHIP", label: "Access & Membership", icon: Layers, capability: "users.detail.membership.view" },
@@ -1188,25 +1188,25 @@ export default function AdminUserDetailPage() {
         <div className="space-y-6">
           {/* Quick Metrics Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-            <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs">
-              <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider block">
+            <div className="p-4 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs">
+              <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400 uppercase tracking-wider block">
                 Progress
               </span>
-              <div className="text-xl font-bold text-zinc-900 dark:text-zinc-100 mt-1">
+              <div className="text-xl font-bold text-stone-900 dark:text-stone-100 mt-1">
                 {user._count?.progress || 0} Lectures
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs">
-              <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider block">
+            <div className="p-4 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs">
+              <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400 uppercase tracking-wider block">
                 Notes & Bookmarks
               </span>
-              <div className="text-xl font-bold text-zinc-900 dark:text-zinc-100 mt-1">
+              <div className="text-xl font-bold text-stone-900 dark:text-stone-100 mt-1">
                 {(user._count?.notes || 0) + (user._count?.bookmarks || 0)} Items
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+            <div className="p-4 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs">
               <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">
                 Wallet Balance
               </span>
@@ -1219,7 +1219,7 @@ export default function AdminUserDetailPage() {
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+            <div className="p-4 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs">
               <span className="text-[11px] font-medium text-violet-600 dark:text-violet-400 uppercase tracking-wider block">
                 Membership Tier
               </span>
@@ -1230,64 +1230,64 @@ export default function AdminUserDetailPage() {
           </div>
 
           {/* Profile Summary Card */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
-            <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+          <div className="p-6 rounded-3xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs space-y-4">
+            <h2 className="text-base font-bold text-stone-900 dark:text-white flex items-center gap-2">
               <User className="w-4 h-4 text-violet-500" />
               <span>Student Profile & Account Details</span>
             </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs pt-2 border-t border-zinc-100 dark:border-zinc-800">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs pt-2 border-t border-stone-100 dark:border-[#272732]">
               <div>
-                <span className="text-zinc-400 block mb-0.5">Full Name</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">{user.name}</span>
+                <span className="text-stone-400 block mb-0.5">Full Name</span>
+                <span className="font-semibold text-stone-800 dark:text-stone-200">{user.name}</span>
               </div>
 
               <div>
-                <span className="text-zinc-400 block mb-0.5">Email Address</span>
-                <span className="font-mono text-zinc-800 dark:text-zinc-200">{user.email}</span>
+                <span className="text-stone-400 block mb-0.5">Email Address</span>
+                <span className="font-mono text-stone-800 dark:text-stone-200">{user.email}</span>
               </div>
 
               <div>
-                <span className="text-zinc-400 block mb-0.5">Account Status</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">{user.status}</span>
+                <span className="text-stone-400 block mb-0.5">Account Status</span>
+                <span className="font-semibold text-stone-800 dark:text-stone-200">{user.status}</span>
               </div>
 
               <div>
-                <span className="text-zinc-400 block mb-0.5">Platform Role</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">{user.role}</span>
+                <span className="text-stone-400 block mb-0.5">Platform Role</span>
+                <span className="font-semibold text-stone-800 dark:text-stone-200">{user.role}</span>
               </div>
 
               <div>
-                <span className="text-zinc-400 block mb-0.5">Email Verified At</span>
-                <span className="text-zinc-800 dark:text-zinc-200 font-mono">
+                <span className="text-stone-400 block mb-0.5">Email Verified At</span>
+                <span className="text-stone-800 dark:text-stone-200 font-mono">
                   {user.emailVerifiedAt ? new Date(user.emailVerifiedAt).toLocaleString() : "Unverified"}
                 </span>
               </div>
 
               <div>
-                <span className="text-zinc-400 block mb-0.5">Registration Date</span>
-                <span className="text-zinc-800 dark:text-zinc-200 font-mono">
+                <span className="text-stone-400 block mb-0.5">Registration Date</span>
+                <span className="text-stone-800 dark:text-stone-200 font-mono">
                   {new Date(user.createdAt).toLocaleString()}
                 </span>
               </div>
 
               <div>
-                <span className="text-zinc-400 block mb-0.5">Last Login</span>
-                <span className="text-zinc-800 dark:text-zinc-200 font-mono">
+                <span className="text-stone-400 block mb-0.5">Last Login</span>
+                <span className="text-stone-800 dark:text-stone-200 font-mono">
                   {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : "Never logged in"}
                 </span>
               </div>
 
               <div>
-                <span className="text-zinc-400 block mb-0.5">Assigned Pricing Region</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                <span className="text-stone-400 block mb-0.5">Assigned Pricing Region</span>
+                <span className="font-semibold text-stone-800 dark:text-stone-200">
                   {hasCapability("users.detail.region.view") ? (user.pricingRegion || "GLOBAL") : "Hidden"}
                 </span>
               </div>
 
               <div>
-                <span className="text-zinc-400 block mb-0.5">Session Version</span>
-                <span className="font-mono text-zinc-800 dark:text-zinc-200">v{user.sessionVersion}</span>
+                <span className="text-stone-400 block mb-0.5">Session Version</span>
+                <span className="font-mono text-stone-800 dark:text-stone-200">v{user.sessionVersion}</span>
               </div>
             </div>
           </div>
@@ -1299,8 +1299,8 @@ export default function AdminUserDetailPage() {
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Membership Duration & Tier Manager */}
-            <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
+            <div className="p-6 rounded-3xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-stone-100 dark:border-[#272732]">
                 <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 text-xs font-bold uppercase tracking-wider">
                   <Clock className="w-4 h-4" />
                   <span>Platform Access &amp; Membership</span>
@@ -1312,7 +1312,7 @@ export default function AdminUserDetailPage() {
                       : isMembershipActive
                       ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800/40"
                       : isFreeTier
-                      ? "bg-zinc-100 text-zinc-600 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700"
+                      ? "bg-zinc-100 text-stone-600 border border-stone-200 dark:bg-[#181824] dark:text-stone-300 dark:border-[#272732]"
                       : "bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800/40"
                   }`}
                 >
@@ -1327,21 +1327,21 @@ export default function AdminUserDetailPage() {
               </div>
 
               <div className="space-y-1.5 text-xs">
-                <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
+                <div className="flex justify-between text-stone-500 dark:text-stone-400">
                   <span>Access Tier:</span>
-                  <span className="font-semibold text-zinc-900 dark:text-zinc-200">
+                  <span className="font-semibold text-stone-900 dark:text-stone-200">
                     {isUnlimited ? "Unlimited Access" : isMembershipActive ? "Paid Membership" : "Free Tier"}
                   </span>
                 </div>
-                <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
+                <div className="flex justify-between text-stone-500 dark:text-stone-400">
                   <span>Plan:</span>
-                  <span className="font-semibold text-zinc-900 dark:text-zinc-200">
+                  <span className="font-semibold text-stone-900 dark:text-stone-200">
                     {user.membership?.planName || user.membershipType || "None"}
                   </span>
                 </div>
-                <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
+                <div className="flex justify-between text-stone-500 dark:text-stone-400">
                   <span>Expires At:</span>
-                  <span className="font-mono text-zinc-900 dark:text-zinc-200">
+                  <span className="font-mono text-stone-900 dark:text-stone-200">
                     {isUnlimited
                       ? "Never (Unlimited Lifetime)"
                       : user.membershipExpiresAt
@@ -1352,18 +1352,18 @@ export default function AdminUserDetailPage() {
               </div>
 
               {/* Membership Controls */}
-              <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 space-y-4 text-xs">
+              <div className="pt-2 border-t border-stone-100 dark:border-[#272732] space-y-4 text-xs">
                 {/* 1. Assign Official Membership Tier */}
                 {availableTiers.length > 0 && (
                   <div className="space-y-1.5">
-                    <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider block">
+                    <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
                       Assign Membership Tier
                     </span>
                     <div className="flex flex-wrap items-center gap-2">
                       <select
                         value={selectedTierId}
                         onChange={(e) => setSelectedTierId(e.target.value)}
-                        className="flex-1 min-w-[200px] bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs"
+                        className="flex-1 min-w-[200px] bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 text-xs"
                       >
                         {availableTiers.map((t) => (
                           <option key={t.id} value={t.id}>
@@ -1386,7 +1386,7 @@ export default function AdminUserDetailPage() {
 
                 {/* 2. Quick Extend */}
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider block">
+                  <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
                     Quick Extend Membership
                   </span>
                   <div className="flex items-center gap-2">
@@ -1396,7 +1396,7 @@ export default function AdminUserDetailPage() {
                       max={365}
                       value={extendDaysInput}
                       onChange={(e) => setExtendDaysInput(Number(e.target.value))}
-                      className="w-24 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs font-mono"
+                      className="w-24 bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 text-xs font-mono"
                     />
                     <LockedButton
                       capability="users.detail.membership.extend"
@@ -1412,7 +1412,7 @@ export default function AdminUserDetailPage() {
 
                 {/* 3. Set Specific Expiration Date */}
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider block">
+                  <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
                     Set Specific Expiration Date
                   </span>
                   <div className="flex items-center gap-2">
@@ -1420,7 +1420,7 @@ export default function AdminUserDetailPage() {
                       type="date"
                       value={customExpiryDate}
                       onChange={(e) => setCustomExpiryDate(e.target.value)}
-                      className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs font-mono"
+                      className="bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 text-xs font-mono"
                     />
                     <LockedButton
                       capability="users.detail.membership.set_expiry"
@@ -1435,7 +1435,7 @@ export default function AdminUserDetailPage() {
                 </div>
 
                 {/* 4. Lifetime & Revocation */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100 dark:border-[#272732]">
                   <LockedButton
                     capability="users.detail.membership.grant_lifetime"
                     type="button"
@@ -1462,18 +1462,18 @@ export default function AdminUserDetailPage() {
             </div>
 
             {/* Free Course Allowance Card */}
-            <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
+            <div className="p-6 rounded-3xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-stone-100 dark:border-[#272732]">
                 <div className="flex items-center gap-2 text-violet-600 dark:text-violet-400 text-xs font-bold uppercase tracking-wider">
                   <Sparkles className="w-4 h-4" />
                   <span>Free Course Allowance</span>
                 </div>
-                <span className="text-xs font-mono text-zinc-500">
+                <span className="text-xs font-mono text-stone-500">
                   {user.freeCoursesRemaining} / {user.freeCourseAllowance} Remaining
                 </span>
               </div>
 
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+              <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
                 Configure the maximum number of full courses this student may unlock using their active subscription allowance quota.
               </p>
 
@@ -1485,7 +1485,7 @@ export default function AdminUserDetailPage() {
                     max={100}
                     value={allowanceInput}
                     onChange={(e) => setAllowanceInput(Number(e.target.value))}
-                    className="w-24 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs font-mono"
+                    className="w-24 bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 text-xs font-mono"
                   />
                   <button
                     type="submit"
@@ -1500,27 +1500,27 @@ export default function AdminUserDetailPage() {
           </div>
 
           {/* One-Time Course Trial Card */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-3">
-            <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+          <div className="p-6 rounded-3xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs space-y-3">
+            <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-500" />
               <span>One-Time Course Free Trial Status</span>
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs pt-1">
               <div>
-                <span className="text-zinc-400 block mb-0.5">Status</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                <span className="text-stone-400 block mb-0.5">Status</span>
+                <span className="font-semibold text-stone-800 dark:text-stone-200">
                   {user.trial?.isTrialActive ? "ACTIVE" : user.trial?.used ? "USED / EXPIRED" : "AVAILABLE"}
                 </span>
               </div>
               <div>
-                <span className="text-zinc-400 block mb-0.5">Course Selected</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                <span className="text-stone-400 block mb-0.5">Course Selected</span>
+                <span className="font-semibold text-stone-800 dark:text-stone-200">
                   {user.trial?.courseTitle || "None"}
                 </span>
               </div>
               <div>
-                <span className="text-zinc-400 block mb-0.5">Expires At</span>
-                <span className="font-mono text-zinc-800 dark:text-zinc-200">
+                <span className="text-stone-400 block mb-0.5">Expires At</span>
+                <span className="font-mono text-stone-800 dark:text-stone-200">
                   {user.trial?.expiresAt ? new Date(user.trial.expiresAt).toLocaleString() : "N/A"}
                 </span>
               </div>
@@ -1533,14 +1533,14 @@ export default function AdminUserDetailPage() {
       {activeTab === "PURCHASES_WALLET" && (
         <div className="space-y-6">
           {/* Student Wallet Manager */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-100 dark:border-zinc-800/80">
+          <div className="p-6 rounded-3xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-stone-100 dark:border-[#272732]">
               <div>
-                <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                   <Wallet className="w-4 h-4 text-emerald-500" />
                   <span>Student Wallet &amp; Monetary Balance</span>
                 </h3>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                   Internal ledger balance usable for instant course purchases and membership plans.
                 </p>
               </div>
@@ -1561,7 +1561,7 @@ export default function AdminUserDetailPage() {
                     setWalletError("");
                     setIsDebitFundsModalOpen(true);
                   }}
-                  className="px-3 py-2 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-2 bg-white dark:bg-[#12121a] hover:bg-zinc-100 dark:hover:bg-zinc-800 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-[#272732] rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <ArrowUpRight className="w-3.5 h-3.5 text-rose-500" />
                   <span>Debit Funds</span>
@@ -1577,22 +1577,22 @@ export default function AdminUserDetailPage() {
                   showFree: false,
                 })}
               </span>
-              <span className="text-xs text-zinc-400 font-mono">{userWalletCurrency} Authoritative Ledger</span>
+              <span className="text-xs text-stone-400 font-mono">{userWalletCurrency} Authoritative Ledger</span>
             </div>
 
             {/* Wallet Transactions Table */}
             <div className="space-y-2 pt-2">
-              <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+              <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">
                 Recent Ledger Transactions ({user.walletTransactions?.length || 0})
               </span>
               {(!user.walletTransactions || user.walletTransactions.length === 0) ? (
-                <div className="py-8 text-center text-xs text-zinc-400">
+                <div className="py-8 text-center text-xs text-stone-400">
                   No wallet transactions recorded for this student.
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-2xl border border-zinc-200 dark:border-zinc-800">
+                <div className="overflow-x-auto rounded-2xl border border-stone-200 dark:border-[#272732]">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800 text-zinc-400 uppercase font-mono text-[10px]">
+                    <thead className="bg-zinc-50 dark:bg-[#181824] border-b border-stone-200 dark:border-[#272732] text-stone-400 uppercase font-mono text-[10px]">
                       <tr>
                         <th className="py-2.5 px-3">Type</th>
                         <th className="py-2.5 px-3">Amount</th>
@@ -1600,7 +1600,7 @@ export default function AdminUserDetailPage() {
                         <th className="py-2.5 px-3 font-mono">Timestamp</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                    <tbody className="divide-y divide-stone-100 dark:divide-[#272732]">
                       {user.walletTransactions.map((tx) => (
                         <tr key={tx.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50">
                           <td className="py-2.5 px-3 font-semibold">
@@ -1616,8 +1616,8 @@ export default function AdminUserDetailPage() {
                               showFree: false,
                             })}
                           </td>
-                          <td className="py-2.5 px-3 text-zinc-600 dark:text-zinc-300">{tx.description || "N/A"}</td>
-                          <td className="py-2.5 px-3 font-mono text-zinc-400 text-[11px]">
+                          <td className="py-2.5 px-3 text-stone-600 dark:text-stone-300">{tx.description || "N/A"}</td>
+                          <td className="py-2.5 px-3 font-mono text-stone-400 text-[11px]">
                             {new Date(tx.createdAt).toLocaleString()}
                           </td>
                         </tr>
@@ -1630,15 +1630,15 @@ export default function AdminUserDetailPage() {
           </div>
 
           {/* Referral & Loyalty Program */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
-              <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+          <div className="p-6 rounded-3xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100 dark:border-[#272732]">
+              <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-violet-500" />
                 <span>Loyalty Rewards &amp; Referral Program</span>
               </h3>
               <button
                 onClick={() => setIsAdjustPointsModalOpen(true)}
-                className="px-3 py-1.5 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="px-3 py-1.5 bg-zinc-100 dark:bg-[#181824] hover:bg-zinc-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-stone-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Adjust Points
               </button>
@@ -1646,20 +1646,20 @@ export default function AdminUserDetailPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
               <div>
-                <span className="text-zinc-400 block mb-0.5">Loyalty Points</span>
+                <span className="text-stone-400 block mb-0.5">Loyalty Points</span>
                 <span className="text-xl font-bold font-mono text-violet-600 dark:text-violet-400">
                   {user.loyaltyPoints || 0} pts
                 </span>
               </div>
               <div>
-                <span className="text-zinc-400 block mb-0.5">Referral Code</span>
-                <span className="font-mono text-zinc-800 dark:text-zinc-200 font-bold">
+                <span className="text-stone-400 block mb-0.5">Referral Code</span>
+                <span className="font-mono text-stone-800 dark:text-stone-200 font-bold">
                   {user.referralCode || "None generated"}
                 </span>
               </div>
               <div>
-                <span className="text-zinc-400 block mb-0.5">Referred By Code</span>
-                <span className="font-mono text-zinc-800 dark:text-zinc-200">
+                <span className="text-stone-400 block mb-0.5">Referred By Code</span>
+                <span className="font-mono text-stone-800 dark:text-stone-200">
                   {user.referredByCode || "None (Direct signup)"}
                 </span>
               </div>
@@ -1691,14 +1691,14 @@ export default function AdminUserDetailPage() {
 
         return (
           <div className="space-y-6">
-            <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
+            <div className="p-6 rounded-3xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-100 dark:border-[#272732]">
                 <div>
-                  <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                  <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                     <BookOpen className="w-4 h-4 text-amber-500" />
                     <span>Course Entitlements &amp; Enrollments ({activeEnrollments.length} Active · {revokedEnrollments.length} Revoked · {expiredEnrollments.length} Expired)</span>
                   </h3>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                     Authoritative student enrollment records, progress tracking, and administrative access grants.
                   </p>
                 </div>
@@ -1713,14 +1713,14 @@ export default function AdminUserDetailPage() {
               </div>
 
               {/* Status Filter Tabs */}
-              <div className="flex items-center gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-2 text-xs">
+              <div className="flex items-center gap-2 border-b border-stone-200 dark:border-[#272732] pb-2 text-xs">
                 <button
                   type="button"
                   onClick={() => setEnrollmentStatusFilter("ACTIVE")}
                   className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
                     enrollmentStatusFilter === "ACTIVE"
                       ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/40"
+                      : "text-stone-400 hover:text-zinc-200 hover:bg-zinc-800/40"
                   }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-emerald-400" />
@@ -1733,7 +1733,7 @@ export default function AdminUserDetailPage() {
                   className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
                     enrollmentStatusFilter === "EXPIRED"
                       ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
-                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/40"
+                      : "text-stone-400 hover:text-zinc-200 hover:bg-zinc-800/40"
                   }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-amber-400" />
@@ -1746,7 +1746,7 @@ export default function AdminUserDetailPage() {
                   className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
                     enrollmentStatusFilter === "REVOKED"
                       ? "bg-rose-500/20 text-rose-400 border border-rose-500/30"
-                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/40"
+                      : "text-stone-400 hover:text-zinc-200 hover:bg-zinc-800/40"
                   }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-rose-400" />
@@ -1759,7 +1759,7 @@ export default function AdminUserDetailPage() {
                   className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
                     enrollmentStatusFilter === "ALL"
                       ? "bg-zinc-800 text-white border border-zinc-700"
-                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/40"
+                      : "text-stone-400 hover:text-zinc-200 hover:bg-zinc-800/40"
                   }`}
                 >
                   All ({allEnrollments.length})
@@ -1767,13 +1767,13 @@ export default function AdminUserDetailPage() {
               </div>
 
               {displayList.length === 0 ? (
-                <div className="py-12 text-center text-xs text-zinc-400">
+                <div className="py-12 text-center text-xs text-stone-400">
                   No {enrollmentStatusFilter.toLowerCase()} course records found.
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-2xl border border-zinc-200 dark:border-zinc-800">
+                <div className="overflow-x-auto rounded-2xl border border-stone-200 dark:border-[#272732]">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800 text-zinc-400 uppercase font-mono text-[10px]">
+                    <thead className="bg-zinc-50 dark:bg-[#181824] border-b border-stone-200 dark:border-[#272732] text-stone-400 uppercase font-mono text-[10px]">
                       <tr>
                         <th className="py-3 px-3">Course</th>
                         <th className="py-3 px-3">Type</th>
@@ -1783,7 +1783,7 @@ export default function AdminUserDetailPage() {
                         <th className="py-3 px-3 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                    <tbody className="divide-y divide-stone-100 dark:divide-[#272732]">
                       {displayList.map((enr: any) => {
                         const isRevoked = enr.status === "REVOKED";
                         const isExpired =
@@ -1794,20 +1794,20 @@ export default function AdminUserDetailPage() {
                         return (
                           <tr key={enr.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-colors">
                             <td className="py-3 px-3 max-w-xs">
-                              <p className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                              <p className="font-semibold text-stone-900 dark:text-stone-100 truncate">
                                 {enr.course?.title}
                               </p>
-                              <span className="text-[10px] text-zinc-400 font-mono">
+                              <span className="text-[10px] text-stone-400 font-mono">
                                 {enr.course?.slug}
                               </span>
                               {enr.notes && (
-                                <p className="text-[10px] text-zinc-500 truncate max-w-xs mt-0.5" title={enr.notes}>
+                                <p className="text-[10px] text-stone-500 truncate max-w-xs mt-0.5" title={enr.notes}>
                                   Note: {enr.notes}
                                 </p>
                               )}
                             </td>
                             <td className="py-3 px-3 whitespace-nowrap">
-                              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-zinc-100 dark:bg-[#181824] text-stone-600 dark:text-stone-300">
                                 {enr.enrollmentType}
                               </span>
                             </td>
@@ -1826,7 +1826,7 @@ export default function AdminUserDetailPage() {
                                 </span>
                               )}
                             </td>
-                            <td className="py-3 px-3 font-mono text-zinc-500 whitespace-nowrap">
+                            <td className="py-3 px-3 font-mono text-stone-500 whitespace-nowrap">
                               {enr.isUnlimited ? "Unlimited" : enr.expiresAt ? new Date(enr.expiresAt).toLocaleDateString() : "None"}
                             </td>
                             <td className="py-3 px-3 whitespace-nowrap font-mono">
@@ -1848,7 +1848,7 @@ export default function AdminUserDetailPage() {
                                 <button
                                   type="button"
                                   onClick={() => openRevokeModal(enr)}
-                                  className="p-1.5 text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                                  className="p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
                                   title="Revoke course access"
                                 >
                                   <ShieldAlert className="w-4 h-4" />
@@ -1870,36 +1870,36 @@ export default function AdminUserDetailPage() {
       {/* TAB 5: REGION & PRICING */}
       {activeTab === "REGION_PRICING" && (
         <div className="space-y-6">
-          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
+          <div className="p-6 rounded-3xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100 dark:border-[#272732]">
               <div>
-                <h3 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+                <h3 className="text-base font-bold text-stone-900 dark:text-white flex items-center gap-2">
                   <Globe className="w-4 h-4 text-violet-500" />
                   <span>Account Pricing Region &amp; Purchasing Policy</span>
                 </h3>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                   Controls the store currency (PKR / INR / USD) presented across course and subscription catalogs.
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-1">
-                <span className="text-zinc-400 text-[11px] block">Detected Registration Country</span>
-                <p className="text-base font-bold text-zinc-900 dark:text-zinc-100 font-mono">
+              <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] space-y-1">
+                <span className="text-stone-400 text-[11px] block">Detected Registration Country</span>
+                <p className="text-base font-bold text-stone-900 dark:text-stone-100 font-mono">
                   {formatCountryName(user.detectedRegistrationCountry) || "Not Detected"}
                 </p>
-                <span className="text-[10px] text-zinc-400 block pt-1">
+                <span className="text-[10px] text-stone-400 block pt-1">
                   Resolved server-side via local MaxMind GeoLite2 City database.
                 </span>
               </div>
 
-              <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-1">
-                <span className="text-zinc-400 text-[11px] block">Authoritative Pricing Region</span>
+              <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] space-y-1">
+                <span className="text-stone-400 text-[11px] block">Authoritative Pricing Region</span>
                 <p className="text-base font-bold text-violet-600 dark:text-violet-400 font-mono">
                   {hasCapability("users.detail.region.view") ? (user.pricingRegion || "GLOBAL") : "Hidden"}
                 </p>
-                <span className="text-[10px] text-zinc-400 block pt-1">
+                <span className="text-[10px] text-stone-400 block pt-1">
                   {!hasCapability("users.detail.region.view")
                     ? "Requires users.detail.region.view capability"
                     : user.pricingRegion === "PK"
@@ -1913,11 +1913,11 @@ export default function AdminUserDetailPage() {
 
             {/* 5-Step Guided Region Change Wizard */}
             {!hasCapability("users.detail.region.manage") ? (
-              <div className="p-5 rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 flex items-center gap-3 text-xs text-zinc-400">
+              <div className="p-5 rounded-2xl bg-zinc-50 dark:bg-[#181824]/60 border border-stone-200 dark:border-[#272732] flex items-center gap-3 text-xs text-stone-400">
                 <Lock className="w-5 h-5 text-amber-500 shrink-0" />
                 <div>
                   <p className="font-semibold text-zinc-300">Region Modification Restricted</p>
-                  <p className="text-[11px] text-zinc-500">
+                  <p className="text-[11px] text-stone-500">
                     Modifying student pricing regions requires the <code className="text-violet-400 font-mono">users.detail.region.manage</code> capability (Head Administrator or above).
                   </p>
                 </div>
@@ -1930,14 +1930,14 @@ export default function AdminUserDetailPage() {
             )}
 
             {/* Historical Regional Wallet Eras */}
-            <div className="pt-6 border-t border-zinc-100 dark:border-zinc-800 space-y-4">
+            <div className="pt-6 border-t border-stone-100 dark:border-[#272732] space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+                  <h4 className="text-sm font-bold text-stone-900 dark:text-white flex items-center gap-2">
                     <Clock className="w-4 h-4 text-violet-500" />
                     <span>Regional Wallet Eras &amp; Financial History</span>
                   </h4>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                     Separates current-region transactions from historical currency eras. Past financial records remain immutable.
                   </p>
                 </div>
@@ -1953,19 +1953,19 @@ export default function AdminUserDetailPage() {
                         className={`p-4 rounded-2xl border text-xs space-y-2 transition-all ${
                           isCurrent
                             ? "bg-violet-950/20 border-violet-500/30"
-                            : "bg-zinc-50 dark:bg-zinc-950/60 border-zinc-200 dark:border-zinc-800"
+                            : "bg-zinc-50 dark:bg-[#181824]/60 border-stone-200 dark:border-[#272732]"
                         }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-sm text-zinc-900 dark:text-white font-mono">
+                            <span className="font-bold text-sm text-stone-900 dark:text-white font-mono">
                               Era #{era.eraNumber}
                             </span>
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                                 isCurrent
                                   ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
-                                  : "bg-zinc-800 text-zinc-400 border border-zinc-700"
+                                  : "bg-zinc-800 text-stone-400 border border-zinc-700"
                               }`}
                             >
                               {isCurrent ? "Current Active Era" : "Archived Era"}
@@ -1974,13 +1974,13 @@ export default function AdminUserDetailPage() {
                               {era.region === "PK" ? "Pakistan (PK)" : era.region === "IN" ? "India (IN)" : "Global (USD)"} • {era.currency}
                             </span>
                           </div>
-                          <span className="text-zinc-400 text-[11px]">
+                          <span className="text-stone-400 text-[11px]">
                             Opened: {new Date(era.openedAt).toLocaleDateString()}
                             {era.closedAt ? ` • Closed: ${new Date(era.closedAt).toLocaleDateString()}` : " • Present"}
                           </span>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between text-zinc-400 text-[11px] pt-1 border-t border-zinc-200/50 dark:border-zinc-800/60">
+                        <div className="flex flex-wrap items-center justify-between text-stone-400 text-[11px] pt-1 border-t border-stone-200/50 dark:border-[#272732]/60">
                           <span>
                             Closing Balance:{" "}
                             <strong className="text-zinc-200 font-mono">
@@ -2002,7 +2002,7 @@ export default function AdminUserDetailPage() {
                   })}
                 </div>
               ) : (
-                <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 border border-dashed border-zinc-200 dark:border-zinc-800 text-center text-xs text-zinc-400">
+                <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-[#181824]/60 border border-dashed border-stone-200 dark:border-[#272732] text-center text-xs text-stone-400">
                   Single lifecycle active. No previous regional currency migrations recorded for this account.
                 </div>
               )}
@@ -2015,14 +2015,14 @@ export default function AdminUserDetailPage() {
       {activeTab === "SECURITY" && (
         <div className="space-y-6">
           {/* Active Devices & Authentication Sessions */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
+          <div className="p-6 rounded-3xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-100 dark:border-[#272732]">
               <div>
-                <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                   <Shield className="w-4 h-4 text-violet-500" />
                   <span>Active Devices &amp; Authentication Sessions ({hasCapability("users.detail.security.device_signals.view") ? (user.sessions?.length || 0) : "Restricted"})</span>
                 </h3>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                   Live session records with approximate geographical location and device categorization.
                 </p>
               </div>
@@ -2039,17 +2039,17 @@ export default function AdminUserDetailPage() {
             </div>
 
             {!hasCapability("users.detail.security.device_signals.view") ? (
-              <div className="py-8 text-center text-xs text-zinc-400">
+              <div className="py-8 text-center text-xs text-stone-400">
                 You do not have permission to inspect active device sessions. (Requires <code className="text-violet-400">users.detail.security.device_signals.view</code>)
               </div>
             ) : (!user.sessions || user.sessions.length === 0) ? (
-              <div className="py-8 text-center text-xs text-zinc-400">
+              <div className="py-8 text-center text-xs text-stone-400">
                 No active device sessions registered for this account.
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-zinc-200 dark:border-zinc-800">
+              <div className="overflow-x-auto rounded-2xl border border-stone-200 dark:border-[#272732]">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800 text-zinc-400 uppercase font-mono text-[10px]">
+                  <thead className="bg-zinc-50 dark:bg-[#181824] border-b border-stone-200 dark:border-[#272732] text-stone-400 uppercase font-mono text-[10px]">
                     <tr>
                       <th className="py-3 px-3">Device / Browser</th>
                       <th className="py-3 px-3">Location (GeoIP)</th>
@@ -2059,21 +2059,21 @@ export default function AdminUserDetailPage() {
                       <th className="py-3 px-3 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                  <tbody className="divide-y divide-stone-100 dark:divide-[#272732]">
                     {user.sessions.map((sess) => {
                       const isRevoked = Boolean(sess.revokedAt);
                       return (
                         <tr key={sess.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-colors">
-                          <td className="py-3 px-3 font-semibold text-zinc-800 dark:text-zinc-200">
+                          <td className="py-3 px-3 font-semibold text-stone-800 dark:text-stone-200">
                             {sess.browserFamily || "Unknown"} on {sess.osFamily || "Unknown"} ({sess.deviceCategory || "Desktop"})
                           </td>
-                          <td className="py-3 px-3 text-zinc-600 dark:text-zinc-300">
+                          <td className="py-3 px-3 text-stone-600 dark:text-stone-300">
                             {sess.city ? `${sess.city}, ` : ""}{sess.countryName || "Location Unavailable"}
                           </td>
-                          <td className="py-3 px-3 font-mono text-zinc-500 text-[11px]">
+                          <td className="py-3 px-3 font-mono text-stone-500 text-[11px]">
                             {sess.ipAddress || "Hidden"}
                           </td>
-                          <td className="py-3 px-3 font-mono text-zinc-500 text-[11px]">
+                          <td className="py-3 px-3 font-mono text-stone-500 text-[11px]">
                             {new Date(sess.lastSeenAt).toLocaleString()}
                           </td>
                           <td className="py-3 px-3">
@@ -2105,12 +2105,12 @@ export default function AdminUserDetailPage() {
           </div>
 
           {/* Reset Password Card */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
-            <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+          <div className="p-6 rounded-3xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs space-y-4">
+            <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
               <Key className="w-4 h-4 text-amber-500" />
               <span>Administrative Password Reset</span>
             </h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+            <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
               Manually resets the user&apos;s password. Automatically forces a logout across all existing sessions.
             </p>
             <form onSubmit={handleResetPassword} className="space-y-3 pt-1">
@@ -2120,7 +2120,7 @@ export default function AdminUserDetailPage() {
                   placeholder="Enter new secure password (min 6 characters)"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="flex-1 max-w-md bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs"
+                  className="flex-1 max-w-md bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 text-xs"
                 />
                 <button
                   type="submit"
@@ -2134,23 +2134,23 @@ export default function AdminUserDetailPage() {
           </div>
 
           {/* Account Actions Audit Trail */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
-              <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+          <div className="p-6 rounded-3xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100 dark:border-[#272732]">
+              <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                 <Shield className="w-4 h-4 text-violet-500" />
                 <span>Account Actions &amp; Security History ({user.accountActions?.length || 0})</span>
               </h3>
-              <span className="text-xs text-zinc-400 font-mono">Immutable Audit Trail</span>
+              <span className="text-xs text-stone-400 font-mono">Immutable Audit Trail</span>
             </div>
 
             {(!user.accountActions || user.accountActions.length === 0) ? (
-              <div className="py-8 text-center text-xs text-zinc-400">
+              <div className="py-8 text-center text-xs text-stone-400">
                 No specific account actions recorded yet for this user.
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-zinc-200 dark:border-zinc-800">
+              <div className="overflow-x-auto rounded-2xl border border-stone-200 dark:border-[#272732]">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800 text-zinc-400 uppercase font-mono text-[10px]">
+                  <thead className="bg-zinc-50 dark:bg-[#181824] border-b border-stone-200 dark:border-[#272732] text-stone-400 uppercase font-mono text-[10px]">
                     <tr>
                       <th className="py-3 px-3">Action</th>
                       <th className="py-3 px-3">Reason / Details</th>
@@ -2158,21 +2158,21 @@ export default function AdminUserDetailPage() {
                       <th className="py-3 px-3 font-mono">Actor</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                  <tbody className="divide-y divide-stone-100 dark:divide-[#272732]">
                     {user.accountActions.map((act) => (
                       <tr key={act.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50">
                         <td className="py-2.5 px-3">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase font-semibold bg-zinc-100 dark:bg-[#181824] text-stone-700 dark:text-stone-300">
                             {act.action}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 text-zinc-700 dark:text-zinc-300">
-                          {act.reason || <span className="text-zinc-400 italic">No notes</span>}
+                        <td className="py-2.5 px-3 text-stone-700 dark:text-stone-300">
+                          {act.reason || <span className="text-stone-400 italic">No notes</span>}
                         </td>
-                        <td className="py-2.5 px-3 text-zinc-500 font-mono text-[11px]">
+                        <td className="py-2.5 px-3 text-stone-500 font-mono text-[11px]">
                           {new Date(act.createdAt).toLocaleString()}
                         </td>
-                        <td className="py-2.5 px-3 text-zinc-500 font-mono text-[10px]">
+                        <td className="py-2.5 px-3 text-stone-500 font-mono text-[10px]">
                           {act.performedByAdminId ? `Admin (${act.performedByAdminId.slice(0, 8)})` : "System"}
                         </td>
                       </tr>
@@ -2189,12 +2189,12 @@ export default function AdminUserDetailPage() {
       {activeTab === "ADMIN_ACTIONS" && (
         <div className="space-y-6">
           {/* Staff Roster Guidance Card */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-3">
-            <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+          <div className="p-6 rounded-3xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs space-y-3">
+            <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
               <Shield className="w-4 h-4 text-violet-500" />
               <span>Platform Access & Staff Roles</span>
             </h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+            <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
               Staff roles, branches, and granular permission overrides are governed authoritatively in the{" "}
               <Link href="/admin/platform-team" className="text-violet-500 hover:text-violet-400 font-semibold underline underline-offset-2">
                 Staff &amp; Permissions
@@ -2217,22 +2217,22 @@ export default function AdminUserDetailPage() {
 
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs">
               <div className="space-y-1">
-                <h4 className="font-semibold text-zinc-900 dark:text-zinc-100 text-sm">
+                <h4 className="font-semibold text-stone-900 dark:text-stone-100 text-sm">
                   Permanently Delete User Account
                 </h4>
-                <p className="text-zinc-600 dark:text-zinc-400 max-w-xl text-[11px] leading-relaxed">
+                <p className="text-stone-600 dark:text-stone-400 max-w-xl text-[11px] leading-relaxed">
                   Permanently removes this user account, all course enrollments, lecture progress records, personal notes, bookmarks, and verification tokens. Financial transactions remain preserved with anonymized references.
                 </p>
               </div>
 
               {user.role === "SUPER_ADMIN" ? (
-                <div className="flex items-center gap-2 px-4 py-2.5 bg-zinc-800/80 text-zinc-400 text-xs font-semibold rounded-xl border border-zinc-700">
+                <div className="flex items-center gap-2 px-4 py-2.5 bg-zinc-800/80 text-stone-400 text-xs font-semibold rounded-xl border border-zinc-700">
                   <Shield className="w-4 h-4 text-amber-400 shrink-0" />
                   <span>Platform Owner Protected — Cannot be deleted</span>
                 </div>
               ) : !hasCapability("users.detail.security.delete_account") ? (
-                <div className="flex items-center gap-2 px-4 py-2.5 bg-zinc-800/80 text-zinc-400 text-xs font-semibold rounded-xl border border-zinc-700">
-                  <Lock className="w-4 h-4 text-zinc-500 shrink-0" />
+                <div className="flex items-center gap-2 px-4 py-2.5 bg-zinc-800/80 text-stone-400 text-xs font-semibold rounded-xl border border-zinc-700">
+                  <Lock className="w-4 h-4 text-stone-500 shrink-0" />
                   <span>Requires Founder authority (users.detail.security.delete_account)</span>
                 </div>
               ) : (
@@ -2259,14 +2259,14 @@ export default function AdminUserDetailPage() {
       {activeTab === "DIAGNOSTICS" && (
         <div className="space-y-6">
           {/* Explain Course Access */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800">
+          <div className="p-6 rounded-3xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100 dark:border-[#272732]">
               <div>
-                <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-violet-500" />
                   <span>Explain Course Access (Server-Authoritative)</span>
                 </h3>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                   Evaluates the server-authoritative resolver for this student against any curriculum course.
                 </p>
               </div>
@@ -2276,7 +2276,7 @@ export default function AdminUserDetailPage() {
               <select
                 value={diagCourseId}
                 onChange={(e) => setDiagCourseId(e.target.value)}
-                className="flex-1 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 font-medium"
+                className="flex-1 bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 font-medium"
               >
                 <option value="">-- Select Course to Test Access --</option>
                 {coursesList.map((c) => (
@@ -2306,14 +2306,14 @@ export default function AdminUserDetailPage() {
             </div>
 
             {accessDiagnosticResult && (
-              <div className="mt-4 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-3 text-xs">
+              <div className="mt-4 p-4 rounded-2xl bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] space-y-3 text-xs">
                 {accessDiagnosticResult.error ? (
                   <div className="text-rose-500 font-semibold">{accessDiagnosticResult.error}</div>
                 ) : (
                   <>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-zinc-900 dark:text-zinc-100">Access Decision:</span>
+                        <span className="font-bold text-stone-900 dark:text-stone-100">Access Decision:</span>
                         <span
                           className={`px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase ${
                             accessDiagnosticResult.access?.hasAccess
@@ -2324,39 +2324,39 @@ export default function AdminUserDetailPage() {
                           {accessDiagnosticResult.access?.hasAccess ? "ACCESS GRANTED" : "ACCESS DENIED"}
                         </span>
                       </div>
-                      <span className="font-mono text-zinc-500 text-[11px]">
+                      <span className="font-mono text-stone-500 text-[11px]">
                         Type: {accessDiagnosticResult.access?.accessType || "NONE"}
                       </span>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
-                      <p className="font-semibold text-zinc-800 dark:text-zinc-200">
+                    <div className="p-3 rounded-xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732]">
+                      <p className="font-semibold text-stone-800 dark:text-stone-200">
                         {accessDiagnosticResult.access?.reason || "No reason specified."}
                       </p>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono text-[11px]">
-                      <div className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-900/60">
-                        <span className="text-zinc-500 block">Can Stream</span>
+                      <div className="p-2 rounded-lg bg-zinc-100 dark:bg-[#12121a]">
+                        <span className="text-stone-500 block">Can Stream</span>
                         <span className={accessDiagnosticResult.access?.canStream ? "text-emerald-500 font-bold" : "text-rose-500"}>
                           {accessDiagnosticResult.access?.canStream ? "YES" : "NO"}
                         </span>
                       </div>
-                      <div className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-900/60">
-                        <span className="text-zinc-500 block">Direct Purchase</span>
-                        <span className={accessDiagnosticResult.access?.isDirectPurchase ? "text-emerald-500 font-bold" : "text-zinc-400"}>
+                      <div className="p-2 rounded-lg bg-zinc-100 dark:bg-[#12121a]">
+                        <span className="text-stone-500 block">Direct Purchase</span>
+                        <span className={accessDiagnosticResult.access?.isDirectPurchase ? "text-emerald-500 font-bold" : "text-stone-400"}>
                           {accessDiagnosticResult.access?.isDirectPurchase ? "YES" : "NO"}
                         </span>
                       </div>
-                      <div className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-900/60">
-                        <span className="text-zinc-500 block">Tier Included</span>
-                        <span className={accessDiagnosticResult.access?.isMembershipIncluded ? "text-emerald-500 font-bold" : "text-zinc-400"}>
+                      <div className="p-2 rounded-lg bg-zinc-100 dark:bg-[#12121a]">
+                        <span className="text-stone-500 block">Tier Included</span>
+                        <span className={accessDiagnosticResult.access?.isMembershipIncluded ? "text-emerald-500 font-bold" : "text-stone-400"}>
                           {accessDiagnosticResult.access?.isMembershipIncluded ? "YES" : "NO"}
                         </span>
                       </div>
-                      <div className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-900/60">
-                        <span className="text-zinc-500 block">Trial Active</span>
-                        <span className={accessDiagnosticResult.access?.isTrialActive ? "text-amber-500 font-bold" : "text-zinc-400"}>
+                      <div className="p-2 rounded-lg bg-zinc-100 dark:bg-[#12121a]">
+                        <span className="text-stone-500 block">Trial Active</span>
+                        <span className={accessDiagnosticResult.access?.isTrialActive ? "text-amber-500 font-bold" : "text-stone-400"}>
                           {accessDiagnosticResult.access?.isTrialActive ? "YES" : "NO"}
                         </span>
                       </div>
@@ -2364,12 +2364,12 @@ export default function AdminUserDetailPage() {
 
                     {(accessDiagnosticResult.accessSource || accessDiagnosticResult.access?.accessSource) && (
                       <div className="p-2.5 rounded-xl bg-violet-950/20 border border-violet-700/30 flex items-center justify-between text-[11px] font-mono">
-                        <span className="text-zinc-400">Canonical Entitlement Source:</span>
+                        <span className="text-stone-400">Canonical Entitlement Source:</span>
                         <span className="font-bold text-violet-300">
                           {accessDiagnosticResult.accessSource || accessDiagnosticResult.access?.accessSource}
                         </span>
                         {accessDiagnosticResult.accessExpiresAt && (
-                          <span className="text-zinc-500">
+                          <span className="text-stone-500">
                             (Expires: {new Date(accessDiagnosticResult.accessExpiresAt).toLocaleDateString()})
                           </span>
                         )}
@@ -2382,14 +2382,14 @@ export default function AdminUserDetailPage() {
           </div>
 
           {/* Explain Regional Price */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800">
+          <div className="p-6 rounded-3xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100 dark:border-[#272732]">
               <div>
-                <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                   <Globe className="w-4 h-4 text-emerald-500" />
                   <span>Explain Regional Price (Server-Authoritative)</span>
                 </h3>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                   Simulates currency, regional overrides, and checkout price for this student.
                 </p>
               </div>
@@ -2399,7 +2399,7 @@ export default function AdminUserDetailPage() {
               <select
                 value={diagPriceCourseId}
                 onChange={(e) => setDiagPriceCourseId(e.target.value)}
-                className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 font-medium"
+                className="bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 font-medium"
               >
                 <option value="">-- Select Course --</option>
                 {coursesList.map((c) => (
@@ -2412,7 +2412,7 @@ export default function AdminUserDetailPage() {
               <select
                 value={diagRegionOverride}
                 onChange={(e) => setDiagRegionOverride(e.target.value)}
-                className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 font-medium"
+                className="bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-xs text-stone-900 dark:text-stone-100 font-medium"
               >
                 <option value="">Auto (Student&apos;s Region: {user.pricingRegion || "GLOBAL"})</option>
                 <option value="GLOBAL">Force GLOBAL (USD)</option>
@@ -2440,32 +2440,32 @@ export default function AdminUserDetailPage() {
             </div>
 
             {priceDiagnosticResult && (
-              <div className="mt-4 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-3 text-xs">
+              <div className="mt-4 p-4 rounded-2xl bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] space-y-3 text-xs">
                 {priceDiagnosticResult.error ? (
                   <div className="text-rose-500 font-semibold">{priceDiagnosticResult.error}</div>
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
-                      <span className="text-[11px] text-zinc-500 uppercase font-mono block">Effective Price</span>
+                    <div className="p-3 rounded-xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732]">
+                      <span className="text-[11px] text-stone-500 uppercase font-mono block">Effective Price</span>
                       <span className="text-lg font-black font-mono text-emerald-500 mt-1 block">
                         {priceDiagnosticResult.pricing?.formattedPrice}
                       </span>
                     </div>
-                    <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
-                      <span className="text-[11px] text-zinc-500 uppercase font-mono block">Currency</span>
-                      <span className="text-base font-bold font-mono text-zinc-900 dark:text-zinc-100 mt-1 block">
+                    <div className="p-3 rounded-xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732]">
+                      <span className="text-[11px] text-stone-500 uppercase font-mono block">Currency</span>
+                      <span className="text-base font-bold font-mono text-stone-900 dark:text-stone-100 mt-1 block">
                         {priceDiagnosticResult.pricing?.effectiveCurrency}
                       </span>
                     </div>
-                    <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
-                      <span className="text-[11px] text-zinc-500 uppercase font-mono block">Resolved Region</span>
-                      <span className="text-base font-bold font-mono text-zinc-900 dark:text-zinc-100 mt-1 block">
+                    <div className="p-3 rounded-xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732]">
+                      <span className="text-[11px] text-stone-500 uppercase font-mono block">Resolved Region</span>
+                      <span className="text-base font-bold font-mono text-stone-900 dark:text-stone-100 mt-1 block">
                         {priceDiagnosticResult.effectiveRegion}
                       </span>
                     </div>
-                    <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
-                      <span className="text-[11px] text-zinc-500 uppercase font-mono block">Override Active</span>
-                      <span className={`text-base font-bold font-mono mt-1 block ${priceDiagnosticResult.pricing?.isOverrideApplied ? "text-violet-400" : "text-zinc-400"}`}>
+                    <div className="p-3 rounded-xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732]">
+                      <span className="text-[11px] text-stone-500 uppercase font-mono block">Override Active</span>
+                      <span className={`text-base font-bold font-mono mt-1 block ${priceDiagnosticResult.pricing?.isOverrideApplied ? "text-violet-400" : "text-stone-400"}`}>
                         {priceDiagnosticResult.pricing?.isOverrideApplied ? "YES" : "NO"}
                       </span>
                     </div>
@@ -2489,13 +2489,13 @@ export default function AdminUserDetailPage() {
       >
         <form onSubmit={handleGrantCourse} className="space-y-4 text-xs">
           <div>
-            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+            <label className="block text-stone-700 dark:text-stone-400 font-medium mb-1">
               Select Course
             </label>
             <select
               value={selectedCourseId}
               onChange={(e) => setSelectedCourseId(e.target.value)}
-              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 transition-colors"
+              className="w-full bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 transition-colors"
             >
               {coursesList.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -2507,7 +2507,7 @@ export default function AdminUserDetailPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+              <label className="block text-stone-700 dark:text-stone-400 font-medium mb-1">
                 Access Duration (Days)
               </label>
               <input
@@ -2517,12 +2517,12 @@ export default function AdminUserDetailPage() {
                 disabled={grantIsUnlimited}
                 min={1}
                 max={3650}
-                className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 disabled:opacity-40 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 transition-colors"
+                className="w-full bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] disabled:opacity-40 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 transition-colors"
               />
             </div>
 
             <div className="flex items-center pt-5">
-              <label className="flex items-center gap-2 cursor-pointer select-none text-zinc-700 dark:text-zinc-300">
+              <label className="flex items-center gap-2 cursor-pointer select-none text-stone-700 dark:text-stone-300">
                 <input
                   type="checkbox"
                   checked={grantIsUnlimited}
@@ -2534,8 +2534,8 @@ export default function AdminUserDetailPage() {
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200 dark:border-zinc-800 space-y-1">
-            <label className="flex items-center gap-2 cursor-pointer select-none text-zinc-800 dark:text-zinc-200 font-medium">
+          <div className="p-3 rounded-xl bg-zinc-50 dark:bg-[#181824]/70 border border-stone-200 dark:border-[#272732] space-y-1">
+            <label className="flex items-center gap-2 cursor-pointer select-none text-stone-800 dark:text-stone-200 font-medium">
               <input
                 type="checkbox"
                 checked={grantConsumesFreeSlot}
@@ -2547,7 +2547,7 @@ export default function AdminUserDetailPage() {
           </div>
 
           <div>
-            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+            <label className="block text-stone-700 dark:text-stone-400 font-medium mb-1">
               Internal Admin Notes
             </label>
             <input
@@ -2555,7 +2555,7 @@ export default function AdminUserDetailPage() {
               placeholder="e.g. Complimentary access granted per support agreement"
               value={grantNotes}
               onChange={(e) => setGrantNotes(e.target.value)}
-              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
+              className="w-full bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100"
             />
           </div>
 
@@ -2563,7 +2563,7 @@ export default function AdminUserDetailPage() {
             <button
               type="button"
               onClick={() => setIsGrantModalOpen(false)}
-              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl font-semibold"
+              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-stone-700 dark:bg-[#181824] dark:hover:bg-zinc-700 dark:text-stone-300 rounded-xl font-semibold"
             >
               Cancel
             </button>
@@ -2587,29 +2587,29 @@ export default function AdminUserDetailPage() {
           description={`Revoking access will immediately disable video playback and catalog access for ${user.name || user.email}.`}
         >
           <div className="space-y-4 text-xs">
-            <div className="p-3 bg-zinc-50 dark:bg-zinc-950/80 border border-zinc-200 dark:border-zinc-800 rounded-xl space-y-1.5 text-zinc-700 dark:text-zinc-300">
+            <div className="p-3 bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl space-y-1.5 text-stone-700 dark:text-stone-300">
               <div className="flex justify-between">
-                <span className="text-zinc-500 font-mono">Course:</span>
-                <span className="font-semibold text-zinc-900 dark:text-white">{revokeTarget.course?.title}</span>
+                <span className="text-stone-500 font-mono">Course:</span>
+                <span className="font-semibold text-stone-900 dark:text-white">{revokeTarget.course?.title}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500 font-mono">Enrollment Type:</span>
+                <span className="text-stone-500 font-mono">Enrollment Type:</span>
                 <span className="font-mono">{revokeTarget.enrollmentType}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500 font-mono">Consumed Allowance:</span>
+                <span className="text-stone-500 font-mono">Consumed Allowance:</span>
                 <span className="font-mono">{revokeTarget.consumesFreeSlot ? "Yes (1 Credit)" : "No"}</span>
               </div>
             </div>
 
             <div>
-              <label className="block text-zinc-600 dark:text-zinc-400 font-semibold mb-1 uppercase text-[11px]">
+              <label className="block text-stone-600 dark:text-stone-400 font-semibold mb-1 uppercase text-[11px]">
                 Revocation Reason *
               </label>
               <select
                 value={revokeReason}
                 onChange={(e) => setRevokeReason(e.target.value)}
-                className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs"
+                className="w-full bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 text-xs"
               >
                 <option value="Administrative revocation">Administrative revocation</option>
                 <option value="Course refund / payment reversed">Course refund / payment reversed</option>
@@ -2621,7 +2621,7 @@ export default function AdminUserDetailPage() {
             </div>
 
             <div>
-              <label className="block text-zinc-600 dark:text-zinc-400 font-semibold mb-1 uppercase text-[11px]">
+              <label className="block text-stone-600 dark:text-stone-400 font-semibold mb-1 uppercase text-[11px]">
                 Admin Notes (Optional)
               </label>
               <input
@@ -2629,7 +2629,7 @@ export default function AdminUserDetailPage() {
                 value={revokeNotes}
                 onChange={(e) => setRevokeNotes(e.target.value)}
                 placeholder="Optional explanation for internal audit trail..."
-                className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs"
+                className="w-full bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 text-xs"
               />
             </div>
 
@@ -2639,7 +2639,7 @@ export default function AdminUserDetailPage() {
                   type="checkbox"
                   checked={revokeRestoreAllowance}
                   onChange={(e) => setRevokeRestoreAllowance(e.target.checked)}
-                  className="rounded border-zinc-400 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-violet-600 focus:ring-violet-500 w-4 h-4"
+                  className="rounded border-zinc-400 dark:border-[#272732] bg-white dark:bg-[#12121a] text-violet-600 focus:ring-violet-500 w-4 h-4"
                 />
                 <span className="text-xs">
                   <strong>Restore consumed allowance credit ({revokeTarget.allowanceCost || 1} credit{(revokeTarget.allowanceCost || 1) > 1 ? "s" : ""})</strong> to student&apos;s active subscription quota
@@ -2647,12 +2647,12 @@ export default function AdminUserDetailPage() {
               </label>
             )}
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200 dark:border-[#272732]">
               <button
                 type="button"
                 onClick={() => setRevokeTarget(null)}
                 disabled={isRevoking}
-                className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-stone-700 dark:bg-[#181824] dark:hover:bg-zinc-700 dark:text-stone-300 rounded-xl text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -2678,19 +2678,19 @@ export default function AdminUserDetailPage() {
       >
         <form onSubmit={handleAdjustPoints} className="space-y-4 text-xs">
           <div>
-            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+            <label className="block text-stone-700 dark:text-stone-400 font-medium mb-1">
               Points Adjustment (+/- Delta)
             </label>
             <input
               type="number"
               value={adjustPointsDelta}
               onChange={(e) => setAdjustPointsDelta(Number(e.target.value))}
-              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-mono"
+              className="w-full bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 font-mono"
             />
           </div>
 
           <div>
-            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+            <label className="block text-stone-700 dark:text-stone-400 font-medium mb-1">
               Reason / Internal Audit Log
             </label>
             <input
@@ -2699,7 +2699,7 @@ export default function AdminUserDetailPage() {
               placeholder="e.g. Compensation for platform issue"
               value={adjustPointsReason}
               onChange={(e) => setAdjustPointsReason(e.target.value)}
-              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
+              className="w-full bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100"
             />
           </div>
 
@@ -2707,7 +2707,7 @@ export default function AdminUserDetailPage() {
             <button
               type="button"
               onClick={() => setIsAdjustPointsModalOpen(false)}
-              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl font-semibold"
+              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-stone-700 dark:bg-[#181824] dark:hover:bg-zinc-700 dark:text-stone-300 rounded-xl font-semibold"
             >
               Cancel
             </button>
@@ -2729,12 +2729,12 @@ export default function AdminUserDetailPage() {
         title="Reject Account Application"
       >
         <form onSubmit={handleConfirmReject} className="space-y-4 text-xs">
-          <p className="text-zinc-600 dark:text-zinc-400">
+          <p className="text-stone-600 dark:text-stone-400">
             Rejecting will block this user from accessing the platform. An email notification will be dispatched.
           </p>
 
           <div>
-            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+            <label className="block text-stone-700 dark:text-stone-400 font-medium mb-1">
               Rejection Reason (Visible to Student)
             </label>
             <textarea
@@ -2743,7 +2743,7 @@ export default function AdminUserDetailPage() {
               value={rejectionReasonInput}
               onChange={(e) => setRejectionReasonInput(e.target.value)}
               placeholder="e.g. Application did not meet admission requirements."
-              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 resize-none"
+              className="w-full bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 resize-none"
             />
           </div>
 
@@ -2751,7 +2751,7 @@ export default function AdminUserDetailPage() {
             <button
               type="button"
               onClick={() => setIsRejectModalOpen(false)}
-              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl font-semibold"
+              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-stone-700 dark:bg-[#181824] dark:hover:bg-zinc-700 dark:text-stone-300 rounded-xl font-semibold"
             >
               Cancel
             </button>
@@ -2773,12 +2773,12 @@ export default function AdminUserDetailPage() {
         title="Suspend Student Account"
       >
         <form onSubmit={handleConfirmSuspend} className="space-y-4 text-xs">
-          <p className="text-zinc-600 dark:text-zinc-400">
+          <p className="text-stone-600 dark:text-stone-400">
             Suspending will immediately terminate all active sessions and block access until lifted.
           </p>
 
           <div>
-            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+            <label className="block text-stone-700 dark:text-stone-400 font-medium mb-1">
               Suspension Reason
             </label>
             <textarea
@@ -2787,7 +2787,7 @@ export default function AdminUserDetailPage() {
               value={suspensionReasonInput}
               onChange={(e) => setSuspensionReasonInput(e.target.value)}
               placeholder="e.g. Terms of Service violation under investigation."
-              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 resize-none"
+              className="w-full bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 resize-none"
             />
           </div>
 
@@ -2795,7 +2795,7 @@ export default function AdminUserDetailPage() {
             <button
               type="button"
               onClick={() => setIsSuspendModalOpen(false)}
-              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl font-semibold"
+              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-stone-700 dark:bg-[#181824] dark:hover:bg-zinc-700 dark:text-stone-300 rounded-xl font-semibold"
             >
               Cancel
             </button>
@@ -2828,10 +2828,10 @@ export default function AdminUserDetailPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-zinc-700 dark:text-zinc-300 font-semibold">
+            <label className="block text-stone-700 dark:text-stone-300 font-semibold">
               Step 1: Type the target user&apos;s exact email address:
             </label>
-            <div className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-950 font-mono text-zinc-800 dark:text-zinc-200 text-xs font-bold select-all border border-zinc-200 dark:border-zinc-800">
+            <div className="p-2 rounded-lg bg-zinc-100 dark:bg-[#181824] font-mono text-stone-800 dark:text-stone-200 text-xs font-bold select-all border border-stone-200 dark:border-[#272732]">
               {user.email}
             </div>
             <input
@@ -2840,12 +2840,12 @@ export default function AdminUserDetailPage() {
               value={deleteEmailInput}
               onChange={(e) => setDeleteEmailInput(e.target.value)}
               placeholder="Type user email to match"
-              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-mono text-xs focus:ring-1 focus:ring-rose-500"
+              className="w-full bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 font-mono text-xs focus:ring-1 focus:ring-rose-500"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-zinc-700 dark:text-zinc-300 font-semibold">
+            <label className="block text-stone-700 dark:text-stone-300 font-semibold">
               Step 2: Type <span className="font-mono text-rose-400 font-bold">DELETE</span> in uppercase to confirm:
             </label>
             <input
@@ -2854,7 +2854,7 @@ export default function AdminUserDetailPage() {
               value={deleteTokenInput}
               onChange={(e) => setDeleteTokenInput(e.target.value)}
               placeholder="Type DELETE"
-              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-mono text-xs focus:ring-1 focus:ring-rose-500"
+              className="w-full bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 font-mono text-xs focus:ring-1 focus:ring-rose-500"
             />
           </div>
 
@@ -2864,11 +2864,11 @@ export default function AdminUserDetailPage() {
             </p>
           )}
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+          <div className="flex justify-end gap-2 pt-2 border-t border-stone-200 dark:border-[#272732]">
             <button
               type="button"
               onClick={() => setIsDeleteModalOpen(false)}
-              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl font-semibold cursor-pointer"
+              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-stone-700 dark:bg-[#181824] dark:hover:bg-zinc-700 dark:text-stone-300 rounded-xl font-semibold cursor-pointer"
             >
               Cancel
             </button>
@@ -2895,7 +2895,7 @@ export default function AdminUserDetailPage() {
       >
         <form onSubmit={handleAddFunds} className="space-y-4 text-xs">
           <div>
-            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+            <label className="block text-stone-700 dark:text-stone-400 font-medium mb-1">
               Amount ({userWalletCurrency})
             </label>
             <input
@@ -2905,12 +2905,12 @@ export default function AdminUserDetailPage() {
               required
               value={addFundsAmount}
               onChange={(e) => setAddFundsAmount(e.target.value)}
-              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-mono"
+              className="w-full bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 font-mono"
             />
           </div>
 
           <div>
-            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+            <label className="block text-stone-700 dark:text-stone-400 font-medium mb-1">
               Reason / Ledger Description <span className="text-rose-500">*</span>
             </label>
             <input
@@ -2919,12 +2919,12 @@ export default function AdminUserDetailPage() {
               placeholder="e.g. Verified manual bank transfer top-up"
               value={addFundsReason}
               onChange={(e) => setAddFundsReason(e.target.value)}
-              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
+              className="w-full bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100"
             />
           </div>
 
           <div>
-            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+            <label className="block text-stone-700 dark:text-stone-400 font-medium mb-1">
               Reference / Proof Identifier (Optional)
             </label>
             <input
@@ -2932,7 +2932,7 @@ export default function AdminUserDetailPage() {
               placeholder="e.g. TXN-893021 / Bank slip ref"
               value={addFundsRef}
               onChange={(e) => setAddFundsRef(e.target.value)}
-              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
+              className="w-full bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100"
             />
           </div>
 
@@ -2944,7 +2944,7 @@ export default function AdminUserDetailPage() {
             <button
               type="button"
               onClick={() => setIsAddFundsModalOpen(false)}
-              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl font-semibold"
+              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-stone-700 dark:bg-[#181824] dark:hover:bg-zinc-700 dark:text-stone-300 rounded-xl font-semibold"
             >
               Cancel
             </button>
@@ -2967,7 +2967,7 @@ export default function AdminUserDetailPage() {
       >
         <form onSubmit={handleDebitFunds} className="space-y-4 text-xs">
           <div>
-            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+            <label className="block text-stone-700 dark:text-stone-400 font-medium mb-1">
               Amount ({userWalletCurrency})
             </label>
             <input
@@ -2977,12 +2977,12 @@ export default function AdminUserDetailPage() {
               required
               value={debitFundsAmount}
               onChange={(e) => setDebitFundsAmount(e.target.value)}
-              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-mono"
+              className="w-full bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 font-mono"
             />
           </div>
 
           <div>
-            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+            <label className="block text-stone-700 dark:text-stone-400 font-medium mb-1">
               Reason / Ledger Description <span className="text-rose-500">*</span>
             </label>
             <input
@@ -2991,7 +2991,7 @@ export default function AdminUserDetailPage() {
               placeholder="e.g. Administrative balance adjustment"
               value={debitFundsReason}
               onChange={(e) => setDebitFundsReason(e.target.value)}
-              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
+              className="w-full bg-zinc-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100"
             />
           </div>
 
@@ -3003,7 +3003,7 @@ export default function AdminUserDetailPage() {
             <button
               type="button"
               onClick={() => setIsDebitFundsModalOpen(false)}
-              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl font-semibold"
+              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-stone-700 dark:bg-[#181824] dark:hover:bg-zinc-700 dark:text-stone-300 rounded-xl font-semibold"
             >
               Cancel
             </button>
@@ -3161,11 +3161,11 @@ function RegionChangeWizard({
   };
 
   return (
-    <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 p-5 space-y-5">
+    <div className="rounded-2xl border border-stone-200 dark:border-[#272732] bg-zinc-50/50 dark:bg-[#181824]/40 p-5 space-y-5">
       {/* Wizard Header Stepper */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/80 dark:border-zinc-800/80 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 dark:border-[#272732] pb-3">
         <div>
-          <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 flex items-center gap-1.5">
             <Globe className="w-3.5 h-3.5 text-violet-400" />
             <span>Guided Region Change Wizard</span>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-400 border border-violet-500/20">
@@ -3177,7 +3177,7 @@ function RegionChangeWizard({
           <button
             type="button"
             onClick={resetWizard}
-            className="text-[11px] text-zinc-400 hover:text-zinc-200 underline cursor-pointer"
+            className="text-[11px] text-stone-400 hover:text-zinc-200 underline cursor-pointer"
           >
             Cancel Wizard
           </button>
@@ -3194,25 +3194,25 @@ function RegionChangeWizard({
       {/* STEP 1: Current Region Overview */}
       {step === 1 && (
         <div className="space-y-4 text-xs">
-          <div className="p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-2">
-            <span className="text-zinc-400 text-[11px] font-medium block">
+          <div className="p-4 rounded-xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] space-y-2">
+            <span className="text-stone-400 text-[11px] font-medium block">
               Step 1: Current Region &amp; Wallet Verification
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
               <div>
-                <span className="text-zinc-500 block text-[10px] uppercase">Current Region</span>
-                <span className="font-bold text-zinc-900 dark:text-white text-sm">
+                <span className="text-stone-500 block text-[10px] uppercase">Current Region</span>
+                <span className="font-bold text-stone-900 dark:text-white text-sm">
                   {getRegionName(currentRegion)}
                 </span>
               </div>
               <div>
-                <span className="text-zinc-500 block text-[10px] uppercase">Currency</span>
-                <span className="font-bold text-zinc-900 dark:text-white text-sm font-mono">
+                <span className="text-stone-500 block text-[10px] uppercase">Currency</span>
+                <span className="font-bold text-stone-900 dark:text-white text-sm font-mono">
                   {currentCurrency}
                 </span>
               </div>
               <div>
-                <span className="text-zinc-500 block text-[10px] uppercase">Wallet Balance</span>
+                <span className="text-stone-500 block text-[10px] uppercase">Wallet Balance</span>
                 <span
                   className={`font-bold text-sm font-mono ${
                     currentBalance === 0 ? "text-emerald-400" : "text-amber-400"
@@ -3244,7 +3244,7 @@ function RegionChangeWizard({
       {step === 2 && (
         <div className="space-y-4 text-xs">
           <div className="space-y-2">
-            <span className="text-zinc-400 text-[11px] font-medium block">
+            <span className="text-stone-400 text-[11px] font-medium block">
               Step 2: Select Requested Destination Region
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -3263,17 +3263,17 @@ function RegionChangeWizard({
                     onClick={() => setTargetRegion(dest.code)}
                     className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
                       isCurrent
-                        ? "opacity-50 border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 cursor-not-allowed"
+                        ? "opacity-50 border-stone-200 dark:border-[#272732] bg-zinc-100 dark:bg-[#12121a] cursor-not-allowed"
                         : isSelected
                         ? "border-violet-500 bg-violet-500/10 shadow-sm"
-                        : "border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-white dark:bg-zinc-900"
+                        : "border-stone-200 dark:border-[#272732] hover:border-zinc-300 dark:hover:border-zinc-700 bg-white dark:bg-[#12121a]"
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-zinc-900 dark:text-white text-xs">
+                      <span className="font-bold text-stone-900 dark:text-white text-xs">
                         {dest.name}
                       </span>
-                      <span className="font-mono text-[10px] text-zinc-400">
+                      <span className="font-mono text-[10px] text-stone-400">
                         {dest.currency} ({dest.symbol})
                       </span>
                     </div>
@@ -3292,7 +3292,7 @@ function RegionChangeWizard({
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-300 font-semibold text-xs rounded-xl"
+              className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-[#181824] dark:hover:bg-zinc-700 text-zinc-300 font-semibold text-xs rounded-xl"
             >
               ← Back
             </button>
@@ -3312,7 +3312,7 @@ function RegionChangeWizard({
       {step === 3 && (
         <div className="space-y-4 text-xs">
           <div className="space-y-2">
-            <span className="text-zinc-400 text-[11px] font-medium block">
+            <span className="text-stone-400 text-[11px] font-medium block">
               Step 3: Authoritative Financial Eligibility Checks
             </span>
             <div className="space-y-2.5">
@@ -3335,7 +3335,7 @@ function RegionChangeWizard({
                       ? "Wallet balance is settled at exactly zero (0.00)"
                       : `Wallet balance is non-zero: ${formatMoney({ amountMinor: currentBalance, currency: currentCurrency, context: "detailed" })}`}
                   </span>
-                  <span className="text-[11px] text-zinc-400 block mt-0.5">
+                  <span className="text-[11px] text-stone-400 block mt-0.5">
                     {isBalanceZero
                       ? "Zero conversion risk: no funds will be stranded or auto-converted."
                       : "Platform security invariant: zero automated FX conversion is permitted. The student must consume or settle remaining funds prior to migration."}
@@ -3362,7 +3362,7 @@ function RegionChangeWizard({
                       ? "No pending top-up requests or unposted credits"
                       : `Pending top-up request detected (${pendingTopup?.orderNumber || "Pending"})`}
                   </span>
-                  <span className="text-[11px] text-zinc-400 block mt-0.5">
+                  <span className="text-[11px] text-stone-400 block mt-0.5">
                     {isTopupSettled
                       ? "No active manual bank transfers or crypto intents pending verification."
                       : "Unsettled top-up requests must be approved, voided, or cancelled prior to changing regions."}
@@ -3375,7 +3375,7 @@ function RegionChangeWizard({
                 <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
                 <div>
                   <span className="font-bold block">Administrator Authorization Verified</span>
-                  <span className="text-[11px] text-zinc-400 block mt-0.5">
+                  <span className="text-[11px] text-stone-400 block mt-0.5">
                     Staff account has permission to adjust regional purchasing configurations.
                   </span>
                 </div>
@@ -3387,7 +3387,7 @@ function RegionChangeWizard({
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-300 font-semibold text-xs rounded-xl"
+              className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-[#181824] dark:hover:bg-zinc-700 text-zinc-300 font-semibold text-xs rounded-xl"
             >
               ← Back
             </button>
@@ -3407,18 +3407,18 @@ function RegionChangeWizard({
       {step === 4 && (
         <div className="space-y-4 text-xs">
           <div className="space-y-3">
-            <span className="text-zinc-400 text-[11px] font-medium block">
+            <span className="text-stone-400 text-[11px] font-medium block">
               Step 4: Mandatory Compliance Reason &amp; Audit Trail
             </span>
 
             <div>
-              <label className="block text-zinc-500 dark:text-zinc-400 font-semibold mb-1">
+              <label className="block text-stone-500 dark:text-stone-400 font-semibold mb-1">
                 Reason Classification <span className="text-rose-500">*</span>
               </label>
               <select
                 value={reasonCategory}
                 onChange={(e) => setReasonCategory(e.target.value)}
-                className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
+                className="w-full bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100"
               >
                 <option value="Student relocated">Student relocated internationally</option>
                 <option value="Incorrect initial region">Incorrect initial region / registration correction</option>
@@ -3429,7 +3429,7 @@ function RegionChangeWizard({
             </div>
 
             <div>
-              <label className="block text-zinc-500 dark:text-zinc-400 font-semibold mb-1">
+              <label className="block text-stone-500 dark:text-stone-400 font-semibold mb-1">
                 Detailed Notes {reasonCategory === "Other" && <span className="text-rose-500">*</span>}
               </label>
               <textarea
@@ -3437,12 +3437,12 @@ function RegionChangeWizard({
                 value={reasonDetails}
                 onChange={(e) => setReasonDetails(e.target.value)}
                 placeholder="e.g. Student submitted proof of residency in target country; verified by support team."
-                className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs"
+                className="w-full bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 text-xs"
               />
             </div>
 
             <div>
-              <label className="block text-zinc-500 dark:text-zinc-400 font-semibold mb-1">
+              <label className="block text-stone-500 dark:text-stone-400 font-semibold mb-1">
                 Associated Support Ticket Reference (Optional)
               </label>
               <input
@@ -3450,7 +3450,7 @@ function RegionChangeWizard({
                 value={ticketRef}
                 onChange={(e) => setTicketRef(e.target.value)}
                 placeholder="e.g. #XT8R7H or XT8R7H"
-                className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-mono text-xs"
+                className="w-full bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 font-mono text-xs"
               />
             </div>
           </div>
@@ -3459,7 +3459,7 @@ function RegionChangeWizard({
             <button
               type="button"
               onClick={() => setStep(3)}
-              className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-300 font-semibold text-xs rounded-xl"
+              className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-[#181824] dark:hover:bg-zinc-700 text-zinc-300 font-semibold text-xs rounded-xl"
             >
               ← Back
             </button>
@@ -3485,19 +3485,19 @@ function RegionChangeWizard({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3 rounded-lg bg-zinc-900/60 border border-zinc-800">
-                <span className="text-zinc-500 block text-[10px] uppercase">Student</span>
+                <span className="text-stone-500 block text-[10px] uppercase">Student</span>
                 <span className="font-semibold text-zinc-100">
                   {user.name || "Student"} ({user.email})
                 </span>
               </div>
               <div className="p-3 rounded-lg bg-zinc-900/60 border border-zinc-800">
-                <span className="text-zinc-500 block text-[10px] uppercase">Migration Path</span>
+                <span className="text-stone-500 block text-[10px] uppercase">Migration Path</span>
                 <span className="font-semibold text-zinc-100 font-mono">
                   {currentRegion} ({currentCurrency}) → {targetRegion} ({getRegionCurrency(targetRegion)})
                 </span>
               </div>
               <div className="p-3 rounded-lg bg-zinc-900/60 border border-zinc-800">
-                <span className="text-zinc-500 block text-[10px] uppercase">New Wallet Currency &amp; Balance</span>
+                <span className="text-stone-500 block text-[10px] uppercase">New Wallet Currency &amp; Balance</span>
                 <span className="font-semibold text-emerald-400 font-mono">
                   {formatMoney({
                     amountMinor: 0,
@@ -3507,14 +3507,14 @@ function RegionChangeWizard({
                 </span>
               </div>
               <div className="p-3 rounded-lg bg-zinc-900/60 border border-zinc-800">
-                <span className="text-zinc-500 block text-[10px] uppercase">Historical Ledger Eras</span>
+                <span className="text-stone-500 block text-[10px] uppercase">Historical Ledger Eras</span>
                 <span className="font-semibold text-zinc-300">
                   Past {currentCurrency} transactions permanently archived in previous Era
                 </span>
               </div>
             </div>
 
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-[11px] text-stone-400">
               Future course catalog pricing, memberships, and manual top-up intents will be strictly denominated in{" "}
               <strong className="text-zinc-200">{getRegionCurrency(targetRegion)}</strong>.
             </p>
@@ -3524,7 +3524,7 @@ function RegionChangeWizard({
             <button
               type="button"
               onClick={() => setStep(4)}
-              className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-300 font-semibold text-xs rounded-xl"
+              className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-[#181824] dark:hover:bg-zinc-700 text-zinc-300 font-semibold text-xs rounded-xl"
             >
               ← Back
             </button>
@@ -3550,25 +3550,25 @@ function RegionChangeWizard({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
             <div className="p-2.5 rounded-lg bg-zinc-900/70 border border-zinc-800">
-              <span className="text-zinc-500 block text-[10px] uppercase">Region</span>
+              <span className="text-stone-500 block text-[10px] uppercase">Region</span>
               <span className="font-semibold text-zinc-200">
                 {getRegionName(successInfo.oldRegion)} → {getRegionName(successInfo.newRegion)}
               </span>
             </div>
             <div className="p-2.5 rounded-lg bg-zinc-900/70 border border-zinc-800">
-              <span className="text-zinc-500 block text-[10px] uppercase">Wallet Currency</span>
+              <span className="text-stone-500 block text-[10px] uppercase">Wallet Currency</span>
               <span className="font-semibold text-zinc-200 font-mono">
                 {successInfo.oldCurrency} → {successInfo.newCurrency}
               </span>
             </div>
             <div className="p-2.5 rounded-lg bg-zinc-900/70 border border-zinc-800">
-              <span className="text-zinc-500 block text-[10px] uppercase">Current Balance</span>
+              <span className="text-stone-500 block text-[10px] uppercase">Current Balance</span>
               <span className="font-semibold text-emerald-400 font-mono">
                 {successInfo.balanceFormatted}
               </span>
             </div>
             <div className="p-2.5 rounded-lg bg-zinc-900/70 border border-zinc-800">
-              <span className="text-zinc-500 block text-[10px] uppercase">Ledger Era</span>
+              <span className="text-stone-500 block text-[10px] uppercase">Ledger Era</span>
               <span className="font-semibold text-zinc-300">
                 Historical {successInfo.oldCurrency} transactions remain archived.
               </span>

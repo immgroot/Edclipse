@@ -139,16 +139,16 @@ export default function PlatformHealthPage() {
   return (
     <div className="space-y-8 pb-12 max-w-6xl animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b dark:border-[#272732] border-stone-200 pb-5">
         <div>
           <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-400">
             <Activity className="w-3.5 h-3.5" />
             <span>System Operations & Telemetry</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-zinc-100 mt-1">
+          <h1 className="text-2xl sm:text-3xl font-bold text-stone-900 dark:text-stone-100 mt-1">
             Platform Configuration Health Center
           </h1>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
             End-to-end infrastructural connectivity, database invariant diagnostics, and safe 1-click self-healing tools.
           </p>
         </div>
@@ -157,7 +157,7 @@ export default function PlatformHealthPage() {
           type="button"
           onClick={loadHealthData}
           disabled={isLoading}
-          className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 transition-colors flex items-center gap-2 cursor-pointer shadow-md self-start sm:self-auto"
+          className="px-4 py-2 rounded-xl text-xs font-bold text-white dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 disabled:opacity-50 transition-colors flex items-center gap-2 cursor-pointer shadow-md self-start sm:self-auto"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
           <span>{isLoading ? "Running Diagnostics..." : "Run Diagnostic Now"}</span>
@@ -166,13 +166,13 @@ export default function PlatformHealthPage() {
 
       {isLoading && !data ? (
         <div className="space-y-4 animate-pulse">
-          <div className="h-28 rounded-2xl bg-zinc-900 border border-zinc-800" />
+          <div className="h-28 rounded-2xl dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200" />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-32 rounded-2xl bg-zinc-900/60 border border-zinc-800" />
+              <div key={i} className="h-32 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200" />
             ))}
           </div>
-          <div className="h-64 rounded-2xl bg-zinc-900/40 border border-zinc-800" />
+          <div className="h-64 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200" />
         </div>
       ) : data ? (
         <div className="space-y-8">
@@ -208,7 +208,7 @@ export default function PlatformHealthPage() {
 
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-lg font-bold text-zinc-100">
+                    <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100">
                       {data.status === "HEALTHY"
                         ? "All Core Systems Operational & Invariants Met"
                         : data.status === "WARNING"
@@ -216,18 +216,18 @@ export default function PlatformHealthPage() {
                         : "Critical System Alert: Core Service Degraded"}
                     </h2>
                     {hasCapability("system.health.telemetry.view") && data.latencyMs !== null && (
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-zinc-900/80 border border-zinc-800 text-zinc-400">
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 text-stone-500 dark:text-stone-400">
                         {data.latencyMs}ms check
                       </span>
                     )}
                   </div>
 
                   {data.issues.length === 0 ? (
-                    <p className="text-xs text-zinc-300 mt-1">
+                    <p className="text-xs text-stone-700 dark:text-stone-300 mt-1">
                       PostgreSQL connection healthy, video CDN streaming validated, regional commerce active, and no corrupted data states detected.
                     </p>
                   ) : (
-                    <ul className="mt-2 space-y-1 text-xs text-zinc-300">
+                    <ul className="mt-2 space-y-1 text-xs text-stone-700 dark:text-stone-300">
                       {data.issues.map((issue, idx) => (
                         <li key={idx} className="flex items-center gap-1.5 text-amber-300">
                           <span>•</span>
@@ -240,10 +240,10 @@ export default function PlatformHealthPage() {
               </div>
 
               <div className="text-right shrink-0">
-                <span className="text-[11px] font-mono text-zinc-500 block">
+                <span className="text-[11px] font-mono text-stone-400 dark:text-stone-500 block">
                   Last Diagnostic Run
                 </span>
-                <span className="text-xs font-mono text-zinc-300 block mt-0.5">
+                <span className="text-xs font-mono text-stone-700 dark:text-stone-300 block mt-0.5">
                   {new Date(data.timestamp).toLocaleTimeString()}
                 </span>
               </div>
@@ -252,16 +252,16 @@ export default function PlatformHealthPage() {
 
           {/* 2. Core Services & Connectivity Grid */}
           <div className="space-y-3">
-            <h2 className="text-xs font-mono uppercase tracking-wider text-zinc-400 font-bold">
+            <h2 className="text-xs font-mono uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
               Infrastructure & Services Telemetry
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {/* PostgreSQL Database */}
-              <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex flex-col justify-between space-y-3">
+              <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 flex flex-col justify-between space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-300">Database</span>
-                  <div className="p-1.5 rounded-lg bg-zinc-800 text-zinc-400">
+                  <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">Database</span>
+                  <div className="p-1.5 rounded-lg dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400">
                     <Database className="w-4 h-4" />
                   </div>
                 </div>
@@ -275,12 +275,12 @@ export default function PlatformHealthPage() {
                           : "bg-rose-400 shadow-sm shadow-rose-400/50"
                       }`}
                     />
-                    <span className="text-sm font-bold text-zinc-100 font-mono">
+                    <span className="text-sm font-bold text-stone-900 dark:text-stone-100 font-mono">
                       {data.services.database.status}
                     </span>
                   </div>
                   {hasCapability("system.health.telemetry.view") && data.services.database.latencyMs !== null && (
-                    <span className="text-[11px] text-zinc-500 font-mono mt-0.5 block">
+                    <span className="text-[11px] text-stone-400 dark:text-stone-500 font-mono mt-0.5 block">
                       Latency: {data.services.database.latencyMs}ms
                     </span>
                   )}
@@ -288,10 +288,10 @@ export default function PlatformHealthPage() {
               </div>
 
               {/* Bunny Stream CDN */}
-              <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex flex-col justify-between space-y-3">
+              <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 flex flex-col justify-between space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-300">Video CDN</span>
-                  <div className="p-1.5 rounded-lg bg-zinc-800 text-zinc-400">
+                  <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">Video CDN</span>
+                  <div className="p-1.5 rounded-lg dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400">
                     <Video className="w-4 h-4" />
                   </div>
                 </div>
@@ -305,21 +305,21 @@ export default function PlatformHealthPage() {
                           : "bg-amber-400 shadow-sm shadow-amber-400/50"
                       }`}
                     />
-                    <span className="text-sm font-bold text-zinc-100 font-mono">
+                    <span className="text-sm font-bold text-stone-900 dark:text-stone-100 font-mono">
                       {data.services.bunnyStream.status}
                     </span>
                   </div>
-                  <span className="text-[11px] text-zinc-500 font-mono mt-0.5 block">
+                  <span className="text-[11px] text-stone-400 dark:text-stone-500 font-mono mt-0.5 block">
                     Exclusive Player: Bunny Stream
                   </span>
                 </div>
               </div>
 
               {/* Transactional Email */}
-              <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex flex-col justify-between space-y-3">
+              <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 flex flex-col justify-between space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-300">Email Delivery</span>
-                  <div className="p-1.5 rounded-lg bg-zinc-800 text-zinc-400">
+                  <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">Email Delivery</span>
+                  <div className="p-1.5 rounded-lg dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400">
                     <Mail className="w-4 h-4" />
                   </div>
                 </div>
@@ -333,21 +333,21 @@ export default function PlatformHealthPage() {
                           : "bg-zinc-500"
                       }`}
                     />
-                    <span className="text-sm font-bold text-zinc-100 font-mono">
+                    <span className="text-sm font-bold text-stone-900 dark:text-stone-100 font-mono">
                       {data.services.email.status}
                     </span>
                   </div>
-                  <span className="text-[11px] text-zinc-500 font-mono mt-0.5 block">
+                  <span className="text-[11px] text-stone-400 dark:text-stone-500 font-mono mt-0.5 block">
                     Provider: Resend API
                   </span>
                 </div>
               </div>
 
               {/* Regional Pricing Engine */}
-              <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex flex-col justify-between space-y-3">
+              <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 flex flex-col justify-between space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-300">Pricing Engine</span>
-                  <div className="p-1.5 rounded-lg bg-zinc-800 text-zinc-400">
+                  <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">Pricing Engine</span>
+                  <div className="p-1.5 rounded-lg dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400">
                     <Coins className="w-4 h-4" />
                   </div>
                 </div>
@@ -355,11 +355,11 @@ export default function PlatformHealthPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50" />
-                    <span className="text-sm font-bold text-zinc-100 font-mono">
+                    <span className="text-sm font-bold text-stone-900 dark:text-stone-100 font-mono">
                       {data.services.regionalEngine.status}
                     </span>
                   </div>
-                  <span className="text-[11px] text-zinc-500 font-mono mt-0.5 block">
+                  <span className="text-[11px] text-stone-400 dark:text-stone-500 font-mono mt-0.5 block">
                     PKR / INR / USD Isolated Ledgers
                   </span>
                 </div>
@@ -368,23 +368,23 @@ export default function PlatformHealthPage() {
           </div>
 
           {/* 3. Data Integrity & Self-Healing Remediation Actions */}
-          <div className="p-6 rounded-3xl bg-zinc-900/60 border border-zinc-800 space-y-5">
+          <div className="p-6 rounded-3xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 space-y-5">
             <div>
-              <h2 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+              <h2 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                 <Wrench className="w-4 h-4 text-violet-400" />
                 <span>Data Invariant Diagnostics & 1-Click Self-Healing</span>
               </h2>
-              <p className="text-xs text-zinc-400 mt-0.5">
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                 Detect anomalous database states and safely remediate them without manual SQL scripts.
               </p>
             </div>
 
             <div className="space-y-3.5 pt-1">
               {/* Remediation Item 1: Zero-Lecture Published Courses */}
-              <div className="p-4 rounded-2xl bg-zinc-950/70 border border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 rounded-2xl dark:bg-[#181824] bg-stone-50/70 border dark:border-[#272732] border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-zinc-200">
+                    <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
                       Published Courses with 0 Lectures
                     </span>
                     {data.diagnostics.emptyPublishedCourses.length > 0 ? (
@@ -397,7 +397,7 @@ export default function PlatformHealthPage() {
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-zinc-400 max-w-xl">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 max-w-xl">
                     Prevents students from purchasing or enrolling in published courses that have no curriculum video content.
                   </p>
                 </div>
@@ -430,10 +430,10 @@ export default function PlatformHealthPage() {
               </div>
 
               {/* Remediation Item 2: Missing Wallet Currencies */}
-              <div className="p-4 rounded-2xl bg-zinc-950/70 border border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 rounded-2xl dark:bg-[#181824] bg-stone-50/70 border dark:border-[#272732] border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-zinc-200">
+                    <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
                       Standardize User Wallet Currencies
                     </span>
                     {data.diagnostics.corruptedWallets.length > 0 ? (
@@ -446,7 +446,7 @@ export default function PlatformHealthPage() {
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-zinc-400 max-w-xl">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 max-w-xl">
                     Populates missing wallet currency values based on each user's regional profile (PK → PKR, IN → INR, Global → USD).
                   </p>
                 </div>
@@ -479,17 +479,17 @@ export default function PlatformHealthPage() {
               </div>
 
               {/* Remediation Item 3: Stale Expired Sessions */}
-              <div className="p-4 rounded-2xl bg-zinc-950/70 border border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 rounded-2xl dark:bg-[#181824] bg-stone-50/70 border dark:border-[#272732] border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-zinc-200">
+                    <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
                       Purge Expired User Sessions
                     </span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono text-zinc-400 bg-zinc-900 border border-zinc-800">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono text-stone-500 dark:text-stone-400 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200">
                       {data.diagnostics.expiredSessionsCount} Expired Record{data.diagnostics.expiredSessionsCount === 1 ? "" : "s"}
                     </span>
                   </div>
-                  <p className="text-xs text-zinc-400 max-w-xl">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 max-w-xl">
                     Cleans database tables of expired authentication session tokens to maintain minimal table size and high index velocity.
                   </p>
                 </div>
@@ -507,8 +507,8 @@ export default function PlatformHealthPage() {
                         confirmButtonText: `Purge ${data.diagnostics.expiredSessionsCount} Expired Sessions`,
                       })
                     }
-                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-300 bg-zinc-850 border border-zinc-700/80 transition-colors flex items-center gap-1.5 shrink-0 ${
-                      canRunDiagnostics && !isRemediating ? "hover:bg-zinc-800 cursor-pointer" : "opacity-50 cursor-not-allowed"
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold text-stone-700 dark:text-stone-300 bg-zinc-850 border dark:border-[#272732] border-stone-300 transition-colors flex items-center gap-1.5 shrink-0 ${
+                      canRunDiagnostics && !isRemediating ? "hover:dark:bg-[#181824] bg-stone-100 cursor-pointer" : "opacity-50 cursor-not-allowed"
                     }`}
                   >
                     <Clock className="w-3.5 h-3.5" />
@@ -520,10 +520,10 @@ export default function PlatformHealthPage() {
               </div>
 
               {/* Remediation Item 4: Membership Tier Access Mapping */}
-              <div className="p-4 rounded-2xl bg-zinc-950/70 border border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 rounded-2xl dark:bg-[#181824] bg-stone-50/70 border dark:border-[#272732] border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-zinc-200">
+                    <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
                       Membership Tier Course Access Mapping
                     </span>
                     {data.diagnostics.unmappedTiers.length > 0 ? (
@@ -536,7 +536,7 @@ export default function PlatformHealthPage() {
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-zinc-400 max-w-xl">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 max-w-xl">
                     Confirms that all active membership tiers either include all courses or have explicit course allowance rules assigned in the Access Matrix.
                   </p>
                 </div>
@@ -574,12 +574,12 @@ export default function PlatformHealthPage() {
               </p>
             </div>
 
-            <div className="flex justify-end gap-2.5 pt-3 border-t border-zinc-800">
+            <div className="flex justify-end gap-2.5 pt-3 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 disabled={Boolean(isRemediating)}
                 onClick={() => setConfirmModal(null)}
-                className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 font-semibold cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>

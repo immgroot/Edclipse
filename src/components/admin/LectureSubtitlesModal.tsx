@@ -430,11 +430,11 @@ export function LectureSubtitlesModal({
       >
         <div className="space-y-4">
           {/* Header Bar & Shared GUID Notice */}
-          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-zinc-950/80 border border-zinc-800 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-xs">
             <div className="flex items-center gap-2">
               <Film className="w-4 h-4 text-violet-400" />
-              <span className="font-mono text-zinc-400">
-                Bunny GUID: <strong className="text-zinc-200">{bunnyVideoId || "None"}</strong>
+              <span className="font-mono text-stone-500 dark:text-stone-400">
+                Bunny GUID: <strong className="text-stone-800 dark:text-stone-200">{bunnyVideoId || "None"}</strong>
               </span>
             </div>
 
@@ -450,7 +450,7 @@ export function LectureSubtitlesModal({
           {currentView === "list" && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <div className="text-xs text-zinc-400">
+                <div className="text-xs text-stone-500 dark:text-stone-400">
                   <span>Available Caption Tracks ({tracks.length})</span>
                 </div>
 
@@ -459,7 +459,7 @@ export function LectureSubtitlesModal({
                     type="button"
                     onClick={fetchTracks}
                     disabled={isLoading}
-                    className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800 transition-colors"
+                    className="p-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200 transition-colors"
                     title="Refresh track list"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
@@ -475,7 +475,7 @@ export function LectureSubtitlesModal({
                         setTrackLabel("English");
                         setCurrentView("upload");
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs flex items-center gap-1.5 transition-colors shadow-sm"
+                      className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs flex items-center gap-1.5 transition-colors shadow-sm"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Upload Subtitle Track</span>
@@ -485,16 +485,16 @@ export function LectureSubtitlesModal({
               </div>
 
               {isLoading ? (
-                <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-zinc-500">
+                <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-stone-400 dark:text-stone-500">
                   <RefreshCw className="w-5 h-5 animate-spin text-amber-500" />
                   <span>Loading caption tracks from Bunny Stream CDN...</span>
                 </div>
               ) : tracks.length === 0 ? (
-                <div className="py-12 border-2 border-dashed border-zinc-800 rounded-xl bg-zinc-950/40 text-center space-y-3">
+                <div className="py-12 border-2 border-dashed dark:border-[#272732] border-stone-200 rounded-xl dark:bg-[#181824] bg-stone-50/40 text-center space-y-3">
                   <Languages className="w-8 h-8 text-zinc-600 mx-auto" />
                   <div className="space-y-1">
-                    <p className="text-sm font-semibold text-zinc-300">No Subtitle Tracks Found</p>
-                    <p className="text-xs text-zinc-500 max-w-sm mx-auto">
+                    <p className="text-sm font-semibold text-stone-700 dark:text-stone-300">No Subtitle Tracks Found</p>
+                    <p className="text-xs text-stone-400 dark:text-stone-500 max-w-sm mx-auto">
                       This lecture does not have any caption tracks uploaded yet. Upload WebVTT
                       (.vtt) or SubRip (.srt) files to enable closed captions in the student player.
                     </p>
@@ -503,7 +503,7 @@ export function LectureSubtitlesModal({
                     <button
                       type="button"
                       onClick={() => setCurrentView("upload")}
-                      className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs inline-flex items-center gap-1.5"
+                      className="px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs inline-flex items-center gap-1.5"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload First Track</span>
@@ -511,11 +511,11 @@ export function LectureSubtitlesModal({
                   )}
                 </div>
               ) : (
-                <div className="rounded-xl border border-zinc-800 divide-y divide-zinc-800/80 bg-zinc-950/60 overflow-hidden">
+                <div className="rounded-xl border dark:border-[#272732] border-stone-200 divide-y dark:divide-[#272732] divide-stone-200 dark:bg-[#181824] bg-stone-100 overflow-hidden">
                   {tracks.map((track) => (
                     <div
                       key={track.srclang}
-                      className="p-3.5 flex items-center justify-between gap-4 hover:bg-zinc-900/40 transition-colors"
+                      className="p-3.5 flex items-center justify-between gap-4 hover:dark:bg-[#12121a] bg-white transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span className="w-9 h-9 rounded-lg bg-violet-950/60 border border-violet-800/50 text-violet-300 font-mono font-bold text-xs flex items-center justify-center shrink-0 uppercase">
@@ -523,14 +523,14 @@ export function LectureSubtitlesModal({
                         </span>
                         <div className="space-y-0.5 min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-zinc-200 text-xs truncate">
+                            <span className="font-semibold text-stone-800 dark:text-stone-200 text-xs truncate">
                               {track.label}
                             </span>
                             <span className="px-1.5 py-0.2 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10px] font-mono">
                               Active on CDN
                             </span>
                           </div>
-                          <p className="text-[11px] text-zinc-500 font-mono">
+                          <p className="text-[11px] text-stone-400 dark:text-stone-500 font-mono">
                             srclang: {track.srclang} • Bunny Stream Edge
                           </p>
                         </div>
@@ -540,7 +540,7 @@ export function LectureSubtitlesModal({
                         <button
                           type="button"
                           onClick={() => handleOpenEditor(track)}
-                          className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 text-xs font-medium flex items-center gap-1.5 transition-colors"
+                          className="px-2.5 py-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 hover:text-white border dark:border-[#272732] border-stone-200 text-xs font-medium flex items-center gap-1.5 transition-colors"
                           title="Edit subtitle cues"
                         >
                           <Edit className="w-3 h-3 text-amber-400" />
@@ -568,29 +568,29 @@ export function LectureSubtitlesModal({
           {/* VIEW: UPLOAD NEW TRACK */}
           {currentView === "upload" && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
+              <div className="flex items-center justify-between pb-2 border-b dark:border-[#272732] border-stone-200">
                 <button
                   type="button"
                   onClick={handleNavigateBackToList}
-                  className="text-xs text-zinc-400 hover:text-zinc-200 flex items-center gap-1"
+                  className="text-xs text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 flex items-center gap-1"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back to Track List</span>
                 </button>
-                <span className="text-xs font-semibold text-zinc-200">
+                <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">
                   Upload Caption / Subtitle Track
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                     Language *
                   </label>
                   <select
                     value={selectedLanguage}
                     onChange={(e) => handleLanguageSelect(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-xs text-zinc-100 focus:border-amber-500"
+                    className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-xs text-stone-900 dark:text-stone-100 focus:border-amber-500"
                   >
                     {COMMON_SUBTITLE_LANGUAGES.map((l) => (
                       <option key={l.code} value={l.code}>
@@ -603,7 +603,7 @@ export function LectureSubtitlesModal({
 
                 {selectedLanguage === "other" && (
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                    <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                       Custom ISO Code *
                     </label>
                     <input
@@ -611,13 +611,13 @@ export function LectureSubtitlesModal({
                       value={customLanguage}
                       onChange={(e) => setCustomLanguage(e.target.value)}
                       placeholder="e.g. ar-SA, fr-CA, or sw"
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-xs font-mono text-zinc-100 focus:border-amber-500"
+                      className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-xs font-mono text-stone-900 dark:text-stone-100 focus:border-amber-500"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                     Track Label *
                   </label>
                   <input
@@ -625,7 +625,7 @@ export function LectureSubtitlesModal({
                     value={trackLabel}
                     onChange={(e) => setTrackLabel(e.target.value)}
                     placeholder="e.g. English, Arabic [CC], Spanish"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-xs text-zinc-100 focus:border-amber-500"
+                    className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-xs text-stone-900 dark:text-stone-100 focus:border-amber-500"
                   />
                 </div>
               </div>
@@ -637,8 +637,8 @@ export function LectureSubtitlesModal({
                   onClick={() => setInputMode("file")}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                     inputMode === "file"
-                      ? "bg-amber-500 text-zinc-950 font-semibold"
-                      : "bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800"
+                      ? "bg-violet-600 text-white font-bold"
+                      : "dark:bg-[#12121a] bg-stone-50 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200"
                   }`}
                 >
                   Upload File (.vtt / .srt)
@@ -648,8 +648,8 @@ export function LectureSubtitlesModal({
                   onClick={() => setInputMode("text")}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                     inputMode === "text"
-                      ? "bg-amber-500 text-zinc-950 font-semibold"
-                      : "bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800"
+                      ? "bg-violet-600 text-white font-bold"
+                      : "dark:bg-[#12121a] bg-stone-50 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200"
                   }`}
                 >
                   Paste Subtitle Text
@@ -665,17 +665,17 @@ export function LectureSubtitlesModal({
                       setUploadFile(e.dataTransfer.files[0]);
                     }
                   }}
-                  className="p-6 border-2 border-dashed border-zinc-700 hover:border-amber-500/80 rounded-xl bg-zinc-950/60 text-center space-y-2 cursor-pointer transition-colors"
+                  className="p-6 border-2 border-dashed dark:border-[#272732] border-stone-300 hover:border-amber-500/80 rounded-xl dark:bg-[#181824] bg-stone-100 text-center space-y-2 cursor-pointer transition-colors"
                   onClick={() => {
                     const input = document.getElementById("sub-file-input") as HTMLInputElement;
                     if (input) input.click();
                   }}
                 >
-                  <Upload className="w-7 h-7 text-zinc-500 mx-auto" />
-                  <p className="text-xs font-medium text-zinc-200">
+                  <Upload className="w-7 h-7 text-stone-400 dark:text-stone-500 mx-auto" />
+                  <p className="text-xs font-medium text-stone-800 dark:text-stone-200">
                     {uploadFile ? uploadFile.name : "Drop .vtt or .srt file here or click to browse"}
                   </p>
-                  <p className="text-[10px] text-zinc-500 font-mono">
+                  <p className="text-[10px] text-stone-400 dark:text-stone-500 font-mono">
                     Standard WebVTT or SubRip format • Up to 2 MB • UTF-8 validated
                   </p>
                   <input
@@ -697,16 +697,16 @@ export function LectureSubtitlesModal({
                     value={rawTextContent}
                     onChange={(e) => setRawTextContent(e.target.value)}
                     placeholder={`WEBVTT\n\n1\n00:00:01.000 --> 00:00:04.000\nWelcome to this lesson.`}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-3 text-xs font-mono text-zinc-200 focus:border-amber-500 resize-none"
+                    className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-3 text-xs font-mono text-stone-800 dark:text-stone-200 focus:border-amber-500 resize-none"
                   />
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-800">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t dark:border-[#272732] border-stone-200">
                 <button
                   type="button"
                   onClick={() => setCurrentView("list")}
-                  className="px-4 py-2 text-xs font-medium text-zinc-300 hover:text-white bg-zinc-800 rounded-lg"
+                  className="px-4 py-2 text-xs font-medium text-stone-700 dark:text-stone-300 hover:text-white dark:bg-[#181824] bg-stone-100 rounded-lg"
                 >
                   Cancel
                 </button>
@@ -735,21 +735,21 @@ export function LectureSubtitlesModal({
           {/* VIEW: CUE EDITOR */}
           {currentView === "editor" && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-zinc-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b dark:border-[#272732] border-stone-200">
                 <button
                   type="button"
                   onClick={handleNavigateBackToList}
-                  className="text-xs text-zinc-400 hover:text-zinc-200 flex items-center gap-1"
+                  className="text-xs text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 flex items-center gap-1"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back to Track List</span>
                 </button>
 
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-zinc-200">
+                  <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">
                     Editing Track: {editingLabel} ({editingSrclang?.toUpperCase()})
                   </span>
-                  <span className="text-xs font-mono text-zinc-500">
+                  <span className="text-xs font-mono text-stone-400 dark:text-stone-500">
                     ({cues.length} Cues)
                   </span>
                 </div>
@@ -758,13 +758,13 @@ export function LectureSubtitlesModal({
               {/* Search & Add Cue Toolbar */}
               <div className="flex items-center justify-between gap-3">
                 <div className="relative flex-1 max-w-sm">
-                  <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-2.5" />
+                  <Search className="w-3.5 h-3.5 text-stone-400 dark:text-stone-500 absolute left-3 top-2.5" />
                   <input
                     type="text"
                     value={cueSearchQuery}
                     onChange={(e) => setCueSearchQuery(e.target.value)}
                     placeholder="Search caption text or timestamps..."
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500"
+                    className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-amber-500"
                   />
                 </div>
 
@@ -784,7 +784,7 @@ export function LectureSubtitlesModal({
                     };
                     setCues([...cues, newCue]);
                   }}
-                  className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 text-xs font-medium flex items-center gap-1.5"
+                  className="px-2.5 py-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200 text-xs font-medium flex items-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5 text-amber-400" />
                   <span>Add Cue</span>
@@ -793,16 +793,16 @@ export function LectureSubtitlesModal({
 
               {/* Cues List */}
               {isLoadingCues ? (
-                <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-zinc-500">
+                <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-stone-400 dark:text-stone-500">
                   <RefreshCw className="w-5 h-5 animate-spin text-amber-500" />
                   <span>Loading cues from CDN...</span>
                 </div>
               ) : (
-                <div className="max-h-[380px] overflow-y-auto rounded-xl border border-zinc-800 divide-y divide-zinc-800/80 bg-zinc-950/80 p-1 space-y-1">
+                <div className="max-h-[380px] overflow-y-auto rounded-xl border dark:border-[#272732] border-stone-200 divide-y dark:divide-[#272732] divide-stone-200 dark:bg-[#181824] bg-stone-100 p-1 space-y-1">
                   {filteredCues.map((cue, index) => (
-                    <div key={cue.id || index} className="p-2.5 space-y-2 rounded-lg bg-zinc-900/30">
-                      <div className="flex items-center justify-between text-xs font-mono text-zinc-400">
-                        <span className="text-zinc-500 font-semibold">#{index + 1}</span>
+                    <div key={cue.id || index} className="p-2.5 space-y-2 rounded-lg dark:bg-[#12121a] bg-white">
+                      <div className="flex items-center justify-between text-xs font-mono text-stone-500 dark:text-stone-400">
+                        <span className="text-stone-400 dark:text-stone-500 font-semibold">#{index + 1}</span>
                         <div className="flex items-center gap-2">
                           <input
                             type="text"
@@ -818,7 +818,7 @@ export function LectureSubtitlesModal({
                               };
                               setCues(updated);
                             }}
-                            className="w-24 bg-zinc-950 border border-zinc-800 rounded px-1.5 py-0.5 text-center text-xs text-zinc-200 font-mono"
+                            className="w-24 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded px-1.5 py-0.5 text-center text-xs text-stone-800 dark:text-stone-200 font-mono"
                           />
                           <span className="text-zinc-600">→</span>
                           <input
@@ -835,7 +835,7 @@ export function LectureSubtitlesModal({
                               };
                               setCues(updated);
                             }}
-                            className="w-24 bg-zinc-950 border border-zinc-800 rounded px-1.5 py-0.5 text-center text-xs text-zinc-200 font-mono"
+                            className="w-24 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded px-1.5 py-0.5 text-center text-xs text-stone-800 dark:text-stone-200 font-mono"
                           />
                           <button
                             type="button"
@@ -843,7 +843,7 @@ export function LectureSubtitlesModal({
                               const updated = cues.filter((_, idx) => idx !== index);
                               setCues(updated);
                             }}
-                            className="p-1 text-zinc-500 hover:text-rose-400 rounded"
+                            className="p-1 text-stone-400 dark:text-stone-500 hover:text-rose-400 rounded"
                             title="Delete cue"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -859,7 +859,7 @@ export function LectureSubtitlesModal({
                           updated[index] = { ...updated[index], text: e.target.value };
                           setCues(updated);
                         }}
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded p-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 resize-none"
+                        className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded p-2 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 resize-none"
                       />
                     </div>
                   ))}
@@ -867,8 +867,8 @@ export function LectureSubtitlesModal({
               )}
 
               {/* Editor Actions */}
-              <div className="flex items-center justify-between pt-3 border-t border-zinc-800">
-                <span className="text-[11px] text-zinc-500 font-mono">
+              <div className="flex items-center justify-between pt-3 border-t dark:border-[#272732] border-stone-200">
+                <span className="text-[11px] text-stone-400 dark:text-stone-500 font-mono">
                   Changes will be re-encoded to WebVTT and uploaded to Bunny Stream.
                 </span>
 
@@ -876,7 +876,7 @@ export function LectureSubtitlesModal({
                   <button
                     type="button"
                     onClick={() => setCurrentView("list")}
-                    className="px-4 py-2 text-xs font-medium text-zinc-300 hover:text-white bg-zinc-800 rounded-lg"
+                    className="px-4 py-2 text-xs font-medium text-stone-700 dark:text-stone-300 hover:text-white dark:bg-[#181824] bg-stone-100 rounded-lg"
                   >
                     Cancel
                   </button>
@@ -905,11 +905,11 @@ export function LectureSubtitlesModal({
 
           {/* Bottom Close Button when in list mode */}
           {currentView === "list" && (
-            <div className="flex items-center justify-end pt-3 border-t border-zinc-800">
+            <div className="flex items-center justify-end pt-3 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={handleAttemptClose}
-                className="px-4 py-2 text-xs font-medium text-zinc-300 hover:text-white bg-zinc-800 rounded-lg"
+                className="px-4 py-2 text-xs font-medium text-stone-700 dark:text-stone-300 hover:text-white dark:bg-[#181824] bg-stone-100 rounded-lg"
               >
                 Close
               </button>
