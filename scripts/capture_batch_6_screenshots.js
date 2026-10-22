@@ -7,23 +7,21 @@ const PROTOTYPE_HTML_PATH = path.resolve(__dirname, '../prototypes/phase-2-8-bat
 const PROTOTYPE_URL = pathToFileURL(PROTOTYPE_HTML_PATH).href;
 
 const LOCAL_SCREENSHOTS_DIR = path.resolve(__dirname, '../prototypes/phase-2-8-batch-6/screenshots');
-const ARTIFACT_SCREENSHOTS_DIR = path.resolve('C:/Users/omarm/.gemini/antigravity/brain/0c638420-58e7-4f04-a1a2-e85394836adb/screenshots');
+const ARTIFACT_SCREENSHOTS_DIR = process.env.BATCH6_ARTIFACT_DIR
+  ? path.resolve(process.env.BATCH6_ARTIFACT_DIR)
+  : null;
 
 fs.mkdirSync(LOCAL_SCREENSHOTS_DIR, { recursive: true });
-try {
+if (ARTIFACT_SCREENSHOTS_DIR) {
   fs.mkdirSync(ARTIFACT_SCREENSHOTS_DIR, { recursive: true });
-} catch (e) {
-  // ignore
 }
 
 async function saveScreenshot(buffer, filename) {
   const p1 = path.join(LOCAL_SCREENSHOTS_DIR, filename);
   fs.writeFileSync(p1, buffer);
-  try {
+  if (ARTIFACT_SCREENSHOTS_DIR) {
     const p2 = path.join(ARTIFACT_SCREENSHOTS_DIR, filename);
     fs.writeFileSync(p2, buffer);
-  } catch (e) {
-    // ignore
   }
   console.log(`[CAPTURE] Saved: ${filename} (${buffer.length} bytes)`);
 }
@@ -189,7 +187,7 @@ async function run() {
     // 36: Video Metadata Inspector Modal
     await page1440.evaluate(() => {
       window.switchView('videos');
-      window.openVideoDetails('bunny-vid-001');
+      window.openVideoDetails('bny_vid_001');
     });
     await page1440.waitForTimeout(300);
     buf = await page1440.screenshot();

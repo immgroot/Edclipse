@@ -114,15 +114,27 @@ export const HardwareStatusView: React.FC<HardwareStatusViewProps> = ({
             <span className="text-xs font-semibold text-content-secondary uppercase tracking-wider">
               3. Inference Execution
             </span>
-            <Badge variant="success">READY</Badge>
+            <Badge variant={!hardware ? "neutral" : isGpu ? "success" : hasGpuHardware ? "warning" : "success"}>
+              {!hardware ? "PROBING" : isGpu ? "READY" : hasGpuHardware ? "PENDING" : "CPU READY"}
+            </Badge>
           </div>
           <p className="text-sm font-bold text-content-primary truncate">
-            {isGpu ? "Real GPU Execution Confirmed" : "Host CPU Inference Confirmed"}
+            {!hardware
+              ? "Probing Inference Execution..."
+              : isGpu
+              ? "Real GPU Execution Confirmed"
+              : hasGpuHardware
+              ? "GPU Verification Required"
+              : "Host CPU Inference Confirmed"}
           </p>
           <p className="text-xs text-content-secondary leading-relaxed">
-            {isGpu
+            {!hardware
+              ? "Querying system execution runtimes and precision capabilities..."
+              : isGpu
               ? `Verified CUDA ${hardware?.supported_cuda_types?.join(", ") || "float16"} operations with zero cloud fees.`
-              : `Verified ${hardware?.supported_cpu_types?.join(", ") || "int8"} CPU operations with zero cloud fees.`}
+              : hasGpuHardware
+              ? "Dedicated GPU was detected but CUDA verification is incomplete. Probing hardware..."
+              : `Verified ${hardware?.supported_cpu_types?.join(", ") || "CPU"} operations with zero cloud fees.`}
           </p>
         </Card>
       </div>

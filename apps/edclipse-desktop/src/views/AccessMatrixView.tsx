@@ -679,7 +679,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
             <div className="flex items-center justify-between">
               <button
                 onClick={handleBackToDirectory}
-                className="flex items-center space-x-1.5 text-xs text-content-muted hover:text-white transition-colors"
+                className="flex items-center space-x-1.5 text-xs text-content-muted hover:text-content-primary transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Return to Staff Directory</span>

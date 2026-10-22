@@ -1022,5 +1022,50 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Gate 3: Production Bunny Storage & Stream CDN — **LOCKED / BLOCKED** (0 mutations).
      - Gate 4: Desktop Standalone Installer Publishing (NSIS/MSI) — **LOCKED / BLOCKED** (0 publications).
      - Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
-- **Next Step**: Await founder review and explicit authorization before creating Draft PR for Batch 6.
-- **Status**: **`STAGE 2 COMPLETED / STOP CONDITION ENFORCED`**
+- **Next Step**: Stage 3 Final Security Review, Implementation Coverage Audit, CodeRabbit Review and Draft PR authorization.
+- **Status**: **`STAGE 2 COMPLETED`**
+
+---
+
+### Motion 2026-10-22.09 — Phase 2.8 Batch 6 Stage 3: Final Security Review, Implementation Coverage Audit, CodeRabbit Review & Test Battery Expansion
+- **Authorizing Decision**: Founder Stage 3 Authorization (Phase 2.8 Batch 6)
+- **Branch**: `feat/ui-phase-2-8-batch-6-windows-desktop`
+- **Verified Baseline**: `f7d2710090e602ad3a2cf766245d701cff455904`
+- **Application Target**: `apps/edclipse-desktop` (Tauri 2.0 / Vite 6 / React 19 / TypeScript 5.7 / Rust Core)
+- **Scope & Objectives**:
+  1. Implementation Coverage Audit across all 21 Desktop Views:
+     - Fully Modernized (5 Views + Shell): `OverviewView.tsx`, `AccessMatrixView.tsx`, `HardwareStatusView.tsx`, `AdminPortalBridgeView.tsx` (`health`), and `AboutView.tsx`.
+     - Partially Modernized / Functional Operational Baseline (15 Views): `ActivityView.tsx`, `SubtitleStudioView.tsx`, `SubtitleQueueView.tsx`, `ModelManagerView.tsx`, `LocalHistoryView.tsx`, `VideoLibraryView.tsx`, `CourseWorkspaceView.tsx`, `CurriculumEditorView.tsx`, `SmartCourseImporterView.tsx`, `PaymentsLedgerView.tsx`, `SupportDeskView.tsx`, `StaffAuthView.tsx`, `AuditLogExplorerView.tsx`, `SettingsView.tsx`, and `RoadmapView.tsx`. All 15 embed seamlessly within the modernized Sovereign Amethyst desktop shell (`TitleBar`, `Sidebar`, `AdminQuickNav`, theme provider).
+     - Proposed / Deferred (1 View): `StudentsView` rendered as `PlaceholderView.tsx` (`isProposed={true}`) with authenticated SSO bridge delegation (`/admin/users`) to Web Admin; confirmed zero unauthorized `/api/desktop/students` backend routes invented.
+  2. Tauri Native Security Audit:
+     - `src-tauri/capabilities/default.json`: Verified minimal permissions (`core:default`, `core:window:allow-minimize`, `core:window:allow-toggle-maximize`, `core:window:allow-close`, `core:window:allow-start-dragging`).
+     - Zero generic filesystem permissions granted to webview; zero shell execution permissions granted to webview; credential storage handled via OS-protected DPAPI / encrypted storage; native OAuth PKCE listener bounded to ephemeral localhost socket.
+  3. Authentication & RBAC Verification:
+     - Single-flight refresh mutex with epoch tracking prevents session resurrection.
+     - Fail-closed locked screens upon token expiry or remote revocation (`DEVICE_REVOKED`, `STAFF_REVOKED`, `ACCOUNT_SUSPENDED`, `SESSION_TERMINATED`).
+     - 60s connection watchdog with 35s silent-heartbeat abort and exponential reconnect.
+     - SSO bridge launch strictly gated behind capability checks (`users.directory.view`) and active session expiry (`!isExpired`).
+  4. Dynamic Hardware & Local AI Telemetry:
+     - Eliminated all hardcoded RTX 5080 assumptions and static fallbacks in `OverviewView.tsx` and `HardwareStatusView.tsx`.
+     - Displays dynamic GPU utilization and VRAM when GPU verified; distinct warning state when GPU is detected but unverified; graceful CPU int8 fallback when GPU is absent; "Probing..." state when hardware is unmeasured.
+  5. CodeRabbit Review & Remediation:
+     - Executed `coderabbit review --base origin/main --agent`.
+     - Resolved all 5 findings across the diff:
+       * `LockedWelcomeScreen.tsx`: Replaced unsupported `light:` variant with `bg-[#f9f8f6] dark:bg-[#09090d]`.
+       * `AccessMatrixView.tsx`: Changed back button `hover:text-white` to `hover:text-content-primary` for light theme visibility.
+       * `HardwareStatusView.tsx`: Handled `hardware === null` with neutral PROBING badge and removed premature CPU verification claim.
+       * `capture_batch_6_screenshots.js`: Removed hardcoded Windows personal path in favor of `process.env.BATCH6_ARTIFACT_DIR` and fixed mock video GUID.
+       * `OverviewView.tsx`: Removed static 16GB VRAM and 8-thread fallback; aligned CPU fallback label with int8 quantization.
+     - Fresh CodeRabbit review completed with **0 findings**.
+  6. Automated Test Suite Expansion:
+     - Expanded `apps/edclipse-desktop/src/test/batch-6-desktop-ui.test.tsx` to 17 comprehensive assertions (added tests for theme toggle, unprivileged SSO hiding, expired session SSO hiding, `LockedWelcomeScreen` fail-closed rendering, and unverified GPU warning).
+     - Executed full Vitest battery: **16/16 test files passed, 179/179 tests passed 100% GREEN in 14.45s**.
+     - TypeScript typecheck (`tsc --noEmit`): Passed with 0 errors.
+     - Production Vite build: Compiled cleanly in 1.99s with 2,020 modules transformed.
+  7. Rule 18 Physical Gates & Stop Condition:
+     - Gate 1: Contabo VPS `169.58.74.10` — **LOCKED / BLOCKED** (0 deployments).
+     - Gate 2: Database Schema & Migrations — **LOCKED / BLOCKED** (0 migrations).
+     - Gate 3: Bunny Stream & Storage CDN — **LOCKED / BLOCKED** (0 mutations).
+     - Gate 4: Desktop Installer Publishing — **LOCKED / BLOCKED** (0 publications).
+     - Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+- **Status**: **`STAGE 3 AUDIT COMPLETED / STOPPED AWAITING FOUNDER PR & MERGE REVIEW`**

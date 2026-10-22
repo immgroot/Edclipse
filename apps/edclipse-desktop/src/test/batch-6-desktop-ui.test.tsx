@@ -4,6 +4,8 @@ import { TitleBar } from "../components/TitleBar";
 import { Sidebar } from "../components/Sidebar";
 import { PlaceholderView } from "../components/ui/PlaceholderView";
 import { AdminQuickNav } from "../components/AdminQuickNav";
+import { LockedWelcomeScreen } from "../components/auth/LockedWelcomeScreen";
+import { HardwareStatusView } from "../views/HardwareStatusView";
 import { minimizeWindow, toggleMaximizeWindow, closeWindow } from "../services/tauri";
 import * as desktopAdminSso from "../services/desktopAdminSso";
 import { HardwareInfo, DesktopSession, DesktopAuthState } from "../types";
@@ -15,6 +17,14 @@ vi.mock("../services/tauri", async (importOriginal) => {
     minimizeWindow: vi.fn(),
     toggleMaximizeWindow: vi.fn(),
     closeWindow: vi.fn(),
+  };
+});
+
+vi.mock("../services/desktopEnvironment", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../services/desktopEnvironment")>();
+  return {
+    ...actual,
+    checkServerConnectivity: vi.fn().mockResolvedValue({ online: true, latencyMs: 12 }),
   };
 });
 
@@ -56,6 +66,11 @@ describe("Phase 2.8 Batch 6: Desktop Shell & Native Window Controls", () => {
     gpu_cuda_version: null,
     supported_cuda_types: [],
     gpu_compatible: false,
+    gpu_verified: false,
+  };
+
+  const mockUnverifiedGpuHardware: HardwareInfo = {
+    ...mockGpuHardware,
     gpu_verified: false,
   };
 
@@ -206,6 +221,25 @@ describe("Phase 2.8 Batch 6: Desktop Shell & Native Window Controls", () => {
       fireEvent.click(closeBtn);
       expect(closeWindow).toHaveBeenCalledTimes(1);
     });
+
+    it("calls onToggleTheme when the theme toggle button is clicked", () => {
+      const toggleThemeMock = vi.fn();
+      render(
+        <TitleBar
+          activeView="overview"
+          hardware={mockGpuHardware}
+          onRefreshHardware={vi.fn()}
+          isRefreshing={false}
+          theme="dark"
+          onToggleTheme={toggleThemeMock}
+          session={mockSession}
+        />
+      );
+
+      const themeBtn = screen.getByTitle(/Switch Theme/i);
+      fireEvent.click(themeBtn);
+      expect(toggleThemeMock).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("Sidebar Navigation Component & Proposed Students View", () => {
@@ -289,6 +323,105 @@ describe("Phase 2.8 Batch 6: Desktop Shell & Native Window Controls", () => {
       await waitFor(() => {
         expect(launchSpy).toHaveBeenCalledWith("/admin/users", mockSession);
       });
+    });
+
+    it("hides SSO launch button when user lacks required capability", () => {
+      const unprivilegedSession: DesktopSession = {
+        ...mockSession,
+        user: {
+          ...mockSession.user!,
+          role: "STAFF",
+          isSuperAdmin: false,
+        },
+        capabilities: {},
+      };
+
+      render(
+        <PlaceholderView
+          title="Students Directory & Enrollment Operations"
+          targetPhase="Phase 2.8 Batch 6"
+          requiredCapability="users.directory.view"
+          description="Student directory"
+          features={["Directory search", "Residency validation"]}
+          session={unprivilegedSession}
+        />
+      );
+
+      expect(screen.queryByText("Open in Web Admin")).not.toBeInTheDocument();
+    });
+
+    it("hides SSO launch button when staff session is expired", () => {
+      const expiredSession: DesktopSession = {
+        ...mockSession,
+        expiresAt: Date.now() - 60000,
+      };
+
+      render(
+        <PlaceholderView
+          title="Students Directory & Enrollment Operations"
+          targetPhase="Phase 2.8 Batch 6"
+          requiredCapability="users.directory.view"
+          description="Student directory"
+          features={["Directory search", "Residency validation"]}
+          session={expiredSession}
+        />
+      );
+
+      expect(screen.queryByText("Open in Web Admin")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("LockedWelcomeScreen Component (Fail-Closed State)", () => {
+    it("renders locked screen with authentication trigger and notice when locked", () => {
+      render(
+        <LockedWelcomeScreen
+          onLoginSuccess={vi.fn()}
+          initialError="Session revoked by administrator"
+        />
+      );
+
+      expect(screen.getByText("Sign In with Staff Account")).toBeInTheDocument();
+      expect(screen.getByText("Authentication Notice")).toBeInTheDocument();
+      expect(screen.getByText("Session revoked by administrator")).toBeInTheDocument();
+    });
+  });
+
+  describe("HardwareStatusView Component (Dynamic Detection & Telemetry)", () => {
+    it("renders unverified warning badge when GPU is detected but unverified", () => {
+      render(
+        <HardwareStatusView
+          hardware={mockUnverifiedGpuHardware}
+          onRefreshHardware={vi.fn()}
+          isRefreshing={false}
+        />
+      );
+
+      expect(screen.getByText("GPU Detected (Unverified)")).toBeInTheDocument();
+    });
+
+    it("renders CPU fallback badge when GPU is absent", () => {
+      render(
+        <HardwareStatusView
+          hardware={mockCpuHardware}
+          onRefreshHardware={vi.fn()}
+          isRefreshing={false}
+        />
+      );
+
+      expect(screen.getByText("CPU Fallback Active")).toBeInTheDocument();
+    });
+
+    it("renders live verified CUDA badge when GPU is detected and verified", () => {
+      render(
+        <HardwareStatusView
+          hardware={mockGpuHardware}
+          onRefreshHardware={vi.fn()}
+          isRefreshing={false}
+        />
+      );
+
+      expect(screen.getByText("Live Verified (CUDA)")).toBeInTheDocument();
+      expect(screen.getAllByText(/RTX 5080/i).length).toBeGreaterThan(0);
     });
   });
 

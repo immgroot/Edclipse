@@ -277,15 +277,40 @@ In strict adherence to **Edclipse Master Rule 18**:
 
 ### C. Quality & Test Battery Results (Requirement 7)
 - **Baseline Vitest Suite**: 15 test files, 162/162 tests passed 100% green.
-- **Expanded Suite**: Added `apps/edclipse-desktop/src/test/batch-6-desktop-ui.test.tsx` (10 tests) covering:
-  - Frameless TitleBar rendering, brand symbol, and dynamic breadcrumbs.
+- **Stage 2 Expansion**: Added `apps/edclipse-desktop/src/test/batch-6-desktop-ui.test.tsx` (10 tests).
+- **Stage 3 Expansion**: Expanded to 17 assertions covering:
+  - Frameless TitleBar rendering, brand symbol, dynamic breadcrumbs, and theme toggle callback.
   - Dynamic GPU hardware telemetry (`CUDA float16`) vs graceful CPU fallback (`CPU int8`).
   - Live connection status beacon states (`ONLINE (WATCHDOG 60s)`, `SIMULATION`, `OFFLINE`).
   - Native window controls integration (Minimize, Maximize, Close).
   - Sidebar navigation and dynamic inference badges (`RTX`, `CUDA`, `CPU`).
-  - Proposed StudentsView rendering and authenticated SSO delegation to `/admin/users`.
+  - Proposed StudentsView rendering, unprivileged capability hiding, and expired session hiding.
+  - Fail-closed LockedWelcomeScreen authentication prompt and error notice rendering.
+  - Dynamic HardwareStatusView probe, unverified GPU, CPU fallback, and verified CUDA telemetry.
   - AdminQuickNav dropdown toggling and SSO portal launch.
-- **Total Vitest Results**: **16/16 test files passed, 172/172 tests passed 100% GREEN in 14.59s**.
+- **Total Vitest Results**: **16/16 test files passed, 179/179 tests passed 100% GREEN in 14.45s**.
 - **TypeScript Typecheck**: `tsc --noEmit` passed with 0 errors.
-- **Production Build**: `vite build` completed cleanly in 5.75s with 2,020 modules transformed.
+- **Production Build**: `vite build` completed cleanly in 1.99s with 2,020 modules transformed.
+
+### D. CodeRabbit Review & Remediation Ledger (Stage 3)
+- Executed `coderabbit review --base origin/main --agent`.
+- Remediated all 5 findings across the diff:
+  1. `LockedWelcomeScreen.tsx`: Replaced unsupported `light:` variant with `bg-[#f9f8f6] dark:bg-[#09090d]`.
+  2. `AccessMatrixView.tsx`: Changed back button `hover:text-white` to `hover:text-content-primary` for light theme contrast.
+  3. `HardwareStatusView.tsx`: Handled `hardware === null` with neutral PROBING badge and removed premature CPU verification claim.
+  4. `capture_batch_6_screenshots.js`: Removed hardcoded Windows personal path in favor of `process.env.BATCH6_ARTIFACT_DIR` and fixed mock video GUID (`bny_vid_001`).
+  5. `OverviewView.tsx`: Removed static 16GB VRAM and 8-thread fallback; aligned CPU fallback label with int8 quantization.
+- Fresh review verified: **0 findings**.
+
+### E. 21-View Implementation Coverage Classification
+1. **Fully Modernized (5 Views + Shell)**:
+   - `overview`: `OverviewView.tsx` — Sovereign Amethyst tokens, dynamic telemetry, live status indicator.
+   - `access-matrix`: `AccessMatrixView.tsx` — Purged 126 legacy slate classes to Sovereign Amethyst tokens, accessible contrast, read-only governance banner.
+   - `hardware`: `HardwareStatusView.tsx` — Dynamic GPU/CPU detection, CPU int8 fallback, distinct unverified GPU probe state.
+   - `health`: `AdminPortalBridgeView.tsx` — Modern bridge container with SSO delegation to `/admin/health`.
+   - `about`: `AboutView.tsx` — Modernized in Batch 1 with official Horizon E vector emblem and tokens.
+2. **Partially Modernized / Functional Operational Baseline (15 Views)**:
+   - `activity`, `studio`, `queue`, `models`, `history`, `videos`, `workspace`, `curriculum`, `importer`, `payments`, `support`, `auth`, `audit`, `settings`, `roadmap`. All 15 embed seamlessly within the modernized Sovereign Amethyst desktop shell (`TitleBar`, `Sidebar`, `AdminQuickNav`, theme provider).
+3. **Proposed / Deferred (1 View)**:
+   - `students`: `PlaceholderView.tsx` (`isProposed={true}`) — Rendered with proposal badge, architecture rationale, and authenticated SSO bridge to `/admin/users`; zero backend endpoints invented.
 

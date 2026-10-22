@@ -2,8 +2,8 @@
 
 **Current Baseline Commit**: `e741bebe2f8a8ea8d3b769f3fe2b542e74e4c275` (`origin/main`)  
 **Active Working Branch**: `feat/ui-phase-2-8-batch-6-windows-desktop`  
-**Current Milestone**: Phase 2.8 Batch 6 — Stage 2 (Local Windows Desktop UI Implementation) COMPLETED  
-**Status**: **`BATCH 6 STAGE 2 (LOCAL WINDOWS DESKTOP UI IMPLEMENTATION) COMPLETED; 172/172 DESKTOP VITEST TESTS 100% GREEN; PRODUCTION VITE BUILD VERIFIED; RULE 18 PHYSICAL GATES LOCKED; AWAITING FOUNDER AUTHORIZATION FOR DRAFT PR CREATION`**  
+**Current Milestone**: Phase 2.8 Batch 6 — Stage 3 (Final Security Review, Implementation Coverage Audit, CodeRabbit Remediation & Test Expansion) COMPLETED  
+**Status**: **`BATCH 6 STAGE 3 (FINAL SECURITY REVIEW & COVERAGE AUDIT) COMPLETED; 179/179 DESKTOP VITEST TESTS 100% GREEN; CODERABBIT 0 FINDINGS; PRODUCTION VITE BUILD VERIFIED; RULE 18 PHYSICAL GATES LOCKED; AWAITING FOUNDER AUTHORIZATION FOR PR & MERGE`**  
 **Last Synchronized**: 2026-10-22  
 
 ---
@@ -101,7 +101,17 @@
      * Test Battery: Expanded from 162 to **172/172 Vitest tests passing 100% GREEN** with `batch-6-desktop-ui.test.tsx`.
      * Production Build: `vite build` completed cleanly in 5.75s with 2,020 modules transformed and zero TypeScript errors (`tsc --noEmit`).
 
-9. **Rule 18 Boundaries & Stop Condition**:
+9. **Phase 2.8 Batch 6 Stage 3 Completed (Final Security Review, Implementation Coverage Audit, CodeRabbit Remediation & Test Expansion)**:
+   - Target Application: `apps/edclipse-desktop` (Tauri 2.0 / Vite 6 / React 19 / TypeScript 5.7 / Rust Core).
+   - Core Verification & Audit Outcomes:
+     * 21-View Implementation Coverage Audit: 5 views + shell primitives Fully Modernized, 15 views operating as Functional Operational Baseline within modernized shell, 1 view Proposed/Deferred (`StudentsView.tsx`).
+     * Tauri Native Security Audit: Verified minimal permissions in `src-tauri/capabilities/default.json` (`core:default`, `core:window:allow-minimize`, `core:window:allow-toggle-maximize`, `core:window:allow-close`, `core:window:allow-start-dragging`). Zero filesystem, process execution, or shell privilege expansion.
+     * Authentication & RBAC 4.0: Single-flight refresh mutex with epoch tracking prevents session resurrection. Fail-closed locked screens on token expiry or remote revocation (`DEVICE_REVOKED`, `STAFF_REVOKED`, `ACCOUNT_SUSPENDED`, `SESSION_TERMINATED`). 60s connection watchdog with 35s silent-heartbeat abort and exponential reconnect.
+     * CodeRabbit Review: Executed against `origin/main...HEAD`. Remediated all 5 findings across the diff (`LockedWelcomeScreen` Tailwind class syntax, `AccessMatrixView` back button light-theme contrast, `HardwareStatusView` unverified/probing telemetry, `capture_batch_6_screenshots.js` artifact path handling, `OverviewView` CPU thread/type inference). Fresh CodeRabbit review completed with **0 findings**.
+     * Automated Test Suite: Expanded to **179/179 Vitest tests passing 100% GREEN** across 16 test files in 14.45s.
+     * Production Build & Typecheck: `tsc --noEmit` passed with 0 errors; Vite production build compiled in 1.99s (2,020 modules transformed).
+
+10. **Rule 18 Boundaries & Stop Condition**:
    - Baseline branch: `main` (Commit `e741bebe2f8a8ea8d3b769f3fe2b542e74e4c275`).
    - Clean feature branch: `feat/ui-phase-2-8-batch-6-windows-desktop`.
    - Gate 1: Production VPS Deployment (`169.58.74.10`) — **LOCKED / BLOCKED** (0 deployments).
@@ -109,4 +119,4 @@
    - Gate 3: Production Bunny Storage & Stream CDN — **LOCKED / BLOCKED** (0 mutations).
    - Gate 4: Desktop Standalone Installer Publishing (NSIS/MSI) — **LOCKED / BLOCKED** (0 publications).
    - Dual-Track Isolation: Codex workspace `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
-   - Stop condition strictly enforced: Local Stage 2 implementation, verification, CodeRabbit review, and living documentation completed. Awaiting explicit founder authorization before Draft PR creation.
+   - Stop condition strictly enforced: Local Stage 3 review, 21-view implementation coverage audit, CodeRabbit remediation, test battery expansion, and living documentation completed. Awaiting explicit founder authorization before Draft PR creation or subsequent merge activities.

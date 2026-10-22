@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   HardDrive,
   FileText,
+  Activity,
 } from "lucide-react";
 import {
   ActiveView,
@@ -153,15 +154,29 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               {isGpu ? hardware?.gpu_name : hardware?.cpu_model || "Probing Workstation..."}
             </h3>
             <p className="text-[11px] text-content-muted font-mono">
-              {isGpu
-                ? `${(hardware?.gpu_vram_total_mb ? (hardware.gpu_vram_total_mb / 1024).toFixed(0) : "16")} GB VRAM • float16`
-                : `${hardware?.cpu_logical_cores || 8} Logical Threads • int8`}
+              {!hardware
+                ? "Probing runtime capabilities..."
+                : isGpu
+                ? `${hardware.gpu_vram_total_mb ? `${Math.round(hardware.gpu_vram_total_mb / 1024)} GB VRAM` : "Verified VRAM"} • float16`
+                : `${hardware.cpu_logical_cores ? `${hardware.cpu_logical_cores} Logical Threads` : "CPU Execution"} • int8 fallback`}
             </p>
           </div>
-          <div className="pt-1 flex items-center gap-1.5 text-[11px] text-emerald-500 font-medium">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Hardware Verification Passed</span>
-          </div>
+          {isGpu ? (
+            <div className="pt-1 flex items-center gap-1.5 text-[11px] text-emerald-500 font-medium">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Hardware Acceleration Active</span>
+            </div>
+          ) : hardware ? (
+            <div className="pt-1 flex items-center gap-1.5 text-[11px] text-amber-500 font-medium">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>CPU Execution Fallback</span>
+            </div>
+          ) : (
+            <div className="pt-1 flex items-center gap-1.5 text-[11px] text-content-muted font-medium">
+              <Activity className="w-3.5 h-3.5 animate-spin" />
+              <span>Probing System Hardware...</span>
+            </div>
+          )}
         </Card>
 
         {/* Model Cache */}

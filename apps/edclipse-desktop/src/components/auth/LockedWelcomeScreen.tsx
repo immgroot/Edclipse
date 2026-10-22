@@ -96,7 +96,7 @@ export const LockedWelcomeScreen: React.FC<LockedWelcomeScreenProps> = ({
   };
 
   return (
-    <div className="relative min-h-screen w-full bg-[#09090d] dark:bg-[#09090d] light:bg-[#f9f8f6] flex flex-col justify-between items-center p-6 select-none overflow-hidden">
+    <div className="relative min-h-screen w-full bg-[#f9f8f6] dark:bg-[#09090d] flex flex-col justify-between items-center p-6 select-none overflow-hidden">
       {/* Background ambient gradient glow */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] bg-brand/10 blur-[120px] rounded-full pointer-events-none" />
 
