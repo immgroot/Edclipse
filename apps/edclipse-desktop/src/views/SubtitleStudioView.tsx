@@ -17,6 +17,8 @@ import {
   Tv,
   FolderOpen,
   ListOrdered,
+  Activity,
+  ShieldCheck,
 } from "lucide-react";
 import {
   HardwareInfo,
@@ -652,12 +654,50 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
 
             {/* Selected File Details */}
             {selectedFile && (
-              <div className="p-3 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-between text-xs font-mono">
-                <div className="flex items-center gap-2 min-w-0">
-                  <FileAudio className="w-4 h-4 text-amber-500 shrink-0" />
-                  <span className="text-content-primary truncate font-semibold">{selectedFile.name}</span>
+              <div className="space-y-3">
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-between text-xs font-mono">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileAudio className="w-4 h-4 text-amber-500 shrink-0" />
+                    <span className="text-content-primary truncate font-semibold">{selectedFile.name}</span>
+                  </div>
+                  <span className="text-content-muted shrink-0">{formatBytes(selectedFile.size)}</span>
                 </div>
-                <span className="text-content-muted shrink-0">{formatBytes(selectedFile.size)}</span>
+
+                {/* Audio Waveform Visualization Simulation */}
+                <div className="p-3.5 rounded-xl border border-border-base bg-surface-elevated/40 space-y-2">
+                  <div className="flex items-center justify-between text-xs text-content-secondary">
+                    <span className="flex items-center gap-1.5 font-medium">
+                      <Activity className="w-3.5 h-3.5 text-brand" />
+                      <span>Audio Waveform (Simulated Preview)</span>
+                    </span>
+                    <span className="font-mono text-content-primary text-[11px]">
+                      {selectedFile.duration
+                        ? `${Math.floor(selectedFile.duration / 60)}m ${(selectedFile.duration % 60).toFixed(1)}s`
+                        : "Ready for inference"}
+                    </span>
+                  </div>
+                  <div className="h-8 bg-surface rounded-lg flex items-center justify-between px-2 gap-0.5 overflow-hidden border border-border-subtle">
+                    {Array.from({ length: 60 }).map((_, i) => {
+                      const h = Math.abs(Math.sin(i * 0.28) * 70 + Math.cos(i * 0.14) * 25);
+                      return (
+                        <div
+                          key={i}
+                          className="w-1 bg-brand/70 rounded-full transition-all duration-300"
+                          style={{ height: `${Math.max(14, Math.min(88, h))}%` }}
+                        />
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center justify-between pt-1 text-[10px] font-mono text-content-muted">
+                    <span className="flex items-center gap-1">
+                      <ShieldCheck className="w-3 h-3 text-emerald-500" />
+                      <span>Zero-Cloud Local Inference Guaranteed</span>
+                    </span>
+                    <span className="text-content-secondary">
+                      Offline Audio Processing
+                    </span>
+                  </div>
+                </div>
               </div>
             )}
           </Card>

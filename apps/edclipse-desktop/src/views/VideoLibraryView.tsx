@@ -717,7 +717,7 @@ export const VideoLibraryView: React.FC<VideoLibraryViewProps> = ({
                               }
                             />
                           ) : (
-                            <Video className="w-4 h-4 text-zinc-500" />
+                            <Video className="w-4 h-4 text-content-muted" />
                           )}
                         </div>
                         <div className="min-w-0 max-w-sm">

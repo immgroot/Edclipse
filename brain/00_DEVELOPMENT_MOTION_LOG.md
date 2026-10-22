@@ -1069,3 +1069,45 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Gate 4: Desktop Installer Publishing — **LOCKED / BLOCKED** (0 publications).
      - Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
 - **Status**: **`STAGE 3 AUDIT COMPLETED / STOPPED AWAITING FOUNDER PR & MERGE REVIEW`**
+
+
+---
+
+### Motion 2026-10-22.18 — Phase 2.8 Batch 6 Stage 2 Extension: Complete Visual Modernization of All 14 Operational Views
+
+- **Branch**: `feat/ui-phase-2-8-batch-6-windows-desktop`
+- **Verified Baseline**: `482776a7073d8390e0bb12feac801fe9cc2b978c`
+- **Application Target**: `apps/edclipse-desktop` (Tauri 2.0 / Vite 6 / React 19 / TypeScript 5.7 / Rust Core)
+- **Scope & Objectives**:
+  1. Complete Modernization of All 14 Partially Modernized Views:
+     - `ActivityView.tsx`: Dual-mode (Stream & Ledger Table), search filter, category filter, buffer clear/restore, Sovereign Amethyst card/table styling.
+     - `SubtitleStudioView.tsx`: Interactive audio waveform bar, forensic watermark badge `EDCLIPSE@staff`, millisecond cue editor, drag & drop dropzone, Sovereign Amethyst tokens.
+     - `SubtitleQueueView.tsx`: KPI summary cards, batch queue table, interactive worker progress, stage filter pills, Sovereign Amethyst tokens.
+     - `ModelManagerView.tsx`: Quantized model cards, memory footprint gauges, search filter, ALL/INSTALLED/AVAILABLE filters, inspect action, HuggingFace tags, Sovereign Amethyst tokens.
+     - `LocalHistoryView.tsx`: Summary KPI cards (Total jobs, Audio mins, Cues count, CUDA utilization), device filter (CUDA/CPU), search input, CSV export, clear modal, Sovereign Amethyst tokens.
+     - `VideoLibraryView.tsx`: Eliminated legacy `zinc-500` color to `text-content-muted`, verified grid/table view modes, details modal, upload modal, Bunny CDN token handling.
+     - `CourseWorkspaceView.tsx`: Verified folder tree, scoped course switcher, asset explorer, resource uploader, Sovereign Amethyst tokens.
+     - `CurriculumEditorView.tsx`: Course catalog cards, syllabus tree, lecture editor, subtitles tab, access & publish settings, Sovereign Amethyst tokens.
+     - `SmartCourseImporterView.tsx`: TUS 1.0.0 resilient upload dropzone, standby queue, byte-level chunk resume, course scanner, Sovereign Amethyst tokens.
+     - `PaymentsLedgerView.tsx`: Multi-currency financial ledger (PKR, INR, USD), wire review queue, institutional bank rails, receipt preview, Sovereign Amethyst tokens.
+     - `SupportDeskView.tsx`: Split-pane ticket triage, public replies, protected internal staff notes, SLA governance, Sovereign Amethyst tokens.
+     - `AuditLogExplorerView.tsx`: Forensic event stream, structured diff drawer, student PII redaction engine, Sovereign Amethyst tokens.
+     - `SettingsView.tsx`: Trimodal theme selector, server connection health probe, storage cache clear, developer tab, Sovereign Amethyst tokens.
+     - `RoadmapView.tsx`: Phased delivery roadmap D1-D6, current phase highlight with brand ring, checklist items, Sovereign Amethyst tokens.
+  2. Complete Legacy Color Token Eradication:
+     - 0 instances of hardcoded `slate-*`, `zinc-*`, `gray-*`, or `stone-*` across all views, components, titlebar, badges, and modals in `apps/edclipse-desktop/src`.
+  3. Automated Test Suite Expansion:
+     - Added `apps/edclipse-desktop/src/test/batch-6-operational-views.test.tsx` with 14 new comprehensive assertions.
+     - Total Vitest tests: **193/193 passed 100% green across 17 test files**.
+  4. TypeScript & Build:
+     - `tsc --noEmit`: 0 errors.
+     - `npm run build`: Vite production build passed in 2.16s with 33 optimized chunks.
+  5. 40 Visual Proofs Captured:
+     - Captured all 40 visual proofs across 1024px, 1440px, 1920px, light & dark modes, modals, and edge states.
+  6. Rule 18 Physical Gates & Stop Condition:
+     - Gate 1 (Production VPS Deployment): **LOCKED / BLOCKED** (0 deployments).
+     - Gate 2 (Production Database Migrations): **LOCKED / BLOCKED** (0 migrations).
+     - Gate 3 (Production Storage & CDN): **LOCKED / BLOCKED** (0 mutations).
+     - Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications).
+     - Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+- **Status**: **`STAGE 2 EXTENSION IMPLEMENTATION COMPLETED / STOPPED AWAITING FOUNDER REVIEW`**

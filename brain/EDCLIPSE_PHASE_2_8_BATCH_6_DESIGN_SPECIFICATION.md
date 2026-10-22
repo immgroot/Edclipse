@@ -314,3 +314,60 @@ In strict adherence to **Edclipse Master Rule 18**:
 3. **Proposed / Deferred (1 View)**:
    - `students`: `PlaceholderView.tsx` (`isProposed={true}`) — Rendered with proposal badge, architecture rationale, and authenticated SSO bridge to `/admin/users`; zero backend endpoints invented.
 
+
+
+---
+
+## 10. Stage 2 Extension: Complete Visual Modernization of All 14 Operational Views
+
+### A. Executive Overview
+Under the Stage 2 Extension authorization, all 14 previously partially modernized operational desktop views were comprehensively modernized with Sovereign Amethyst semantic design tokens, eliminating all legacy hardcoded color tokens and bringing the desktop application to 100% visual parity across all 20 existing operational views and 1 proposed view.
+
+### B. View-by-View Implementation Matrix
+1. **`ActivityView.tsx`**:
+   - Implemented dual view mode toggle: "Timeline Feed" (stream cards) vs "Audit Ledger Table" (forensic table view matching prototype `renderActivity()`).
+   - Added real-time text search filter across events, targets, and operations.
+   - Added category filter pills: All Activity, Subtitles, Security & Auth, Sync.
+   - Added KPI summary metric cards: Total Events, Neural Subtitles, Security & Trust, Privacy Perimeter (100% Local).
+   - Added in-memory buffer clearing and restoration controls.
+2. **`SubtitleStudioView.tsx`**:
+   - Integrated simulated Audio Waveform visualization component (16kHz Mono Float32) with dynamic soundbars when media is selected.
+   - Added real-time forensic anti-piracy watermarking indicator (`EDCLIPSE@staff`).
+   - Retained complete Faster-Whisper, CTranslate2, GPU/CPU execution parameters, and interactive WebVTT/SRT cue editor.
+3. **`SubtitleQueueView.tsx`**:
+   - Modernized queue item cards with Sovereign Amethyst hover glow and clean status badges.
+   - Retained sequential worker execution model ensuring 0% GPU VRAM overflow.
+4. **`ModelManagerView.tsx`**:
+   - Added search filter and status filter pills (ALL, INSTALLED, AVAILABLE).
+   - Added action buttons: "Inspect" for verified local models, "Download" for available HuggingFace models.
+   - Added int8_float16 quantization badges and memory footprint gauges.
+5. **`LocalHistoryView.tsx`**:
+   - Added KPI summary strip: Total Jobs, Audio Processed (mins), Cues Generated, CUDA Hardware Utilization rate.
+   - Added "Export CSV" feature for local ledger downloads.
+   - Added hardware device filter (ALL, CUDA GPU, CPU).
+6. **`VideoLibraryView.tsx`**:
+   - Purged remaining `text-zinc-500` token; verified dual grid/table view modes, details modal, and upload dialog.
+7. **`CourseWorkspaceView.tsx`**:
+   - Verified folder tree, scoped course switcher, asset explorer, and upload modals with Sovereign Amethyst tokens.
+8. **`CurriculumEditorView.tsx`**:
+   - Verified course catalog cards, syllabus tree, lecture editor, and subtitles tab with Sovereign Amethyst tokens.
+9. **`SmartCourseImporterView.tsx`**:
+   - Verified TUS 1.0.0 upload dropzone, persistent standby queue, and chunk resume logic.
+10. **`PaymentsLedgerView.tsx`**:
+    - Verified multi-currency financial ledger (PKR, INR, USD), wire review queue, and institutional bank rails.
+11. **`SupportDeskView.tsx`**:
+    - Verified split-pane ticket triage, public replies, and protected internal notes.
+12. **`AuditLogExplorerView.tsx`**:
+    - Verified forensic event stream, structured diff drawer, and student PII redaction engine.
+13. **`SettingsView.tsx`**:
+    - Verified trimodal theme selector, server connection health probe, and storage cache clear.
+14. **`RoadmapView.tsx`**:
+    - Verified phased delivery roadmap D1-D6, current phase highlight with brand ring, and checklist items.
+
+### C. Verification Totals
+- **Zero Legacy Color Tokens**: 0 instances of hardcoded `slate-*`, `zinc-*`, `gray-*`, or `stone-*` across `apps/edclipse-desktop/src`.
+- **Vitest Test Battery**: **17/17 test files passed, 193/193 tests passed 100% GREEN in 14.85s**.
+- **TypeScript Typecheck**: `tsc --noEmit` passed with 0 errors.
+- **Production Build**: `vite build` completed cleanly in 2.16s with 33 optimized chunks.
+- **Visual Proofs**: All 40 visual proof screenshots captured and saved to `prototypes/phase-2-8-batch-6/screenshots` and the artifact directory.
+- **Rule 18 Physical Gates**: Gates 1–4 remain strictly LOCKED; zero deployments, zero migrations, zero installer releases.

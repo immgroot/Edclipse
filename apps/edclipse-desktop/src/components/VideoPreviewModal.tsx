@@ -123,13 +123,13 @@ export const VideoPreviewModal: React.FC<VideoPreviewModalProps> = ({
           {isLoading ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 text-white gap-3">
               <RefreshCw className="w-6 h-6 animate-spin text-brand" />
-              <p className="text-xs text-zinc-400">Requesting signed playback token from Bunny CDN...</p>
+              <p className="text-xs text-white/80">Requesting signed playback token from Bunny CDN...</p>
             </div>
           ) : error ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-zinc-950 text-white">
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-surface text-content-primary">
               <AlertTriangle className="w-8 h-8 text-rose-500 mb-2" />
               <p className="text-sm font-semibold text-rose-400 mb-1">Playback Unavailable</p>
-              <p className="text-xs text-zinc-400 max-w-sm mb-4">{error}</p>
+              <p className="text-xs text-content-secondary max-w-sm mb-4">{error}</p>
               <Button
                 variant="secondary"
                 size="sm"
@@ -156,7 +156,7 @@ export const VideoPreviewModal: React.FC<VideoPreviewModalProps> = ({
               title={`Preview of ${video.title}`}
             />
           ) : (
-            <div className="absolute inset-0 flex items-center justify-center text-zinc-500 text-xs">
+            <div className="absolute inset-0 flex items-center justify-center text-white/60 text-xs">
               No preview stream available.
             </div>
           )}

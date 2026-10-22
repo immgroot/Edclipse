@@ -115,12 +115,12 @@ export const TitleBar: React.FC<TitleBarProps> = ({
             EDCLIPSE DESKTOP
           </span>
         </div>
-        <span className="text-stone-400 dark:text-stone-600 text-xs">•</span>
+        <span className="text-content-muted text-xs">•</span>
         <div data-tauri-drag-region className="flex items-center gap-1.5 text-xs truncate">
-          <span data-tauri-drag-region className="text-[11px] font-bold text-stone-500 dark:text-stone-400 tracking-wider uppercase font-mono hidden sm:inline">
+          <span data-tauri-drag-region className="text-[11px] font-bold text-content-muted tracking-wider uppercase font-mono hidden sm:inline">
             {breadcrumb.section}
           </span>
-          <span className="text-stone-400 dark:text-stone-500 text-xs hidden sm:inline">/</span>
+          <span className="text-content-muted text-xs hidden sm:inline">/</span>
           <span data-tauri-drag-region className="font-semibold text-purple-600 dark:text-purple-400 truncate">
             {breadcrumb.page}
           </span>
@@ -134,7 +134,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           isSimulated ? (
             <div
               onClick={onOpenAuth}
-              className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 text-[11px] font-mono cursor-pointer hover:bg-amber-500/20 transition-colors"
+              className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 dark:bg-amber-500/10 text-amber-900 dark:text-amber-400 border border-amber-500/30 text-[11px] font-mono cursor-pointer hover:bg-amber-500/25 transition-colors"
               title="Simulated Dev Staff Session"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
@@ -143,7 +143,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           ) : (
             <div
               onClick={onOpenAuth}
-              className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-mono cursor-pointer hover:bg-emerald-500/20 transition-colors"
+              className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-400 border border-emerald-500/30 text-[11px] font-mono cursor-pointer hover:bg-emerald-500/25 transition-colors"
               title="Verified Staff Connection (Watchdog 60s active)"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -153,7 +153,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         ) : session?.accessToken && isExpired ? (
           <div
             onClick={onOpenAuth}
-            className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20 text-[11px] font-mono cursor-pointer hover:bg-rose-500/20 transition-colors"
+            className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/15 dark:bg-rose-500/10 text-rose-900 dark:text-rose-400 border border-rose-500/30 text-[11px] font-mono cursor-pointer hover:bg-rose-500/25 transition-colors"
             title="Session expired"
           >
             <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
@@ -162,16 +162,16 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         ) : (
           <div
             onClick={onOpenAuth}
-            className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-stone-800 text-stone-400 border border-white/10 text-[11px] font-mono cursor-pointer hover:bg-stone-700 transition-colors"
+            className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-elevated text-content-secondary border border-border-base text-[11px] font-mono cursor-pointer hover:bg-surface-elevated/80 transition-colors"
             title="Offline Local Studio Mode"
           >
-            <span className="w-1.5 h-1.5 rounded-full bg-stone-500" />
+            <span className="w-1.5 h-1.5 rounded-full bg-content-muted" />
             <span>OFFLINE (LOCAL WORKSPACE SAFE)</span>
           </div>
         )}
 
         {/* Dynamic Inference Hardware Pill */}
-        <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-300 border border-purple-500/20 text-[11px] font-mono">
+        <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/15 dark:bg-purple-500/10 text-purple-900 dark:text-purple-300 border border-purple-500/30 text-[11px] font-mono">
           <span className={`w-1.5 h-1.5 rounded-full ${isGpu ? "bg-purple-400 animate-pulse" : "bg-amber-400"}`} />
           <span className="truncate max-w-[220px]" title={hardwareLabel}>
             {hardwareLabel}
@@ -179,7 +179,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           <button
             onClick={onRefreshHardware}
             disabled={isRefreshing}
-            className="text-stone-400 hover:text-stone-200 transition-colors ml-0.5"
+            className="text-content-muted hover:text-content-primary transition-colors ml-0.5"
             title="Refresh hardware status"
           >
             <RefreshCw className={`w-2.5 h-2.5 ${isRefreshing ? "animate-spin text-purple-400" : ""}`} />
@@ -227,7 +227,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         {isAuthenticated && session?.user ? (
           <div
             onClick={onOpenAuth}
-            className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-purple-950/60 border border-purple-500/30 text-purple-300 text-xs cursor-pointer hover:bg-purple-900/60 transition"
+            className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-purple-100 dark:bg-purple-950/60 border border-purple-500/30 text-purple-900 dark:text-purple-300 text-xs cursor-pointer hover:bg-purple-200 dark:hover:bg-purple-900/60 transition"
             title={`${session.user.name} (${session.user.role})`}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-purple-400" />

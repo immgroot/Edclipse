@@ -260,7 +260,7 @@ export const LockedWelcomeScreen: React.FC<LockedWelcomeScreenProps> = ({
       <div className="w-full max-w-4xl flex items-center justify-between z-10 text-[11px] text-content-tertiary border-t border-border-base/40 pt-3">
         <div className="flex items-center gap-2">
           <Cpu className="w-3.5 h-3.5 text-brand" />
-          <span>NVIDIA RTX 5080 CUDA • Faster-Whisper Local Inference</span>
+          <span>Hardware Accelerated • Faster-Whisper Local Inference</span>
         </div>
 
         <div className="flex items-center gap-3">

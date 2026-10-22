@@ -191,10 +191,10 @@ export function DesktopLogo({
   }
 
   const wordmarkClass = isAuto
-    ? "text-stone-900 dark:text-white"
+    ? "text-content-primary"
     : isDark
     ? "text-white"
-    : "text-stone-900";
+    : "text-content-primary";
 
   return (
     <div className={`flex items-center gap-2.5 select-none ${className}`}>

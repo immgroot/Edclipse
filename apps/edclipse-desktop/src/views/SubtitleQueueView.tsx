@@ -129,7 +129,7 @@ export const SubtitleQueueView: React.FC<SubtitleQueueViewProps> = ({
               <span>Bulk AI Subtitle Queue</span>
             </h1>
             <Badge variant={summary.isPaused ? "warning" : "success"} dot>
-              {summary.isPaused ? "Paused" : "Sequential RTX 5080 Worker"}
+              {summary.isPaused ? "Paused" : "Sequential Local Worker"}
             </Badge>
           </div>
           <p className="text-xs text-content-secondary">
@@ -310,8 +310,8 @@ export const SubtitleQueueView: React.FC<SubtitleQueueViewProps> = ({
             return (
               <Card
                 key={job.id}
-                className={`p-3.5 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
-                  isActive ? "border-brand/60 bg-brand/5 shadow-xs" : "hover:border-border-subtle"
+                className={`p-3.5 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs bg-surface ${
+                  isActive ? "border-brand/60 bg-brand/5 shadow-xs" : "border-border-base hover:border-brand/40"
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">

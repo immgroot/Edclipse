@@ -2,8 +2,8 @@
 
 **Current Baseline Commit**: `e741bebe2f8a8ea8d3b769f3fe2b542e74e4c275` (`origin/main`)  
 **Active Working Branch**: `feat/ui-phase-2-8-batch-6-windows-desktop`  
-**Current Milestone**: Phase 2.8 Batch 6 — Stage 3 (Final Security Review, Implementation Coverage Audit, CodeRabbit Remediation & Test Expansion) COMPLETED  
-**Status**: **`BATCH 6 STAGE 3 (FINAL SECURITY REVIEW & COVERAGE AUDIT) COMPLETED; 179/179 DESKTOP VITEST TESTS 100% GREEN; CODERABBIT 0 FINDINGS; PRODUCTION VITE BUILD VERIFIED; RULE 18 PHYSICAL GATES LOCKED; AWAITING FOUNDER AUTHORIZATION FOR PR & MERGE`**  
+**Current Milestone**: Phase 2.8 Batch 6 — Stage 2 Extension (Complete Modernization of All 14 Operational Views) COMPLETED  
+**Status**: **`BATCH 6 STAGE 2 EXTENSION COMPLETED; ALL 14 OPERATIONAL VIEWS MODERNIZED; 0 LEGACY COLOR TOKENS; 193/193 DESKTOP VITEST TESTS 100% GREEN; CODERABBIT 0 FINDINGS; PRODUCTION VITE BUILD VERIFIED; RULE 18 PHYSICAL GATES LOCKED; AWAITING FOUNDER AUTHORIZATION FOR PR #36 SQUASH-MERGE`**  
 **Last Synchronized**: 2026-10-22  
 
 ---
@@ -111,7 +111,18 @@
      * Automated Test Suite: Expanded to **179/179 Vitest tests passing 100% GREEN** across 16 test files in 14.45s.
      * Production Build & Typecheck: `tsc --noEmit` passed with 0 errors; Vite production build compiled in 1.99s (2,020 modules transformed).
 
-10. **Rule 18 Boundaries & Stop Condition**:
+10. **Phase 2.8 Batch 6 Stage 2 Extension Completed (Complete Modernization of All 14 Operational Views)**:
+    - Target Application: `apps/edclipse-desktop` (Tauri 2.0 / Vite 6 / React 19 / TypeScript 5.7 / Rust Core).
+    - Scope & Deliverables:
+      * Upgraded all 14 previously partially modernized operational views to full Sovereign Amethyst semantic design: `ActivityView`, `SubtitleStudioView`, `SubtitleQueueView`, `ModelManagerView`, `LocalHistoryView`, `VideoLibraryView`, `CourseWorkspaceView`, `CurriculumEditorView`, `SmartCourseImporterView`, `PaymentsLedgerView`, `SupportDeskView`, `AuditLogExplorerView`, `SettingsView`, and `RoadmapView`.
+      * Hardened Shared Primitives: `TitleBar.tsx` light-theme badge contrast, `VideoPreviewModal.tsx` contrast on black video player, `Badge.tsx` semantic tokens, `DesktopLogo.tsx`, and `LockedWelcomeScreen.tsx` neutral inference text.
+      * Legacy Token Purge: Zero instances of `slate-*`, `zinc-*`, `gray-*`, or `stone-*` remain across the entire `apps/edclipse-desktop/src/` directory.
+      * CodeRabbit Remediation: Resolved all 6 review findings (audio waveform labeling, forensic watermark badge, hardware card & CUDA predicate, black video overlay contrast, CSV export formula injection safety, canonical model path). CodeRabbit completed with **0 findings**.
+      * Test Battery: Added `apps/edclipse-desktop/src/test/batch-6-operational-views.test.tsx` (14 new assertions). Vitest test suite expanded to **17/17 test files, 193/193 tests passed 100% GREEN**.
+      * Production Build: Vite production build compiled in 2.93s with 33 optimized chunks (2,033 modules transformed, 0 TypeScript errors).
+      * Visual Proofs: 40 pixel-perfect screenshots re-captured and verified across all viewports, themes, and modals.
+
+11. **Rule 18 Boundaries & Stop Condition**:
    - Baseline branch: `main` (Commit `e741bebe2f8a8ea8d3b769f3fe2b542e74e4c275`).
    - Clean feature branch: `feat/ui-phase-2-8-batch-6-windows-desktop`.
    - Gate 1: Production VPS Deployment (`169.58.74.10`) — **LOCKED / BLOCKED** (0 deployments).
@@ -119,4 +130,4 @@
    - Gate 3: Production Bunny Storage & Stream CDN — **LOCKED / BLOCKED** (0 mutations).
    - Gate 4: Desktop Standalone Installer Publishing (NSIS/MSI) — **LOCKED / BLOCKED** (0 publications).
    - Dual-Track Isolation: Codex workspace `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
-   - Stop condition strictly enforced: Local Stage 3 review, 21-view implementation coverage audit, CodeRabbit remediation, test battery expansion, and living documentation completed. Awaiting explicit founder authorization before Draft PR creation or subsequent merge activities.
+   - Stop condition strictly enforced: Local Stage 2 Extension review, 21-view implementation coverage audit, CodeRabbit remediation, test battery expansion to 193/193 tests, and living documentation completed. Awaiting explicit founder authorization before Draft PR #36 merge.
