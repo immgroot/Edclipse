@@ -1,9 +1,10 @@
 import { chromium } from "playwright";
 import path from "path";
 import fs from "fs";
+import { pathToFileURL } from "url";
 
 const PROTOTYPE_HTML_PATH = path.resolve(__dirname, "../prototypes/phase-2-8-batch-4/index.html");
-const PROTOTYPE_URL = `file://${PROTOTYPE_HTML_PATH.replace(/\\/g, "/")}`;
+const PROTOTYPE_URL = pathToFileURL(PROTOTYPE_HTML_PATH).href;
 
 const LOCAL_SCREENSHOTS_DIR = path.resolve(__dirname, "../prototypes/phase-2-8-batch-4/screenshots");
 const ARTIFACT_SCREENSHOTS_DIR = process.env.SCREENSHOT_ARTIFACT_DIR
