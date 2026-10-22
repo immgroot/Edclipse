@@ -1391,16 +1391,16 @@ export default function AdminPaymentsPage() {
   return (
     <div className="space-y-8 animate-fade-in max-w-6xl">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b dark:border-[#272732] border-stone-200">
         <div>
-          <div className="flex items-center gap-2 text-xs font-mono text-amber-400 uppercase tracking-wider mb-1">
+          <div className="flex items-center gap-2 text-xs font-mono text-violet-500 dark:text-violet-400 uppercase tracking-wider mb-1 font-bold">
             <Shield className="w-3.5 h-3.5" />
             <span>Platform Billing &amp; Financial Ledger</span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-100">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
             Payments &amp; Paid Grants
           </h1>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-stone-600 dark:text-stone-400 mt-1">
             Manage verified student payments, student wallet credits, paid course purchases, and membership grants.
           </p>
         </div>
@@ -1411,7 +1411,7 @@ export default function AdminPaymentsPage() {
               setIsRecordModalOpen(true);
               setSubmitError("");
             }}
-            className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer self-start sm:self-auto"
+            className="px-4 py-2.5 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-violet-600/20 active:scale-95 transition-all flex items-center gap-2 cursor-pointer self-start sm:self-auto"
           >
             <Plus className="w-4 h-4" />
             <span>+ Record Payment</span>
@@ -1438,7 +1438,7 @@ export default function AdminPaymentsPage() {
           </div>
           <button
             onClick={() => setActionNotice(null)}
-            className="text-zinc-400 hover:text-zinc-200 text-sm font-bold px-1"
+            className="text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 text-sm font-bold px-1"
           >
             ×
           </button>
@@ -1451,25 +1451,25 @@ export default function AdminPaymentsPage() {
           onClick={() => handlePanelChange("active")}
           className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${
             activePanel === "active"
-              ? "bg-zinc-800/90 border-emerald-500/50 shadow-lg shadow-emerald-950/20"
-              : "bg-zinc-900/60 border-zinc-800 hover:border-zinc-700"
+              ? "dark:bg-[#181824] bg-stone-100 border-emerald-500/50 shadow-lg shadow-emerald-950/20"
+              : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300"
           }`}
         >
           <span className="text-[11px] font-medium text-emerald-400 uppercase tracking-wider block">
             Active Records
           </span>
-          <div className="text-2xl font-extrabold text-zinc-100 mt-1 font-mono">
+          <div className="text-2xl font-extrabold text-stone-900 dark:text-stone-100 mt-1 font-mono">
             {panelCounts.active}
           </div>
-          <span className="text-[10px] text-zinc-500 mt-0.5 block">Pending &amp; Completed</span>
+          <span className="text-[10px] text-stone-400 dark:text-stone-500 mt-0.5 block">Pending &amp; Completed</span>
         </button>
 
         <button
           onClick={() => handlePanelChange("bank_transfers")}
           className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${
             activePanel === "bank_transfers"
-              ? "bg-zinc-800/90 border-purple-500/50 shadow-lg shadow-purple-950/20"
-              : "bg-zinc-900/60 border-zinc-800 hover:border-zinc-700"
+              ? "dark:bg-[#181824] bg-stone-100 border-purple-500/50 shadow-lg shadow-purple-950/20"
+              : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300"
           }`}
         >
           <span className="text-[11px] font-medium text-purple-400 uppercase tracking-wider block">
@@ -1478,15 +1478,15 @@ export default function AdminPaymentsPage() {
           <div className="text-2xl font-extrabold text-purple-400 mt-1 font-mono">
             {bankQueueCount}
           </div>
-          <span className="text-[10px] text-zinc-500 mt-0.5 block">Review Queue</span>
+          <span className="text-[10px] text-stone-400 dark:text-stone-500 mt-0.5 block">Review Queue</span>
         </button>
 
         <button
           onClick={() => handlePanelChange("canceled")}
           className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${
             activePanel === "canceled"
-              ? "bg-zinc-800/90 border-amber-500/50 shadow-lg shadow-amber-950/20"
-              : "bg-zinc-900/60 border-zinc-800 hover:border-zinc-700"
+              ? "dark:bg-[#181824] bg-stone-100 border-amber-500/50 shadow-lg shadow-amber-950/20"
+              : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300"
           }`}
         >
           <span className="text-[11px] font-medium text-amber-400 uppercase tracking-wider block">
@@ -1495,15 +1495,15 @@ export default function AdminPaymentsPage() {
           <div className="text-2xl font-extrabold text-amber-400 mt-1 font-mono">
             {panelCounts.canceled}
           </div>
-          <span className="text-[10px] text-zinc-500 mt-0.5 block">Student/Admin Canceled</span>
+          <span className="text-[10px] text-stone-400 dark:text-stone-500 mt-0.5 block">Student/Admin Canceled</span>
         </button>
 
         <button
           onClick={() => handlePanelChange("voided")}
           className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${
             activePanel === "voided"
-              ? "bg-zinc-800/90 border-rose-500/50 shadow-lg shadow-rose-950/20"
-              : "bg-zinc-900/60 border-zinc-800 hover:border-zinc-700"
+              ? "dark:bg-[#181824] bg-stone-100 border-rose-500/50 shadow-lg shadow-rose-950/20"
+              : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300"
           }`}
         >
           <span className="text-[11px] font-medium text-rose-400 uppercase tracking-wider block">
@@ -1512,35 +1512,35 @@ export default function AdminPaymentsPage() {
           <div className="text-2xl font-extrabold text-rose-400 mt-1 font-mono">
             {panelCounts.voided}
           </div>
-          <span className="text-[10px] text-zinc-500 mt-0.5 block">Reversed &amp; Inactive</span>
+          <span className="text-[10px] text-stone-400 dark:text-stone-500 mt-0.5 block">Reversed &amp; Inactive</span>
         </button>
 
         <button
           onClick={() => handlePanelChange("bin")}
           className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${
             activePanel === "bin"
-              ? "bg-zinc-800/90 border-zinc-500 shadow-lg"
-              : "bg-zinc-900/60 border-zinc-800 hover:border-zinc-700"
+              ? "dark:bg-[#181824] bg-stone-100 border-zinc-500 shadow-lg"
+              : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300"
           }`}
         >
-          <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider block">
+          <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400 uppercase tracking-wider block">
             Payment Bin
           </span>
-          <div className="text-2xl font-extrabold text-zinc-300 mt-1 font-mono">
+          <div className="text-2xl font-extrabold text-stone-700 dark:text-stone-300 mt-1 font-mono">
             {panelCounts.bin}
           </div>
-          <span className="text-[10px] text-zinc-500 mt-0.5 block">Soft-Deleted Records</span>
+          <span className="text-[10px] text-stone-400 dark:text-stone-500 mt-0.5 block">Soft-Deleted Records</span>
         </button>
       </div>
 
       {/* PANEL TABS */}
-      <div className="flex items-center gap-2 border-b border-zinc-800 pb-2 overflow-x-auto">
+      <div className="flex items-center gap-2 border-b dark:border-[#272732] border-stone-200 pb-2 overflow-x-auto">
           {[
             { id: "active", label: "Active", count: panelCounts.active, color: "text-emerald-400" },
             { id: "bank_transfers", label: "Bank Transfer Queue", count: bankQueueCount, color: "text-purple-400" },
             { id: "canceled", label: "Canceled", count: panelCounts.canceled, color: "text-amber-400" },
             { id: "voided", label: "Voided", count: panelCounts.voided, color: "text-rose-400" },
-            { id: "bin", label: "Bin", count: panelCounts.bin, color: "text-zinc-400" },
+            { id: "bin", label: "Bin", count: panelCounts.bin, color: "text-stone-500 dark:text-stone-400" },
             { id: "rail_settings", label: "Rails & Configuration", count: null, color: "text-blue-400" },
           ].map((tab) => (
             <button
@@ -1548,14 +1548,14 @@ export default function AdminPaymentsPage() {
               onClick={() => handlePanelChange(tab.id as any)}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activePanel === tab.id
-                  ? "bg-zinc-800 text-zinc-100 border border-zinc-700 shadow-sm"
-                  : "bg-zinc-950/60 hover:bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800/80"
+                  ? "dark:bg-[#181824] bg-stone-100 text-stone-900 dark:text-stone-100 border dark:border-[#272732] border-stone-300 shadow-sm"
+                  : "dark:bg-[#181824] bg-stone-100 hover:dark:bg-[#12121a] bg-stone-50 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200"
               }`}
             >
               <span>{tab.label}</span>
               {tab.count !== null && (
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
-                  activePanel === tab.id ? "bg-zinc-700 text-white" : "bg-zinc-900 text-zinc-500"
+                  activePanel === tab.id ? "bg-zinc-700 text-white" : "dark:bg-[#12121a] bg-stone-50 text-stone-400 dark:text-stone-500"
                 }`}>
                   {tab.count}
                 </span>
@@ -1567,14 +1567,14 @@ export default function AdminPaymentsPage() {
         {activePanel === "rail_settings" ? (
           <div className="space-y-6 animate-fade-in">
             {/* Top Security & Gateways Header */}
-            <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-6 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
+            <div className="dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-2xl p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b dark:border-[#272732] border-stone-200 pb-4">
                 <div className="space-y-1">
-                  <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+                  <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                     <Shield className="w-5 h-5 text-emerald-400" />
                     <span>Payment Rails & Gateway Management</span>
                   </h3>
-                  <p className="text-xs text-zinc-400 leading-relaxed">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
                     Configure online checkout rails and manual bank transfer instructions. Server credentials and API keys are strictly protected.
                   </p>
                 </div>
@@ -1582,7 +1582,7 @@ export default function AdminPaymentsPage() {
                   type="button"
                   onClick={loadRailConfig}
                   disabled={isLoadingRails}
-                  className="px-3 py-1.5 rounded-xl border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-zinc-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-xl border dark:border-[#272732] border-stone-200 dark:bg-[#181824] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isLoadingRails ? "animate-spin text-amber-400" : ""}`} />
                   <span>Refresh Status</span>
@@ -1594,7 +1594,7 @@ export default function AdminPaymentsPage() {
                 {/* 1. Wallet Rail */}
                 <div className="p-4 rounded-xl border border-purple-500/30 bg-purple-950/10 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-stone-800 dark:text-stone-200 flex items-center gap-1.5">
                       <Wallet className="w-4 h-4 text-purple-400" />
                       <span>Edclipse Wallet</span>
                     </span>
@@ -1602,7 +1602,7 @@ export default function AdminPaymentsPage() {
                       Active
                     </span>
                   </div>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
                     Internal ledger account balance checkout. Always active for courses & subscriptions.
                   </p>
                 </div>
@@ -1610,19 +1610,19 @@ export default function AdminPaymentsPage() {
                 {/* 2. Safepay Card Rail */}
                 <div className="p-4 rounded-xl border border-blue-500/30 bg-blue-950/10 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-stone-800 dark:text-stone-200 flex items-center gap-1.5">
                       <CreditCard className="w-4 h-4 text-blue-400" />
                       <span>Credit/Debit Card</span>
                     </span>
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
                       railConfig?.automatedRails?.CARD?.operational
                         ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-                        : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                        : "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-300"
                     }`}>
                       {railConfig?.automatedRails?.CARD?.operational ? "Operational" : "Offline / Unset"}
                     </span>
                   </div>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
                     Safepay Gateway ({railConfig?.automatedRails?.CARD?.environment || "sandbox"}). Managed via server environment flags.
                   </p>
                 </div>
@@ -1630,19 +1630,19 @@ export default function AdminPaymentsPage() {
                 {/* 3. NOWPayments Crypto Rail */}
                 <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-950/10 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-stone-800 dark:text-stone-200 flex items-center gap-1.5">
                       <Coins className="w-4 h-4 text-amber-400" />
                       <span>Cryptocurrency</span>
                     </span>
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
                       railConfig?.automatedRails?.CRYPTO?.operational
                         ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-                        : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                        : "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-300"
                     }`}>
                       {railConfig?.automatedRails?.CRYPTO?.operational ? "Operational" : "Offline / Unset"}
                     </span>
                   </div>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
                     NOWPayments ({railConfig?.automatedRails?.CRYPTO?.environment || "sandbox"}). BTC, ETH, USDT, SOL.
                   </p>
                 </div>
@@ -1650,7 +1650,7 @@ export default function AdminPaymentsPage() {
                 {/* 4. Bank Transfer Rail */}
                 <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-950/10 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-stone-800 dark:text-stone-200 flex items-center gap-1.5">
                       <Building2 className="w-4 h-4 text-emerald-400" />
                       <span>Bank Transfer</span>
                     </span>
@@ -1659,7 +1659,7 @@ export default function AdminPaymentsPage() {
                         ? railConfig?.bankTransfer?.isOperational
                           ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
                           : "bg-amber-500/20 text-amber-300 border-amber-500/30"
-                        : "bg-zinc-800 text-zinc-500 border-zinc-700"
+                        : "dark:bg-[#181824] bg-stone-100 text-stone-400 dark:text-stone-500 dark:border-[#272732] border-stone-300"
                     }`}>
                       {bankEnabled
                         ? railConfig?.bankTransfer?.isOperational
@@ -1668,7 +1668,7 @@ export default function AdminPaymentsPage() {
                         : "Disabled"}
                     </span>
                   </div>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
                     Direct wire/Raast transfers with receipt verification queue. Configured below.
                   </p>
                 </div>
@@ -1676,14 +1676,14 @@ export default function AdminPaymentsPage() {
             </div>
 
             {/* Payments 5.3: Payment Method Availability & Maintenance Controls (5 Statuses) */}
-            <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-6 space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+            <div className="dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-2xl p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b dark:border-[#272732] border-stone-200 pb-4">
                 <div>
-                  <h4 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
+                  <h4 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                     <Settings className="w-4 h-4 text-sky-400" />
                     <span>Payment Method Availability &amp; Scheduled Maintenance Controls</span>
                   </h4>
-                  <p className="text-xs text-zinc-400 mt-0.5">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                     Control each payment method and currency independently using five presentation statuses:{" "}
                     <strong>Available</strong>, <strong>Coming Soon</strong>, <strong>Under Maintenance</strong>,{" "}
                     <strong>Currently Unavailable</strong>, or <strong>Hidden</strong>. Unconfigured rails cannot be forced into live Available status.
@@ -1709,25 +1709,25 @@ export default function AdminPaymentsPage() {
               {editingAvailabilityKey && canEditRails && (
                 <form
                   onSubmit={handleSaveMethodAvailability}
-                  className="bg-zinc-950/90 border border-sky-500/30 rounded-2xl p-5 space-y-4 shadow-xl text-xs"
+                  className="dark:bg-[#181824] bg-stone-50/90 border border-sky-500/30 rounded-2xl p-5 space-y-4 shadow-xl text-xs"
                 >
-                  <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+                  <div className="flex items-center justify-between border-b dark:border-[#272732] border-stone-200 pb-3">
                     <div>
-                      <h5 className="text-xs font-bold text-zinc-100 flex items-center gap-2">
+                      <h5 className="text-xs font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                         <Settings className="w-3.5 h-3.5 text-sky-400" />
                         <span>
                           Configure Availability &amp; Maintenance —{" "}
                           {methodAvailabilityList.find((m) => m.key === editingAvailabilityKey)?.label || editingAvailabilityKey}
                         </span>
                       </h5>
-                      <p className="text-[11px] text-zinc-400 mt-0.5">
+                      <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
                         Configure presentation status, custom student-facing notice, and optional scheduled maintenance window.
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setEditingAvailabilityKey(null)}
-                      className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-semibold cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 text-xs font-semibold cursor-pointer"
                     >
                       Close
                     </button>
@@ -1735,11 +1735,11 @@ export default function AdminPaymentsPage() {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     <div>
-                      <label className="block text-zinc-400 font-medium mb-1">Admin Presentation Status</label>
+                      <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">Admin Presentation Status</label>
                       <select
                         value={availFormStatus}
                         onChange={(e) => setAvailFormStatus(e.target.value as any)}
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-zinc-100 font-semibold focus:border-sky-500"
+                        className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 font-semibold focus:border-sky-500"
                       >
                         <option value="AVAILABLE">Available (Live when ready)</option>
                         <option value="COMING_SOON">Coming Soon</option>
@@ -1750,39 +1750,39 @@ export default function AdminPaymentsPage() {
                     </div>
 
                     <div>
-                      <label className="block text-zinc-400 font-medium mb-1">Maintenance Starts At (Optional)</label>
+                      <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">Maintenance Starts At (Optional)</label>
                       <input
                         type="datetime-local"
                         value={availFormStartsAt}
                         onChange={(e) => setAvailFormStartsAt(e.target.value)}
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100 focus:border-sky-500"
+                        className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 font-mono text-stone-900 dark:text-stone-100 focus:border-sky-500"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-zinc-400 font-medium mb-1">Maintenance Ends At (Optional)</label>
+                      <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">Maintenance Ends At (Optional)</label>
                       <input
                         type="datetime-local"
                         value={availFormEndsAt}
                         onChange={(e) => setAvailFormEndsAt(e.target.value)}
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100 focus:border-sky-500"
+                        className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 font-mono text-stone-900 dark:text-stone-100 focus:border-sky-500"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-zinc-400 font-medium mb-1">Timezone (IANA)</label>
+                      <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">Timezone (IANA)</label>
                       <input
                         type="text"
                         value={availFormTimezone}
                         onChange={(e) => setAvailFormTimezone(e.target.value)}
                         placeholder="e.g. Asia/Karachi or UTC"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100 focus:border-sky-500"
+                        className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 font-mono text-stone-900 dark:text-stone-100 focus:border-sky-500"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-zinc-400 font-medium mb-1">
+                    <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                       Custom Student Status Message (Optional — overrides default status text)
                     </label>
                     <input
@@ -1790,11 +1790,11 @@ export default function AdminPaymentsPage() {
                       value={availFormMessage}
                       onChange={(e) => setAvailFormMessage(e.target.value)}
                       placeholder="e.g. Scheduled maintenance from 2:00 AM to 4:00 AM PKT. Please use PKR Bank Transfer in the meantime."
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2 text-zinc-100 placeholder:text-zinc-600 focus:border-sky-500"
+                      className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-sky-500"
                     />
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t dark:border-[#272732] border-stone-200">
                     <button
                       type="button"
                       onClick={() => {
@@ -1802,7 +1802,7 @@ export default function AdminPaymentsPage() {
                         setAvailFormEndsAt("");
                         setAvailFormMessage("");
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-400 text-[11px] font-semibold cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 text-[11px] font-semibold cursor-pointer"
                     >
                       Clear Schedule &amp; Message
                     </button>
@@ -1829,7 +1829,7 @@ export default function AdminPaymentsPage() {
                       : eff === "UNDER_MAINTENANCE"
                       ? "bg-amber-500/20 text-amber-300 border-amber-500/35"
                       : eff === "HIDDEN"
-                      ? "bg-zinc-900 text-zinc-500 border-zinc-800"
+                      ? "dark:bg-[#12121a] bg-stone-50 text-stone-400 dark:text-stone-500 dark:border-[#272732] border-stone-200"
                       : "bg-rose-500/15 text-rose-300 border-rose-500/30";
 
                   const statusLabel =
@@ -1851,19 +1851,19 @@ export default function AdminPaymentsPage() {
                           ? "border-sky-500/60 bg-sky-950/10"
                           : eff === "AVAILABLE"
                           ? "border-emerald-500/25 bg-emerald-950/10"
-                          : "border-zinc-800 bg-zinc-950/60"
+                          : "dark:border-[#272732] border-stone-200 dark:bg-[#181824] bg-stone-100"
                       }`}
                     >
                       <div className="space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-zinc-900 text-zinc-300 border border-zinc-800">
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold dark:bg-[#12121a] bg-stone-50 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-200">
                                 {m.currencyScope}
                               </span>
-                              <span className="font-bold text-zinc-100">{m.label}</span>
+                              <span className="font-bold text-stone-900 dark:text-stone-100">{m.label}</span>
                             </div>
-                            <span className="text-[10px] text-zinc-500 font-mono block mt-0.5">
+                            <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono block mt-0.5">
                               {m.category} &bull; {m.key}
                             </span>
                           </div>
@@ -1872,20 +1872,20 @@ export default function AdminPaymentsPage() {
                           </span>
                         </div>
 
-                        <p className="text-[11px] text-zinc-400 leading-relaxed">
+                        <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
                           {m.publicMessage || m.description}
                         </p>
 
-                        <div className="p-2 rounded-lg bg-zinc-900/80 border border-zinc-800/80 text-[10px] space-y-1">
+                        <div className="p-2 rounded-lg dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 text-[10px] space-y-1">
                           <div className="flex items-center justify-between">
-                            <span className="text-zinc-500">Backend Readiness:</span>
+                            <span className="text-stone-400 dark:text-stone-500">Backend Readiness:</span>
                             <span className={m.isReady ? "text-emerald-400 font-semibold" : "text-amber-400 font-semibold"}>
                               {m.isReady ? "Prerequisites Met" : "Not Ready"}
                             </span>
                           </div>
-                          <p className="text-zinc-400 font-mono text-[10px]">{m.readinessReason}</p>
+                          <p className="text-stone-500 dark:text-stone-400 font-mono text-[10px]">{m.readinessReason}</p>
                           {(m.maintenanceStartsAt || m.maintenanceEndsAt) && (
-                            <p className="text-amber-300 font-mono text-[10px] pt-1 border-t border-zinc-800">
+                            <p className="text-amber-300 font-mono text-[10px] pt-1 border-t dark:border-[#272732] border-stone-200">
                               Window: {m.maintenanceStartsAt ? new Date(m.maintenanceStartsAt).toLocaleString() : "Now"} &rarr;{" "}
                               {m.maintenanceEndsAt ? new Date(m.maintenanceEndsAt).toLocaleString() : "Open"} ({m.maintenanceTimezone || "UTC"})
                             </p>
@@ -1894,13 +1894,13 @@ export default function AdminPaymentsPage() {
                       </div>
 
                       {canEditRails && (
-                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800/80">
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t dark:border-[#272732] border-stone-200">
                           <select
                             aria-label={`Status for ${m.label}`}
                             value={m.adminStatus}
                             disabled={isSavingAvailability === m.key}
                             onChange={(e) => handleQuickStatusChange(m.key, e.target.value as any)}
-                            className="bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-zinc-200 focus:border-sky-500 cursor-pointer"
+                            className="dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-stone-800 dark:text-stone-200 focus:border-sky-500 cursor-pointer"
                           >
                             <option value="AVAILABLE">Available</option>
                             <option value="COMING_SOON">Coming Soon</option>
@@ -1912,7 +1912,7 @@ export default function AdminPaymentsPage() {
                           <button
                             type="button"
                             onClick={() => openAvailabilityEditor(m)}
-                            className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-300 text-stone-700 dark:text-stone-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
                           >
                             <Edit2 className="w-3 h-3" />
                             <span>Schedule / Message</span>
@@ -1926,14 +1926,14 @@ export default function AdminPaymentsPage() {
             </div>
 
             {/* Priority 1: Multi-Currency Bank Accounts (USD, PKR, INR) — Full-Width Inline Editor & Card Management */}
-            <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-6 space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+            <div className="dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-2xl p-6 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b dark:border-[#272732] border-stone-200 pb-4">
                 <div>
-                  <h4 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
+                  <h4 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-emerald-400" />
                     <span>Receiving Bank Accounts (USD / PKR / INR)</span>
                   </h4>
-                  <p className="text-xs text-zinc-400 mt-0.5">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                     Configure unlimited USD, PKR, and INR receiving bank accounts. New and restored accounts default to disabled until verified and explicitly enabled.
                   </p>
                 </div>
@@ -1944,7 +1944,7 @@ export default function AdminPaymentsPage() {
                       <button
                         type="button"
                         onClick={closeBankAccountInlineEditor}
-                        className="px-4 py-2 rounded-xl text-xs font-bold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer"
+                        className="px-4 py-2 rounded-xl text-xs font-bold dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-300 transition-all flex items-center gap-1.5 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                         <span>Close Inline Editor</span>
@@ -1968,13 +1968,13 @@ export default function AdminPaymentsPage() {
                 <form
                   onSubmit={handleSaveBankAccount}
                   aria-label={editingBankAccount ? "Edit Receiving Bank Account Form" : "Add Receiving Bank Account Form"}
-                  className="bg-zinc-950/90 border border-emerald-500/30 rounded-2xl p-6 space-y-6 shadow-xl"
+                  className="dark:bg-[#181824] bg-stone-50/90 border border-emerald-500/30 rounded-2xl p-6 space-y-6 shadow-xl"
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b dark:border-[#272732] border-stone-200 pb-4">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <Building2 className="w-4 h-4 text-emerald-400" />
-                        <h5 className="text-sm font-bold text-zinc-100">
+                        <h5 className="text-sm font-bold text-stone-900 dark:text-stone-100">
                           {editingBankAccount
                             ? `Edit Receiving Bank Account — ${editingBankAccount.nickname || editingBankAccount.bankName}`
                             : "Add Receiving Bank Account"}
@@ -1989,7 +1989,7 @@ export default function AdminPaymentsPage() {
                           {editingBankAccount ? `Editing (${editingBankAccount.currency})` : "New Account • Disabled by Default"}
                         </span>
                       </div>
-                      <p className="text-xs text-zinc-400 mt-1">
+                      <p className="text-xs text-stone-600 dark:text-stone-400 mt-1">
                         {editingBankAccount
                           ? "Update institutional bank details, settlement currency verification, or default routing priority. Historical payment snapshots remain immutable."
                           : "Enter institutional receiving credentials for USD, PKR, or INR. New accounts are saved as Disabled by default and never auto-activate."}
@@ -1999,7 +1999,7 @@ export default function AdminPaymentsPage() {
                     <button
                       type="button"
                       onClick={closeBankAccountInlineEditor}
-                      className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto"
+                      className="px-3 py-1.5 rounded-xl dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto"
                     >
                       <X className="w-3.5 h-3.5" />
                       <span>Cancel</span>
@@ -2015,7 +2015,7 @@ export default function AdminPaymentsPage() {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
                     <div>
-                      <label className="block text-zinc-400 font-medium mb-1.5">
+                      <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                         Account Nickname / Display Label <span className="text-rose-400">*</span>
                       </label>
                       <input
@@ -2024,18 +2024,18 @@ export default function AdminPaymentsPage() {
                         value={bankAccNickname}
                         onChange={(e) => setBankAccNickname(e.target.value)}
                         placeholder="e.g. Meezan PKR Primary / Mercury USD Wire"
-                        className="w-full bg-zinc-900/90 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                        className="w-full dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-zinc-400 font-medium mb-1.5">
+                      <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                         Settlement Currency <span className="text-rose-400">*</span>
                       </label>
                       <select
                         value={bankAccCurrency}
                         onChange={(e) => setBankAccCurrency(e.target.value as "USD" | "PKR" | "INR")}
-                        className="w-full bg-zinc-900/90 border border-zinc-800 rounded-xl px-3.5 py-2.5 font-mono font-bold text-zinc-100 focus:border-emerald-500 focus:outline-none"
+                        className="w-full dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 font-mono font-bold text-stone-900 dark:text-stone-100 focus:border-emerald-500 focus:outline-none"
                       >
                         <option value="PKR">PKR — Pakistani Rupee (Rs)</option>
                         <option value="USD">USD — US Dollar ($)</option>
@@ -2044,7 +2044,7 @@ export default function AdminPaymentsPage() {
                     </div>
 
                     <div>
-                      <label className="block text-zinc-400 font-medium mb-1.5">
+                      <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                         Bank / Financial Institution Name <span className="text-rose-400">*</span>
                       </label>
                       <input
@@ -2053,12 +2053,12 @@ export default function AdminPaymentsPage() {
                         value={bankAccInstitution}
                         onChange={(e) => setBankAccInstitution(e.target.value)}
                         placeholder="e.g. Meezan Bank, HBL, Mercury, HDFC Bank..."
-                        className="w-full bg-zinc-900/90 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                        className="w-full dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-zinc-400 font-medium mb-1.5">
+                      <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                         Account Holder / Beneficiary Title <span className="text-rose-400">*</span>
                       </label>
                       <input
@@ -2067,12 +2067,12 @@ export default function AdminPaymentsPage() {
                         value={bankAccPayeeTitle}
                         onChange={(e) => setBankAccPayeeTitle(e.target.value)}
                         placeholder="e.g. Edclipse Education Pvt Ltd"
-                        className="w-full bg-zinc-900/90 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                        className="w-full dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-zinc-400 font-medium mb-1.5">
+                      <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                         Account Number
                       </label>
                       <input
@@ -2080,12 +2080,12 @@ export default function AdminPaymentsPage() {
                         value={bankAccNumField}
                         onChange={(e) => setBankAccNumField(e.target.value)}
                         placeholder="e.g. 01020304050607"
-                        className="w-full bg-zinc-900/90 border border-zinc-800 rounded-xl px-3.5 py-2.5 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                        className="w-full dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-zinc-400 font-medium mb-1.5">
+                      <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                         IBAN (International Bank Account Number)
                       </label>
                       <input
@@ -2093,12 +2093,12 @@ export default function AdminPaymentsPage() {
                         value={bankAccIbanField}
                         onChange={(e) => setBankAccIbanField(e.target.value)}
                         placeholder="e.g. PK36MEZN0001020304050607"
-                        className="w-full bg-zinc-900/90 border border-zinc-800 rounded-xl px-3.5 py-2.5 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                        className="w-full dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-zinc-400 font-medium mb-1.5">
+                      <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                         SWIFT / BIC Code (Optional)
                       </label>
                       <input
@@ -2106,12 +2106,12 @@ export default function AdminPaymentsPage() {
                         value={bankAccSwiftField}
                         onChange={(e) => setBankAccSwiftField(e.target.value)}
                         placeholder="e.g. MEZNPKKA / EVOLUS44"
-                        className="w-full bg-zinc-900/90 border border-zinc-800 rounded-xl px-3.5 py-2.5 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                        className="w-full dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-zinc-400 font-medium mb-1.5">
+                      <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                         Routing / ABA / Sort / IFSC Code (Optional)
                       </label>
                       <input
@@ -2119,12 +2119,12 @@ export default function AdminPaymentsPage() {
                         value={bankAccRoutingField}
                         onChange={(e) => setBankAccRoutingField(e.target.value)}
                         placeholder="e.g. 084009519 (ABA) or HDFC0001234 (IFSC)"
-                        className="w-full bg-zinc-900/90 border border-zinc-800 rounded-xl px-3.5 py-2.5 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                        className="w-full dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-zinc-400 font-medium mb-1.5">
+                      <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                         Local Settlement Rail / Wallet Type (Optional)
                       </label>
                       <input
@@ -2132,7 +2132,7 @@ export default function AdminPaymentsPage() {
                         value={bankAccLocalMethod}
                         onChange={(e) => setBankAccLocalMethod(e.target.value)}
                         placeholder="e.g. Raast / JazzCash / Easypaisa / SadaPay / ACH / UPI"
-                        className="w-full bg-zinc-900/90 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                        className="w-full dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                       />
                       <div className="flex items-center gap-1 flex-wrap mt-1.5">
                         {bankAccCurrency === "PKR" &&
@@ -2146,7 +2146,7 @@ export default function AdminPaymentsPage() {
                                   setBankAccInstitution(preset);
                                 }
                               }}
-                              className="px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300 cursor-pointer"
+                              className="px-2 py-0.5 rounded dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-[10px] text-stone-700 dark:text-stone-300 cursor-pointer"
                             >
                               {preset}
                             </button>
@@ -2157,7 +2157,7 @@ export default function AdminPaymentsPage() {
                               key={preset}
                               type="button"
                               onClick={() => setBankAccLocalMethod(preset)}
-                              className="px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300 cursor-pointer"
+                              className="px-2 py-0.5 rounded dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-[10px] text-stone-700 dark:text-stone-300 cursor-pointer"
                             >
                               {preset}
                             </button>
@@ -2168,7 +2168,7 @@ export default function AdminPaymentsPage() {
                               key={preset}
                               type="button"
                               onClick={() => setBankAccLocalMethod(preset)}
-                              className="px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300 cursor-pointer"
+                              className="px-2 py-0.5 rounded dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-[10px] text-stone-700 dark:text-stone-300 cursor-pointer"
                             >
                               {preset}
                             </button>
@@ -2177,7 +2177,7 @@ export default function AdminPaymentsPage() {
                     </div>
 
                     <div className="md:col-span-2">
-                      <label className="block text-zinc-400 font-medium mb-1.5">
+                      <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                         Raast ID / UPI ID / Fast Payment Alias (Optional)
                       </label>
                       <input
@@ -2185,12 +2185,12 @@ export default function AdminPaymentsPage() {
                         value={bankAccRaastField}
                         onChange={(e) => setBankAccRaastField(e.target.value)}
                         placeholder="e.g. payments@edclipse or edclipse@hdfcbank"
-                        className="w-full bg-zinc-900/90 border border-zinc-800 rounded-xl px-3.5 py-2.5 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                        className="w-full dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-zinc-400 font-medium mb-1.5">
+                      <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                         Display Priority Order
                       </label>
                       <input
@@ -2198,15 +2198,15 @@ export default function AdminPaymentsPage() {
                         value={bankAccDisplayOrder}
                         onChange={(e) => setBankAccDisplayOrder(e.target.value)}
                         placeholder="0"
-                        className="w-full bg-zinc-900/90 border border-zinc-800 rounded-xl px-3.5 py-2.5 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                        className="w-full dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
                   </div>
 
                   {/* Account-Specific Student Instructions */}
-                  <div className="space-y-4 pt-2 border-t border-zinc-800 text-xs">
+                  <div className="space-y-4 pt-2 border-t dark:border-[#272732] border-stone-200 text-xs">
                     <div>
-                      <label className="block text-zinc-400 font-medium mb-1.5">
+                      <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                         Account-Specific Student Checkout Instructions
                       </label>
                       <textarea
@@ -2214,73 +2214,73 @@ export default function AdminPaymentsPage() {
                         value={bankAccCustomInstructions}
                         onChange={(e) => setBankAccCustomInstructions(e.target.value)}
                         placeholder="Instructions displayed to students when they select this specific bank account at checkout (e.g. include Order Reference in wire memo, upload screenshot after transfer)..."
-                        className="w-full bg-zinc-900/90 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                        className="w-full dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
                   </div>
 
                   {/* Verification, Default & Activation Controls */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-zinc-800 text-xs">
-                    <label className="flex items-start gap-3 p-3.5 rounded-xl bg-zinc-900/70 border border-zinc-800 cursor-pointer hover:border-zinc-700 transition-colors">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t dark:border-[#272732] border-stone-200 text-xs">
+                    <label className="flex items-start gap-3 p-3.5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 cursor-pointer hover:dark:border-[#272732] border-stone-300 transition-colors">
                       <input
                         type="checkbox"
                         checked={bankAccCurrencyVerified}
                         onChange={(e) => setBankAccCurrencyVerified(e.target.checked)}
-                        className="w-4 h-4 mt-0.5 rounded text-emerald-500 bg-zinc-950 border-zinc-700 cursor-pointer"
+                        className="w-4 h-4 mt-0.5 rounded text-emerald-500 dark:bg-[#181824] bg-stone-50 dark:border-[#272732] border-stone-300 cursor-pointer"
                       />
                       <div>
-                        <span className="font-bold text-zinc-200 block">
+                        <span className="font-bold text-stone-800 dark:text-stone-200 block">
                           Verify {bankAccCurrency} Capability
                         </span>
-                        <span className="text-[11px] text-zinc-400 block mt-0.5">
+                        <span className="text-[11px] text-stone-500 dark:text-stone-400 block mt-0.5">
                           Confirm this bank account natively accepts <strong>{bankAccCurrency}</strong> settlements. Required before enabling.
                         </span>
                       </div>
                     </label>
 
-                    <label className="flex items-start gap-3 p-3.5 rounded-xl bg-zinc-900/70 border border-zinc-800 cursor-pointer hover:border-zinc-700 transition-colors">
+                    <label className="flex items-start gap-3 p-3.5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 cursor-pointer hover:dark:border-[#272732] border-stone-300 transition-colors">
                       <input
                         type="checkbox"
                         checked={bankAccIsDefault}
                         disabled={Boolean(editingBankAccount?.isArchived)}
                         onChange={(e) => setBankAccIsDefault(e.target.checked)}
-                        className="w-4 h-4 mt-0.5 rounded text-emerald-500 bg-zinc-950 border-zinc-700 cursor-pointer disabled:opacity-40"
+                        className="w-4 h-4 mt-0.5 rounded text-emerald-500 dark:bg-[#181824] bg-stone-50 dark:border-[#272732] border-stone-300 cursor-pointer disabled:opacity-40"
                       />
                       <div>
-                        <span className="font-bold text-zinc-200 block">
+                        <span className="font-bold text-stone-800 dark:text-stone-200 block">
                           Default Account for {bankAccCurrency}
                         </span>
-                        <span className="text-[11px] text-zinc-400 block mt-0.5">
+                        <span className="text-[11px] text-stone-500 dark:text-stone-400 block mt-0.5">
                           Only one default account is allowed per currency. Selecting this automatically unsets any other {bankAccCurrency} default.
                         </span>
                       </div>
                     </label>
 
                     {editingBankAccount && !editingBankAccount.isArchived ? (
-                      <label className="flex items-start gap-3 p-3.5 rounded-xl bg-zinc-900/70 border border-zinc-800 cursor-pointer hover:border-zinc-700 transition-colors">
+                      <label className="flex items-start gap-3 p-3.5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 cursor-pointer hover:dark:border-[#272732] border-stone-300 transition-colors">
                         <input
                           type="checkbox"
                           checked={bankAccIsEnabled}
                           onChange={(e) => setBankAccIsEnabled(e.target.checked)}
-                          className="w-4 h-4 mt-0.5 rounded text-emerald-500 bg-zinc-950 border-zinc-700 cursor-pointer"
+                          className="w-4 h-4 mt-0.5 rounded text-emerald-500 dark:bg-[#181824] bg-stone-50 dark:border-[#272732] border-stone-300 cursor-pointer"
                         />
                         <div>
-                          <span className="font-bold text-zinc-200 block">
+                          <span className="font-bold text-stone-800 dark:text-stone-200 block">
                             Enable for Student Checkout
                           </span>
-                          <span className="text-[11px] text-zinc-400 block mt-0.5">
+                          <span className="text-[11px] text-stone-500 dark:text-stone-400 block mt-0.5">
                             When enabled (and global Bank Transfer rail is on), students paying in {bankAccCurrency} can select this account.
                           </span>
                         </div>
                       </label>
                     ) : (
-                      <div className="flex items-start gap-3 p-3.5 rounded-xl bg-zinc-900/40 border border-zinc-800/80 opacity-85">
+                      <div className="flex items-start gap-3 p-3.5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 opacity-85">
                         <Shield className="w-4 h-4 mt-0.5 text-amber-400 shrink-0" />
                         <div>
-                          <span className="font-bold text-zinc-200 block">
+                          <span className="font-bold text-stone-800 dark:text-stone-200 block">
                             {editingBankAccount?.isArchived ? "Archived Account (Disabled)" : "Disabled on Creation (Safe Default)"}
                           </span>
-                          <span className="text-[11px] text-zinc-400 block mt-0.5">
+                          <span className="text-[11px] text-stone-500 dark:text-stone-400 block mt-0.5">
                             {editingBankAccount?.isArchived
                               ? "Restore this account first before enabling it for student checkout."
                               : "New bank accounts are always saved as Disabled. You can enable the account from its card once saved."}
@@ -2291,11 +2291,11 @@ export default function AdminPaymentsPage() {
                   </div>
 
                   {/* Form Submit Actions */}
-                  <div className="pt-3 border-t border-zinc-800 flex items-center justify-end gap-3">
+                  <div className="pt-3 border-t dark:border-[#272732] border-stone-200 flex items-center justify-end gap-3">
                     <button
                       type="button"
                       onClick={closeBankAccountInlineEditor}
-                      className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors cursor-pointer"
+                      className="px-4 py-2.5 rounded-xl text-xs font-semibold dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 transition-colors cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -2321,10 +2321,10 @@ export default function AdminPaymentsPage() {
               )}
 
               {/* Currency & Status Filters Bar */}
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800/90 text-xs">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3.5 rounded-xl dark:bg-[#181824] bg-stone-50/70 border dark:border-[#272732] border-stone-200/90 text-xs">
                 {/* Currency Filter Pills */}
                 <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Filter bank accounts by currency">
-                  <span className="text-[11px] text-zinc-400 font-semibold mr-1">Currency:</span>
+                  <span className="text-[11px] text-stone-500 dark:text-stone-400 font-semibold mr-1">Currency:</span>
                   {(["ALL", "USD", "PKR", "INR"] as const).map((curr) => {
                     const count =
                       curr === "ALL"
@@ -2339,11 +2339,11 @@ export default function AdminPaymentsPage() {
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
                           active
                             ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                            : "bg-zinc-900 hover:bg-zinc-800 text-zinc-400 border-zinc-800"
+                            : "dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-200"
                         }`}
                       >
                         <span>{curr === "ALL" ? "All Currencies" : curr}</span>
-                        <span className="px-1.5 py-0.2 rounded bg-zinc-950/80 text-[10px] text-zinc-300">
+                        <span className="px-1.5 py-0.2 rounded dark:bg-[#181824] bg-stone-100 text-[10px] text-stone-700 dark:text-stone-300">
                           {count}
                         </span>
                       </button>
@@ -2353,7 +2353,7 @@ export default function AdminPaymentsPage() {
 
                 {/* Status Filter Pills */}
                 <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Filter bank accounts by status">
-                  <span className="text-[11px] text-zinc-400 font-semibold mr-1">Status:</span>
+                  <span className="text-[11px] text-stone-500 dark:text-stone-400 font-semibold mr-1">Status:</span>
                   {(
                     [
                       { key: "ALL", label: "All" },
@@ -2380,11 +2380,11 @@ export default function AdminPaymentsPage() {
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
                           active
                             ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/40"
-                            : "bg-zinc-900 hover:bg-zinc-800 text-zinc-400 border-zinc-800"
+                            : "dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-200"
                         }`}
                       >
                         <span>{st.label}</span>
-                        <span className="px-1.5 py-0.2 rounded bg-zinc-950/80 font-mono text-[10px] text-zinc-300">
+                        <span className="px-1.5 py-0.2 rounded dark:bg-[#181824] bg-stone-100 font-mono text-[10px] text-stone-700 dark:text-stone-300">
                           {count}
                         </span>
                       </button>
@@ -2407,14 +2407,14 @@ export default function AdminPaymentsPage() {
 
                 if (visibleBankAccounts.length === 0) {
                   return (
-                    <div className="p-6 rounded-xl border border-dashed border-zinc-800 bg-zinc-950/50 text-center space-y-2">
-                      <Building2 className="w-6 h-6 text-zinc-500 mx-auto" />
-                      <p className="text-xs font-semibold text-zinc-300">
+                    <div className="p-6 rounded-xl border border-dashed dark:border-[#272732] border-stone-200 dark:bg-[#181824]/50 bg-stone-100/50 text-center space-y-2">
+                      <Building2 className="w-6 h-6 text-stone-400 dark:text-stone-500 mx-auto" />
+                      <p className="text-xs font-semibold text-stone-700 dark:text-stone-300">
                         {bankAccountsList.length === 0
                           ? "No Dedicated Multi-Currency Bank Accounts Configured"
                           : "No Bank Accounts Match Selected Filters"}
                       </p>
-                      <p className="text-[11px] text-zinc-500 max-w-md mx-auto">
+                      <p className="text-[11px] text-stone-400 dark:text-stone-500 max-w-md mx-auto">
                         {bankAccountsList.length === 0
                           ? 'Click "Add Bank Account" above to configure USD, PKR, or INR receiving accounts. Students will only see enabled accounts matching their order currency.'
                           : "Try switching the Currency or Status filter pills above, or add a new receiving bank account."}
@@ -2455,10 +2455,10 @@ export default function AdminPaymentsPage() {
                             isBeingEdited
                               ? "border-amber-500/60 bg-amber-950/10 ring-1 ring-amber-500/30"
                               : acct.isArchived
-                              ? "border-zinc-800/80 bg-zinc-950/40 opacity-75"
+                              ? "dark:border-[#272732] border-stone-200 dark:bg-[#181824] bg-stone-50/40 opacity-75"
                               : acct.isEnabled
                               ? "border-emerald-500/30 bg-emerald-950/10"
-                              : "border-zinc-800 bg-zinc-950/70"
+                              : "dark:border-[#272732] border-stone-200 dark:bg-[#181824] bg-stone-50/70"
                           }`}
                         >
                           <div className="space-y-3">
@@ -2477,7 +2477,7 @@ export default function AdminPaymentsPage() {
                                   >
                                     {acct.currency}
                                   </span>
-                                  <span className="text-xs font-bold text-zinc-100">
+                                  <span className="text-xs font-bold text-stone-900 dark:text-stone-100">
                                     {acct.nickname || acct.bankName}
                                   </span>
                                   {isDefault && (
@@ -2498,7 +2498,7 @@ export default function AdminPaymentsPage() {
                                     className={`px-1.5 py-0.5 rounded text-[9px] font-semibold border ${
                                       isReceivingLive
                                         ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35"
-                                        : "bg-zinc-900 text-zinc-400 border-zinc-800"
+                                        : "dark:bg-[#12121a] bg-stone-50 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-200"
                                     }`}
                                   >
                                     {isReceivingLive ? "Actively Receiving Payments" : "Not Receiving"}
@@ -2509,8 +2509,8 @@ export default function AdminPaymentsPage() {
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-[11px] text-zinc-400 mt-1">
-                                  {acct.bankName} &bull; <span className="text-zinc-300">{acct.accountTitle}</span>
+                                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-1">
+                                  {acct.bankName} &bull; <span className="text-stone-700 dark:text-stone-300">{acct.accountTitle}</span>
                                   {acct.localMethod ? ` • ${acct.localMethod}` : ""}
                                 </p>
                               </div>
@@ -2521,7 +2521,7 @@ export default function AdminPaymentsPage() {
                                     ? "bg-amber-950/60 text-amber-300 border-amber-700/40"
                                     : acct.isEnabled
                                     ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-                                    : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                                    : "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-300"
                                 }`}
                               >
                                 {acct.isArchived ? "Archived" : acct.isEnabled ? "Enabled" : "Disabled"}
@@ -2529,16 +2529,16 @@ export default function AdminPaymentsPage() {
                             </div>
 
                             {/* Masked Credentials Box */}
-                            <div className="bg-zinc-900/75 border border-zinc-800/80 rounded-xl p-3 space-y-2 font-mono text-[11px]">
-                              <div className="flex items-center justify-between border-b border-zinc-800/70 pb-1.5">
-                                <span className="text-[9px] uppercase tracking-wider text-zinc-500 font-sans font-semibold">
+                            <div className="dark:bg-[#12121a] bg-stone-50/75 border dark:border-[#272732] border-stone-200 rounded-xl p-3 space-y-2 font-mono text-[11px]">
+                              <div className="flex items-center justify-between border-b dark:border-[#272732] border-stone-200/70 pb-1.5">
+                                <span className="text-[9px] uppercase tracking-wider text-stone-400 dark:text-stone-500 font-sans font-semibold">
                                   Account Identifiers ({isRevealed ? "Full View" : "Masked"})
                                 </span>
                                 {(acct.accountNumber || acct.iban) && (
                                   <button
                                     type="button"
                                     onClick={() => toggleRevealBankAccount(acct.id)}
-                                    className="text-[10px] font-sans font-semibold text-zinc-400 hover:text-zinc-200 flex items-center gap-1 cursor-pointer"
+                                    className="text-[10px] font-sans font-semibold text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 flex items-center gap-1 cursor-pointer"
                                   >
                                     <Eye className="w-3 h-3" />
                                     <span>{isRevealed ? "Mask Numbers" : "Reveal Numbers"}</span>
@@ -2549,54 +2549,54 @@ export default function AdminPaymentsPage() {
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 {displayedAccountNumber && (
                                   <div>
-                                    <span className="text-zinc-500 block text-[9px] uppercase">Account Number</span>
-                                    <span className="text-zinc-200 font-bold">{displayedAccountNumber}</span>
+                                    <span className="text-stone-400 dark:text-stone-500 block text-[9px] uppercase">Account Number</span>
+                                    <span className="text-stone-800 dark:text-stone-200 font-bold">{displayedAccountNumber}</span>
                                   </div>
                                 )}
                                 {displayedIban && (
                                   <div className="sm:col-span-2">
-                                    <span className="text-zinc-500 block text-[9px] uppercase">IBAN</span>
-                                    <span className="text-zinc-200 break-all">{displayedIban}</span>
+                                    <span className="text-stone-400 dark:text-stone-500 block text-[9px] uppercase">IBAN</span>
+                                    <span className="text-stone-800 dark:text-stone-200 break-all">{displayedIban}</span>
                                   </div>
                                 )}
                                 {acct.swiftCode && (
                                   <div>
-                                    <span className="text-zinc-500 block text-[9px] uppercase">SWIFT / BIC</span>
-                                    <span className="text-zinc-200">{acct.swiftCode}</span>
+                                    <span className="text-stone-400 dark:text-stone-500 block text-[9px] uppercase">SWIFT / BIC</span>
+                                    <span className="text-stone-800 dark:text-stone-200">{acct.swiftCode}</span>
                                   </div>
                                 )}
                                 {acct.routingNumber && (
                                   <div>
-                                    <span className="text-zinc-500 block text-[9px] uppercase">Routing / IFSC</span>
-                                    <span className="text-zinc-200">{acct.routingNumber}</span>
+                                    <span className="text-stone-400 dark:text-stone-500 block text-[9px] uppercase">Routing / IFSC</span>
+                                    <span className="text-stone-800 dark:text-stone-200">{acct.routingNumber}</span>
                                   </div>
                                 )}
                                 {acct.raastId && (
                                   <div className="sm:col-span-2">
-                                    <span className="text-zinc-500 block text-[9px] uppercase">Raast / UPI / Fast Payment Alias</span>
-                                    <span className="text-zinc-200">{acct.raastId}</span>
+                                    <span className="text-stone-400 dark:text-stone-500 block text-[9px] uppercase">Raast / UPI / Fast Payment Alias</span>
+                                    <span className="text-stone-800 dark:text-stone-200">{acct.raastId}</span>
                                   </div>
                                 )}
                               </div>
                             </div>
 
                             {/* Custom Instructions & Payment Reference Protection Metadata */}
-                            <div className="space-y-2 text-[11px] text-zinc-400">
+                            <div className="space-y-2 text-[11px] text-stone-500 dark:text-stone-400">
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                 <div className="truncate max-w-md">
                                   {acct.instructions ? (
-                                    <span title={acct.instructions} className="text-zinc-400 italic">
+                                    <span title={acct.instructions} className="text-stone-500 dark:text-stone-400 italic">
                                       &ldquo;{acct.instructions}&rdquo;
                                     </span>
                                   ) : (
-                                    <span className="text-zinc-500">Uses global checkout instructions</span>
+                                    <span className="text-stone-400 dark:text-stone-500">Uses global checkout instructions</span>
                                   )}
                                 </div>
                                 <span
                                   className={`px-2 py-0.5 rounded text-[10px] font-mono shrink-0 border ${
                                     refCount > 0
                                       ? "bg-purple-500/10 text-purple-300 border-purple-500/25"
-                                      : "bg-zinc-900 text-zinc-400 border-zinc-800"
+                                      : "dark:bg-[#12121a] bg-stone-50 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-200"
                                   }`}
                                 >
                                   {refCount > 0
@@ -2605,7 +2605,7 @@ export default function AdminPaymentsPage() {
                                 </span>
                               </div>
                               {refCount > 0 && (
-                                <div className="p-2.5 rounded-lg bg-zinc-900/70 border border-zinc-800/80 text-[10px] text-zinc-400 leading-relaxed">
+                                <div className="p-2.5 rounded-lg dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 text-[10px] text-stone-500 dark:text-stone-400 leading-relaxed">
                                   {acct.deleteRestrictionReason ||
                                     "Permanent Delete is disabled because historical payment attempt records reference this account's snapshot. Use Archive to retire this account from student checkout while preserving audit history (archived accounts can be Restored into Disabled state at any time)."}
                                 </div>
@@ -2615,7 +2615,7 @@ export default function AdminPaymentsPage() {
 
                           {/* Per-Account Actions Bar: Edit, Enable/Disable, Set Default, Archive/Restore, Delete */}
                           {canEditRails && (
-                            <div className="pt-3 border-t border-zinc-800/80 space-y-2">
+                            <div className="pt-3 border-t dark:border-[#272732] border-stone-200 space-y-2">
                               {isConfirmingDelete ? (
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-950/40 border border-rose-500/40 text-xs">
                                   <span className="text-rose-200 font-medium">
@@ -2626,7 +2626,7 @@ export default function AdminPaymentsPage() {
                                       type="button"
                                       disabled={isBusy}
                                       onClick={() => setConfirmDeleteBankAccountId(null)}
-                                      className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-semibold cursor-pointer"
+                                      className="px-2.5 py-1 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 text-[11px] font-semibold cursor-pointer"
                                     >
                                       Cancel
                                     </button>
@@ -2648,7 +2648,7 @@ export default function AdminPaymentsPage() {
                                       type="button"
                                       disabled={isBusy}
                                       onClick={() => openEditBankAccountInline(acct)}
-                                      className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 font-semibold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                                      className="px-2.5 py-1 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-300 font-semibold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
                                     >
                                       <Edit2 className="w-3 h-3" />
                                       <span>Edit</span>
@@ -2662,7 +2662,7 @@ export default function AdminPaymentsPage() {
                                         onClick={() => handleToggleBankAccountEnabled(acct)}
                                         className={`px-2.5 py-1 rounded-lg font-semibold border transition-colors cursor-pointer disabled:opacity-50 ${
                                           acct.isEnabled
-                                            ? "bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border-zinc-700"
+                                            ? "dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 dark:border-[#272732] border-stone-300"
                                             : "bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border-emerald-500/40"
                                         }`}
                                       >
@@ -2676,7 +2676,7 @@ export default function AdminPaymentsPage() {
                                         type="button"
                                         disabled={isBusy}
                                         onClick={() => handleSetDefaultBankAccount(acct)}
-                                        className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-amber-300 border border-amber-500/30 font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                                        className="px-2.5 py-1 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-amber-300 border border-amber-500/30 font-semibold transition-colors cursor-pointer disabled:opacity-50"
                                       >
                                         Set Default ({acct.currency})
                                       </button>
@@ -2723,7 +2723,7 @@ export default function AdminPaymentsPage() {
                                       className={`px-2.5 py-1 rounded-lg font-semibold border flex items-center gap-1 transition-colors ${
                                         canDeleteAccount
                                           ? "bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border-rose-800/40 cursor-pointer"
-                                          : "bg-zinc-900/40 text-zinc-600 border-zinc-800/60 cursor-not-allowed"
+                                          : "dark:bg-[#12121a] bg-white text-zinc-600 dark:border-[#272732] border-stone-200 cursor-not-allowed"
                                       }`}
                                     >
                                       <Trash2 className="w-3 h-3" />
@@ -2743,21 +2743,21 @@ export default function AdminPaymentsPage() {
             </div>
 
             {/* Editable Bank Transfer & Pricing Form */}
-            <form onSubmit={handleSaveRailConfig} className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-6 space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+            <form onSubmit={handleSaveRailConfig} className="dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-2xl p-6 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b dark:border-[#272732] border-stone-200 pb-4">
                 <div>
-                  <h4 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
+                  <h4 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-emerald-400" />
                     <span>Bank Transfer Rail & Instructions</span>
                   </h4>
-                  <p className="text-xs text-zinc-400 mt-0.5">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                     Toggle checkout visibility and specify fallback banking credentials &amp; regional pricing rules.
                   </p>
                 </div>
 
                 {/* Master Bank Enable Toggle */}
-                <label className="flex items-center gap-3 cursor-pointer self-start sm:self-auto bg-zinc-950 border border-zinc-800 px-4 py-2 rounded-xl">
-                  <span className="text-xs font-semibold text-zinc-200">
+                <label className="flex items-center gap-3 cursor-pointer self-start sm:self-auto dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 px-4 py-2 rounded-xl">
+                  <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">
                     {bankEnabled ? "Bank Transfer Enabled" : "Bank Transfer Disabled"}
                   </span>
                   <input
@@ -2765,7 +2765,7 @@ export default function AdminPaymentsPage() {
                     checked={bankEnabled}
                     onChange={(e) => setBankEnabled(e.target.checked)}
                     disabled={!canEditRails}
-                    className="w-4 h-4 rounded text-emerald-500 focus:ring-emerald-500 focus:ring-offset-zinc-950 bg-zinc-900 border-zinc-700 cursor-pointer"
+                    className="w-4 h-4 rounded text-emerald-500 focus:ring-emerald-500 focus:ring-offset-zinc-950 dark:bg-[#12121a] bg-stone-50 dark:border-[#272732] border-stone-300 cursor-pointer"
                   />
                 </label>
               </div>
@@ -2786,82 +2786,82 @@ export default function AdminPaymentsPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                 <div>
-                  <label className="block text-zinc-400 font-medium mb-1.5">Fallback Bank / Institution Name</label>
+                  <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">Fallback Bank / Institution Name</label>
                   <input
                     type="text"
                     value={bankName}
                     onChange={(e) => setBankName(e.target.value)}
                     disabled={!canEditRails}
                     placeholder="e.g. Meezan Bank, Chase, HBL..."
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                    className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-zinc-400 font-medium mb-1.5">Fallback Account Title / Payee</label>
+                  <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">Fallback Account Title / Payee</label>
                   <input
                     type="text"
                     value={bankTitle}
                     onChange={(e) => setBankTitle(e.target.value)}
                     disabled={!canEditRails}
                     placeholder="e.g. Edclipse Education Pvt Ltd"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                    className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-zinc-400 font-medium mb-1.5">Fallback Account Number</label>
+                  <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">Fallback Account Number</label>
                   <input
                     type="text"
                     value={bankAccNumber}
                     onChange={(e) => setBankAccNumber(e.target.value)}
                     disabled={!canEditRails}
                     placeholder="e.g. 01020304050607"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                    className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-zinc-400 font-medium mb-1.5">Fallback IBAN (International)</label>
+                  <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">Fallback IBAN (International)</label>
                   <input
                     type="text"
                     value={bankIban}
                     onChange={(e) => setBankIban(e.target.value)}
                     disabled={!canEditRails}
                     placeholder="e.g. PK36MEZN0001020304050607"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                    className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-zinc-400 font-medium mb-1.5">SWIFT / BIC Code (Optional)</label>
+                  <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">SWIFT / BIC Code (Optional)</label>
                   <input
                     type="text"
                     value={bankSwift}
                     onChange={(e) => setBankSwift(e.target.value)}
                     disabled={!canEditRails}
                     placeholder="e.g. MEZNPKKA"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                    className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-zinc-400 font-medium mb-1.5">Raast ID / Alias (Optional)</label>
+                  <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">Raast ID / Alias (Optional)</label>
                   <input
                     type="text"
                     value={bankRaast}
                     onChange={(e) => setBankRaast(e.target.value)}
                     disabled={!canEditRails}
                     placeholder="e.g. payments@edclipse"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                    className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
               </div>
 
               {/* Instructions and Discord Fields */}
-              <div className="space-y-4 pt-2 border-t border-zinc-800 text-xs">
+              <div className="space-y-4 pt-2 border-t dark:border-[#272732] border-stone-200 text-xs">
                 <div>
-                  <label className="block text-zinc-400 font-medium mb-1.5">
+                  <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                     Student Checkout Bank Instructions
                   </label>
                   <textarea
@@ -2870,13 +2870,13 @@ export default function AdminPaymentsPage() {
                     onChange={(e) => setBankInstructions(e.target.value)}
                     disabled={!canEditRails}
                     placeholder="Instructions displayed to student on the checkout modal..."
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                    className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-zinc-400 font-medium mb-1.5">
+                    <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                       Discord Support URL
                     </label>
                     <input
@@ -2885,12 +2885,12 @@ export default function AdminPaymentsPage() {
                       onChange={(e) => setDiscordSupportUrl(e.target.value)}
                       disabled={!canEditRails}
                       placeholder="https://discord.gg/edclipse"
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                      className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-zinc-400 font-medium mb-1.5">
+                    <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                       Discord Ticket Submission Instructions
                     </label>
                     <input
@@ -2899,29 +2899,29 @@ export default function AdminPaymentsPage() {
                       onChange={(e) => setTicketInstructions(e.target.value)}
                       disabled={!canEditRails}
                       placeholder="e.g. Provide your Order ID and attach payment receipt."
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                      className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2.5 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 focus:outline-none"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Payments 5.3.2: Exchange Rates & Settlement Conversion Controls */}
-              <div className="space-y-4 pt-4 border-t border-zinc-800 text-xs">
+              <div className="space-y-4 pt-4 border-t dark:border-[#272732] border-stone-200 text-xs">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
                       <Coins className="w-4 h-4 text-emerald-400" />
-                      <h5 className="text-xs font-bold text-zinc-100">
+                      <h5 className="text-xs font-bold text-stone-900 dark:text-stone-100">
                         Exchange Rates &amp; Cross-Currency Bank Settlement
                       </h5>
                     </div>
-                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                    <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
                       Server-authoritative FX engine for catalog and bank settlement conversions. Supports automatic provider sync, per-pair manual overrides, freshness controls, and audit trails.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
                     {fxRatesUpdatedAt && (
-                      <span className="text-[10px] text-zinc-400 font-mono px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800">
+                      <span className="text-[10px] text-stone-500 dark:text-stone-400 font-mono px-2 py-1 rounded-lg dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200">
                         Updated: {new Date(fxRatesUpdatedAt).toLocaleDateString()} {new Date(fxRatesUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       </span>
                     )}
@@ -2929,7 +2929,7 @@ export default function AdminPaymentsPage() {
                       value={pricingMode}
                       onChange={(e) => setPricingMode(e.target.value as "MANUAL" | "AUTO_FX")}
                       disabled={!canEditRails}
-                      className="bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs font-bold text-zinc-100 focus:border-emerald-500 cursor-pointer"
+                      className="dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2 text-xs font-bold text-stone-900 dark:text-stone-100 focus:border-emerald-500 cursor-pointer"
                     >
                       <option value="MANUAL">Manual Pricing (Default)</option>
                       <option value="AUTO_FX">Admin-Configured FX Rate Conversion (AUTO_FX)</option>
@@ -2938,7 +2938,7 @@ export default function AdminPaymentsPage() {
                 </div>
 
                 {/* Live Provider Mode Card */}
-                <div className="p-4 rounded-xl bg-zinc-950/80 border border-zinc-800 space-y-3">
+                <div className="p-4 rounded-xl dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <input
@@ -2947,9 +2947,9 @@ export default function AdminPaymentsPage() {
                         checked={fxAutoProviderEnabled}
                         onChange={(e) => setFxAutoProviderEnabled(e.target.checked)}
                         disabled={!canEditRails}
-                        className="w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                        className="w-4 h-4 rounded dark:border-[#272732] border-stone-300 dark:bg-[#12121a] bg-stone-50 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
                       />
-                      <label htmlFor="fxAutoProviderCheckbox" className="font-semibold text-zinc-200 cursor-pointer">
+                      <label htmlFor="fxAutoProviderCheckbox" className="font-semibold text-stone-800 dark:text-stone-200 cursor-pointer">
                         Enable Automatic Live Provider Sync (Open Exchange Rates / open.er-api.com)
                       </label>
                     </div>
@@ -2957,15 +2957,15 @@ export default function AdminPaymentsPage() {
                       type="button"
                       disabled={!canEditRails || isSyncingRates}
                       onClick={handleSyncProviderRates}
-                      className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                      className="px-3.5 py-1.5 rounded-lg text-xs font-bold dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-300 flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${isSyncingRates ? "animate-spin text-emerald-400" : ""}`} />
                       <span>{isSyncingRates ? "Syncing Rates..." : "Sync Rates from Provider Now"}</span>
                     </button>
                   </div>
                   {fxAutoProviderEnabled && (
-                    <div className="pt-2 border-t border-zinc-800/80">
-                      <label className="block text-[11px] text-zinc-400 font-medium mb-1">
+                    <div className="pt-2 border-t dark:border-[#272732] border-stone-200">
+                      <label className="block text-[11px] text-stone-500 dark:text-stone-400 font-medium mb-1">
                         Provider Endpoint URL
                       </label>
                       <input
@@ -2974,16 +2974,16 @@ export default function AdminPaymentsPage() {
                         onChange={(e) => setFxAutoProviderUrl(e.target.value)}
                         disabled={!canEditRails}
                         placeholder="https://open.er-api.com/v6/latest/USD"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-xs text-zinc-100"
+                        className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 font-mono text-xs text-stone-900 dark:text-stone-100"
                       />
                     </div>
                   )}
                 </div>
 
                 {/* FX Rates, Manual Overrides & Policy Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 p-4 rounded-xl bg-zinc-950/80 border border-zinc-800">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 p-4 rounded-xl dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200">
                   <div>
-                    <label className="block text-zinc-400 font-medium mb-1">
+                    <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                       1 USD &rarr; PKR Base Rate
                     </label>
                     <input
@@ -2993,7 +2993,7 @@ export default function AdminPaymentsPage() {
                       onChange={(e) => setFxRatePKR(e.target.value)}
                       disabled={!canEditRails}
                       placeholder="e.g. 278.50"
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
+                      className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 font-mono text-stone-900 dark:text-stone-100"
                     />
                   </div>
                   <div>
@@ -3007,11 +3007,11 @@ export default function AdminPaymentsPage() {
                       onChange={(e) => setFxManualOverridePKR(e.target.value)}
                       disabled={!canEditRails}
                       placeholder="Optional override"
-                      className="w-full bg-zinc-900 border border-emerald-500/30 rounded-xl px-3 py-2 font-mono text-emerald-300 placeholder:text-zinc-600"
+                      className="w-full dark:bg-[#12121a] bg-stone-50 border border-emerald-500/30 rounded-xl px-3 py-2 font-mono text-emerald-300 placeholder:text-stone-400 dark:placeholder:text-stone-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-zinc-400 font-medium mb-1">
+                    <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                       1 USD &rarr; INR Base Rate
                     </label>
                     <input
@@ -3021,7 +3021,7 @@ export default function AdminPaymentsPage() {
                       onChange={(e) => setFxRateINR(e.target.value)}
                       disabled={!canEditRails}
                       placeholder="e.g. 84.00"
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
+                      className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 font-mono text-stone-900 dark:text-stone-100"
                     />
                   </div>
                   <div>
@@ -3035,11 +3035,11 @@ export default function AdminPaymentsPage() {
                       onChange={(e) => setFxManualOverrideINR(e.target.value)}
                       disabled={!canEditRails}
                       placeholder="Optional override"
-                      className="w-full bg-zinc-900 border border-emerald-500/30 rounded-xl px-3 py-2 font-mono text-emerald-300 placeholder:text-zinc-600"
+                      className="w-full dark:bg-[#12121a] bg-stone-50 border border-emerald-500/30 rounded-xl px-3 py-2 font-mono text-emerald-300 placeholder:text-stone-400 dark:placeholder:text-stone-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-zinc-400 font-medium mb-1">
+                    <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                       Quote Duration (Min)
                     </label>
                     <input
@@ -3048,18 +3048,18 @@ export default function AdminPaymentsPage() {
                       onChange={(e) => setFxQuoteDurationMinutes(e.target.value)}
                       disabled={!canEditRails}
                       placeholder="15"
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
+                      className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 font-mono text-stone-900 dark:text-stone-100"
                     />
                   </div>
                   <div>
-                    <label className="block text-zinc-400 font-medium mb-1">
+                    <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                       Rounding Mode
                     </label>
                     <select
                       value={fxRoundingMode}
                       onChange={(e) => setFxRoundingMode(e.target.value as any)}
                       disabled={!canEditRails}
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-zinc-100 cursor-pointer"
+                      className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 cursor-pointer"
                     >
                       <option value="NEAREST_UNIT">Nearest Whole Unit</option>
                       <option value="EXACT_MINOR">Exact Minor Unit</option>
@@ -3076,36 +3076,36 @@ export default function AdminPaymentsPage() {
                   const convertedInr = fxRoundingMode === "NEAREST_UNIT" ? Math.round(usdVal * effectiveInrRate) : (usdVal * effectiveInrRate).toFixed(2);
 
                   return (
-                    <div className="p-4 rounded-xl bg-gradient-to-r from-zinc-950 to-zinc-900 border border-zinc-800 space-y-3">
+                    <div className="p-4 rounded-xl dark:bg-gradient-to-r dark:from-[#181824] dark:to-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-zinc-200">Interactive FX Conversion Preview</span>
-                        <span className="text-[11px] text-zinc-500">Live fixed-point settlement preview</span>
+                        <span className="font-bold text-stone-900 dark:text-stone-100">Interactive FX Conversion Preview</span>
+                        <span className="text-[11px] text-stone-400 dark:text-stone-500">Live fixed-point settlement preview</span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                         <div>
-                          <label className="block text-zinc-400 text-[11px] mb-1">Input Amount (USD)</label>
+                          <label className="block text-stone-500 dark:text-stone-400 text-[11px] mb-1">Input Amount (USD)</label>
                           <input
                             type="number"
                             step="0.01"
                             value={previewUsdAmount}
                             onChange={(e) => setPreviewUsdAmount(e.target.value)}
                             placeholder="7.49"
-                            className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-1.5 font-mono text-zinc-100 text-sm font-bold"
+                            className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-300 rounded-xl px-3 py-1.5 font-mono text-stone-900 dark:text-stone-100 text-sm font-bold"
                           />
                         </div>
-                        <div className="p-2.5 rounded-xl bg-zinc-900/90 border border-zinc-800">
-                          <span className="text-[10px] text-zinc-400 uppercase tracking-wider block">PKR Settlement</span>
+                        <div className="p-2.5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+                          <span className="text-[10px] text-stone-500 dark:text-stone-400 uppercase tracking-wider block">PKR Settlement</span>
                           <span className="font-mono text-sm font-extrabold text-emerald-400">
                             Rs {convertedPkr}
                           </span>
-                          <span className="text-[10px] text-zinc-500 block">@ {effectivePkrRate.toFixed(2)} PKR/USD</span>
+                          <span className="text-[10px] text-stone-400 dark:text-stone-500 block">@ {effectivePkrRate.toFixed(2)} PKR/USD</span>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-zinc-900/90 border border-zinc-800">
-                          <span className="text-[10px] text-zinc-400 uppercase tracking-wider block">INR Settlement</span>
+                        <div className="p-2.5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+                          <span className="text-[10px] text-stone-500 dark:text-stone-400 uppercase tracking-wider block">INR Settlement</span>
                           <span className="font-mono text-sm font-extrabold text-sky-400">
                             ₹{convertedInr}
                           </span>
-                          <span className="text-[10px] text-zinc-500 block">@ {effectiveInrRate.toFixed(2)} INR/USD</span>
+                          <span className="text-[10px] text-stone-400 dark:text-stone-500 block">@ {effectiveInrRate.toFixed(2)} INR/USD</span>
                         </div>
                       </div>
                     </div>
@@ -3114,7 +3114,7 @@ export default function AdminPaymentsPage() {
 
                 {/* Audit Change Reason */}
                 <div>
-                  <label className="block text-zinc-400 font-medium mb-1">
+                  <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                     Audit Note / Reason for Rate Change (Logged to FxRateHistory)
                   </label>
                   <input
@@ -3123,25 +3123,25 @@ export default function AdminPaymentsPage() {
                     onChange={(e) => setFxSyncReason(e.target.value)}
                     disabled={!canEditRails}
                     placeholder="e.g. Weekly FX benchmark update or manual spread adjustment"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500"
+                    className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500"
                   />
                 </div>
 
                 {/* FxRateHistory Audit Log Table */}
-                <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+                <div className="space-y-2 pt-2 border-t dark:border-[#272732] border-stone-200">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-zinc-300">Exchange Rate Audit Trail (FxRateHistory)</span>
-                    <span className="text-[11px] text-zinc-500">{fxRateHistory.length} audit records</span>
+                    <span className="font-bold text-stone-700 dark:text-stone-300">Exchange Rate Audit Trail (FxRateHistory)</span>
+                    <span className="text-[11px] text-stone-400 dark:text-stone-500">{fxRateHistory.length} audit records</span>
                   </div>
                   {fxRateHistory.length === 0 ? (
-                    <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 text-center text-zinc-500">
+                    <div className="p-4 rounded-xl dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 text-center text-stone-400 dark:text-stone-500">
                       No historical exchange rate updates recorded yet. Rate adjustments will be logged here.
                     </div>
                   ) : (
-                    <div className="overflow-x-auto rounded-xl border border-zinc-800">
-                      <table className="w-full text-left text-zinc-300 border-collapse">
+                    <div className="overflow-x-auto rounded-xl border dark:border-[#272732] border-stone-200">
+                      <table className="w-full text-left text-stone-700 dark:text-stone-300 border-collapse">
                         <thead>
-                          <tr className="border-b border-zinc-800 bg-zinc-900/80 text-[10px] font-bold text-zinc-400 uppercase">
+                          <tr className="border-b dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white text-[10px] font-bold text-stone-500 dark:text-stone-400 uppercase">
                             <th className="py-2 px-3">Date &amp; Time</th>
                             <th className="py-2 px-3">Pair</th>
                             <th className="py-2 px-3">Effective Rate</th>
@@ -3150,27 +3150,27 @@ export default function AdminPaymentsPage() {
                             <th className="py-2 px-3">Audit Reason</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-zinc-800/60 font-mono text-[11px]">
+                        <tbody className="divide-y dark:divide-[#272732] divide-stone-200 font-mono text-[11px]">
                           {fxRateHistory.slice(0, 10).map((h) => (
-                            <tr key={h.id} className="hover:bg-zinc-900/40">
-                              <td className="py-2 px-3 text-zinc-400">
+                            <tr key={h.id} className="hover:dark:bg-[#12121a] bg-white">
+                              <td className="py-2 px-3 text-stone-500 dark:text-stone-400">
                                 {new Date(h.createdAt).toLocaleDateString()} {new Date(h.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                               </td>
-                              <td className="py-2 px-3 font-bold text-zinc-200">
+                              <td className="py-2 px-3 font-bold text-stone-800 dark:text-stone-200">
                                 {h.baseCurrency} / {h.targetCurrency}
                               </td>
                               <td className="py-2 px-3 text-emerald-400 font-bold">
                                 {h.rate}
                               </td>
                               <td className="py-2 px-3">
-                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-zinc-800 text-zinc-300 border border-zinc-700">
+                                <span className="px-1.5 py-0.5 rounded text-[10px] dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-300">
                                   {h.source}
                                 </span>
                               </td>
-                              <td className="py-2 px-3 text-zinc-400 truncate max-w-[120px]">
+                              <td className="py-2 px-3 text-stone-500 dark:text-stone-400 truncate max-w-[120px]">
                                 {h.adminId || "SYSTEM"}
                               </td>
-                              <td className="py-2 px-3 text-zinc-300 font-sans truncate max-w-[200px]">
+                              <td className="py-2 px-3 text-stone-700 dark:text-stone-300 font-sans truncate max-w-[200px]">
                                 {h.reason || "—"}
                               </td>
                             </tr>
@@ -3183,7 +3183,7 @@ export default function AdminPaymentsPage() {
               </div>
 
               {/* Submit Buttons */}
-              <div className="pt-3 border-t border-zinc-800 flex items-center justify-end gap-3">
+              <div className="pt-3 border-t dark:border-[#272732] border-stone-200 flex items-center justify-end gap-3">
                 <button
                   type="submit"
                   disabled={isSavingRails || !canEditRails}
@@ -3207,26 +3207,26 @@ export default function AdminPaymentsPage() {
         ) : (
           <>
         {/* Search & Status Filter Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-zinc-900/60 border border-zinc-800 p-3 rounded-2xl">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 p-3 rounded-2xl">
           <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-stone-500 dark:text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by student, course, order #, ref..."
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl pl-9 pr-3 py-1.5 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-amber-500 transition-colors"
             />
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
             {(activePanel === "active" || activePanel === "bank_transfers") && (
               <>
-                <span className="text-[11px] text-zinc-400 font-medium">Status:</span>
+                <span className="text-[11px] text-stone-500 dark:text-stone-400 font-medium">Status:</span>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-zinc-200 focus:border-amber-500 transition-colors"
+                  className="dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-1.5 text-xs text-stone-800 dark:text-stone-200 focus:border-amber-500 transition-colors"
                 >
                   <option value="ALL">All Statuses</option>
                   {activePanel === "bank_transfers" && (
@@ -3242,11 +3242,11 @@ export default function AdminPaymentsPage() {
 
                 {activePanel === "active" && (
                   <>
-                    <span className="text-[11px] text-zinc-400 font-medium ml-2">Method:</span>
+                    <span className="text-[11px] text-stone-500 dark:text-stone-400 font-medium ml-2">Method:</span>
                     <select
                       value={methodFilter}
                       onChange={(e) => setMethodFilter(e.target.value)}
-                      className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-zinc-200 focus:border-amber-500 transition-colors"
+                      className="dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-1.5 text-xs text-stone-800 dark:text-stone-200 focus:border-amber-500 transition-colors"
                     >
                       <option value="ALL">All Methods</option>
                       <option value="CARD">Card (Safepay)</option>
@@ -3268,8 +3268,8 @@ export default function AdminPaymentsPage() {
               title={canExport ? "Export Ledger CSV" : "Export capability restricted"}
               className={`px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors ${
                 canExport
-                  ? "bg-zinc-950 hover:bg-zinc-800 border-zinc-800 text-zinc-300 hover:text-white cursor-pointer"
-                  : "bg-zinc-950/40 border-zinc-800/50 text-zinc-600 cursor-not-allowed"
+                  ? "dark:bg-[#181824] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 hover:text-white cursor-pointer"
+                  : "dark:bg-[#181824] bg-stone-50/40 dark:border-[#272732] border-stone-200 text-zinc-600 cursor-not-allowed"
               }`}
             >
               <span>Export CSV</span>
@@ -3278,7 +3278,7 @@ export default function AdminPaymentsPage() {
             <button
               onClick={() => loadData(activePanel)}
               title="Refresh payments"
-              className="p-2 bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 rounded-xl text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
+              className="p-2 dark:bg-[#181824] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 transition-colors cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
@@ -3286,69 +3286,69 @@ export default function AdminPaymentsPage() {
         </div>
 
       {/* Payments History Table */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 overflow-hidden shadow-xl">
+      <div className="rounded-2xl border dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-zinc-900/90 border-b border-zinc-800 text-zinc-400 uppercase font-mono text-[10px] tracking-wider">
+            <thead className="dark:bg-[#12121a] bg-white border-b dark:border-[#272732] border-stone-200 text-stone-500 dark:text-stone-400 uppercase font-mono text-[10px] tracking-wider">
               <tr>
-                <th className="py-3.5 px-4 font-semibold">Student</th>
-                <th className="py-3.5 px-4 font-semibold">Purpose</th>
-                <th className="py-3.5 px-4 font-semibold">Target / Item</th>
-                <th className="py-3.5 px-4 font-semibold">Amount</th>
-                <th className="py-3.5 px-4 font-semibold">Method</th>
+                <th className="py-2.5 px-4 font-bold">Student</th>
+                <th className="py-2.5 px-4 font-bold">Purpose</th>
+                <th className="py-2.5 px-4 font-bold">Target / Item</th>
+                <th className="py-2.5 px-4 font-bold">Amount</th>
+                <th className="py-2.5 px-4 font-bold">Method</th>
                 {activePanel === "active" && (
                   <>
-                    <th className="py-3.5 px-4 font-semibold">Reference</th>
-                    <th className="py-3.5 px-4 font-semibold">Date</th>
-                    <th className="py-3.5 px-4 font-semibold">Status</th>
+                    <th className="py-2.5 px-4 font-bold">Reference</th>
+                    <th className="py-2.5 px-4 font-bold">Date</th>
+                    <th className="py-2.5 px-4 font-bold">Status</th>
                   </>
                 )}
                 {activePanel === "canceled" && (
                   <>
-                    <th className="py-3.5 px-4 font-semibold">Order #</th>
-                    <th className="py-3.5 px-4 font-semibold">Canceled By / Source</th>
-                    <th className="py-3.5 px-4 font-semibold">Reason</th>
-                    <th className="py-3.5 px-4 font-semibold">Date</th>
+                    <th className="py-2.5 px-4 font-bold">Order #</th>
+                    <th className="py-2.5 px-4 font-bold">Canceled By / Source</th>
+                    <th className="py-2.5 px-4 font-bold">Reason</th>
+                    <th className="py-2.5 px-4 font-bold">Date</th>
                   </>
                 )}
                 {activePanel === "voided" && (
                   <>
-                    <th className="py-3.5 px-4 font-semibold">Order #</th>
-                    <th className="py-3.5 px-4 font-semibold">Voided By</th>
-                    <th className="py-3.5 px-4 font-semibold">Void Reason</th>
-                    <th className="py-3.5 px-4 font-semibold">Date</th>
+                    <th className="py-2.5 px-4 font-bold">Order #</th>
+                    <th className="py-2.5 px-4 font-bold">Voided By</th>
+                    <th className="py-2.5 px-4 font-bold">Void Reason</th>
+                    <th className="py-2.5 px-4 font-bold">Date</th>
                   </>
                 )}
                 {activePanel === "bin" && (
                   <>
-                    <th className="py-3.5 px-4 font-semibold">Order #</th>
-                    <th className="py-3.5 px-4 font-semibold">Previous Status</th>
-                    <th className="py-3.5 px-4 font-semibold">Bin Reason</th>
-                    <th className="py-3.5 px-4 font-semibold">Binned Date</th>
+                    <th className="py-2.5 px-4 font-bold">Order #</th>
+                    <th className="py-2.5 px-4 font-bold">Previous Status</th>
+                    <th className="py-2.5 px-4 font-bold">Bin Reason</th>
+                    <th className="py-2.5 px-4 font-bold">Binned Date</th>
                   </>
                 )}
                 {activePanel === "bank_transfers" && (
                   <>
-                    <th className="py-3.5 px-4 font-semibold">Receipt Proof</th>
-                    <th className="py-3.5 px-4 font-semibold">Date</th>
-                    <th className="py-3.5 px-4 font-semibold">Status</th>
+                    <th className="py-2.5 px-4 font-bold">Receipt Proof</th>
+                    <th className="py-2.5 px-4 font-bold">Date</th>
+                    <th className="py-2.5 px-4 font-bold">Status</th>
                   </>
                 )}
-                <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
+                <th className="py-2.5 px-4 font-bold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-800/60">
+            <tbody className="divide-y dark:divide-[#272732] divide-stone-200">
               {isLoading ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-zinc-500">
-                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-zinc-400" />
+                  <td colSpan={10} className="py-12 text-center text-stone-400 dark:text-stone-500">
+                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-stone-500 dark:text-stone-400" />
                     <span>Loading {activePanel === "bank_transfers" ? "bank transfer" : activePanel} records...</span>
                   </td>
                 </tr>
               ) : activePanel === "bank_transfers" ? (
                 filteredBankOrders.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="py-12 text-center text-zinc-500">
+                    <td colSpan={10} className="py-12 text-center text-stone-400 dark:text-stone-500">
                       No bank transfer orders found in queue.
                     </td>
                   </tr>
@@ -3360,12 +3360,12 @@ export default function AdminPaymentsPage() {
                     const isFailed = bo.status === "FAILED" || latest?.status === "FAILED";
 
                     return (
-                      <tr key={bo.id} className="hover:bg-zinc-900/50 transition-colors">
+                      <tr key={bo.id} className="hover:dark:bg-[#12121a] bg-white transition-colors">
                         {/* Student */}
-                        <td className="py-3.5 px-4">
+                        <td className="py-2 px-4">
                           <div>
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-semibold text-zinc-200 block">
+                              <span className="font-semibold text-stone-800 dark:text-stone-200 block">
                                 {bo.user?.name || "Anonymized / Deleted"}
                               </span>
                               {bo.orderNumber && (
@@ -3374,14 +3374,14 @@ export default function AdminPaymentsPage() {
                                 </span>
                               )}
                             </div>
-                            <span className="text-[11px] text-zinc-500 font-mono">
+                            <span className="text-[11px] text-stone-400 dark:text-stone-500 font-mono">
                               {bo.user?.email || "—"}
                             </span>
                           </div>
                         </td>
 
                         {/* Purpose */}
-                        <td className="py-3.5 px-4">
+                        <td className="py-2 px-4">
                           {bo.purpose === "COURSE_PURCHASE" && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-violet-500/10 text-violet-300 border border-violet-500/30">
                               <BookOpen className="w-3 h-3" />
@@ -3401,7 +3401,7 @@ export default function AdminPaymentsPage() {
                             </span>
                           )}
                           {!["COURSE_PURCHASE", "SUBSCRIPTION_PURCHASE", "WALLET_CREDIT"].includes(bo.purpose) && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-zinc-800 text-zinc-300 border border-zinc-700">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-300">
                               <Building2 className="w-3 h-3" />
                               <span>{bo.purpose}</span>
                             </span>
@@ -3409,13 +3409,13 @@ export default function AdminPaymentsPage() {
                         </td>
 
                         {/* Item */}
-                        <td className="py-3.5 px-4 text-zinc-300">
-                          <span className="font-medium text-zinc-200 block truncate max-w-xs">{bo.productTitle}</span>
-                          <span className="text-[10px] text-zinc-500 font-mono">Region: {bo.pricingRegion || "GLOBAL"}</span>
+                        <td className="py-2 px-4 text-stone-700 dark:text-stone-300">
+                          <span className="font-medium text-stone-800 dark:text-stone-200 block truncate max-w-xs">{bo.productTitle}</span>
+                          <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono">Region: {bo.pricingRegion || "GLOBAL"}</span>
                         </td>
 
                         {/* Amount */}
-                        <td className="py-3.5 px-4 font-mono font-bold text-emerald-400">
+                        <td className="py-2 px-4 font-mono font-bold text-emerald-400">
                           <div>{bo.amountFormatted}</div>
                           {bo.settlementCurrency && bo.settlementCurrency !== bo.currency && (
                             <div className="text-[10px] text-amber-300 font-mono mt-0.5">
@@ -3425,39 +3425,39 @@ export default function AdminPaymentsPage() {
                         </td>
 
                         {/* Method */}
-                        <td className="py-3.5 px-4">
+                        <td className="py-2 px-4">
                           <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-purple-500/10 text-purple-300 border border-purple-500/30">
                             {bo.subMethod || "Bank Transfer"}
                           </span>
                           {latest?.bankAccountSnapshot?.nickname && (
-                            <span className="block text-[10px] text-zinc-400 font-mono mt-1">
+                            <span className="block text-[10px] text-stone-500 dark:text-stone-400 font-mono mt-1">
                               {latest.bankAccountSnapshot.nickname} ({latest.bankAccountSnapshot.currency})
                             </span>
                           )}
                         </td>
 
                         {/* Receipt Proof */}
-                        <td className="py-3.5 px-4">
+                        <td className="py-2 px-4">
                           {latest?.hasReceipt || latest?.receiptUrl ? (
                             <button
                               onClick={() => setPreviewReceiptModal(latest)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-purple-300 hover:text-purple-200 border border-purple-500/30 text-[11px] font-medium transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-purple-300 hover:text-purple-200 border border-purple-500/30 text-[11px] font-medium transition-colors cursor-pointer"
                             >
                               <FileText className="w-3.5 h-3.5 text-purple-400" />
                               <span>View Receipt</span>
                             </button>
                           ) : (
-                            <span className="text-[11px] text-zinc-500 italic">No receipt yet</span>
+                            <span className="text-[11px] text-stone-400 dark:text-stone-500 italic">No receipt yet</span>
                           )}
                         </td>
 
                         {/* Date */}
-                        <td className="py-3.5 px-4 text-zinc-400 font-mono text-[11px]">
+                        <td className="py-2 px-4 text-stone-500 dark:text-stone-400 font-mono text-[11px]">
                           {new Date(bo.createdAt).toLocaleDateString()}
                         </td>
 
                         {/* Status */}
-                        <td className="py-3.5 px-4">
+                        <td className="py-2 px-4">
                           {isUnderReview ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-purple-500/10 text-purple-300 border border-purple-500/30">
                               <Clock className="w-3 h-3 text-purple-400" />
@@ -3482,13 +3482,13 @@ export default function AdminPaymentsPage() {
                         </td>
 
                         {/* Actions */}
-                        <td className="py-3.5 px-4 text-right">
+                        <td className="py-2 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
                             {(latest?.hasReceipt || latest?.receiptUrl) && (
                               <button
                                 onClick={() => setPreviewReceiptModal(latest)}
                                 title="View Receipt"
-                                className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                                className="p-1.5 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 hover:text-white transition-colors cursor-pointer"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                               </button>
@@ -3535,7 +3535,7 @@ export default function AdminPaymentsPage() {
                 )
               ) : filteredPayments.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-zinc-500">
+                  <td colSpan={10} className="py-12 text-center text-stone-400 dark:text-stone-500">
                     No payment records found in {activePanel} panel.
                   </td>
                 </tr>
@@ -3546,15 +3546,15 @@ export default function AdminPaymentsPage() {
                   return (
                     <tr
                       key={p.id}
-                      className={`hover:bg-zinc-900/50 transition-colors ${
+                      className={`hover:dark:bg-[#12121a] bg-white transition-colors ${
                         isVoided ? "opacity-75 bg-rose-950/10" : ""
                       }`}
                     >
                       {/* Student */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-2 px-4">
                         <div>
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-semibold text-zinc-200 block">
+                            <span className="font-semibold text-stone-800 dark:text-stone-200 block">
                               {p.user?.name || "Anonymized / Deleted"}
                             </span>
                             {p.orderNumber && (
@@ -3563,14 +3563,14 @@ export default function AdminPaymentsPage() {
                               </span>
                             )}
                           </div>
-                          <span className="text-[11px] text-zinc-500 font-mono">
+                          <span className="text-[11px] text-stone-400 dark:text-stone-500 font-mono">
                             {p.user?.email || "—"}
                           </span>
                         </div>
                       </td>
 
                       {/* Purpose */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-2 px-4">
                         {p.purpose === "WALLET_CREDIT" && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-amber-500/10 text-amber-300 border border-amber-500/30">
                             <Wallet className="w-3 h-3" />
@@ -3590,7 +3590,7 @@ export default function AdminPaymentsPage() {
                           </span>
                         )}
                         {(!p.purpose || p.purpose === "MANUAL") && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-zinc-800 text-zinc-300 border border-zinc-700">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-300">
                             <CreditCard className="w-3 h-3" />
                             <span>Manual</span>
                           </span>
@@ -3598,29 +3598,29 @@ export default function AdminPaymentsPage() {
                       </td>
 
                       {/* Item */}
-                      <td className="py-3.5 px-4 text-zinc-300">
+                      <td className="py-2 px-4 text-stone-700 dark:text-stone-300">
                         {p.offerNameSnapshot ? (
                           <div>
                             <span className="font-medium text-violet-300 block">{p.offerNameSnapshot}</span>
-                            <span className="text-[10px] text-zinc-500 font-mono">
+                            <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono">
                               {p.durationDaysSnapshot}d • {p.allowanceSnapshot} courses
                             </span>
                           </div>
                         ) : p.course?.title ? (
-                          <span className="font-medium text-zinc-200">{p.course.title}</span>
+                          <span className="font-medium text-stone-800 dark:text-stone-200">{p.course.title}</span>
                         ) : p.purpose === "WALLET_CREDIT" ? (
-                          <span className="text-zinc-400 italic">Student Wallet Balance</span>
+                          <span className="text-stone-500 dark:text-stone-400 italic">Student Wallet Balance</span>
                         ) : (
-                          <span className="text-zinc-500">General Ledger</span>
+                          <span className="text-stone-400 dark:text-stone-500">General Ledger</span>
                         )}
                       </td>
 
                       {/* Authoritative Amount */}
-                      <td className="py-3.5 px-4 font-mono font-bold">
+                      <td className="py-2 px-4 font-mono font-bold">
                         <span
                           className={
                             isVoided || p.status === "REJECTED" || p.status === "CANCELED"
-                              ? "line-through text-zinc-500"
+                              ? "line-through text-stone-400 dark:text-stone-500"
                               : "text-emerald-400"
                           }
                         >
@@ -3629,8 +3629,8 @@ export default function AdminPaymentsPage() {
                       </td>
 
                       {/* Method */}
-                      <td className="py-3.5 px-4">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-zinc-800 text-zinc-300 border border-zinc-700">
+                      <td className="py-2 px-4">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-300">
                           {p.paymentMethod}
                         </span>
                       </td>
@@ -3638,13 +3638,13 @@ export default function AdminPaymentsPage() {
                       {/* Panel-Specific Columns */}
                       {activePanel === "active" && (
                         <>
-                          <td className="py-3.5 px-4 font-mono text-[11px] text-zinc-400">
+                          <td className="py-2 px-4 font-mono text-[11px] text-stone-500 dark:text-stone-400">
                             {p.externalReference || "—"}
                           </td>
-                          <td className="py-3.5 px-4 font-mono text-zinc-400">
+                          <td className="py-2 px-4 font-mono text-stone-500 dark:text-stone-400">
                             {new Date(p.createdAt).toLocaleDateString()}
                           </td>
-                          <td className="py-3.5 px-4">
+                          <td className="py-2 px-4">
                             {p.status === "REJECTED" ? (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30">
                                 <AlertCircle className="w-3 h-3" />
@@ -3672,16 +3672,16 @@ export default function AdminPaymentsPage() {
 
                       {activePanel === "canceled" && (
                         <>
-                          <td className="py-3.5 px-4 font-mono text-zinc-300">
+                          <td className="py-2 px-4 font-mono text-stone-700 dark:text-stone-300">
                             {p.orderNumber || p.id.slice(-8)}
                           </td>
-                          <td className="py-3.5 px-4 text-zinc-400 font-mono text-[11px]">
+                          <td className="py-2 px-4 text-stone-500 dark:text-stone-400 font-mono text-[11px]">
                             {p.canceledBy || p.user?.email || "Student"} • {p.cancellationSource || "USER"}
                           </td>
-                          <td className="py-3.5 px-4 text-zinc-400 max-w-xs truncate">
+                          <td className="py-2 px-4 text-stone-500 dark:text-stone-400 max-w-xs truncate">
                             {p.cancellationReason || p.notes || "—"}
                           </td>
-                          <td className="py-3.5 px-4 font-mono text-zinc-400">
+                          <td className="py-2 px-4 font-mono text-stone-500 dark:text-stone-400">
                             {p.canceledAt ? new Date(p.canceledAt).toLocaleDateString() : new Date(p.createdAt).toLocaleDateString()}
                           </td>
                         </>
@@ -3689,16 +3689,16 @@ export default function AdminPaymentsPage() {
 
                       {activePanel === "voided" && (
                         <>
-                          <td className="py-3.5 px-4 font-mono text-zinc-300">
+                          <td className="py-2 px-4 font-mono text-stone-700 dark:text-stone-300">
                             {p.orderNumber || p.id.slice(-8)}
                           </td>
-                          <td className="py-3.5 px-4 text-zinc-400 font-mono text-[11px]">
+                          <td className="py-2 px-4 text-stone-500 dark:text-stone-400 font-mono text-[11px]">
                             {p.voidedByAdminId ? "Administrator" : "System"}
                           </td>
-                          <td className="py-3.5 px-4 text-rose-300 max-w-xs truncate">
+                          <td className="py-2 px-4 text-rose-300 max-w-xs truncate">
                             {p.voidReason || "—"}
                           </td>
-                          <td className="py-3.5 px-4 font-mono text-zinc-400">
+                          <td className="py-2 px-4 font-mono text-stone-500 dark:text-stone-400">
                             {p.voidedAt ? new Date(p.voidedAt).toLocaleDateString() : "—"}
                           </td>
                         </>
@@ -3706,31 +3706,31 @@ export default function AdminPaymentsPage() {
 
                       {activePanel === "bin" && (
                         <>
-                          <td className="py-3.5 px-4 font-mono text-zinc-300">
+                          <td className="py-2 px-4 font-mono text-stone-700 dark:text-stone-300">
                             {p.orderNumber || p.id.slice(-8)}
                           </td>
-                          <td className="py-3.5 px-4">
-                            <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-zinc-800 text-zinc-300 border border-zinc-700">
+                          <td className="py-2 px-4">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-300">
                               {p.previousStatus || "SUBMITTED"}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 text-zinc-400 max-w-xs truncate">
+                          <td className="py-2 px-4 text-stone-500 dark:text-stone-400 max-w-xs truncate">
                             {p.binReason || "—"}
                           </td>
-                          <td className="py-3.5 px-4 font-mono text-zinc-400">
+                          <td className="py-2 px-4 font-mono text-stone-500 dark:text-stone-400">
                             {p.binnedAt ? new Date(p.binnedAt).toLocaleDateString() : "—"}
                           </td>
                         </>
                       )}
 
                       {/* Actions */}
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-2 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           {/* View button in all panels */}
                           <button
                             onClick={() => setViewPayment(p)}
                             title="View Details"
-                            className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 hover:text-white transition-colors cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </button>
@@ -3777,7 +3777,7 @@ export default function AdminPaymentsPage() {
                                   onClick={() => openEditModal(p)}
                                   disabled={isVoided}
                                   title={isVoided ? "Cannot edit voided payment" : "Edit Safe Fields"}
-                                  className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                                  className="p-1.5 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 hover:text-white transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                                 >
                                   <Edit2 className="w-3.5 h-3.5" />
                                 </button>
@@ -3802,7 +3802,7 @@ export default function AdminPaymentsPage() {
                                     setBinError("");
                                   }}
                                   title="Move to Bin"
-                                  className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-amber-300 transition-colors cursor-pointer"
+                                  className="p-1.5 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-500 dark:text-stone-400 hover:text-amber-300 transition-colors cursor-pointer"
                                 >
                                   <Archive className="w-3.5 h-3.5" />
                                 </button>
@@ -3819,7 +3819,7 @@ export default function AdminPaymentsPage() {
                                 setBinError("");
                               }}
                               title="Move to Bin"
-                              className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-amber-300 transition-colors cursor-pointer"
+                              className="p-1.5 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-500 dark:text-stone-400 hover:text-amber-300 transition-colors cursor-pointer"
                             >
                               <Archive className="w-3.5 h-3.5" />
                             </button>
@@ -3877,7 +3877,7 @@ export default function AdminPaymentsPage() {
         <form onSubmit={handleRecordPayment} className="space-y-4 text-xs">
           {/* Purpose Selector */}
           <div>
-            <label className="block text-zinc-400 font-medium mb-1.5">
+            <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
               Payment Purpose
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -3887,7 +3887,7 @@ export default function AdminPaymentsPage() {
                 className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
                   paymentPurpose === "WALLET_CREDIT"
                     ? "bg-amber-500/10 border-amber-500 text-amber-300 font-semibold"
-                    : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                    : "dark:bg-[#181824] bg-stone-50 dark:border-[#272732] border-stone-200 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
                 }`}
               >
                 <Wallet className="w-4 h-4 mx-auto mb-1 text-amber-400" />
@@ -3900,7 +3900,7 @@ export default function AdminPaymentsPage() {
                 className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
                   paymentPurpose === "COURSE_PURCHASE"
                     ? "bg-violet-500/10 border-violet-500 text-violet-300 font-semibold"
-                    : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                    : "dark:bg-[#181824] bg-stone-50 dark:border-[#272732] border-stone-200 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
                 }`}
               >
                 <BookOpen className="w-4 h-4 mx-auto mb-1 text-violet-400" />
@@ -3913,7 +3913,7 @@ export default function AdminPaymentsPage() {
                 className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
                   paymentPurpose === "SUBSCRIPTION_PURCHASE"
                     ? "bg-emerald-500/10 border-emerald-500 text-emerald-300 font-semibold"
-                    : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                    : "dark:bg-[#181824] bg-stone-50 dark:border-[#272732] border-stone-200 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
                 }`}
               >
                 <Calendar className="w-4 h-4 mx-auto mb-1 text-emerald-400" />
@@ -3925,17 +3925,17 @@ export default function AdminPaymentsPage() {
                 onClick={() => handlePurposeChange("MANUAL")}
                 className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
                   paymentPurpose === "MANUAL"
-                    ? "bg-zinc-800 border-zinc-500 text-zinc-200 font-semibold"
-                    : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                    ? "dark:bg-[#181824] bg-stone-100 border-zinc-500 text-stone-800 dark:text-stone-200 font-semibold"
+                    : "dark:bg-[#181824] bg-stone-50 dark:border-[#272732] border-stone-200 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
                 }`}
               >
-                <CreditCard className="w-4 h-4 mx-auto mb-1 text-zinc-400" />
+                <CreditCard className="w-4 h-4 mx-auto mb-1 text-stone-500 dark:text-stone-400" />
                 <span className="block text-[11px]">Manual / Other</span>
               </button>
             </div>
 
             {/* Purpose explanation */}
-            <div className="mt-2 p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-400">
+            <div className="mt-2 p-2 rounded-lg dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-[11px] text-stone-500 dark:text-stone-400">
               {paymentPurpose === "WALLET_CREDIT" && (
                 <p>
                   Adds funds directly to the student&apos;s wallet balance. <strong>Does not modify course enrollments or touch subscription allowances.</strong>
@@ -3961,14 +3961,14 @@ export default function AdminPaymentsPage() {
 
           {/* Student Selector */}
           <div>
-            <label className="block text-zinc-400 font-medium mb-1">
+            <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
               Select Student
             </label>
             <select
               value={selectedUserId}
               onChange={(e) => setSelectedUserId(e.target.value)}
               required
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-amber-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 transition-colors"
             >
               {usersList.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -3981,14 +3981,14 @@ export default function AdminPaymentsPage() {
           {/* Course Selector (Only when COURSE_PURCHASE) */}
           {paymentPurpose === "COURSE_PURCHASE" && (
             <div>
-              <label className="block text-zinc-400 font-medium mb-1">
+              <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                 Select Course to Grant
               </label>
               <select
                 value={selectedCourseId}
                 onChange={(e) => handleCourseChange(e.target.value)}
                 required
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-violet-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-violet-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 transition-colors"
               >
                 {coursesList.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -4002,13 +4002,13 @@ export default function AdminPaymentsPage() {
           {/* Offer Selector (Only when SUBSCRIPTION_PURCHASE) */}
           {paymentPurpose === "SUBSCRIPTION_PURCHASE" && (
             <div>
-              <label className="block text-zinc-400 font-medium mb-1">
+              <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                 Select Subscription Plan / Offer
               </label>
               <select
                 value={selectedOfferId}
                 onChange={(e) => handleOfferChange(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-emerald-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 transition-colors"
               >
                 {offersList.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -4022,7 +4022,7 @@ export default function AdminPaymentsPage() {
           {/* Amount & Method */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-zinc-400 font-medium mb-1">
+              <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                 Amount (USD $)
               </label>
               <input
@@ -4031,18 +4031,18 @@ export default function AdminPaymentsPage() {
                 value={amountDollars}
                 onChange={(e) => setAmountDollars(e.target.value)}
                 required
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 font-mono transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-amber-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 font-mono transition-colors"
               />
             </div>
 
             <div>
-              <label className="block text-zinc-400 font-medium mb-1">
+              <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                 Payment Method
               </label>
               <select
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-amber-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 transition-colors"
               >
                 <option value="BANK_TRANSFER">Bank Transfer / Wire</option>
                 <option value="CASH">Cash</option>
@@ -4058,7 +4058,7 @@ export default function AdminPaymentsPage() {
           {/* Duration Days (for courses or subscriptions) */}
           {(paymentPurpose === "COURSE_PURCHASE" || paymentPurpose === "SUBSCRIPTION_PURCHASE") && (
             <div>
-              <label className="block text-zinc-400 font-medium mb-1">
+              <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                 Access Duration (Days)
               </label>
               <input
@@ -4067,14 +4067,14 @@ export default function AdminPaymentsPage() {
                 onChange={(e) => setDurationDays(Number(e.target.value))}
                 min={1}
                 max={3650}
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-amber-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 transition-colors"
               />
             </div>
           )}
 
           {/* External Reference */}
           <div>
-            <label className="block text-zinc-400 font-medium mb-1">
+            <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
               External Ref / Receipt #
             </label>
             <input
@@ -4082,13 +4082,13 @@ export default function AdminPaymentsPage() {
               value={externalReference}
               onChange={(e) => setExternalReference(e.target.value)}
               placeholder="e.g. TXN-948275 / Receipt #402"
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-amber-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 transition-colors"
             />
           </div>
 
           {/* Notes */}
           <div>
-            <label className="block text-zinc-400 font-medium mb-1">
+            <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
               Notes
             </label>
             <input
@@ -4096,7 +4096,7 @@ export default function AdminPaymentsPage() {
               value={paymentNotes}
               onChange={(e) => setPaymentNotes(e.target.value)}
               placeholder="e.g. Verified by Admin via wire transfer receipt"
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-amber-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 transition-colors"
             />
           </div>
 
@@ -4111,7 +4111,7 @@ export default function AdminPaymentsPage() {
             <button
               type="button"
               onClick={() => setIsRecordModalOpen(false)}
-              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+              className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 rounded-xl transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -4134,57 +4134,57 @@ export default function AdminPaymentsPage() {
           title="Payment Details"
         >
           <div className="space-y-4 text-xs">
-            <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-2">
+            <div className="p-3 rounded-xl dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-zinc-400 font-mono text-[11px]">Payment ID:</span>
-                <span className="font-mono text-zinc-300 select-all">{viewPayment.id}</span>
+                <span className="text-stone-500 dark:text-stone-400 font-mono text-[11px]">Payment ID:</span>
+                <span className="font-mono text-stone-700 dark:text-stone-300 select-all">{viewPayment.id}</span>
               </div>
               {viewPayment.orderNumber && (
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-400 font-mono text-[11px]">Order #:</span>
+                  <span className="text-stone-500 dark:text-stone-400 font-mono text-[11px]">Order #:</span>
                   <span className="font-mono font-bold text-amber-300 select-all">{viewPayment.orderNumber}</span>
                 </div>
               )}
               <div className="flex items-center justify-between">
-                <span className="text-zinc-400">Student:</span>
-                <span className="font-medium text-zinc-100">
+                <span className="text-stone-500 dark:text-stone-400">Student:</span>
+                <span className="font-medium text-stone-900 dark:text-stone-100">
                   {viewPayment.user?.name || "Anonymized"} ({viewPayment.user?.email || "—"})
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-zinc-400">Purpose:</span>
+                <span className="text-stone-500 dark:text-stone-400">Purpose:</span>
                 <span className="font-semibold text-amber-300">{viewPayment.purpose}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-zinc-400">Amount:</span>
+                <span className="text-stone-500 dark:text-stone-400">Amount:</span>
                 <span className="font-mono font-bold text-emerald-400 text-sm">
                   {formatMoney({ amountMinor: viewPayment.amountMinor, currency: viewPayment.currency, showFree: false })}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-zinc-400">Method:</span>
-                <span className="font-mono text-zinc-200">{viewPayment.paymentMethod}</span>
+                <span className="text-stone-500 dark:text-stone-400">Method:</span>
+                <span className="font-mono text-stone-800 dark:text-stone-200">{viewPayment.paymentMethod}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-zinc-400">External Ref:</span>
-                <span className="font-mono text-zinc-300">{viewPayment.externalReference || "—"}</span>
+                <span className="text-stone-500 dark:text-stone-400">External Ref:</span>
+                <span className="font-mono text-stone-700 dark:text-stone-300">{viewPayment.externalReference || "—"}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-zinc-400">Recorded Date:</span>
-                <span className="font-mono text-zinc-400">
+                <span className="text-stone-500 dark:text-stone-400">Recorded Date:</span>
+                <span className="font-mono text-stone-500 dark:text-stone-400">
                   {new Date(viewPayment.createdAt).toLocaleString()}
                 </span>
               </div>
               {viewPayment.verifiedAt && (
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-400">Verified Date:</span>
+                  <span className="text-stone-500 dark:text-stone-400">Verified Date:</span>
                   <span className="font-mono text-emerald-400">
                     {new Date(viewPayment.verifiedAt).toLocaleString()}
                   </span>
                 </div>
               )}
               <div className="flex items-center justify-between">
-                <span className="text-zinc-400">Status:</span>
+                <span className="text-stone-500 dark:text-stone-400">Status:</span>
                 <span
                   className={`font-semibold ${
                     viewPayment.status === "VOIDED" || viewPayment.status === "REJECTED" || viewPayment.status === "CANCELED"
@@ -4202,8 +4202,8 @@ export default function AdminPaymentsPage() {
             {viewPayment.offerNameSnapshot && (
               <div className="p-3 rounded-xl bg-violet-950/20 border border-violet-800/40 space-y-1">
                 <span className="text-violet-300 font-semibold block">Membership Plan Snapshot:</span>
-                <p className="text-zinc-200 font-medium">{viewPayment.offerNameSnapshot}</p>
-                <div className="grid grid-cols-2 gap-2 text-[11px] text-zinc-400 font-mono pt-1">
+                <p className="text-stone-800 dark:text-stone-200 font-medium">{viewPayment.offerNameSnapshot}</p>
+                <div className="grid grid-cols-2 gap-2 text-[11px] text-stone-500 dark:text-stone-400 font-mono pt-1">
                   <span>Duration: {viewPayment.durationDaysSnapshot} Days</span>
                   <span>Allowance: {viewPayment.allowanceSnapshot} Courses</span>
                 </div>
@@ -4213,14 +4213,14 @@ export default function AdminPaymentsPage() {
             {viewPayment.course && (
               <div className="p-3 rounded-xl bg-violet-950/20 border border-violet-800/40 space-y-1">
                 <span className="text-violet-300 font-semibold block">Associated Course:</span>
-                <p className="text-zinc-200">{viewPayment.course.title}</p>
+                <p className="text-stone-800 dark:text-stone-200">{viewPayment.course.title}</p>
               </div>
             )}
 
             {viewPayment.notes && (
-              <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1">
-                <span className="text-zinc-400 font-medium block">Notes:</span>
-                <p className="text-zinc-300">{viewPayment.notes}</p>
+              <div className="p-3 rounded-xl dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 space-y-1">
+                <span className="text-stone-500 dark:text-stone-400 font-medium block">Notes:</span>
+                <p className="text-stone-700 dark:text-stone-300">{viewPayment.notes}</p>
               </div>
             )}
 
@@ -4230,15 +4230,15 @@ export default function AdminPaymentsPage() {
                   <AlertCircle className="w-3.5 h-3.5" />
                   <span>Cancellation Information</span>
                 </div>
-                <p className="text-zinc-300">
+                <p className="text-stone-700 dark:text-stone-300">
                   Reason: <strong>{viewPayment.cancellationReason || viewPayment.notes || "None provided"}</strong>
                 </p>
-                <div className="grid grid-cols-2 gap-2 text-[11px] text-zinc-400 font-mono pt-1">
+                <div className="grid grid-cols-2 gap-2 text-[11px] text-stone-500 dark:text-stone-400 font-mono pt-1">
                   <span>Source: {viewPayment.cancellationSource || "USER"}</span>
                   <span>By: {viewPayment.canceledBy || viewPayment.user?.email || "Student"}</span>
                 </div>
                 {viewPayment.canceledAt && (
-                  <p className="text-zinc-500 text-[11px] font-mono">
+                  <p className="text-stone-400 dark:text-stone-500 text-[11px] font-mono">
                     Canceled At: {new Date(viewPayment.canceledAt).toLocaleString()}
                   </p>
                 )}
@@ -4246,15 +4246,15 @@ export default function AdminPaymentsPage() {
             )}
 
             {viewPayment.isBinned && (
-              <div className="p-3 rounded-xl bg-zinc-800/50 border border-zinc-700 space-y-1">
-                <div className="flex items-center gap-1.5 text-zinc-300 font-semibold">
+              <div className="p-3 rounded-xl dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-300 space-y-1">
+                <div className="flex items-center gap-1.5 text-stone-700 dark:text-stone-300 font-semibold">
                   <Archive className="w-3.5 h-3.5 text-amber-400" />
                   <span>Bin Archival Information</span>
                 </div>
-                <p className="text-zinc-300">
+                <p className="text-stone-700 dark:text-stone-300">
                   Bin Reason: <strong>{viewPayment.binReason || "None provided"}</strong>
                 </p>
-                <div className="grid grid-cols-2 gap-2 text-[11px] text-zinc-400 font-mono pt-1">
+                <div className="grid grid-cols-2 gap-2 text-[11px] text-stone-500 dark:text-stone-400 font-mono pt-1">
                   <span>Previous Status: {viewPayment.previousStatus || "SUBMITTED"}</span>
                   <span>Binned At: {viewPayment.binnedAt ? new Date(viewPayment.binnedAt).toLocaleString() : "—"}</span>
                 </div>
@@ -4267,11 +4267,11 @@ export default function AdminPaymentsPage() {
                   <AlertCircle className="w-3.5 h-3.5" />
                   <span>Rejection Information</span>
                 </div>
-                <p className="text-zinc-300">
+                <p className="text-stone-700 dark:text-stone-300">
                   Reason: <strong>{viewPayment.rejectionReason || "None provided"}</strong>
                 </p>
                 {viewPayment.rejectedAt && (
-                  <p className="text-zinc-500 text-[11px] font-mono">
+                  <p className="text-stone-400 dark:text-stone-500 text-[11px] font-mono">
                     Rejected At: {new Date(viewPayment.rejectedAt).toLocaleString()}
                   </p>
                 )}
@@ -4284,18 +4284,18 @@ export default function AdminPaymentsPage() {
                   <Ban className="w-3.5 h-3.5" />
                   <span>Void Information</span>
                 </div>
-                <p className="text-zinc-300">
+                <p className="text-stone-700 dark:text-stone-300">
                   Reason: <strong>{viewPayment.voidReason || "None provided"}</strong>
                 </p>
                 {viewPayment.voidedAt && (
-                  <p className="text-zinc-500 text-[11px] font-mono">
+                  <p className="text-stone-400 dark:text-stone-500 text-[11px] font-mono">
                     Voided At: {new Date(viewPayment.voidedAt).toLocaleString()}
                   </p>
                 )}
               </div>
             )}
 
-            <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
+            <div className="flex items-center justify-between pt-2 border-t dark:border-[#272732] border-stone-200">
               {(viewPayment.status === "AWAITING_PAYMENT" || viewPayment.status === "UNDER_REVIEW") ? (
                 <div className="flex items-center gap-2">
                   {canVerify && (
@@ -4335,7 +4335,7 @@ export default function AdminPaymentsPage() {
               <button
                 type="button"
                 onClick={() => setViewPayment(null)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl transition-colors cursor-pointer"
+                className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 rounded-xl transition-colors cursor-pointer"
               >
                 Close
               </button>
@@ -4353,14 +4353,14 @@ export default function AdminPaymentsPage() {
           maxWidth="max-w-md"
         >
           <form onSubmit={handleRejectPayment} className="p-6 space-y-4">
-            <p className="text-xs text-zinc-300 leading-relaxed">
+            <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed">
               Reject external payment request for{" "}
-              <strong className="text-zinc-100">{rejectPaymentModal.user?.name || "Student"}</strong>{" "}
+              <strong className="text-stone-900 dark:text-stone-100">{rejectPaymentModal.user?.name || "Student"}</strong>{" "}
               ({rejectPaymentModal.orderNumber || rejectPaymentModal.id}).
             </p>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1">
+              <label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">
                 Rejection Reason <span className="text-rose-400">*</span>
               </label>
               <textarea
@@ -4369,7 +4369,7 @@ export default function AdminPaymentsPage() {
                 placeholder="e.g. Payment not received in Discord support ticket, incorrect transaction ID..."
                 rows={4}
                 required
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-rose-500 transition-colors resize-y"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-rose-500 transition-colors resize-y"
               />
             </div>
 
@@ -4380,11 +4380,11 @@ export default function AdminPaymentsPage() {
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-800">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setRejectPaymentModal(null)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -4415,12 +4415,12 @@ export default function AdminPaymentsPage() {
           title="Edit Payment Details"
         >
           <form onSubmit={handleUpdatePayment} className="space-y-4 text-xs">
-            <p className="text-zinc-400 text-[11px]">
+            <p className="text-stone-500 dark:text-stone-400 text-[11px]">
               You can modify safe administrative payment fields (amount, payment method, reference, notes). Core relations remain immutable.
             </p>
 
             <div>
-              <label className="block text-zinc-400 font-medium mb-1">
+              <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                 Amount (USD $)
               </label>
               <input
@@ -4429,18 +4429,18 @@ export default function AdminPaymentsPage() {
                 value={editAmountDollars}
                 onChange={(e) => setEditAmountDollars(e.target.value)}
                 required
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 font-mono transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-amber-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 font-mono transition-colors"
               />
             </div>
 
             <div>
-              <label className="block text-zinc-400 font-medium mb-1">
+              <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                 Payment Method
               </label>
               <select
                 value={editPaymentMethod}
                 onChange={(e) => setEditPaymentMethod(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-amber-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 transition-colors"
               >
                 <option value="BANK_TRANSFER">Bank Transfer / Wire</option>
                 <option value="CASH">Cash</option>
@@ -4453,7 +4453,7 @@ export default function AdminPaymentsPage() {
             </div>
 
             <div>
-              <label className="block text-zinc-400 font-medium mb-1">
+              <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                 External Reference / Receipt #
               </label>
               <input
@@ -4461,12 +4461,12 @@ export default function AdminPaymentsPage() {
                 value={editReference}
                 onChange={(e) => setEditReference(e.target.value)}
                 placeholder="TXN or receipt number"
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-amber-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 transition-colors"
               />
             </div>
 
             <div>
-              <label className="block text-zinc-400 font-medium mb-1">
+              <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1">
                 Notes
               </label>
               <input
@@ -4474,7 +4474,7 @@ export default function AdminPaymentsPage() {
                 value={editNotes}
                 onChange={(e) => setEditNotes(e.target.value)}
                 placeholder="Administrative notes"
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-amber-500 rounded-xl px-3 py-2 text-stone-900 dark:text-stone-100 transition-colors"
               />
             </div>
 
@@ -4488,7 +4488,7 @@ export default function AdminPaymentsPage() {
               <button
                 type="button"
                 onClick={() => setEditPayment(null)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+                className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 rounded-xl transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -4531,13 +4531,13 @@ export default function AdminPaymentsPage() {
                   <span> The associated subscription period will be cancelled and membership expired.</span>
                 )}
               </p>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-[11px] text-stone-500 dark:text-stone-400">
                 Payment records are never hard-deleted; a full audit history is preserved.
               </p>
             </div>
 
             <div>
-              <label className="block text-zinc-300 font-medium mb-1">
+              <label className="block text-stone-700 dark:text-stone-300 font-medium mb-1">
                 Void Reason (Required)
               </label>
               <textarea
@@ -4546,7 +4546,7 @@ export default function AdminPaymentsPage() {
                 required
                 rows={3}
                 placeholder="e.g. Student requested bank refund / chargeback / mistaken duplicate entry"
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl p-3 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 focus:border-rose-500 rounded-xl p-3 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 transition-colors"
               />
             </div>
 
@@ -4560,7 +4560,7 @@ export default function AdminPaymentsPage() {
               <button
                 type="button"
                 onClick={() => setVoidPayment(null)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+                className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 rounded-xl transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -4595,7 +4595,7 @@ export default function AdminPaymentsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1">
+              <label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">
                 Reason for Binning
               </label>
               <textarea
@@ -4603,7 +4603,7 @@ export default function AdminPaymentsPage() {
                 onChange={(e) => setBinReason(e.target.value)}
                 placeholder="e.g. Obsolete test payment, duplicate record, or customer request"
                 rows={3}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
               />
             </div>
 
@@ -4613,11 +4613,11 @@ export default function AdminPaymentsPage() {
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setBinPaymentModal(null)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -4650,7 +4650,7 @@ export default function AdminPaymentsPage() {
               </p>
             </div>
 
-            <p className="text-zinc-300">
+            <p className="text-stone-700 dark:text-stone-300">
               Are you sure you want to restore payment <strong>{restorePaymentModal.orderNumber || restorePaymentModal.id}</strong> (
               {formatMoney({ amountMinor: restorePaymentModal.amountMinor, currency: restorePaymentModal.currency, showFree: false })}
               ) back to the active ledger?
@@ -4662,11 +4662,11 @@ export default function AdminPaymentsPage() {
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setRestorePaymentModal(null)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -4699,7 +4699,7 @@ export default function AdminPaymentsPage() {
               </p>
             </div>
 
-            <p className="text-zinc-300">
+            <p className="text-stone-700 dark:text-stone-300">
               Attempt permanent deletion for payment <strong>{permanentDeleteModal.orderNumber || permanentDeleteModal.id}</strong> (
               {formatMoney({ amountMinor: permanentDeleteModal.amountMinor, currency: permanentDeleteModal.currency, showFree: false })}
               )?
@@ -4715,11 +4715,11 @@ export default function AdminPaymentsPage() {
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setPermanentDeleteModal(null)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -4746,7 +4746,7 @@ export default function AdminPaymentsPage() {
         >
           <div className="p-6 space-y-4 text-xs">
             <div className="flex items-center justify-between">
-              <span className="text-zinc-400">
+              <span className="text-stone-500 dark:text-stone-400">
                 Uploaded Receipt Document
               </span>
               {previewReceiptModal.receiptUrl && (
@@ -4754,7 +4754,7 @@ export default function AdminPaymentsPage() {
                   href={previewReceiptModal.receiptUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                  className="px-3 py-1.5 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   <span>Open Full Size</span>
@@ -4762,7 +4762,7 @@ export default function AdminPaymentsPage() {
               )}
             </div>
 
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-2 overflow-hidden flex items-center justify-center min-h-[300px] max-h-[65vh]">
+            <div className="rounded-2xl border dark:border-[#272732] border-stone-200 dark:bg-[#181824] bg-stone-50 p-2 overflow-hidden flex items-center justify-center min-h-[300px] max-h-[65vh]">
               {previewReceiptModal.receiptUrl ? (
                 previewReceiptModal.receiptUrl.toLowerCase().endsWith(".pdf") ? (
                   <iframe
@@ -4778,15 +4778,15 @@ export default function AdminPaymentsPage() {
                   />
                 )
               ) : (
-                <div className="text-zinc-500 py-12">No receipt document available.</div>
+                <div className="text-stone-400 dark:text-stone-500 py-12">No receipt document available.</div>
               )}
             </div>
 
-            <div className="flex justify-end pt-2 border-t border-zinc-800">
+            <div className="flex justify-end pt-2 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setPreviewReceiptModal(null)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Close
               </button>
@@ -4812,31 +4812,31 @@ export default function AdminPaymentsPage() {
               </p>
             </div>
 
-            <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-1.5 text-zinc-300">
+            <div className="dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl p-3 space-y-1.5 text-stone-700 dark:text-stone-300">
               <div className="flex justify-between">
-                <span className="text-zinc-500">Student:</span>
+                <span className="text-stone-400 dark:text-stone-500">Student:</span>
                 <span className="font-medium">{approveTransferModal.user?.name} ({approveTransferModal.user?.email})</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">Item:</span>
+                <span className="text-stone-400 dark:text-stone-500">Item:</span>
                 <span className="font-medium">{approveTransferModal.productTitle}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">Order Base Amount:</span>
+                <span className="text-stone-400 dark:text-stone-500">Order Base Amount:</span>
                 <span className="font-mono font-bold text-emerald-400">{approveTransferModal.amountFormatted}</span>
               </div>
               {approveTransferModal.settlementCurrency &&
                 approveTransferModal.settlementCurrency !== approveTransferModal.currency && (
-                  <div className="flex justify-between pt-1 border-t border-zinc-800/80">
-                    <span className="text-zinc-500">Locked Settlement Amount:</span>
+                  <div className="flex justify-between pt-1 border-t dark:border-[#272732] border-stone-200">
+                    <span className="text-stone-400 dark:text-stone-500">Locked Settlement Amount:</span>
                     <span className="font-mono font-bold text-amber-300">
                       {approveTransferModal.settlementAmountFormatted} ({approveTransferModal.settlementCurrency})
                     </span>
                   </div>
                 )}
               {approveTransferModal.latestAttempt?.bankAccountSnapshot?.nickname && (
-                <div className="flex justify-between pt-1 border-t border-zinc-800/80">
-                  <span className="text-zinc-500">Selected Receiving Account:</span>
+                <div className="flex justify-between pt-1 border-t dark:border-[#272732] border-stone-200">
+                  <span className="text-stone-400 dark:text-stone-500">Selected Receiving Account:</span>
                   <span className="font-mono font-semibold text-indigo-300">
                     {approveTransferModal.latestAttempt.bankAccountSnapshot.nickname} ({approveTransferModal.latestAttempt.bankAccountSnapshot.currency})
                   </span>
@@ -4845,7 +4845,7 @@ export default function AdminPaymentsPage() {
             </div>
 
             <div>
-              <label className="block text-zinc-400 font-medium mb-1.5">
+              <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                 Bank Statement / Settlement Reference (Required) <span className="text-rose-400">*</span>
               </label>
               <input
@@ -4854,31 +4854,31 @@ export default function AdminPaymentsPage() {
                 value={approveSettlementRef}
                 onChange={(e) => setApproveSettlementRef(e.target.value)}
                 placeholder="e.g. RAAST-99887766 or UTR/Wire ID (enforced unique across orders)"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl p-2.5 text-xs font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-emerald-500 transition-colors"
               />
             </div>
 
             <div>
-              <label className="block text-zinc-400 font-medium mb-1.5">
+              <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                 Staff Review Notes (Optional)
               </label>
               <textarea
                 value={approveStaffNotes}
                 onChange={(e) => setApproveStaffNotes(e.target.value)}
                 placeholder="Bank reference number or verification memo..."
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl p-2.5 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-amber-500 transition-colors"
                 rows={2}
               />
             </div>
 
-            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer">
+            <label className="flex items-start gap-2.5 p-3 rounded-xl dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 cursor-pointer">
               <input
                 type="checkbox"
                 checked={approveFundsConfirmed}
                 onChange={(e) => setApproveFundsConfirmed(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded text-emerald-500 bg-zinc-900 border-zinc-700"
+                className="mt-0.5 w-4 h-4 rounded text-emerald-500 dark:bg-[#12121a] bg-stone-50 dark:border-[#272732] border-stone-300"
               />
-              <span className="text-[11px] text-zinc-300 leading-relaxed">
+              <span className="text-[11px] text-stone-700 dark:text-stone-300 leading-relaxed">
                 I have verified the official bank statement and confirm that{" "}
                 <strong className="text-emerald-400">
                   {approveTransferModal.settlementAmountFormatted || approveTransferModal.amountFormatted}
@@ -4893,11 +4893,11 @@ export default function AdminPaymentsPage() {
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setApproveTransferModal(null)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -4930,19 +4930,19 @@ export default function AdminPaymentsPage() {
               </p>
             </div>
 
-            <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-1.5 text-zinc-300">
+            <div className="dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl p-3 space-y-1.5 text-stone-700 dark:text-stone-300">
               <div className="flex justify-between">
-                <span className="text-zinc-500">Order:</span>
-                <span className="font-mono font-bold text-zinc-100">{rejectTransferModal.orderNumber}</span>
+                <span className="text-stone-400 dark:text-stone-500">Order:</span>
+                <span className="font-mono font-bold text-stone-900 dark:text-stone-100">{rejectTransferModal.orderNumber}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">Student:</span>
+                <span className="text-stone-400 dark:text-stone-500">Student:</span>
                 <span className="font-medium">{rejectTransferModal.user?.name}</span>
               </div>
             </div>
 
             <div>
-              <label className="block text-zinc-400 font-medium mb-1.5">
+              <label className="block text-stone-500 dark:text-stone-400 font-medium mb-1.5">
                 Rejection Reason (Required) <span className="text-rose-400">*</span>
               </label>
               <textarea
@@ -4950,7 +4950,7 @@ export default function AdminPaymentsPage() {
                 onChange={(e) => setRejectTransferReason(e.target.value)}
                 placeholder="Reason (e.g. Unreadable receipt, amount does not match statement, invalid transaction reference)..."
                 required
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-rose-500 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl p-2.5 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-rose-500 transition-colors"
                 rows={3}
               />
             </div>
@@ -4961,11 +4961,11 @@ export default function AdminPaymentsPage() {
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setRejectTransferModal(null)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>

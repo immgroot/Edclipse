@@ -413,8 +413,8 @@ export default function AdminCoursesPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-100">Course Management</h1>
-          <p className="text-xs text-zinc-400 mt-1">
+          <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">Course Management</h1>
+          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
             Create, edit, organize and archive learning courses.
           </p>
         </div>
@@ -423,7 +423,7 @@ export default function AdminCoursesPage() {
           {canViewMatrix && (
             <Link
               href="/admin/access-matrix"
-              className="inline-flex items-center gap-2 px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 text-violet-400 border border-violet-500/30 font-semibold text-xs rounded-xl shadow-md transition-all active:scale-95"
+              className="inline-flex items-center gap-2 px-3.5 py-2 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-violet-400 border border-violet-500/30 font-semibold text-xs rounded-xl shadow-md transition-all active:scale-95"
             >
               <Layers className="w-4 h-4 text-violet-400" />
               <span>Access Matrix</span>
@@ -433,7 +433,7 @@ export default function AdminCoursesPage() {
           {canCreate && (
             <button
               onClick={openCreateModal}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-600/20 transition-all active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-violet-600/20 transition-all active:scale-95 cursor-pointer"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>New Course</span>
@@ -444,14 +444,14 @@ export default function AdminCoursesPage() {
 
       {/* Courses List */}
       {isLoading ? (
-        <div className="text-center py-20 text-xs text-zinc-500 font-mono">
+        <div className="text-center py-20 text-xs text-stone-400 dark:text-stone-500 font-mono">
           Loading courses...
         </div>
       ) : courses.length === 0 ? (
-        <div className="text-center py-16 bg-zinc-900/30 border border-dashed border-zinc-800 rounded-2xl p-8 space-y-3">
+        <div className="text-center py-16 dark:bg-[#12121a] bg-white border border-dashed dark:border-[#272732] border-stone-200 rounded-2xl p-8 space-y-3">
           <Layers className="w-10 h-10 text-zinc-600 mx-auto" />
-          <h3 className="text-base font-medium text-zinc-300">No courses yet.</h3>
-          <p className="text-xs text-zinc-500 max-w-sm mx-auto">
+          <h3 className="text-base font-medium text-stone-700 dark:text-stone-300">No courses yet.</h3>
+          <p className="text-xs text-stone-400 dark:text-stone-500 max-w-sm mx-auto">
             Click &quot;New Course&quot; above to create your first learning course.
           </p>
           {canCreate && (
@@ -468,11 +468,11 @@ export default function AdminCoursesPage() {
           {courses.map((course) => (
             <div
               key={course.id}
-              className="p-5 rounded-xl bg-zinc-900/70 border border-zinc-800 hover:border-zinc-700/80 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+              className="p-5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
             >
               {/* Left Info */}
               <div className="flex items-start gap-4 min-w-0 flex-1">
-                <div className="w-20 h-14 rounded-lg bg-zinc-950 border border-zinc-800 overflow-hidden shrink-0 flex items-center justify-center">
+                <div className="w-20 h-14 rounded-lg dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 overflow-hidden shrink-0 flex items-center justify-center">
                   {course.thumbnailUrl ? (
                     <img
                       src={course.thumbnailUrl}
@@ -486,7 +486,7 @@ export default function AdminCoursesPage() {
 
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-semibold text-sm sm:text-base text-zinc-100 truncate">
+                    <h3 className="font-semibold text-sm sm:text-base text-stone-900 dark:text-stone-100 truncate">
                       {course.title}
                     </h3>
                     <span
@@ -495,14 +495,14 @@ export default function AdminCoursesPage() {
                           ? "bg-emerald-950/60 border-emerald-800/40 text-emerald-400"
                           : course.status === "DRAFT"
                           ? "bg-amber-950/60 border-amber-800/40 text-amber-400"
-                          : "bg-zinc-800 border-zinc-700 text-zinc-400"
+                          : "dark:bg-[#181824] bg-stone-100 dark:border-[#272732] border-stone-300 text-stone-500 dark:text-stone-400"
                       }`}
                     >
                       {course.status}
                     </span>
                   </div>
 
-                  <p className="text-xs text-zinc-400 line-clamp-1">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 line-clamp-1">
                     {course.description || "No description provided."}
                   </p>
 
@@ -520,7 +520,7 @@ export default function AdminCoursesPage() {
                     </div>
                   )}
 
-                  <div className="flex items-center gap-3 text-[11px] text-zinc-500 font-mono">
+                  <div className="flex items-center gap-3 text-[11px] text-stone-400 dark:text-stone-500 font-mono">
                     <span>{course.sectionsCount} Sections</span>
                     <span>•</span>
                     <span>{course.totalLectures} Lectures</span>
@@ -551,7 +551,7 @@ export default function AdminCoursesPage() {
                   </button>
                 ) : (
                   <div
-                    className="px-2.5 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1.5 border border-zinc-800 text-zinc-500 bg-zinc-900/50 cursor-not-allowed opacity-60"
+                    className="px-2.5 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1.5 border dark:border-[#272732] border-stone-200 text-stone-400 dark:text-stone-500 dark:bg-[#12121a] bg-white cursor-not-allowed opacity-60"
                     title="Publish capability restricted (content.courses.publish required)"
                   >
                     <Lock className="w-3.5 h-3.5 text-zinc-600" />
@@ -569,7 +569,7 @@ export default function AdminCoursesPage() {
                   </Link>
                 ) : (
                   <div
-                    className="px-3 py-1.5 text-xs font-medium text-zinc-500 bg-zinc-900/40 border border-zinc-800 rounded-lg flex items-center gap-1.5 cursor-not-allowed opacity-50"
+                    className="px-3 py-1.5 text-xs font-medium text-stone-400 dark:text-stone-500 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-lg flex items-center gap-1.5 cursor-not-allowed opacity-50"
                     title="Curriculum capability restricted (content.curriculum.enter required)"
                   >
                     <FolderTree className="w-3.5 h-3.5 text-zinc-600" />
@@ -581,7 +581,7 @@ export default function AdminCoursesPage() {
                 <Link
                   href={`/courses/${course.slug}`}
                   target="_blank"
-                  className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors"
+                  className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 rounded-lg transition-colors"
                   title="Preview Course"
                 >
                   <Eye className="w-4 h-4" />
@@ -590,7 +590,7 @@ export default function AdminCoursesPage() {
                 {(canEditMeta || canEditPricing) && (
                   <button
                     onClick={() => openEditModal(course)}
-                    className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
+                    className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 rounded-lg transition-colors cursor-pointer"
                     title="Edit Course Settings"
                   >
                     <Edit className="w-4 h-4" />
@@ -600,7 +600,7 @@ export default function AdminCoursesPage() {
                 {canArchive && (
                   <button
                     onClick={() => handleToggleArchive(course)}
-                    className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
+                    className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 rounded-lg transition-colors cursor-pointer"
                     title={course.status === "ARCHIVED" ? "Restore from Archive" : "Archive Course"}
                   >
                     {course.status === "ARCHIVED" ? (
@@ -614,7 +614,7 @@ export default function AdminCoursesPage() {
                 {canDelete && (
                   <button
                     onClick={() => setDeleteTarget(course)}
-                    className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
+                    className="p-1.5 text-stone-400 dark:text-stone-500 hover:text-rose-400 hover:dark:bg-[#181824] bg-stone-100 rounded-lg transition-colors cursor-pointer"
                     title="Delete Course"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -684,7 +684,7 @@ export default function AdminCoursesPage() {
               <div className="space-y-2">
                 {/* Desktop Stepper */}
                 <div
-                  className="hidden md:flex items-center justify-between p-3.5 bg-zinc-950/90 rounded-2xl border border-zinc-800/80"
+                  className="hidden md:flex items-center justify-between p-3.5 dark:bg-[#181824] bg-stone-50/90 rounded-2xl border dark:border-[#272732] border-stone-200"
                   role="tablist"
                   aria-label="Course Builder Step Navigation"
                 >
@@ -699,7 +699,7 @@ export default function AdminCoursesPage() {
                             className={`flex-1 h-0.5 mx-2 rounded-full transition-colors ${
                               steps[idx - 1].isCompleted
                                 ? "bg-emerald-500/40"
-                                : "bg-zinc-800"
+                                : "dark:bg-[#181824] bg-stone-100"
                             }`}
                           />
                         )}
@@ -719,7 +719,7 @@ export default function AdminCoursesPage() {
                                 ? "bg-violet-600 text-white ring-2 ring-violet-400 ring-offset-2 ring-offset-zinc-950 shadow-md shadow-violet-600/30"
                                 : st.isCompleted
                                 ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
-                                : "bg-zinc-900 text-zinc-500 border border-zinc-800"
+                                : "dark:bg-[#12121a] bg-stone-50 text-stone-400 dark:text-stone-500 border dark:border-[#272732] border-stone-200"
                             }`}
                           >
                             {st.isCompleted && !isActive ? (
@@ -734,8 +734,8 @@ export default function AdminCoursesPage() {
                               isActive
                                 ? "font-bold text-white"
                                 : st.isCompleted
-                                ? "font-semibold text-zinc-300"
-                                : "font-medium text-zinc-500 group-hover:text-zinc-300"
+                                ? "font-semibold text-stone-700 dark:text-stone-300"
+                                : "font-medium text-stone-400 dark:text-stone-500 group-hover:text-stone-700 dark:text-stone-300"
                             }`}
                           >
                             {st.label}
@@ -747,13 +747,13 @@ export default function AdminCoursesPage() {
                 </div>
 
                 {/* Mobile Stepper */}
-                <div className="flex md:hidden flex-col gap-2 p-3 bg-zinc-950/90 rounded-2xl border border-zinc-800/80">
+                <div className="flex md:hidden flex-col gap-2 p-3 dark:bg-[#181824] bg-stone-50/90 rounded-2xl border dark:border-[#272732] border-stone-200">
                   <div className="flex items-center justify-between">
                     <div>
                       <span className="text-[10px] font-mono uppercase tracking-wider text-violet-400 font-semibold block">
                         Step {currentIdx + 1} of {steps.length}
                       </span>
-                      <h4 className="text-xs font-bold text-zinc-100 flex items-center gap-1.5 mt-0.5">
+                      <h4 className="text-xs font-bold text-stone-900 dark:text-stone-100 flex items-center gap-1.5 mt-0.5">
                         <CurrentIcon className="w-3.5 h-3.5 text-violet-400" />
                         <span>{currentStep.label}</span>
                       </h4>
@@ -764,7 +764,7 @@ export default function AdminCoursesPage() {
                         type="button"
                         disabled={currentIdx === 0}
                         onClick={() => setBuilderTab(steps[currentIdx - 1].id as any)}
-                        className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-zinc-850"
+                        className="p-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 disabled:opacity-30 disabled:cursor-not-allowed dark:hover:bg-[#181824] hover:bg-stone-100"
                         title="Previous Step"
                       >
                         <ArrowLeft className="w-3.5 h-3.5" />
@@ -773,7 +773,7 @@ export default function AdminCoursesPage() {
                         type="button"
                         disabled={currentIdx === steps.length - 1}
                         onClick={() => setBuilderTab(steps[currentIdx + 1].id as any)}
-                        className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-zinc-850"
+                        className="p-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 disabled:opacity-30 disabled:cursor-not-allowed dark:hover:bg-[#181824] hover:bg-stone-100"
                         title="Next Step"
                       >
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -793,7 +793,7 @@ export default function AdminCoursesPage() {
                             ? "bg-violet-500 shadow-sm"
                             : st.isCompleted
                             ? "bg-emerald-500/70"
-                            : "bg-zinc-800"
+                            : "dark:bg-[#181824] bg-stone-100"
                         }`}
                         title={st.label}
                       />
@@ -808,7 +808,7 @@ export default function AdminCoursesPage() {
           {builderTab === "metadata" && (
             <div className="space-y-4 animate-fade-in">
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                   Course Title * {!editingCourse ? (!canCreate ? "(Create Restricted)" : "") : (!canEditMeta ? "(Edit Restricted)" : "")}
                 </label>
                 <input
@@ -828,14 +828,14 @@ export default function AdminCoursesPage() {
                     }
                   }}
                   placeholder="e.g. Advanced Web Application Penetration Testing"
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   title={editingCourse && !canEditMeta ? "Metadata editing restricted (content.courses.edit_metadata required)" : undefined}
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                     URL Slug
                   </label>
                   <input
@@ -844,13 +844,13 @@ export default function AdminCoursesPage() {
                     value={formSlug}
                     onChange={(e) => setFormSlug(e.target.value)}
                     placeholder="e.g. web-app-pentesting"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     title={editingCourse && !canEditMeta ? "Metadata editing restricted (content.courses.edit_metadata required)" : undefined}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                     Primary Category
                   </label>
                   <input
@@ -859,14 +859,14 @@ export default function AdminCoursesPage() {
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value)}
                     placeholder="e.g. Cybersecurity"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     title={editingCourse && !canEditMeta ? "Metadata editing restricted (content.courses.edit_metadata required)" : undefined}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                   Description &amp; Syllabus Overview
                 </label>
                 <textarea
@@ -875,19 +875,19 @@ export default function AdminCoursesPage() {
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
                   placeholder="Comprehensive syllabus overview, target audience, and key learning outcomes..."
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors resize-none disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-violet-500 transition-colors resize-none disabled:opacity-50 disabled:cursor-not-allowed"
                   title={editingCourse && !canEditMeta ? "Metadata editing restricted (content.courses.edit_metadata required)" : undefined}
                 />
               </div>
 
               {/* Tags Section */}
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                   Course Tags (Discovery &amp; Search Chips) {!canManageTags && "(Tags Restricted)"}
                 </label>
-                <div className="flex flex-wrap items-center gap-1.5 min-h-[38px] p-2 bg-zinc-950 border border-zinc-800 rounded-lg mb-2">
+                <div className="flex flex-wrap items-center gap-1.5 min-h-[38px] p-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg mb-2">
                   {assignedTags.length === 0 ? (
-                    <span className="text-xs text-zinc-500">No tags assigned yet.</span>
+                    <span className="text-xs text-stone-400 dark:text-stone-500">No tags assigned yet.</span>
                   ) : (
                     assignedTags.map((tag) => (
                       <span
@@ -900,7 +900,7 @@ export default function AdminCoursesPage() {
                             type="button"
                             onClick={() => handleRemoveTag(tag.id)}
                             disabled={isTagActionLoading}
-                            className="hover:text-rose-400 text-zinc-400 ml-0.5 cursor-pointer disabled:opacity-50"
+                            className="hover:text-rose-400 text-stone-500 dark:text-stone-400 ml-0.5 cursor-pointer disabled:opacity-50"
                           >
                             ×
                           </button>
@@ -918,7 +918,7 @@ export default function AdminCoursesPage() {
                         if (e.target.value) handleAssignTag(e.target.value);
                       }}
                       disabled={isTagActionLoading || !canManageTags}
-                      className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:border-violet-500 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex-1 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg px-2.5 py-1.5 text-xs text-stone-800 dark:text-stone-200 focus:border-violet-500 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       title={!canManageTags ? "Tags management restricted (content.courses.tags.manage required)" : undefined}
                     >
                       <option value="">+ Assign existing tag...</option>
@@ -939,7 +939,7 @@ export default function AdminCoursesPage() {
                       onChange={(e) => setNewTagNameInput(e.target.value)}
                       placeholder="Create new tag..."
                       disabled={isTagActionLoading || !canManageTags}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg px-2.5 py-1.5 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-violet-500 disabled:opacity-50 disabled:cursor-not-allowed"
                       title={!canManageTags ? "Tags management restricted (content.courses.tags.manage required)" : undefined}
                     />
                     <button
@@ -961,7 +961,7 @@ export default function AdminCoursesPage() {
           {builderTab === "media" && (
             <div className="space-y-4 animate-fade-in">
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                   Course Thumbnail Image URL
                 </label>
                 <input
@@ -970,17 +970,17 @@ export default function AdminCoursesPage() {
                   value={formThumbnailUrl}
                   onChange={(e) => setFormThumbnailUrl(e.target.value)}
                   placeholder="https://images.unsplash.com/... or CDN image URL"
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   title={editingCourse && !canEditMeta ? "Metadata editing restricted (content.courses.edit_metadata required)" : undefined}
                 />
               </div>
 
               {/* Thumbnail Live Preview */}
               <div>
-                <label className="block text-[11px] font-semibold text-zinc-400 uppercase mb-1">
+                <label className="block text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase mb-1">
                   Card Cover Preview
                 </label>
-                <div className="aspect-video w-full max-w-sm rounded-xl overflow-hidden bg-zinc-950 border border-zinc-800 flex items-center justify-center">
+                <div className="aspect-video w-full max-w-sm rounded-xl overflow-hidden dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 flex items-center justify-center">
                   {formThumbnailUrl.trim() ? (
                     <img
                       src={formThumbnailUrl.trim()}
@@ -1010,10 +1010,10 @@ export default function AdminCoursesPage() {
                     ACTIVE PROVIDER
                   </span>
                 </div>
-                <p className="text-xs text-zinc-300 leading-relaxed">
+                <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed">
                   Edclipse delivers lecture videos exclusively through Bunny Stream via token-authenticated HLS playback with adaptive bitrates. Google Drive video streaming is permanently deprecated.
                 </p>
-                <p className="text-[11px] text-zinc-400">
+                <p className="text-[11px] text-stone-500 dark:text-stone-400">
                   Bunny Stream Video IDs and Direct Play URLs are assigned individually to each lecture in the Curriculum Content Editor.
                 </p>
               </div>
@@ -1026,32 +1026,32 @@ export default function AdminCoursesPage() {
               {editingCourse ? (
                 <div className="space-y-4">
                   <div className="grid grid-cols-3 gap-3">
-                    <div className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-center">
+                    <div className="p-3.5 rounded-xl dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 text-center">
                       <span className="text-xl font-bold text-violet-400 block font-mono">
                         {editingCourse.sectionsCount}
                       </span>
-                      <span className="text-[11px] text-zinc-400 uppercase font-mono">Sections</span>
+                      <span className="text-[11px] text-stone-500 dark:text-stone-400 uppercase font-mono">Sections</span>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-center">
+                    <div className="p-3.5 rounded-xl dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 text-center">
                       <span className="text-xl font-bold text-indigo-400 block font-mono">
                         {editingCourse.totalLectures}
                       </span>
-                      <span className="text-[11px] text-zinc-400 uppercase font-mono">Lectures</span>
+                      <span className="text-[11px] text-stone-500 dark:text-stone-400 uppercase font-mono">Lectures</span>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-center">
+                    <div className="p-3.5 rounded-xl dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 text-center">
                       <span className="text-xl font-bold text-emerald-400 block font-mono">
                         {formatDuration(editingCourse.totalDuration)}
                       </span>
-                      <span className="text-[11px] text-zinc-400 uppercase font-mono">Total Duration</span>
+                      <span className="text-[11px] text-stone-500 dark:text-stone-400 uppercase font-mono">Total Duration</span>
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800 flex items-center justify-between gap-4">
+                  <div className="p-4 rounded-xl dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 flex items-center justify-between gap-4">
                     <div>
-                      <h4 className="text-xs font-bold text-zinc-200">
+                      <h4 className="text-xs font-bold text-stone-800 dark:text-stone-200">
                         Curriculum Structure &amp; Video Assets
                       </h4>
-                      <p className="text-xs text-zinc-400 mt-0.5">
+                      <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                         Add sections, arrange lectures, assign Bunny Stream Video IDs, and upload downloadable exercise files.
                       </p>
                     </div>
@@ -1067,7 +1067,7 @@ export default function AdminCoursesPage() {
                       </Link>
                     ) : (
                       <div
-                        className="px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-500 bg-zinc-900/40 border border-zinc-800 flex items-center gap-1.5 shrink-0 cursor-not-allowed opacity-50"
+                        className="px-3.5 py-2 rounded-xl text-xs font-semibold text-stone-400 dark:text-stone-500 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 flex items-center gap-1.5 shrink-0 cursor-not-allowed opacity-50"
                         title="Curriculum capability restricted (content.curriculum.enter required)"
                       >
                         <span>Edit Curriculum</span>
@@ -1077,10 +1077,10 @@ export default function AdminCoursesPage() {
                   </div>
                 </div>
               ) : (
-                <div className="p-6 rounded-xl bg-zinc-950/40 border border-dashed border-zinc-800 text-center space-y-2">
+                <div className="p-6 rounded-xl dark:bg-[#181824] bg-stone-50/40 border border-dashed dark:border-[#272732] border-stone-200 text-center space-y-2">
                   <BookOpen className="w-8 h-8 text-zinc-600 mx-auto" />
-                  <h4 className="text-sm font-semibold text-zinc-300">Curriculum Setup Follows Creation</h4>
-                  <p className="text-xs text-zinc-400 max-w-md mx-auto">
+                  <h4 className="text-sm font-semibold text-stone-700 dark:text-stone-300">Curriculum Setup Follows Creation</h4>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 max-w-md mx-auto">
                     Once this course is saved, you can add sections, attach Bunny Stream video IDs, and upload study materials in the Curriculum Content Editor.
                   </p>
                 </div>
@@ -1093,7 +1093,7 @@ export default function AdminCoursesPage() {
             <div className="space-y-4 animate-fade-in">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                     Base Course Price (USD $) {editingCourse && !canEditPricing && "(Pricing Restricted)"}
                   </label>
                   <input
@@ -1104,10 +1104,10 @@ export default function AdminCoursesPage() {
                     value={formPriceDollars}
                     onChange={(e) => setFormPriceDollars(e.target.value)}
                     placeholder="0.00 for free"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     title={editingCourse && !canEditPricing ? "Pricing editing restricted (content.courses.edit_pricing required)" : undefined}
                   />
-                  <span className="text-[10px] text-zinc-400 mt-1 block">
+                  <span className="text-[10px] text-stone-500 dark:text-stone-400 mt-1 block">
                     {parseFloat(formPriceDollars || "0") === 0
                       ? "Free Course — zero-cost enrollment for all students."
                       : "Paid Course — requires wallet balance, direct purchase, or membership allowance."}
@@ -1115,7 +1115,7 @@ export default function AdminCoursesPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                     Access Duration (Days)
                   </label>
                   <input
@@ -1126,10 +1126,10 @@ export default function AdminCoursesPage() {
                     value={formAccessDurationDays}
                     onChange={(e) => setFormAccessDurationDays(Number(e.target.value))}
                     placeholder="0 = Lifetime"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     title={editingCourse && !canEditPricing ? "Pricing editing restricted (content.courses.edit_pricing required)" : undefined}
                   />
-                  <p className="text-[10px] text-zinc-500 mt-1 font-mono">0 represents permanent / lifetime individual access.</p>
+                  <p className="text-[10px] text-stone-400 dark:text-stone-500 mt-1 font-mono">0 represents permanent / lifetime individual access.</p>
                   {/* Preset duration buttons */}
                   <div className="flex items-center gap-1.5 mt-1.5">
                     {[
@@ -1147,7 +1147,7 @@ export default function AdminCoursesPage() {
                         className={`text-[10px] font-mono px-2 py-0.5 rounded border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                           formAccessDurationDays === preset.days
                             ? "bg-violet-950 text-violet-300 border-violet-700"
-                            : "bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200"
+                            : "dark:bg-[#181824] bg-stone-50 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-200 hover:text-stone-800 dark:text-stone-200"
                         }`}
                       >
                         {preset.label}
@@ -1158,22 +1158,22 @@ export default function AdminCoursesPage() {
               </div>
 
               {/* Regional Price Overrides */}
-              <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-3">
+              <div className="p-4 rounded-xl dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-200 uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
                     Regional Price Overrides
                   </span>
-                  <span className="text-[10px] text-zinc-400">
+                  <span className="text-[10px] text-stone-500 dark:text-stone-400">
                     Fallback: Base USD price
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-zinc-400 mb-1">
+                    <label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">
                       Pakistan Override (PKR Rs)
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3 top-2.5 text-xs text-zinc-500 font-mono">Rs</span>
+                      <span className="absolute left-3 top-2.5 text-xs text-stone-400 dark:text-stone-500 font-mono">Rs</span>
                       <input
                         type="number"
                         step="1"
@@ -1182,18 +1182,18 @@ export default function AdminCoursesPage() {
                         value={formPricePKR}
                         onChange={(e) => setFormPricePKR(e.target.value)}
                         placeholder="e.g. 2500"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 pl-9 text-sm font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 pl-9 text-sm font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-emerald-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         title={editingCourse && !canEditPricing ? "Pricing editing restricted (content.courses.edit_pricing required)" : undefined}
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-zinc-400 mb-1">
+                    <label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">
                       India Override (INR ₹)
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3 top-2.5 text-xs text-zinc-500 font-mono">₹</span>
+                      <span className="absolute left-3 top-2.5 text-xs text-stone-400 dark:text-stone-500 font-mono">₹</span>
                       <input
                         type="number"
                         step="1"
@@ -1202,13 +1202,13 @@ export default function AdminCoursesPage() {
                         value={formPriceINR}
                         onChange={(e) => setFormPriceINR(e.target.value)}
                         placeholder="e.g. 999"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 pl-8 text-sm font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 pl-8 text-sm font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         title={editingCourse && !canEditPricing ? "Pricing editing restricted (content.courses.edit_pricing required)" : undefined}
                       />
                     </div>
                   </div>
                 </div>
-                <p className="text-[11px] text-zinc-400 leading-relaxed">
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
                   Visitors located in Pakistan or India are automatically charged in their local currency without currency exchange overhead.
                 </p>
               </div>
@@ -1218,11 +1218,11 @@ export default function AdminCoursesPage() {
           {/* TAB 5: ACCESS RULES */}
           {builderTab === "access" && (
             <div className="space-y-4 animate-fade-in">
-              <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-3">
+              <div className="p-4 rounded-xl dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-violet-400" />
-                    <h4 className="text-xs font-bold text-zinc-200 uppercase">
+                    <h4 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase">
                       Membership Tier Access &amp; Allowance Rules
                     </h4>
                   </div>
@@ -1239,15 +1239,15 @@ export default function AdminCoursesPage() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3 rounded-lg bg-zinc-900/80 border border-zinc-800/80">
-                    <span className="font-bold text-zinc-200 block mb-1">Direct Tier Inclusion</span>
-                    <p className="text-zinc-400 text-[11px]">
+                  <div className="p-3 rounded-lg dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+                    <span className="font-bold text-stone-800 dark:text-stone-200 block mb-1">Direct Tier Inclusion</span>
+                    <p className="text-stone-500 dark:text-stone-400 text-[11px]">
                       When granted direct inclusion for a tier, all active members of that tier can access this course immediately without consuming allowance credits.
                     </p>
                   </div>
-                  <div className="p-3 rounded-lg bg-zinc-900/80 border border-zinc-800/80">
-                    <span className="font-bold text-zinc-200 block mb-1">Allowance Redemption</span>
-                    <p className="text-zinc-400 text-[11px]">
+                  <div className="p-3 rounded-lg dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+                    <span className="font-bold text-stone-800 dark:text-stone-200 block mb-1">Allowance Redemption</span>
+                    <p className="text-stone-500 dark:text-stone-400 text-[11px]">
                       When marked allowance-eligible, active subscribers can use their monthly allowance slots to claim access. Revoking restores the allowance slot.
                     </p>
                   </div>
@@ -1268,15 +1268,15 @@ export default function AdminCoursesPage() {
           {/* TAB 6: READINESS CHECKLIST */}
           {builderTab === "readiness" && (
             <div className="space-y-4 animate-fade-in">
-              <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-3">
-                <h4 className="text-xs font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
+              <div className="p-4 rounded-xl dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 space-y-3">
+                <h4 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider flex items-center gap-2">
                   <ListChecks className="w-4 h-4 text-violet-400" />
                   <span>Pre-Publish Readiness Checklist</span>
                 </h4>
 
                 <div className="space-y-2 text-xs">
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-zinc-900/60 border border-zinc-800/60">
-                    <span className="text-zinc-300">Course Title Provided</span>
+                  <div className="flex items-center justify-between p-2 rounded-lg dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+                    <span className="text-stone-700 dark:text-stone-300">Course Title Provided</span>
                     {formTitle.trim() ? (
                       <span className="flex items-center gap-1 text-emerald-400 font-bold">
                         <CheckCircle2 className="w-3.5 h-3.5" /> Valid
@@ -1288,8 +1288,8 @@ export default function AdminCoursesPage() {
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-zinc-900/60 border border-zinc-800/60">
-                    <span className="text-zinc-300">Description &amp; Syllabus Overview</span>
+                  <div className="flex items-center justify-between p-2 rounded-lg dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+                    <span className="text-stone-700 dark:text-stone-300">Description &amp; Syllabus Overview</span>
                     {formDescription.trim() ? (
                       <span className="flex items-center gap-1 text-emerald-400 font-bold">
                         <CheckCircle2 className="w-3.5 h-3.5" /> Provided
@@ -1301,8 +1301,8 @@ export default function AdminCoursesPage() {
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-zinc-900/60 border border-zinc-800/60">
-                    <span className="text-zinc-300">Cover Thumbnail Image URL</span>
+                  <div className="flex items-center justify-between p-2 rounded-lg dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+                    <span className="text-stone-700 dark:text-stone-300">Cover Thumbnail Image URL</span>
                     {formThumbnailUrl.trim() ? (
                       <span className="flex items-center gap-1 text-emerald-400 font-bold">
                         <CheckCircle2 className="w-3.5 h-3.5" /> Configured
@@ -1314,16 +1314,16 @@ export default function AdminCoursesPage() {
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-zinc-900/60 border border-zinc-800/60">
-                    <span className="text-zinc-300">Commerce Pricing &amp; Duration</span>
+                  <div className="flex items-center justify-between p-2 rounded-lg dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+                    <span className="text-stone-700 dark:text-stone-300">Commerce Pricing &amp; Duration</span>
                     <span className="flex items-center gap-1 text-emerald-400 font-bold">
                       <CheckCircle2 className="w-3.5 h-3.5" />{" "}
                       {parseFloat(formPriceDollars || "0") === 0 ? "Free" : `$${formPriceDollars}`} · {formAccessDurationDays > 0 ? `${formAccessDurationDays}d` : "Lifetime"}
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-zinc-900/60 border border-zinc-800/60">
-                    <span className="text-zinc-300">Curriculum Video Delivery</span>
+                  <div className="flex items-center justify-between p-2 rounded-lg dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200">
+                    <span className="text-stone-700 dark:text-stone-300">Curriculum Video Delivery</span>
                     <span className="flex items-center gap-1 text-violet-400 font-bold">
                       <Video className="w-3.5 h-3.5" /> Bunny Stream CDN
                     </span>
@@ -1333,7 +1333,7 @@ export default function AdminCoursesPage() {
 
               {/* Course Status Selector */}
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-2">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-2">
                   Lifecycle Status
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -1346,8 +1346,8 @@ export default function AdminCoursesPage() {
                             ? "bg-emerald-950/40 border-emerald-500/60"
                             : st === "DRAFT"
                             ? "bg-amber-950/40 border-amber-500/60"
-                            : "bg-zinc-900 border-zinc-700"
-                          : "bg-zinc-950/60 border-zinc-800 opacity-60 hover:opacity-80"
+                            : "dark:bg-[#12121a] bg-stone-50 dark:border-[#272732] border-stone-300"
+                          : "dark:bg-[#181824] bg-stone-100 dark:border-[#272732] border-stone-200 opacity-60 hover:opacity-80"
                       }`}
                     >
                       <input
@@ -1371,12 +1371,12 @@ export default function AdminCoursesPage() {
                               ? "text-emerald-400"
                               : st === "DRAFT"
                               ? "text-amber-400"
-                              : "text-zinc-400"
+                              : "text-stone-500 dark:text-stone-400"
                           }`}
                         >
                           {st}
                         </span>
-                        <span className="text-[10px] text-zinc-400 block mt-0.5 leading-snug">
+                        <span className="text-[10px] text-stone-500 dark:text-stone-400 block mt-0.5 leading-snug">
                           {st === "PUBLISHED"
                             ? "Visible to students on discovery & search"
                             : st === "DRAFT"
@@ -1392,7 +1392,7 @@ export default function AdminCoursesPage() {
           )}
 
           {/* Builder Step Navigation & Form Actions */}
-          <div className="flex items-center justify-between pt-4 border-t border-zinc-800">
+          <div className="flex items-center justify-between pt-4 border-t dark:border-[#272732] border-stone-200">
             <div>
               {builderTab !== "metadata" && (
                 <button
@@ -1402,7 +1402,7 @@ export default function AdminCoursesPage() {
                     const idx = tabs.indexOf(builderTab);
                     if (idx > 0) setBuilderTab(tabs[idx - 1]);
                   }}
-                  className="px-3.5 py-2 text-xs font-semibold text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 text-xs font-semibold text-stone-700 dark:text-stone-300 hover:text-white dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Previous Step</span>
@@ -1414,7 +1414,7 @@ export default function AdminCoursesPage() {
               <button
                 type="button"
                 onClick={() => setIsEditorOpen(false)}
-                className="px-4 py-2 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 hover:bg-zinc-850 rounded-xl transition-colors cursor-pointer"
+                className="px-4 py-2 text-xs font-medium text-stone-500 dark:text-stone-400 hover:text-white dark:bg-[#12121a] bg-stone-50 dark:hover:bg-[#181824] hover:bg-stone-100 rounded-xl transition-colors cursor-pointer"
               >
                 Cancel
               </button>

@@ -83,11 +83,11 @@ class StaffErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBounda
           </div>
           <div>
             <h4 className="text-sm font-bold text-white">Staff Profile Render Error</h4>
-            <p className="text-xs text-zinc-400 mt-1 max-w-sm mx-auto">
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 max-w-sm mx-auto">
               A client-side issue occurred while rendering this profile. The console recovered safely.
             </p>
           </div>
-          <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-xl text-[11px] font-mono text-rose-300 text-left overflow-x-auto max-h-24">
+          <div className="p-3 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-[11px] font-mono text-rose-300 text-left overflow-x-auto max-h-24">
             {this.state.error?.message || "Unknown rendering exception"}
           </div>
           <button
@@ -96,7 +96,7 @@ class StaffErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBounda
               this.setState({ hasError: false, error: null });
               if (this.props.onReset) this.props.onReset();
             }}
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-white transition cursor-pointer"
+            className="px-4 py-2 rounded-xl text-xs font-semibold dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-white transition cursor-pointer"
           >
             Retry Loading Profile
           </button>
@@ -622,25 +622,25 @@ export function Staff360Drawer({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm animate-fade-in flex items-center justify-center p-2 sm:p-4 lg:p-6">
-      <div className="relative w-full max-w-5xl xl:max-w-6xl max-h-[92vh] h-full sm:h-[90vh] bg-zinc-950 border border-zinc-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div className="relative w-full max-w-5xl xl:max-w-6xl max-h-[92vh] h-full sm:h-[90vh] dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-5 border-b border-zinc-800 bg-zinc-900/40 flex items-start justify-between">
+        <div className="px-6 py-5 border-b dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white flex items-start justify-between">
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-700 flex items-center justify-center font-bold text-white text-lg shadow-lg shadow-violet-950/40 border border-violet-400/30">
               {data?.name ? data.name[0].toUpperCase() : <User className="w-6 h-6" />}
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white">{data?.name || "Staff Member"}</h3>
+                <h3 className="text-base font-bold text-stone-900 dark:text-white">{data?.name || "Staff Member"}</h3>
                 {isTargetOwner && (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
                     Platform Owner
                   </span>
                 )}
               </div>
-              <p className="text-xs text-zinc-400 font-mono mt-0.5">{data?.email}</p>
+              <p className="text-xs text-stone-500 dark:text-stone-400 font-mono mt-0.5">{data?.email}</p>
               <div className="flex items-center gap-2 mt-2">
-                <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 text-[11px] font-semibold border border-zinc-700">
+                <span className="px-2 py-0.5 rounded dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 text-[11px] font-semibold border dark:border-[#272732] border-stone-300">
                   {data?.staffBranch?.name || "Platform Operations"}
                 </span>
                 <span className="px-2 py-0.5 rounded bg-violet-950/60 text-violet-300 text-[11px] font-medium border border-violet-800/40">
@@ -663,7 +663,7 @@ export function Staff360Drawer({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] bg-stone-100 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -696,7 +696,7 @@ export function Staff360Drawer({
         )}
 
         {/* Navigation Tabs (Overview, Access, Preview, Security, Activity) */}
-        <div className="flex items-center space-x-1 border-b border-zinc-800 px-6 pt-2 overflow-x-auto text-xs scrollbar-none">
+        <div className="flex items-center space-x-1 border-b dark:border-[#272732] border-stone-200 px-6 pt-2 overflow-x-auto text-xs scrollbar-none">
           {[
             { id: "overview", label: "Overview", icon: User },
             {
@@ -728,10 +728,10 @@ export function Staff360Drawer({
                 className={`flex items-center space-x-1.5 px-3.5 py-2.5 border-b-2 font-medium whitespace-nowrap transition cursor-pointer ${
                   isActive
                     ? "border-violet-500 text-violet-300 font-semibold"
-                    : "border-transparent text-zinc-400 hover:text-zinc-200"
+                    : "border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? "text-violet-400" : "text-zinc-500"}`} />
+                <Icon className={`w-3.5 h-3.5 ${isActive ? "text-violet-400" : "text-stone-400 dark:text-stone-500"}`} />
                 <span>{tab.label}</span>
                 {tab.count !== undefined && (
                   <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-violet-950 text-violet-300 border border-violet-800/40 font-mono">
@@ -747,7 +747,7 @@ export function Staff360Drawer({
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
           <StaffErrorBoundary onReset={() => staffId && fetchStaff360(staffId)}>
             {loading && (
-              <div className="flex flex-col items-center justify-center py-20 text-zinc-500 space-y-3">
+              <div className="flex flex-col items-center justify-center py-20 text-stone-400 dark:text-stone-500 space-y-3">
                 <RefreshCw className="w-6 h-6 animate-spin text-violet-400" />
                 <p className="text-xs">Loading complete Staff Profile...</p>
               </div>
@@ -759,45 +759,45 @@ export function Staff360Drawer({
                 {activeTab === "overview" && (
                   <div className="space-y-4 text-xs">
                     <div className="grid grid-cols-2 gap-3">
-                      <div className="p-3.5 bg-zinc-900/60 rounded-xl border border-zinc-800">
-                        <span className="text-zinc-500 block mb-1">Administrative Branch</span>
+                      <div className="p-3.5 dark:bg-[#12121a] bg-white rounded-xl border dark:border-[#272732] border-stone-200">
+                        <span className="text-stone-400 dark:text-stone-500 block mb-1">Administrative Branch</span>
                         <span className="font-semibold text-white text-sm">
                           {data.staffBranch?.name || "Platform Operations"}
                         </span>
-                        <div className="text-[10px] text-zinc-400 font-mono mt-0.5">
+                        <div className="text-[10px] text-stone-500 dark:text-stone-400 font-mono mt-0.5">
                           Branch Code: {data.staffBranch?.code || "PLATFORM"}
                         </div>
                       </div>
-                      <div className="p-3.5 bg-zinc-900/60 rounded-xl border border-zinc-800">
-                        <span className="text-zinc-500 block mb-1">Assigned Role & Level</span>
+                      <div className="p-3.5 dark:bg-[#12121a] bg-white rounded-xl border dark:border-[#272732] border-stone-200">
+                        <span className="text-stone-400 dark:text-stone-500 block mb-1">Assigned Role & Level</span>
                         <span className="font-semibold text-white text-sm">
                           {data.staffRole?.name || (isTargetOwner ? "Founder" : data.role || "Staff")}
                         </span>
-                        <div className="text-[10px] text-zinc-400 font-mono mt-0.5">
+                        <div className="text-[10px] text-stone-500 dark:text-stone-400 font-mono mt-0.5">
                           Hierarchy Level: Tier {data.staffRole?.hierarchyLevel ?? (isTargetOwner ? 1 : "—")}
                         </div>
                       </div>
                     </div>
 
                     {/* Account Metadata */}
-                    <div className="p-4 bg-zinc-900/40 rounded-xl border border-zinc-800 text-[11px] text-zinc-400 grid grid-cols-2 gap-3 font-mono">
+                    <div className="p-4 dark:bg-[#12121a] bg-white rounded-xl border dark:border-[#272732] border-stone-200 text-[11px] text-stone-500 dark:text-stone-400 grid grid-cols-2 gap-3 font-mono">
                       <div>
-                        <span className="text-zinc-500 block font-sans text-[10px]">Account Created</span>
+                        <span className="text-stone-400 dark:text-stone-500 block font-sans text-[10px]">Account Created</span>
                         <span>{data.createdAt ? new Date(data.createdAt).toLocaleDateString() : "Unknown"}</span>
                       </div>
                       <div>
-                        <span className="text-zinc-500 block font-sans text-[10px]">Last Active Login</span>
+                        <span className="text-stone-400 dark:text-stone-500 block font-sans text-[10px]">Last Active Login</span>
                         <span>{data.lastLoginAt ? new Date(data.lastLoginAt).toLocaleString() : "Never logged in"}</span>
                       </div>
                       <div>
-                        <span className="text-zinc-500 block font-sans text-[10px]">Two-Factor (2FA)</span>
+                        <span className="text-stone-400 dark:text-stone-500 block font-sans text-[10px]">Two-Factor (2FA)</span>
                         <span className={data.mfaEnabled ? "text-emerald-400 font-semibold" : "text-amber-400"}>
                           {data.mfaEnabled ? "Enforced & Verified" : "Not Configured"}
                         </span>
                       </div>
                       <div>
-                        <span className="text-zinc-500 block font-sans text-[10px]">Current Status</span>
-                        <span className="font-semibold text-zinc-200">{data.staffStatus || "ACTIVE"}</span>
+                        <span className="text-stone-400 dark:text-stone-500 block font-sans text-[10px]">Current Status</span>
+                        <span className="font-semibold text-stone-800 dark:text-stone-200">{data.staffStatus || "ACTIVE"}</span>
                       </div>
                     </div>
 
@@ -814,10 +814,10 @@ export function Staff360Drawer({
                     )}
 
                     {!isTargetOwner && (
-                      <div className="p-4 bg-zinc-900/60 rounded-xl border border-zinc-800 space-y-3">
+                      <div className="p-4 dark:bg-[#12121a] bg-white rounded-xl border dark:border-[#272732] border-stone-200 space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <div>
-                            <span className="text-[10px] font-mono uppercase text-zinc-400 font-bold block">
+                            <span className="text-[10px] font-mono uppercase text-stone-500 dark:text-stone-400 font-bold block">
                               Staff Role Progression & Hierarchy
                             </span>
                             <span className="text-sm font-bold text-white mt-0.5 block">
@@ -848,15 +848,15 @@ export function Staff360Drawer({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-mono overflow-x-auto pt-1">
-                          <span className="text-zinc-500 font-sans text-[10px]">Hierarchy:</span>
+                        <div className="flex items-center gap-1.5 text-[11px] text-stone-500 dark:text-stone-400 font-mono overflow-x-auto pt-1">
+                          <span className="text-stone-400 dark:text-stone-500 font-sans text-[10px]">Hierarchy:</span>
                           {CANONICAL_ORDINARY_HIERARCHY.map((r, idx) => (
                             <React.Fragment key={r}>
                               <span
                                 className={`px-1.5 py-0.5 rounded text-[10px] ${
                                   r === targetRoleCode
                                     ? "bg-violet-950 text-violet-300 border border-violet-800/50 font-bold"
-                                    : "text-zinc-500"
+                                    : "text-stone-400 dark:text-stone-500"
                                 }`}
                               >
                                 {r.replace(/_/g, " ")}
@@ -871,16 +871,16 @@ export function Staff360Drawer({
                     )}
 
                     {!isTargetOwner && (
-                      <div className="p-4 bg-zinc-900/40 rounded-xl border border-zinc-800/80 space-y-3">
-                        <span className="text-[10px] font-mono uppercase text-zinc-400 font-bold block">
+                      <div className="p-4 dark:bg-[#12121a] bg-white rounded-xl border dark:border-[#272732] border-stone-200 space-y-3">
+                        <span className="text-[10px] font-mono uppercase text-stone-500 dark:text-stone-400 font-bold block">
                           Account Lifecycle Controls
                         </span>
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                           <div className="space-y-0.5">
-                            <span className="font-semibold text-zinc-200 block text-xs">
+                            <span className="font-semibold text-stone-800 dark:text-stone-200 block text-xs">
                               {data.staffStatus === "SUSPENDED" ? "Restore Privileges" : "Suspend Privileges"}
                             </span>
-                            <p className="text-[11px] text-zinc-400">
+                            <p className="text-[11px] text-stone-500 dark:text-stone-400">
                               {data.staffStatus === "SUSPENDED"
                                 ? "Restore operational access to administrative consoles."
                                 : "Temporarily disables administrative console access."}
@@ -900,12 +900,12 @@ export function Staff360Drawer({
                           </button>
                         </div>
 
-                        <div className="pt-3 border-t border-zinc-800/60 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                        <div className="pt-3 border-t dark:border-[#272732] border-stone-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                           <div className="space-y-0.5">
                             <span className="font-semibold text-rose-300 block text-xs">
                               Offboard & Revert to Learner
                             </span>
-                            <p className="text-[11px] text-zinc-400">
+                            <p className="text-[11px] text-stone-500 dark:text-stone-400">
                               Safely revokes all staff roles, teams, and personal overrides, reverting the account to a standard student.
                             </p>
                           </div>
@@ -940,10 +940,10 @@ export function Staff360Drawer({
                     )}
 
                     {/* Dynamic Metrics Summary Header */}
-                    <div className="p-4 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-3">
+                    <div className="p-4 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl space-y-3">
                       <div className="flex items-center justify-between">
                         <div>
-                          <span className="text-[10px] uppercase font-mono text-zinc-400 block tracking-wider">
+                          <span className="text-[10px] uppercase font-mono text-stone-500 dark:text-stone-400 block tracking-wider">
                             Role Baseline Presets
                           </span>
                           <span className="text-sm font-bold text-white">
@@ -954,7 +954,7 @@ export function Staff360Drawer({
                           <button
                             type="button"
                             onClick={handleResetAllOverrides}
-                            className="px-3 py-1 rounded-lg text-[11px] font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer border border-zinc-700"
+                            className="px-3 py-1 rounded-lg text-[11px] font-semibold dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer border dark:border-[#272732] border-stone-300"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
                             <span>Reset All to Defaults</span>
@@ -962,10 +962,10 @@ export function Staff360Drawer({
                         )}
                       </div>
 
-                      <div className="grid grid-cols-4 gap-2 pt-1 border-t border-zinc-800/60 text-center font-mono">
-                        <div className="p-2 rounded-lg bg-zinc-950/60 border border-zinc-800">
-                          <div className="text-[10px] text-zinc-400">Role Defaults</div>
-                          <div className="text-sm font-bold text-zinc-200 mt-0.5">{dynamicCounts.roleDefaults}</div>
+                      <div className="grid grid-cols-4 gap-2 pt-1 border-t dark:border-[#272732] border-stone-200 text-center font-mono">
+                        <div className="p-2 rounded-lg dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200">
+                          <div className="text-[10px] text-stone-500 dark:text-stone-400">Role Defaults</div>
+                          <div className="text-sm font-bold text-stone-800 dark:text-stone-200 mt-0.5">{dynamicCounts.roleDefaults}</div>
                         </div>
                         <div className="p-2 rounded-lg bg-emerald-950/30 border border-emerald-800/40">
                           <div className="text-[10px] text-emerald-400">Personal Allows</div>
@@ -984,19 +984,19 @@ export function Staff360Drawer({
 
                     {/* Search Bar */}
                     <div className="relative w-full">
-                      <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Search className="w-4 h-4 text-stone-400 dark:text-stone-500 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         value={permSearch}
                         onChange={(e) => setPermSearch(e.target.value)}
                         placeholder="Search permissions by label, description, or id..."
-                        className="w-full pl-9 pr-4 py-2 bg-zinc-900/90 border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                        className="w-full pl-9 pr-4 py-2 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-stone-900 dark:text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500"
                       />
                     </div>
 
                     {/* 3-State Column Structure */}
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between text-[10px] text-zinc-400 uppercase font-mono px-1">
+                      <div className="flex items-center justify-between text-[10px] text-stone-500 dark:text-stone-400 uppercase font-mono px-1">
                         <span>Permission & Role Default</span>
                         <div className="flex items-center gap-6">
                           <span>Personal Override</span>
@@ -1004,7 +1004,7 @@ export function Staff360Drawer({
                         </div>
                       </div>
 
-                      <div className="divide-y divide-zinc-800/60 border border-zinc-800 rounded-xl bg-zinc-900/40 overflow-hidden">
+                      <div className="divide-y dark:divide-[#272732] divide-stone-200 border dark:border-[#272732] border-stone-200 rounded-xl dark:bg-[#12121a] bg-white overflow-hidden">
                         {FRIENDLY_PERMISSION_CATEGORIES.filter((c) => c.id !== "owner_only").map((cat) => {
                           const filteredIds = cat.permissionIds.filter((pId) => {
                             if (!permSearch.trim()) return true;
@@ -1021,7 +1021,7 @@ export function Staff360Drawer({
 
                           return (
                             <div key={cat.id} className="p-3 space-y-2">
-                              <span className="text-[11px] font-bold text-zinc-300 uppercase font-mono tracking-wider block">
+                              <span className="text-[11px] font-bold text-stone-700 dark:text-stone-300 uppercase font-mono tracking-wider block">
                                 {cat.name}
                               </span>
                               <div className="space-y-1.5">
@@ -1038,33 +1038,33 @@ export function Staff360Drawer({
                                   return (
                                     <div
                                       key={pId}
-                                      className="p-2.5 rounded-lg bg-zinc-950/40 border border-zinc-800/60 flex items-center justify-between gap-3"
+                                      className="p-2.5 rounded-lg dark:bg-[#181824] bg-stone-50/40 border dark:border-[#272732] border-stone-200 flex items-center justify-between gap-3"
                                     >
                                       <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-2 flex-wrap">
-                                          <span className="font-semibold text-white text-xs">
+                                          <span className="font-semibold text-stone-900 dark:text-white text-xs">
                                             {perm.label}
                                           </span>
-                                          <span className="text-[9px] font-mono text-zinc-500">
+                                          <span className="text-[9px] font-mono text-stone-400 dark:text-stone-500">
                                             {perm.id}
                                           </span>
                                           {/* Column 1: Role Default Status */}
                                           <span
                                             className={`text-[9px] px-1.5 py-0.2 rounded font-mono border ${
                                               isRoleDefaultGranted
-                                                ? "bg-zinc-800 text-zinc-300 border-zinc-700"
-                                                : "bg-zinc-900 text-zinc-500 border-zinc-800"
+                                                ? "dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 dark:border-[#272732] border-stone-300"
+                                                : "dark:bg-[#12121a] bg-stone-50 text-stone-400 dark:text-stone-500 dark:border-[#272732] border-stone-200"
                                             }`}
                                           >
                                             Role: {isRoleDefaultGranted ? "Granted" : "Denied"}
                                           </span>
                                           {!isAllowedByCeiling && (
-                                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 border border-zinc-700 font-mono">
+                                            <span className="text-[9px] px-1.5 py-0.2 rounded dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 border dark:border-[#272732] border-stone-300 font-mono">
                                               Ceiling Limit
                                             </span>
                                           )}
                                         </div>
-                                        <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                                        <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 leading-snug">
                                           {perm.description}
                                         </p>
                                         {/* Prerequisite warning & resolution */}
@@ -1124,7 +1124,7 @@ export function Staff360Drawer({
                                               className={`px-2 py-1 rounded text-[10px] font-mono transition cursor-pointer ${
                                                 currentSetting === "DEFAULT"
                                                   ? "bg-zinc-700 text-white font-bold"
-                                                  : "text-zinc-500 hover:text-zinc-300"
+                                                  : "text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:text-stone-300"
                                               }`}
                                               title="Use role default (no personal override)"
                                             >
@@ -1139,7 +1139,7 @@ export function Staff360Drawer({
                                                   ? "bg-emerald-600 text-white font-bold shadow-sm"
                                                   : !isAllowedByCeiling
                                                   ? "text-zinc-700 cursor-not-allowed"
-                                                  : "text-zinc-500 hover:text-emerald-300 cursor-pointer"
+                                                  : "text-stone-400 dark:text-stone-500 hover:text-emerald-300 cursor-pointer"
                                               }`}
                                               title={
                                                 !isAllowedByCeiling
@@ -1156,7 +1156,7 @@ export function Staff360Drawer({
                                               className={`px-2 py-1 rounded text-[10px] font-mono transition cursor-pointer ${
                                                 currentSetting === "DENY"
                                                   ? "bg-rose-600 text-white font-bold shadow-sm"
-                                                  : "text-zinc-500 hover:text-rose-300"
+                                                  : "text-stone-400 dark:text-stone-500 hover:text-rose-300"
                                               }`}
                                               title="Explicitly block permission"
                                             >
@@ -1172,7 +1172,7 @@ export function Staff360Drawer({
                                               Allowed
                                             </span>
                                           ) : (
-                                            <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-900 text-zinc-500 border border-zinc-800 font-mono">
+                                            <span className="text-[10px] px-2 py-0.5 rounded dark:bg-[#12121a] bg-stone-50 text-stone-400 dark:text-stone-500 border dark:border-[#272732] border-stone-200 font-mono">
                                               Denied
                                             </span>
                                           )}
@@ -1198,7 +1198,7 @@ export function Staff360Drawer({
                         <Eye className="w-4 h-4 text-violet-400" />
                         <span>Deterministic Access Snapshot</span>
                       </div>
-                      <p className="text-[11px] text-zinc-400">
+                      <p className="text-[11px] text-stone-500 dark:text-stone-400">
                         Exact server-calculated preview of console modules, pages, and key operational capabilities available to {data.name || data.email}.
                       </p>
                     </div>
@@ -1208,7 +1208,7 @@ export function Staff360Drawer({
                       <h4 className="font-bold text-white text-xs uppercase tracking-wider font-mono">
                         Admin Console Pages
                       </h4>
-                      <div className="border border-zinc-800 rounded-xl bg-zinc-900/40 divide-y divide-zinc-800/60 overflow-hidden">
+                      <div className="border dark:border-[#272732] border-stone-200 rounded-xl dark:bg-[#12121a] bg-white divide-y dark:divide-[#272732] divide-stone-200 overflow-hidden">
                         {ADMIN_NAV_REGISTRY.map((nav) => {
                           const isPageAvailable = isTargetOwner || (
                             nav.requiredAnyPermissions
@@ -1221,9 +1221,9 @@ export function Staff360Drawer({
                               <div>
                                 <div className="font-semibold text-white text-xs flex items-center gap-2">
                                   <span>{nav.label}</span>
-                                  <span className="text-[10px] text-zinc-500 font-mono">{nav.href}</span>
+                                  <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono">{nav.href}</span>
                                 </div>
-                                <div className="text-[11px] text-zinc-400 mt-0.5">
+                                <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
                                   {nav.description}
                                 </div>
                               </div>
@@ -1231,7 +1231,7 @@ export function Staff360Drawer({
                                 className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 ${
                                   isPageAvailable
                                     ? "bg-emerald-950 text-emerald-300 border border-emerald-800/40"
-                                    : "bg-zinc-900 text-zinc-500 border border-zinc-800"
+                                    : "dark:bg-[#12121a] bg-stone-50 text-stone-400 dark:text-stone-500 border dark:border-[#272732] border-stone-200"
                                 }`}
                               >
                                 {isPageAvailable ? "Accessible" : "Hidden / Locked"}
@@ -1269,14 +1269,14 @@ export function Staff360Drawer({
                           return (
                             <div
                               key={act.perm}
-                              className="p-2 rounded-lg bg-zinc-900/60 border border-zinc-800 flex items-center justify-between"
+                              className="p-2 rounded-lg dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 flex items-center justify-between"
                             >
-                              <span className="font-medium text-zinc-300 text-[11px]">{act.label}</span>
+                              <span className="font-medium text-stone-700 dark:text-stone-300 text-[11px]">{act.label}</span>
                               <span
                                 className={`text-[10px] font-mono px-1.5 py-0.2 rounded font-bold ${
                                   isAllowed
                                     ? "bg-emerald-950 text-emerald-300 border border-emerald-800/40"
-                                    : "bg-zinc-900 text-zinc-500 border border-zinc-800"
+                                    : "dark:bg-[#12121a] bg-stone-50 text-stone-400 dark:text-stone-500 border dark:border-[#272732] border-stone-200"
                                 }`}
                               >
                                 {isAllowed ? "Granted" : "Blocked"}
@@ -1297,11 +1297,11 @@ export function Staff360Drawer({
                       <div className="flex items-center justify-between">
                         <div>
                           <h4 className="font-bold text-white text-xs">Logged-In Devices & Sessions</h4>
-                          <p className="text-[11px] text-zinc-400 mt-0.5">
+                          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
                             Active staff browser sessions across desktop and mobile devices.
                           </p>
                         </div>
-                        <span className="text-xs font-mono text-zinc-400">
+                        <span className="text-xs font-mono text-stone-500 dark:text-stone-400">
                           {data.sessions?.length || 0} active
                         </span>
                       </div>
@@ -1311,22 +1311,22 @@ export function Staff360Drawer({
                           {data.sessions.map((s: any) => (
                             <div
                               key={s.id}
-                              className="p-3 bg-zinc-900/40 border border-zinc-800 rounded-xl flex items-center justify-between gap-3 text-xs"
+                              className="p-3 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl flex items-center justify-between gap-3 text-xs"
                             >
                               <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 rounded-lg bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300">
+                                <div className="w-8 h-8 rounded-lg dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-300 flex items-center justify-center text-stone-700 dark:text-stone-300">
                                   <Laptop className="w-4 h-4" />
                                 </div>
                                 <div>
                                   <div className="font-semibold text-white">
                                     {s.browserFamily || "Browser"} on {s.osFamily || "Desktop"}
                                   </div>
-                                  <div className="text-[11px] text-zinc-400 font-mono mt-0.5">
+                                  <div className="text-[11px] text-stone-500 dark:text-stone-400 font-mono mt-0.5">
                                     IP: {s.ipAddress}
                                   </div>
                                 </div>
                               </div>
-                              <div className="text-right text-[11px] text-zinc-400 font-mono">
+                              <div className="text-right text-[11px] text-stone-500 dark:text-stone-400 font-mono">
                                 <div>Last active:</div>
                                 <div>{s.lastSeenAt ? new Date(s.lastSeenAt).toLocaleString() : "Active now"}</div>
                               </div>
@@ -1334,7 +1334,7 @@ export function Staff360Drawer({
                           ))}
                         </div>
                       ) : (
-                        <div className="p-4 rounded-xl bg-zinc-900/30 border border-zinc-800 text-center text-zinc-500 italic">
+                        <div className="p-4 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 text-center text-stone-400 dark:text-stone-500 italic">
                           No active login sessions recorded.
                         </div>
                       )}
@@ -1345,14 +1345,14 @@ export function Staff360Drawer({
                 {/* TAB 5: ACTIVITY TIMELINE */}
                 {activeTab === "activity" && (
                   <div className="space-y-4 text-xs">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b dark:border-[#272732] border-stone-200 pb-3">
                       <div>
                         <h4 className="font-bold text-white text-xs">Administrative Audit Timeline</h4>
-                        <p className="text-[11px] text-zinc-400 mt-0.5">
+                        <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
                           Chronological audit record of actions performed by or affecting this staff account.
                         </p>
                       </div>
-                      <span className="text-[11px] font-mono text-zinc-500">
+                      <span className="text-[11px] font-mono text-stone-400 dark:text-stone-500">
                         {data.timeline?.length || 0} event(s) recorded
                       </span>
                     </div>
@@ -1375,7 +1375,7 @@ export function Staff360Drawer({
                           className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer whitespace-nowrap ${
                             activityCategory === cat.id
                               ? "bg-violet-600 text-white font-semibold shadow-xs"
-                              : "bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800/80"
+                              : "dark:bg-[#12121a] bg-stone-50 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200"
                           }`}
                         >
                           {cat.label}
@@ -1393,7 +1393,7 @@ export function Staff360Drawer({
 
                       if (filteredList.length === 0) {
                         return (
-                          <div className="p-8 rounded-xl bg-zinc-900/30 border border-zinc-800 text-center text-zinc-500 italic">
+                          <div className="p-8 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 text-center text-stone-400 dark:text-stone-500 italic">
                             No audit log activity found for the selected category.
                           </div>
                         );
@@ -1412,7 +1412,7 @@ export function Staff360Drawer({
                           case "blue":
                             return "bg-sky-950/60 text-sky-300 border-sky-800/50";
                           default:
-                            return "bg-zinc-900 text-zinc-400 border-zinc-800";
+                            return "dark:bg-[#12121a] bg-stone-50 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-200";
                         }
                       };
 
@@ -1423,11 +1423,11 @@ export function Staff360Drawer({
                             return (
                               <div
                                 key={evt.id}
-                                className="p-3.5 bg-zinc-900/50 border border-zinc-800/80 rounded-xl space-y-2 hover:border-zinc-700/80 transition-colors"
+                                className="p-3.5 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl space-y-2 hover:dark:border-[#272732] border-stone-300 transition-colors"
                               >
                                 <div className="flex items-start justify-between gap-3">
                                   <div className="flex items-center gap-2">
-                                    <span className="font-bold text-zinc-100 text-xs">{evt.title}</span>
+                                    <span className="font-bold text-stone-900 dark:text-stone-100 text-xs">{evt.title}</span>
                                     <span
                                       className={`px-2 py-0.5 rounded text-[10px] font-mono border ${getToneBadge(
                                         evt.badgeTone
@@ -1436,23 +1436,23 @@ export function Staff360Drawer({
                                       {evt.category}
                                     </span>
                                   </div>
-                                  <span className="text-[11px] text-zinc-500 font-mono shrink-0">
+                                  <span className="text-[11px] text-stone-400 dark:text-stone-500 font-mono shrink-0">
                                     {evt.formattedDate}
                                   </span>
                                 </div>
 
-                                <p className="text-xs text-zinc-300 leading-relaxed">{evt.description}</p>
+                                <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed">{evt.description}</p>
 
                                 {evt.reason && (
-                                  <div className="text-[11px] text-zinc-400 bg-zinc-950/60 border border-zinc-800/80 px-2.5 py-1.5 rounded-lg">
-                                    <span className="font-semibold text-zinc-300">Reason:</span> {evt.reason}
+                                  <div className="text-[11px] text-stone-500 dark:text-stone-400 dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 px-2.5 py-1.5 rounded-lg">
+                                    <span className="font-semibold text-stone-700 dark:text-stone-300">Reason:</span> {evt.reason}
                                   </div>
                                 )}
 
-                                <div className="flex items-center justify-between pt-1 border-t border-zinc-800/60 text-[11px] text-zinc-500">
+                                <div className="flex items-center justify-between pt-1 border-t dark:border-[#272732] border-stone-200 text-[11px] text-stone-400 dark:text-stone-500">
                                   <span>
                                     Performed by:{" "}
-                                    <span className="text-zinc-300 font-medium">{evt.actorLabel}</span>
+                                    <span className="text-stone-700 dark:text-stone-300 font-medium">{evt.actorLabel}</span>
                                   </span>
                                   <button
                                     type="button"
@@ -1471,33 +1471,33 @@ export function Staff360Drawer({
                                 </div>
 
                                 {isExpanded && (
-                                  <div className="p-2.5 bg-zinc-950 border border-zinc-800/90 rounded-lg text-[10px] font-mono space-y-1 text-zinc-400 animate-fade-in">
+                                  <div className="p-2.5 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200/90 rounded-lg text-[10px] font-mono space-y-1 text-stone-500 dark:text-stone-400 animate-fade-in">
                                     <div>
-                                      <span className="text-zinc-500">Raw Action:</span>{" "}
-                                      <span className="text-zinc-300">{evt.technicalDetails.rawAction}</span>
+                                      <span className="text-stone-400 dark:text-stone-500">Raw Action:</span>{" "}
+                                      <span className="text-stone-700 dark:text-stone-300">{evt.technicalDetails.rawAction}</span>
                                     </div>
                                     <div>
-                                      <span className="text-zinc-500">Audit ID:</span> {evt.technicalDetails.auditId}
+                                      <span className="text-stone-400 dark:text-stone-500">Audit ID:</span> {evt.technicalDetails.auditId}
                                     </div>
                                     <div>
-                                      <span className="text-zinc-500">Timestamp:</span>{" "}
+                                      <span className="text-stone-400 dark:text-stone-500">Timestamp:</span>{" "}
                                       {evt.technicalDetails.timestamp}
                                     </div>
                                     {evt.technicalDetails.actorId && (
                                       <div>
-                                        <span className="text-zinc-500">Actor ID:</span>{" "}
+                                        <span className="text-stone-400 dark:text-stone-500">Actor ID:</span>{" "}
                                         {evt.technicalDetails.actorId}
                                       </div>
                                     )}
                                     {evt.technicalDetails.userId && (
                                       <div>
-                                        <span className="text-zinc-500">Target User ID:</span>{" "}
+                                        <span className="text-stone-400 dark:text-stone-500">Target User ID:</span>{" "}
                                         {evt.technicalDetails.userId}
                                       </div>
                                     )}
                                     <div className="pt-1 border-t border-zinc-900">
-                                      <span className="text-zinc-500 block mb-0.5">Payload Metadata:</span>
-                                      <pre className="text-[10px] text-zinc-400 overflow-x-auto max-h-36 bg-zinc-900/60 p-2 rounded">
+                                      <span className="text-stone-400 dark:text-stone-500 block mb-0.5">Payload Metadata:</span>
+                                      <pre className="text-[10px] text-stone-500 dark:text-stone-400 overflow-x-auto max-h-36 dark:bg-[#12121a] bg-white p-2 rounded">
                                         {JSON.stringify(evt.technicalDetails.parsedMetadata, null, 2)}
                                       </pre>
                                     </div>
@@ -1519,21 +1519,21 @@ export function Staff360Drawer({
         {/* Modal: Safe Removal Confirmation */}
         {isRemoveModalOpen && (
           <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-zinc-950 border border-zinc-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-rose-950/60 text-rose-400 border border-rose-800/50 flex items-center justify-center shrink-0">
                   <UserX className="w-5 h-5" />
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-white">Confirm Staff Offboarding</h4>
-                  <p className="text-xs text-zinc-400 mt-0.5">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                     Revoking staff privileges for {data?.name || data?.email}
                   </p>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                <label className="block text-[11px] font-semibold text-stone-500 dark:text-stone-400 mb-1">
                   Reason for Removal (recorded in audit log)
                 </label>
                 <input
@@ -1541,7 +1541,7 @@ export function Staff360Drawer({
                   value={removalReason}
                   onChange={(e) => setRemovalReason(e.target.value)}
                   placeholder="e.g. Resignation, Offboarding, Role transition..."
-                  className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-white focus:outline-none focus:border-rose-500"
+                  className="w-full px-3 py-2 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-stone-900 dark:text-white focus:outline-none focus:border-rose-500"
                 />
               </div>
 
@@ -1550,7 +1550,7 @@ export function Staff360Drawer({
                   type="button"
                   onClick={() => setIsRemoveModalOpen(false)}
                   disabled={isRemoving}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white hover:bg-zinc-900 transition-colors"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#12121a] bg-stone-50 transition-colors"
                 >
                   Cancel
                 </button>
@@ -1577,13 +1577,13 @@ export function Staff360Drawer({
         {/* MODAL: PREREQUISITE DEPENDENCY RESOLUTION */}
         {dependencyModal && (
           <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-5 shadow-2xl space-y-4">
+            <div className="w-full max-w-md dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-2xl p-5 shadow-2xl space-y-4">
               <div className="flex items-center gap-2.5 text-amber-400">
                 <AlertCircle className="w-5 h-5 shrink-0" />
                 <h3 className="text-sm font-bold text-white">Prerequisites Required</h3>
               </div>
 
-              <p className="text-xs text-zinc-300 leading-relaxed">
+              <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed">
                 To activate{" "}
                 <strong>
                   {PERMISSION_REGISTRY.find((p) => p.id === dependencyModal.targetPermissionKey)?.label ||
@@ -1592,33 +1592,33 @@ export function Staff360Drawer({
                 , the employee must also hold the following prerequisite permissions:
               </p>
 
-              <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800 space-y-1.5">
-                <span className="text-[10px] font-mono uppercase text-zinc-500 font-bold block">
+              <div className="p-3 dark:bg-[#181824] bg-stone-50 rounded-xl border dark:border-[#272732] border-stone-200 space-y-1.5">
+                <span className="text-[10px] font-mono uppercase text-stone-400 dark:text-stone-500 font-bold block">
                   Required Prerequisite Permissions:
                 </span>
                 <ul className="space-y-1 text-xs">
                   {dependencyModal.missingPrereqs.map((pKey) => {
                     const def = PERMISSION_REGISTRY.find((p) => p.id === pKey);
                     return (
-                      <li key={pKey} className="flex items-center gap-2 text-zinc-200">
+                      <li key={pKey} className="flex items-center gap-2 text-stone-800 dark:text-stone-200">
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
                         <span>{def?.label || pKey}</span>
-                        <span className="text-[10px] font-mono text-zinc-500">({pKey})</span>
+                        <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500">({pKey})</span>
                       </li>
                     );
                   })}
                 </ul>
               </div>
 
-              <p className="text-[11px] text-zinc-400 leading-relaxed">
+              <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
                 Would you like to grant these required permissions as personal overrides now?
               </p>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t dark:border-[#272732] border-stone-200">
                 <button
                   type="button"
                   onClick={() => setDependencyModal(null)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] bg-stone-100 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1637,7 +1637,7 @@ export function Staff360Drawer({
         {/* MODAL: ROLE CHANGE CONFIRMATION PREVIEW */}
         {roleChangeModal && (
           <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-4">
+            <div className="w-full max-w-lg dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-2xl p-6 shadow-2xl space-y-4">
               <div className="flex items-center gap-3">
                 <div
                   className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
@@ -1656,15 +1656,15 @@ export function Staff360Drawer({
                   <h3 className="text-sm font-bold text-white">
                     Confirm Role {roleChangeModal.type === "PROMOTE" ? "Promotion" : "Demotion"}
                   </h3>
-                  <p className="text-xs text-zinc-400 mt-0.5">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                     Modifying operational role for {data?.name || data?.email}
                   </p>
                 </div>
               </div>
 
               {/* Transition Banner */}
-              <div className="p-3 bg-zinc-900/80 rounded-xl border border-zinc-800 flex items-center justify-center gap-3 text-sm font-semibold">
-                <span className="text-zinc-400">{targetRoleCode.replace(/_/g, " ")}</span>
+              <div className="p-3 dark:bg-[#12121a] bg-white rounded-xl border dark:border-[#272732] border-stone-200 flex items-center justify-center gap-3 text-sm font-semibold">
+                <span className="text-stone-500 dark:text-stone-400">{targetRoleCode.replace(/_/g, " ")}</span>
                 <span className="text-zinc-600">→</span>
                 <span className="text-violet-300 font-bold">
                   {roleChangeModal.targetRole.replace(/_/g, " ")}
@@ -1673,7 +1673,7 @@ export function Staff360Drawer({
 
               {/* Baseline Permission Changes */}
               <div className="space-y-2 text-xs">
-                <span className="text-[10px] font-mono uppercase text-zinc-500 font-bold block">
+                <span className="text-[10px] font-mono uppercase text-stone-400 dark:text-stone-500 font-bold block">
                   Role Baseline Impact
                 </span>
                 <div className="grid grid-cols-2 gap-2 text-center font-mono">
@@ -1692,29 +1692,29 @@ export function Staff360Drawer({
                 </div>
 
                 {/* Overrides Preservation Confirmation */}
-                <div className="p-3 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-1.5 text-[11px]">
-                  <span className="font-semibold text-zinc-300 block">Preservation Invariants:</span>
-                  <div className="flex items-center justify-between text-zinc-400">
+                <div className="p-3 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl space-y-1.5 text-[11px]">
+                  <span className="font-semibold text-stone-700 dark:text-stone-300 block">Preservation Invariants:</span>
+                  <div className="flex items-center justify-between text-stone-500 dark:text-stone-400">
                     <span>Personal ALLOW Overrides:</span>
                     <span className="text-emerald-400 font-mono font-semibold">
                       Preserved ({dynamicCounts.personalAllows})
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-zinc-400">
+                  <div className="flex items-center justify-between text-stone-500 dark:text-stone-400">
                     <span>Personal DENY Overrides:</span>
                     <span className="text-rose-400 font-mono font-semibold">
                       Preserved ({dynamicCounts.personalDenies})
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-zinc-400">
+                  <div className="flex items-center justify-between text-stone-500 dark:text-stone-400">
                     <span>Temporary Permissions:</span>
                     <span className="text-cyan-400 font-mono font-semibold">
                       Preserved ({activeTempGrants.length} active)
                     </span>
                   </div>
                   {activeTempGrants.length > 0 && (
-                    <div className="mt-1 pt-1.5 border-t border-zinc-800/80 space-y-1">
-                      <span className="text-[10px] text-zinc-500 uppercase font-mono block">Active Temporary Grants:</span>
+                    <div className="mt-1 pt-1.5 border-t dark:border-[#272732] border-stone-200 space-y-1">
+                      <span className="text-[10px] text-stone-400 dark:text-stone-500 uppercase font-mono block">Active Temporary Grants:</span>
                       {activeTempGrants.map((tg: any) => {
                         const permDef = PERMISSION_REGISTRY.find((p) => p.id === tg.permission);
                         const expDate = new Date(tg.expiresAt).toLocaleString("en-US", {
@@ -1724,21 +1724,21 @@ export function Staff360Drawer({
                           minute: "2-digit",
                         });
                         return (
-                          <div key={tg.id} className="flex items-center justify-between text-[10px] px-2 py-1 rounded bg-zinc-950/80 border border-zinc-800/60">
-                            <span className="text-zinc-200 font-medium">{permDef?.label || tg.permission}</span>
+                          <div key={tg.id} className="flex items-center justify-between text-[10px] px-2 py-1 rounded dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200">
+                            <span className="text-stone-800 dark:text-stone-200 font-medium">{permDef?.label || tg.permission}</span>
                             <span className="text-cyan-300/80 font-mono">Expires {expDate}</span>
                           </div>
                         );
                       })}
                     </div>
                   )}
-                  <div className="flex items-center justify-between text-zinc-400 pt-1 border-t border-zinc-800/60">
+                  <div className="flex items-center justify-between text-stone-500 dark:text-stone-400 pt-1 border-t dark:border-[#272732] border-stone-200">
                     <span>Administrative Branch:</span>
-                    <span className="text-zinc-300 font-mono font-semibold">
+                    <span className="text-stone-700 dark:text-stone-300 font-mono font-semibold">
                       {data.staffBranch?.name || "Platform Operations"} (Unchanged)
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-zinc-400">
+                  <div className="flex items-center justify-between text-stone-500 dark:text-stone-400">
                     <span>Branch Ceiling Status:</span>
                     <span className={`font-mono font-semibold ${roleChangeModal.ceilingWarnings.length > 0 ? "text-amber-400" : "text-emerald-400"}`}>
                       {roleChangeModal.ceilingWarnings.length > 0
@@ -1762,12 +1762,12 @@ export function Staff360Drawer({
                 )}
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-zinc-800">
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t dark:border-[#272732] border-stone-200">
                 <button
                   type="button"
                   onClick={() => setRoleChangeModal(null)}
                   disabled={isChangingRole}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white hover:bg-zinc-800 transition cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] bg-stone-100 transition cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1796,8 +1796,8 @@ export function Staff360Drawer({
 
         {/* Footer */}
         {data && (
-          <div className="px-6 py-4 border-t border-zinc-800 bg-zinc-900/60 flex items-center justify-between gap-3">
-            <span className="text-[11px] text-zinc-500 font-mono">
+          <div className="px-6 py-4 border-t dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white flex items-center justify-between gap-3">
+            <span className="text-[11px] text-stone-400 dark:text-stone-500 font-mono">
               Staff ID: {data.id ? data.id.slice(0, 12) + "..." : "—"}
             </span>
 

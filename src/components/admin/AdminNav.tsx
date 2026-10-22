@@ -154,7 +154,7 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
   return (
     <>
       {/* Mobile Top Header */}
-      <div className="md:hidden flex items-center justify-between p-3.5 bg-zinc-950 border-b border-zinc-800 text-zinc-100 z-40">
+      <div className="md:hidden flex items-center justify-between p-3.5 dark:bg-[#12121a] bg-white border-b dark:border-[#272732] border-stone-200 text-stone-900 dark:text-stone-100 z-40">
         <Link href="/admin" className="flex items-center gap-2">
           <EdclipseLogo size="sm" subtitle="ADMIN" />
         </Link>
@@ -179,14 +179,14 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
 
       {/* Sidebar: Fixed 100dvh Viewport Shell */}
       <aside
-        className={`w-64 md:w-72 bg-zinc-950 border-r border-zinc-800/80 md:sticky md:top-0 md:h-screen md:max-h-screen flex flex-col justify-between h-full md:h-[100dvh] md:max-h-[100dvh] shrink-0 select-none z-30 transition-all ${
+        className={`w-64 md:w-72 dark:bg-[#12121a] bg-white border-r dark:border-[#272732] border-stone-200 md:sticky md:top-0 md:h-screen md:max-h-screen flex flex-col justify-between h-full md:h-[100dvh] md:max-h-[100dvh] shrink-0 select-none z-30 transition-all ${
           mobileOpen
-            ? "fixed inset-0 z-50 flex bg-zinc-950"
+            ? "fixed inset-0 z-50 flex dark:bg-[#12121a] bg-white"
             : "hidden md:flex"
         }`}
       >
         {/* Top Header & Console Switcher */}
-        <div className="p-4 border-b border-zinc-800/80 shrink-0 space-y-3">
+        <div className="p-4 border-b dark:border-[#272732] border-stone-200 shrink-0 space-y-3">
           <div className="flex items-center justify-between">
             <Link href="/admin" className="flex items-center gap-2.5">
               <EdclipseLogo size="md" subtitle="ADMIN CONSOLE" />
@@ -203,7 +203,7 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
 
           {/* Console Workspace Switcher */}
           {authorizedWorkspaces.length > 1 && (
-            <div className="flex items-center gap-1 p-1 bg-zinc-900/90 rounded-lg border border-zinc-800/90 text-[11px] font-semibold">
+            <div className="flex items-center gap-1 p-1 dark:bg-[#181824] bg-stone-100 rounded-lg border dark:border-[#272732] border-stone-200 text-[11px] font-semibold">
               {authorizedWorkspaces.includes("ALL") && (
                 <button
                   type="button"
@@ -263,7 +263,7 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent("open-admin-command-palette"))}
-            className="w-full flex items-center justify-between px-3 py-1.5 text-xs text-zinc-400 bg-zinc-900/70 hover:bg-zinc-800/80 border border-zinc-800/90 rounded-lg transition-colors cursor-pointer group"
+            className="w-full flex items-center justify-between px-3 py-1.5 text-xs text-stone-600 dark:text-stone-400 dark:bg-[#181824] bg-stone-100 hover:bg-stone-200 dark:hover:bg-[#1e1e2d] border dark:border-[#272732] border-stone-200 rounded-lg transition-colors cursor-pointer group"
           >
             <div className="flex items-center gap-2">
               <Search className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300" />
@@ -300,7 +300,7 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
                       <div
                         key={item.href}
                         title={item.lockReason || "Locked: You do not have permission to access this module."}
-                        className="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-500 bg-zinc-900/30 border border-zinc-800/40 opacity-60 cursor-not-allowed select-none group"
+                        className="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-stone-400 dark:text-stone-500 dark:bg-[#181824]/40 bg-stone-100/60 border dark:border-[#272732]/60 border-stone-200/60 opacity-60 cursor-not-allowed select-none group"
                         aria-disabled="true"
                         aria-label={`${item.label} — locked`}
                       >
@@ -321,8 +321,8 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
                       onClick={() => setMobileOpen(false)}
                       className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                         isActive
-                          ? "bg-violet-600/20 text-violet-300 border border-violet-500/30 shadow-xs"
-                          : "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900/80"
+                          ? "dark:bg-violet-950/40 bg-violet-50 text-violet-700 dark:text-violet-300 border-l-2 border-violet-600 dark:border-violet-500 font-semibold shadow-xs"
+                          : "text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-[#181824]"
                       }`}
                     >
                       <Icon className="w-4 h-4 shrink-0" />
@@ -336,9 +336,9 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
         </div>
 
         {/* Anchored Bottom Actions */}
-        <div className="p-3 border-t border-zinc-800/80 space-y-2 bg-zinc-950 shrink-0">
+        <div className="p-3 border-t dark:border-[#272732] border-stone-200 space-y-2 dark:bg-[#12121a] bg-white shrink-0">
           {/* Staff Availability Quick Status Indicator */}
-          <div className="flex items-center justify-between px-2 py-1.5 bg-zinc-900/70 border border-zinc-800/80 rounded-lg text-xs">
+          <div className="flex items-center justify-between px-2 py-1.5 dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 rounded-lg text-xs">
             <div className="flex items-center gap-2">
               <span
                 className={`w-2 h-2 rounded-full ${
@@ -351,7 +351,7 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
                     : "bg-zinc-500"
                 }`}
               />
-              <span className="text-zinc-300 font-medium capitalize text-[11px]">
+              <span className="text-stone-700 dark:text-stone-300 font-medium capitalize text-[11px]">
                 {availability.toLowerCase()}
               </span>
             </div>
@@ -372,7 +372,7 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
           {/* User profile card & Owner Security */}
           <div className="px-2 py-1 flex items-center justify-between text-xs">
             <div className="truncate space-y-1">
-              <div className="font-semibold text-zinc-100 text-xs truncate">
+              <div className="font-semibold text-stone-900 dark:text-stone-100 text-xs truncate">
                 {user?.name || user?.email || "Platform Staff"}
               </div>
               <div className="truncate">
@@ -393,8 +393,8 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
           </div>
 
           {/* Appearance Theme Switcher */}
-          <div className="flex items-center justify-between px-2.5 py-1.5 bg-zinc-900/60 rounded-xl border border-zinc-800/60">
-            <span className="text-[10px] font-mono font-medium text-zinc-400 uppercase tracking-wider">Appearance</span>
+          <div className="flex items-center justify-between px-2.5 py-1.5 dark:bg-[#181824] bg-stone-100 rounded-xl border dark:border-[#272732] border-stone-200">
+            <span className="text-[10px] font-mono font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">Appearance</span>
             <ThemeToggle size="sm" />
           </div>
 

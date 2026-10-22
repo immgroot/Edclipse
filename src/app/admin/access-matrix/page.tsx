@@ -289,7 +289,7 @@ export default function AccessMatrixPage() {
           <AlertCircle className="w-6 h-6" />
         </div>
         <h2 className="text-xl font-bold text-white">Access Denied</h2>
-        <p className="text-sm text-zinc-400">
+        <p className="text-sm text-stone-500 dark:text-stone-400">
           You do not have permission to view or manage the Course Access Matrix (<code className="text-rose-300">commerce.matrix.view</code> required).
         </p>
       </div>
@@ -299,12 +299,12 @@ export default function AccessMatrixPage() {
   return (
     <div className="space-y-6 max-w-[1700px] mx-auto p-4 sm:p-6 lg:p-8">
       {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b dark:border-[#272732] border-stone-200 pb-5">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <Link
               href="/admin/courses"
-              className="text-xs text-zinc-400 hover:text-zinc-200 flex items-center gap-1 transition-colors"
+              className="text-xs text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 flex items-center gap-1 transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back to Courses</span>
@@ -312,18 +312,18 @@ export default function AccessMatrixPage() {
             <span className="text-zinc-600">/</span>
             <span className="text-xs text-violet-400 font-mono">Central Access Authority</span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100 flex items-center gap-2.5">
             <Layers className="w-6 h-6 text-violet-400" />
             <span>Course × Membership Access Matrix</span>
           </h1>
-          <p className="text-xs text-zinc-400 mt-1 max-w-3xl leading-relaxed">
+          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 max-w-3xl leading-relaxed">
             Configure direct tier inclusion, fail-closed allowance eligibility, and credit costs across every course and membership tier.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           {!canManage && (
-            <span className="px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-400 text-xs font-mono border border-zinc-700">
+            <span className="px-2.5 py-1 rounded-full dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 text-xs font-mono border dark:border-[#272732] border-stone-300">
               Read-Only
             </span>
           )}
@@ -331,7 +331,7 @@ export default function AccessMatrixPage() {
           <button
             onClick={loadData}
             disabled={isLoading || isSaving}
-            className="p-2.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-xl border border-zinc-800 transition-colors cursor-pointer"
+            className="p-2.5 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 rounded-xl border dark:border-[#272732] border-stone-200 transition-colors cursor-pointer"
             title="Reload Matrix"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
@@ -344,7 +344,7 @@ export default function AccessMatrixPage() {
               className={`px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-lg transition-all cursor-pointer ${
                 isDirty
                   ? "bg-violet-600 hover:bg-violet-500 text-white shadow-violet-600/30 active:scale-95"
-                  : "bg-zinc-800 text-zinc-500 cursor-not-allowed border border-zinc-700/50"
+                  : "dark:bg-[#181824] bg-stone-100 text-stone-400 dark:text-stone-500 cursor-not-allowed border dark:border-[#272732] border-stone-300"
               }`}
             >
               {isSaving ? (
@@ -359,48 +359,48 @@ export default function AccessMatrixPage() {
       </div>
 
       {/* Visible Guide Banner */}
-      <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold text-zinc-200">
+      <div className="p-4 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 space-y-3">
+        <div className="flex items-center gap-2 text-xs font-bold text-stone-800 dark:text-stone-200">
           <Info className="w-4 h-4 text-violet-400" />
           <span>Matrix Structure &amp; Rule Priority Guide (Rows = Courses, Columns = Membership Tiers, Cells = Access Rules)</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div className="p-3 rounded-lg bg-zinc-950/60 border border-emerald-500/30 space-y-1">
+          <div className="p-3 rounded-lg dark:bg-[#181824] bg-stone-100 border border-emerald-500/30 space-y-1">
             <div className="flex items-center gap-1.5 font-bold text-emerald-400">
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>Direct Included</span>
             </div>
-            <p className="text-[11px] text-zinc-400 leading-relaxed">
+            <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
               Instant curriculum access for tier subscribers without spending credits or fees.
             </p>
           </div>
 
-          <div className="p-3 rounded-lg bg-zinc-950/60 border border-indigo-500/30 space-y-1">
+          <div className="p-3 rounded-lg dark:bg-[#181824] bg-stone-100 border border-indigo-500/30 space-y-1">
             <div className="flex items-center gap-1.5 font-bold text-indigo-400">
               <Coins className="w-3.5 h-3.5" />
               <span>Allowance Eligible</span>
             </div>
-            <p className="text-[11px] text-zinc-400 leading-relaxed">
+            <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
               Subscribers can redeem 1 of their monthly credits to unlock this course.
             </p>
           </div>
 
-          <div className="p-3 rounded-lg bg-zinc-950/60 border border-amber-500/30 space-y-1">
+          <div className="p-3 rounded-lg dark:bg-[#181824] bg-stone-100 border border-amber-500/30 space-y-1">
             <div className="flex items-center gap-1.5 font-bold text-amber-400">
               <Lock className="w-3.5 h-3.5" />
               <span>Purchase Only</span>
             </div>
-            <p className="text-[11px] text-zinc-400 leading-relaxed">
+            <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
               Not covered by membership credits. Students must purchase the course individually.
             </p>
           </div>
 
-          <div className="p-3 rounded-lg bg-zinc-950/60 border border-rose-500/30 space-y-1">
+          <div className="p-3 rounded-lg dark:bg-[#181824] bg-stone-100 border border-rose-500/30 space-y-1">
             <div className="flex items-center gap-1.5 font-bold text-rose-400">
               <X className="w-3.5 h-3.5" />
               <span>Excluded</span>
             </div>
-            <p className="text-[11px] text-zinc-400 leading-relaxed">
+            <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
               Explicitly excluded from this tier. Students on this plan cannot access this course.
             </p>
           </div>
@@ -408,20 +408,20 @@ export default function AccessMatrixPage() {
       </div>
 
       {/* Filter / Search Rail */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-zinc-900/60 p-3.5 rounded-xl border border-zinc-800/80">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 dark:bg-[#12121a] bg-white p-3.5 rounded-xl border dark:border-[#272732] border-stone-200">
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <div className="relative flex-1 sm:w-72">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 dark:text-stone-500" />
             <input
               type="text"
               placeholder="Filter courses..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-stone-800 dark:text-stone-200 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:border-violet-500"
             />
           </div>
 
-          <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-lg border border-zinc-800 text-xs">
+          <div className="flex items-center gap-1 dark:bg-[#181824] bg-stone-50 p-1 rounded-lg border dark:border-[#272732] border-stone-200 text-xs">
             {(["ALL", "PUBLISHED", "DRAFT"] as const).map((s) => (
               <button
                 key={s}
@@ -429,7 +429,7 @@ export default function AccessMatrixPage() {
                 className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${
                   statusFilter === s
                     ? "bg-violet-600 text-white font-semibold"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
                 }`}
               >
                 {s}
@@ -438,27 +438,27 @@ export default function AccessMatrixPage() {
           </div>
         </div>
 
-        <div className="text-xs text-zinc-400 font-mono">
+        <div className="text-xs text-stone-500 dark:text-stone-400 font-mono">
           Showing {filteredCourses.length} of {courses.length} courses × {tiers.length} tiers
         </div>
       </div>
 
       {/* High-Density 2D Matrix Table */}
       {isLoading ? (
-        <div className="p-16 text-center text-zinc-500 text-xs space-y-3 bg-zinc-900/30 rounded-2xl border border-zinc-800 animate-pulse">
+        <div className="p-16 text-center text-stone-400 dark:text-stone-500 text-xs space-y-3 dark:bg-[#12121a] bg-white rounded-2xl border dark:border-[#272732] border-stone-200 animate-pulse">
           <Layers className="w-8 h-8 mx-auto text-zinc-600 animate-spin" />
           <p>Loading course access matrix...</p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950 shadow-2xl">
+        <div className="overflow-x-auto rounded-xl border dark:border-[#272732] border-stone-200 dark:bg-[#181824] bg-stone-50 shadow-2xl">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-zinc-900/90 border-b border-zinc-800 divide-x divide-zinc-800/80">
-                <th className="p-3.5 font-bold text-zinc-200 sticky left-0 z-20 bg-zinc-900 w-80 shadow-md">
+              <tr className="dark:bg-[#12121a] bg-white border-b dark:border-[#272732] border-stone-200 divide-x dark:divide-[#272732] divide-stone-200">
+                <th className="p-3.5 font-bold text-stone-800 dark:text-stone-200 sticky left-0 z-20 dark:bg-[#12121a] bg-stone-50 w-80 shadow-md">
                   Course / Curriculum
                 </th>
                 {tiers.map((t) => (
-                  <th key={t.id} className="p-3.5 font-bold text-zinc-200 min-w-[220px]">
+                  <th key={t.id} className="p-3.5 font-bold text-stone-800 dark:text-stone-200 min-w-[220px]">
                     <div className="space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate">{t.name}</span>
@@ -471,12 +471,12 @@ export default function AccessMatrixPage() {
                             UNLIMITED CREDITS
                           </span>
                         ) : (
-                          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono text-zinc-400 bg-zinc-800 border border-zinc-700 shrink-0">
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono text-stone-500 dark:text-stone-400 dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-300 shrink-0">
                             RULE-BASED
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] font-normal text-zinc-400 flex items-center justify-between">
+                      <div className="text-[10px] font-normal text-stone-500 dark:text-stone-400 flex items-center justify-between">
                         <span>{t.courseAllowance} monthly credits</span>
                         {canManage && t.accessMode === "SELECTED_COURSE_RULES" && (
                           <div className="flex items-center gap-1 text-[9px] text-violet-400">
@@ -512,14 +512,14 @@ export default function AccessMatrixPage() {
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-zinc-800/60">
+            <tbody className="divide-y dark:divide-[#272732] divide-stone-200">
               {filteredCourses.map((c) => (
                 <tr
                   key={c.id}
-                  className="hover:bg-zinc-900/40 transition-colors divide-x divide-zinc-800/40"
+                  className="hover:bg-stone-100 dark:hover:bg-[#12121a] transition-colors divide-x dark:divide-[#272732] divide-stone-200/40"
                 >
                   {/* Course Column (Sticky) */}
-                  <td className="p-3 sticky left-0 z-10 bg-zinc-950/95 border-r border-zinc-800 shadow-md">
+                  <td className="p-3 sticky left-0 z-10 dark:bg-[#181824] bg-stone-50/95 border-r dark:border-[#272732] border-stone-200 shadow-md">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span
@@ -530,12 +530,12 @@ export default function AccessMatrixPage() {
                         <Link
                           href={`/courses/${c.slug}`}
                           target="_blank"
-                          className="font-medium text-zinc-100 hover:text-violet-400 truncate block transition-colors"
+                          className="font-medium text-stone-900 dark:text-stone-100 hover:text-violet-400 truncate block transition-colors"
                         >
                           {c.title}
                         </Link>
                       </div>
-                      <div className="flex items-center gap-2 text-[10px] text-zinc-500 font-mono">
+                      <div className="flex items-center gap-2 text-[10px] text-stone-400 dark:text-stone-500 font-mono">
                         <span>{formatMoney({ amountMinor: c.priceMinor || 0, currency: c.currency || "USD" })}</span>
                         {c.pricePKRMinor ? <span>• {formatMoney({ amountMinor: c.pricePKRMinor, currency: "PKR" })}</span> : null}
                         {c.priceINRMinor ? <span>• {formatMoney({ amountMinor: c.priceINRMinor, currency: "INR" })}</span> : null}
@@ -558,7 +558,7 @@ export default function AccessMatrixPage() {
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               <span>Public Free Course</span>
                             </div>
-                            <span className="text-[10px] text-zinc-500 block">No credits or fees required</span>
+                            <span className="text-[10px] text-stone-400 dark:text-stone-500 block">No credits or fees required</span>
                             <div className="pt-1 border-t border-emerald-500/20 text-[10px] text-emerald-300 font-mono">
                               <span>Student sees: </span>
                               <span className="font-bold underline">[ Enroll Free ]</span>
@@ -570,7 +570,7 @@ export default function AccessMatrixPage() {
                               <Check className="w-3.5 h-3.5" />
                               <span>Direct Access Unlocked</span>
                             </div>
-                            <span className="text-[10px] text-zinc-500 block">All-Access Pass policy override</span>
+                            <span className="text-[10px] text-stone-400 dark:text-stone-500 block">All-Access Pass policy override</span>
                             <div className="pt-1 border-t border-emerald-500/20 text-[10px] text-emerald-300 font-mono">
                               <span>Student sees: </span>
                               <span className="font-bold underline">[ Watch Now ]</span>
@@ -582,14 +582,14 @@ export default function AccessMatrixPage() {
                               <Coins className="w-3.5 h-3.5" />
                               <span>Catalog Allowance Eligible</span>
                             </div>
-                            <span className="text-[10px] text-zinc-500 block">Mode 3: Any course costs 1 credit</span>
+                            <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Mode 3: Any course costs 1 credit</span>
                             <div className="pt-1 border-t border-violet-500/20 text-[10px] text-violet-300 font-mono">
                               <span>Student sees: </span>
                               <span className="font-bold underline">[ Use 1 Credit ]</span>
                             </div>
                           </div>
                         ) : (
-                          <div className="space-y-2 bg-zinc-900/60 p-2 rounded-lg border border-zinc-800/80">
+                          <div className="space-y-2 dark:bg-[#12121a] bg-white p-2 rounded-lg border dark:border-[#272732] border-stone-200">
                             {/* Toggle 1: Direct Included */}
                             <label className={`flex items-center gap-2 select-none ${canManage ? "cursor-pointer" : "cursor-not-allowed"}`}>
                               <input
@@ -599,11 +599,11 @@ export default function AccessMatrixPage() {
                                 onChange={(e) =>
                                   updateRuleField(c.id, t.id, "isIncluded", e.target.checked)
                                 }
-                                className="w-3.5 h-3.5 rounded bg-zinc-950 border-zinc-700 text-violet-600 focus:ring-0 focus:ring-offset-0 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                                className="w-3.5 h-3.5 rounded dark:bg-[#181824] bg-stone-50 dark:border-[#272732] border-stone-300 text-violet-600 focus:ring-0 focus:ring-offset-0 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                               />
                               <span
                                 className={`text-[11px] ${
-                                  rule.isIncluded ? "text-emerald-400 font-semibold" : "text-zinc-400"
+                                  rule.isIncluded ? "text-emerald-400 font-semibold" : "text-stone-500 dark:text-stone-400"
                                 }`}
                               >
                                 Direct Included
@@ -611,7 +611,7 @@ export default function AccessMatrixPage() {
                             </label>
 
                             {/* Toggle 2: Allowance Eligible (Fail-Closed) */}
-                            <div className="flex items-center justify-between gap-2 pt-1 border-t border-zinc-800/60">
+                            <div className="flex items-center justify-between gap-2 pt-1 border-t dark:border-[#272732] border-stone-200">
                               <label className={`flex items-center gap-2 select-none ${canManage ? "cursor-pointer" : "cursor-not-allowed"}`}>
                                 <input
                                   type="checkbox"
@@ -620,13 +620,13 @@ export default function AccessMatrixPage() {
                                   onChange={(e) =>
                                     updateRuleField(c.id, t.id, "isAllowanceEligible", e.target.checked)
                                   }
-                                  className="w-3.5 h-3.5 rounded bg-zinc-950 border-zinc-700 text-violet-600 focus:ring-0 focus:ring-offset-0 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                                  className="w-3.5 h-3.5 rounded dark:bg-[#181824] bg-stone-50 dark:border-[#272732] border-stone-300 text-violet-600 focus:ring-0 focus:ring-offset-0 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                                 />
                                 <span
                                   className={`text-[11px] ${
                                     rule.isAllowanceEligible
                                       ? "text-indigo-400 font-semibold"
-                                      : "text-zinc-500"
+                                      : "text-stone-400 dark:text-stone-500"
                                   }`}
                                 >
                                   Allowance Eligible
@@ -635,7 +635,7 @@ export default function AccessMatrixPage() {
 
                               {rule.isAllowanceEligible && (
                                 <div className="flex items-center gap-1 text-[10px]">
-                                  <span className="text-zinc-500 font-mono">Cost:</span>
+                                  <span className="text-stone-400 dark:text-stone-500 font-mono">Cost:</span>
                                   <input
                                     type="number"
                                     disabled={!canManage}
@@ -650,22 +650,22 @@ export default function AccessMatrixPage() {
                                         Math.max(1, parseInt(e.target.value) || 1)
                                       )
                                     }
-                                    className="w-12 bg-zinc-950 border border-zinc-700 rounded px-1.5 py-0.5 text-center font-mono text-xs text-zinc-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    className="w-12 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-300 rounded px-1.5 py-0.5 text-center font-mono text-xs text-stone-900 dark:text-stone-100 disabled:opacity-50 disabled:cursor-not-allowed"
                                   />
                                 </div>
                               )}
                             </div>
 
                             {/* Student Impact Preview */}
-                            <div className="pt-1.5 border-t border-zinc-800/80 flex items-center justify-between text-[10px]">
-                              <span className="text-zinc-500">Student sees:</span>
+                            <div className="pt-1.5 border-t dark:border-[#272732] border-stone-200 flex items-center justify-between text-[10px]">
+                              <span className="text-stone-400 dark:text-stone-500">Student sees:</span>
                               <span
                                 className={`font-mono font-semibold px-1.5 py-0.5 rounded ${
                                   rule.isIncluded
                                     ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                                     : rule.isAllowanceEligible
                                     ? "bg-violet-500/10 text-violet-400 border border-violet-500/20"
-                                    : "bg-zinc-800 text-zinc-300"
+                                    : "dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300"
                                 }`}
                               >
                                 {rule.isIncluded
@@ -710,15 +710,15 @@ export default function AccessMatrixPage() {
               </p>
             </div>
 
-            <p className="text-zinc-400 text-xs">
+            <p className="text-stone-500 dark:text-stone-400 text-xs">
               This updates the local draft state. Remember to click &ldquo;Save Changes&rdquo; on the matrix page to persist these rules to the database.
             </p>
 
-            <div className="flex justify-end gap-2.5 pt-3 border-t border-zinc-800">
+            <div className="flex justify-end gap-2.5 pt-3 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setBulkModal(null)}
-                className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 font-semibold cursor-pointer"
               >
                 Cancel
               </button>

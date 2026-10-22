@@ -229,14 +229,14 @@ export function ApprovalCenter({
             )}
             <span>{feedbackMsg.text}</span>
           </div>
-          <button onClick={() => setFeedbackMsg(null)} className="text-zinc-500 hover:text-white">
+          <button onClick={() => setFeedbackMsg(null)} className="text-stone-400 dark:text-stone-500 hover:text-white">
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
 
       {/* Sub-Tab Navigation */}
-      <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
+      <div className="flex items-center justify-between border-b dark:border-[#272732] border-stone-200 pb-2">
         <div className="flex items-center space-x-2 text-xs font-medium">
           {[
             {
@@ -267,10 +267,10 @@ export function ApprovalCenter({
                 className={`flex items-center space-x-2 px-3 py-1.5 rounded-lg transition ${
                   isActive
                     ? "bg-purple-600/20 text-purple-300 border border-purple-500/30 font-semibold"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-transparent"
+                    : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-stone-50 border border-transparent"
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? "text-purple-400" : "text-zinc-500"}`} />
+                <Icon className={`w-3.5 h-3.5 ${isActive ? "text-purple-400" : "text-stone-400 dark:text-stone-500"}`} />
                 <span>{tab.label}</span>
                 {typeof tab.count === "number" && tab.count > 0 && (
                   <span className="px-1.5 py-0.2 rounded-full bg-purple-500/30 text-purple-200 text-[10px] font-mono">
@@ -295,10 +295,10 @@ export function ApprovalCenter({
 
       {/* SUB-TAB 1: PERMISSION ESCALATIONS */}
       {subTab === "requests" && (
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 overflow-hidden">
+        <div className="rounded-2xl border dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-zinc-300">
-              <thead className="bg-zinc-900 text-zinc-400 border-b border-zinc-800 uppercase text-[10px]">
+            <table className="w-full text-left text-xs text-stone-700 dark:text-stone-300">
+              <thead className="dark:bg-[#12121a] bg-stone-50 text-stone-500 dark:text-stone-400 border-b dark:border-[#272732] border-stone-200 uppercase text-[10px]">
                 <tr>
                   <th className="py-3 px-4">Requester</th>
                   <th className="py-3 px-4">Permission</th>
@@ -308,10 +308,10 @@ export function ApprovalCenter({
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y dark:divide-[#272732] divide-stone-200">
                 {accessRequests.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-zinc-500">
+                    <td colSpan={6} className="py-12 text-center text-stone-400 dark:text-stone-500">
                       No access escalation requests found.
                     </td>
                   </tr>
@@ -325,19 +325,19 @@ export function ApprovalCenter({
                         Date.now() - new Date(req.createdAt).getTime() > 7 * 24 * 60 * 60 * 1000);
 
                     return (
-                      <tr key={req.id} className="hover:bg-zinc-800/20 transition">
+                      <tr key={req.id} className="hover:bg-stone-50 dark:hover:bg-[#181824] transition">
                         <td className="py-3.5 px-4">
-                          <div className="font-semibold text-white">{req.user.name || req.user.email}</div>
-                          <div className="text-zinc-500 text-[11px] font-mono">{req.user.role}</div>
+                          <div className="font-semibold text-stone-900 dark:text-white">{req.user.name || req.user.email}</div>
+                          <div className="text-stone-400 dark:text-stone-500 text-[11px] font-mono">{req.user.role}</div>
                         </td>
                         <td className="py-3.5 px-4 font-mono text-purple-300">{req.permission}</td>
-                        <td className="py-3.5 px-4 text-zinc-400 max-w-xs truncate">{req.reason}</td>
-                        <td className="py-3.5 px-4 font-mono text-zinc-400">{req.durationMinutes}m</td>
+                        <td className="py-3.5 px-4 text-stone-500 dark:text-stone-400 max-w-xs truncate">{req.reason}</td>
+                        <td className="py-3.5 px-4 font-mono text-stone-500 dark:text-stone-400">{req.durationMinutes}m</td>
                         <td className="py-3.5 px-4">
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-mono ${
                               isExpired
-                                ? "bg-zinc-800 text-zinc-400 border border-zinc-700"
+                                ? "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 border dark:border-[#272732] border-stone-300"
                                 : req.status === "PENDING"
                                 ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
                                 : req.status === "APPROVED"
@@ -355,7 +355,7 @@ export function ApprovalCenter({
                                 <button
                                   onClick={() => handleCancelRequest(req.id)}
                                   disabled={actionLoading === req.id}
-                                  className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white text-xs transition"
+                                  className="px-2.5 py-1 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-500 dark:text-stone-400 hover:text-white text-xs transition"
                                 >
                                   Cancel Request
                                 </button>
@@ -371,7 +371,7 @@ export function ApprovalCenter({
                                   <button
                                     onClick={() => handleReviewRequest(req.id, "REJECT")}
                                     disabled={actionLoading === req.id}
-                                    className="px-3 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-xs font-medium transition"
+                                    className="px-3 py-1 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 hover:text-white text-xs font-medium transition"
                                   >
                                     Reject
                                   </button>
@@ -392,10 +392,10 @@ export function ApprovalCenter({
 
       {/* SUB-TAB 2: SENSITIVE ACTIONS (4-EYES) */}
       {subTab === "sensitive" && (
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 overflow-hidden">
+        <div className="rounded-2xl border dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-zinc-300">
-              <thead className="bg-zinc-900 text-zinc-400 border-b border-zinc-800 uppercase text-[10px]">
+            <table className="w-full text-left text-xs text-stone-700 dark:text-stone-300">
+              <thead className="dark:bg-[#12121a] bg-stone-50 text-stone-500 dark:text-stone-400 border-b dark:border-[#272732] border-stone-200 uppercase text-[10px]">
                 <tr>
                   <th className="py-3 px-4">Action Type</th>
                   <th className="py-3 px-4">Requester</th>
@@ -405,10 +405,10 @@ export function ApprovalCenter({
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y dark:divide-[#272732] divide-stone-200">
                 {sensitiveApprovals.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-zinc-500">
+                    <td colSpan={6} className="py-12 text-center text-stone-400 dark:text-stone-500">
                       No staged sensitive actions awaiting 4-eyes approval.
                     </td>
                   </tr>
@@ -428,24 +428,24 @@ export function ApprovalCenter({
                     }
 
                     return (
-                      <tr key={item.id} className="hover:bg-zinc-800/20 transition">
+                      <tr key={item.id} className="hover:bg-stone-50 dark:hover:bg-[#181824] transition">
                         <td className="py-3.5 px-4 font-mono font-semibold text-purple-300">
                           {item.actionType}
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="font-semibold text-white">
+                          <div className="font-semibold text-stone-900 dark:text-white">
                             {item.requester?.name || item.requester?.email || item.requesterId}
                           </div>
-                          <div className="text-zinc-500 text-[10px] font-mono">
+                          <div className="text-stone-400 dark:text-stone-500 text-[10px] font-mono">
                             {new Date(item.createdAt).toLocaleDateString()}
                           </div>
                         </td>
-                        <td className="py-3.5 px-4 font-mono text-zinc-400">
+                        <td className="py-3.5 px-4 font-mono text-stone-500 dark:text-stone-400">
                           {item.targetResourceType}: {item.targetResourceId.slice(0, 8)}...
                         </td>
                         <td className="py-3.5 px-4 max-w-xs">
-                          <div className="text-zinc-300">{item.reason}</div>
-                          <div className="text-zinc-500 text-[10px] font-mono truncate mt-0.5">
+                          <div className="text-stone-700 dark:text-stone-300">{item.reason}</div>
+                          <div className="text-stone-400 dark:text-stone-500 text-[10px] font-mono truncate mt-0.5">
                             {payloadSummary}
                           </div>
                         </td>
@@ -476,7 +476,7 @@ export function ApprovalCenter({
                               <button
                                 onClick={() => handleReviewSensitive(item.id, "REJECT")}
                                 disabled={isOwn || actionLoading === item.id}
-                                className="px-3 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-300 hover:text-white text-xs font-medium transition"
+                                className="px-3 py-1 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed text-stone-700 dark:text-stone-300 hover:text-white text-xs font-medium transition"
                               >
                                 Reject
                               </button>
@@ -495,10 +495,10 @@ export function ApprovalCenter({
 
       {/* SUB-TAB 3: PEER DELEGATIONS */}
       {subTab === "delegations" && (
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 overflow-hidden">
+        <div className="rounded-2xl border dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-zinc-300">
-              <thead className="bg-zinc-900 text-zinc-400 border-b border-zinc-800 uppercase text-[10px]">
+            <table className="w-full text-left text-xs text-stone-700 dark:text-stone-300">
+              <thead className="dark:bg-[#12121a] bg-stone-50 text-stone-500 dark:text-stone-400 border-b dark:border-[#272732] border-stone-200 uppercase text-[10px]">
                 <tr>
                   <th className="py-3 px-4">Delegator</th>
                   <th className="py-3 px-4">Delegatee</th>
@@ -508,10 +508,10 @@ export function ApprovalCenter({
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y dark:divide-[#272732] divide-stone-200">
                 {delegations.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-zinc-500">
+                    <td colSpan={6} className="py-12 text-center text-stone-400 dark:text-stone-500">
                       No active peer delegations established.
                     </td>
                   </tr>
@@ -524,14 +524,14 @@ export function ApprovalCenter({
                       isActive && (d.delegatorId === currentUserId || isSuperAdmin);
 
                     return (
-                      <tr key={d.id} className="hover:bg-zinc-800/20 transition">
+                      <tr key={d.id} className="hover:bg-stone-50 dark:hover:bg-[#181824] transition">
                         <td className="py-3.5 px-4">
-                          <div className="font-semibold text-white">{d.delegator?.name || d.delegator?.email}</div>
-                          <div className="text-zinc-500 text-[11px] font-mono">{d.delegator?.role}</div>
+                          <div className="font-semibold text-stone-900 dark:text-white">{d.delegator?.name || d.delegator?.email}</div>
+                          <div className="text-stone-400 dark:text-stone-500 text-[11px] font-mono">{d.delegator?.role}</div>
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="font-semibold text-white">{d.delegatee?.name || d.delegatee?.email}</div>
-                          <div className="text-zinc-500 text-[11px] font-mono">{d.delegatee?.role}</div>
+                          <div className="font-semibold text-stone-900 dark:text-white">{d.delegatee?.name || d.delegatee?.email}</div>
+                          <div className="text-stone-400 dark:text-stone-500 text-[11px] font-mono">{d.delegatee?.role}</div>
                         </td>
                         <td className="py-3.5 px-4">
                           <div className="flex flex-wrap gap-1 max-w-xs">
@@ -545,11 +545,11 @@ export function ApprovalCenter({
                             ))}
                           </div>
                         </td>
-                        <td className="py-3.5 px-4 font-mono text-zinc-400">
+                        <td className="py-3.5 px-4 font-mono text-stone-500 dark:text-stone-400">
                           <div>{new Date(d.expiresAt).toLocaleDateString()}</div>
-                          <div className="text-[10px] text-zinc-500">{new Date(d.expiresAt).toLocaleTimeString()}</div>
+                          <div className="text-[10px] text-stone-400 dark:text-stone-500">{new Date(d.expiresAt).toLocaleTimeString()}</div>
                         </td>
-                        <td className="py-3.5 px-4 text-zinc-400 max-w-xs truncate">{d.reason}</td>
+                        <td className="py-3.5 px-4 text-stone-500 dark:text-stone-400 max-w-xs truncate">{d.reason}</td>
                         <td className="py-3.5 px-4 text-right">
                           {isActive ? (
                             canRevoke ? (
@@ -564,7 +564,7 @@ export function ApprovalCenter({
                               <span className="text-emerald-400 text-[10px] font-mono">ACTIVE</span>
                             )
                           ) : (
-                            <span className="text-zinc-500 text-[10px] font-mono">
+                            <span className="text-stone-400 dark:text-stone-500 text-[10px] font-mono">
                               {isRevoked ? "REVOKED" : "EXPIRED"}
                             </span>
                           )}
@@ -582,15 +582,15 @@ export function ApprovalCenter({
       {/* CREATE DELEGATION MODAL */}
       {newDelegationOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-xl bg-zinc-950 border border-zinc-800 rounded-2xl shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+          <div className="w-full max-w-xl dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-2xl shadow-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between border-b dark:border-[#272732] border-stone-200 pb-3">
               <div className="flex items-center space-x-2">
                 <Layers className="w-5 h-5 text-purple-400" />
                 <h3 className="font-bold text-white text-base">Delegate Operational Authority</h3>
               </div>
               <button
                 onClick={() => setNewDelegationOpen(false)}
-                className="text-zinc-400 hover:text-white"
+                className="text-stone-500 dark:text-stone-400 hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -598,11 +598,11 @@ export function ApprovalCenter({
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block text-zinc-300 font-semibold mb-1">Target Delegatee (Colleague)</label>
+                <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Target Delegatee (Colleague)</label>
                 <select
                   value={targetDelegateeId}
                   onChange={(e) => setTargetDelegateeId(e.target.value)}
-                  className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-zinc-200 text-xs focus:outline-none focus:border-purple-500"
+                  className="w-full px-3 py-2 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-800 dark:text-stone-200 text-xs focus:outline-none focus:border-purple-500"
                 >
                   <option value="">Select a colleague to delegate authority to...</option>
                   {staff
@@ -616,30 +616,30 @@ export function ApprovalCenter({
               </div>
 
               <div>
-                <label className="block text-zinc-300 font-semibold mb-1">Duration (Hours, max 168h / 7 days)</label>
+                <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Duration (Hours, max 168h / 7 days)</label>
                 <input
                   type="number"
                   min={1}
                   max={168}
                   value={delegationDurationHours}
                   onChange={(e) => setDelegationDurationHours(parseInt(e.target.value) || 24)}
-                  className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-zinc-200 font-mono text-xs focus:outline-none focus:border-purple-500"
+                  className="w-full px-3 py-2 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-800 dark:text-stone-200 font-mono text-xs focus:outline-none focus:border-purple-500"
                 />
               </div>
 
               <div>
-                <label className="block text-zinc-300 font-semibold mb-1">Business Justification</label>
+                <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Business Justification</label>
                 <textarea
                   rows={2}
                   placeholder="e.g. Coverage during scheduled annual leave from Oct 4-8"
                   value={delegationReason}
                   onChange={(e) => setDelegationReason(e.target.value)}
-                  className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-zinc-200 text-xs focus:outline-none focus:border-purple-500"
+                  className="w-full px-3 py-2 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-800 dark:text-stone-200 text-xs focus:outline-none focus:border-purple-500"
                 />
               </div>
 
               <div>
-                <label className="block text-zinc-300 font-semibold mb-1">
+                <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">
                   Permissions to Delegate (Comma-separated or selected)
                 </label>
                 <input
@@ -654,19 +654,19 @@ export function ApprovalCenter({
                         .filter(Boolean)
                     )
                   }
-                  className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-zinc-200 font-mono text-xs focus:outline-none focus:border-purple-500"
+                  className="w-full px-3 py-2 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-800 dark:text-stone-200 font-mono text-xs focus:outline-none focus:border-purple-500"
                 />
-                <p className="text-[11px] text-zinc-500 mt-1">
+                <p className="text-[11px] text-stone-400 dark:text-stone-500 mt-1">
                   Delegation is strictly bounded by delegator permissions and target branch ceiling.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center justify-end space-x-2 pt-3 border-t border-zinc-800">
+            <div className="flex items-center justify-end space-x-2 pt-3 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setNewDelegationOpen(false)}
-                className="px-4 py-2 rounded-xl text-zinc-400 hover:text-white text-xs font-semibold"
+                className="px-4 py-2 rounded-xl text-stone-500 dark:text-stone-400 hover:text-white text-xs font-semibold"
               >
                 Cancel
               </button>

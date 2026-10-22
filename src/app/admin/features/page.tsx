@@ -261,18 +261,18 @@ export default function FeaturesAdminPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-100 tracking-tight flex items-center gap-2.5">
+          <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100 tracking-tight flex items-center gap-2.5">
             <Sliders className="w-7 h-7 text-violet-400" />
             Feature Controls & Circuit Breakers
           </h1>
-          <p className="text-xs sm:text-sm text-zinc-400 mt-1">
+          <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 mt-1">
             Authoritative runtime toggles categorized by functional domain with emergency kill switch isolation.
           </p>
         </div>
 
         <button
           onClick={fetchFeatures}
-          className="flex items-center gap-2 px-3.5 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl text-xs font-semibold transition-colors border border-zinc-700/60 shadow-xs cursor-pointer"
+          className="flex items-center gap-2 px-3.5 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 rounded-xl text-xs font-semibold transition-colors border dark:border-[#272732] border-stone-300/60 shadow-xs cursor-pointer"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-violet-400" : ""}`} />
           <span>Reload Flags</span>
@@ -281,28 +281,28 @@ export default function FeaturesAdminPage() {
 
       {/* 4 Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-4 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xs">
-          <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider block">
+        <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xs">
+          <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400 uppercase tracking-wider block">
             Total Features
           </span>
-          <p className="text-2xl font-bold text-zinc-100 mt-1">{stats.total}</p>
+          <p className="text-2xl font-bold text-stone-900 dark:text-stone-100 mt-1">{stats.total}</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xs">
+        <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xs">
           <span className="text-[11px] font-medium text-emerald-400 uppercase tracking-wider block">
             Active Features
           </span>
           <p className="text-2xl font-bold text-emerald-400 mt-1">{stats.active}</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xs">
+        <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xs">
           <span className="text-[11px] font-medium text-rose-400 uppercase tracking-wider block">
             Circuit Tripped
           </span>
           <p className="text-2xl font-bold text-rose-400 mt-1">{stats.killed}</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xs">
+        <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xs">
           <span className="text-[11px] font-medium text-amber-400 uppercase tracking-wider block">
             Retired Legacy
           </span>
@@ -317,7 +317,7 @@ export default function FeaturesAdminPage() {
             <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
             <span>{error}</span>
           </div>
-          <button onClick={() => setError(null)} className="text-zinc-400 hover:text-zinc-200">
+          <button onClick={() => setError(null)} className="text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -329,14 +329,14 @@ export default function FeaturesAdminPage() {
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{successMsg}</span>
           </div>
-          <button onClick={() => setSuccessMsg(null)} className="text-zinc-400 hover:text-zinc-200">
+          <button onClick={() => setSuccessMsg(null)} className="text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {/* 2-ROW UNCRAMPED TOOLBAR */}
-      <div className="space-y-3 bg-zinc-900/40 border border-zinc-800/80 p-3.5 rounded-2xl">
+      <div className="space-y-3 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 p-3.5 rounded-2xl">
         {/* ROW 1: Category Filter Pills */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
           <button
@@ -344,7 +344,7 @@ export default function FeaturesAdminPage() {
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               activeTab === "ALL"
                 ? "bg-violet-600 text-white shadow-md shadow-violet-600/30"
-                : "bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800"
+                : "dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200"
             }`}
           >
             All Categories ({features.length})
@@ -362,14 +362,14 @@ export default function FeaturesAdminPage() {
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   isActive
                     ? "bg-violet-600 text-white shadow-md shadow-violet-600/30"
-                    : "bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800"
+                    : "dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{cat.label}</span>
                 <span
                   className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                    isActive ? "bg-white/20 text-white" : "bg-zinc-800 text-zinc-400"
+                    isActive ? "bg-white/20 text-white" : "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400"
                   }`}
                 >
                   {count}
@@ -380,22 +380,22 @@ export default function FeaturesAdminPage() {
         </div>
 
         {/* ROW 2: Search Input (Left) + Status Filter (Right) */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1 border-t border-zinc-800/60">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1 border-t dark:border-[#272732] border-stone-200">
           {/* Search Box */}
           <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-500 dark:text-stone-400 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search features by name, key, or description..."
-              className="w-full pl-10 pr-9 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 text-xs focus:outline-none focus:border-violet-500 placeholder-zinc-500"
+              className="w-full pl-10 pr-9 py-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-900 dark:text-stone-100 text-xs focus:outline-none focus:border-violet-500 placeholder-zinc-500"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-200 rounded cursor-pointer transition-colors"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 rounded cursor-pointer transition-colors"
                 title="Clear search"
               >
                 <X className="w-3.5 h-3.5" />
@@ -405,7 +405,7 @@ export default function FeaturesAdminPage() {
 
           {/* Status Filter Buttons */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            <span className="text-[11px] text-zinc-400 font-medium mr-1 hidden md:inline">Status:</span>
+            <span className="text-[11px] text-stone-500 dark:text-stone-400 font-medium mr-1 hidden md:inline">Status:</span>
             {[
               { id: "ALL", label: "All Statuses", count: stats.total },
               { id: "ACTIVE", label: "Active", count: stats.active, color: "text-emerald-400" },
@@ -417,12 +417,12 @@ export default function FeaturesAdminPage() {
                 onClick={() => setStatusFilter(st.id as any)}
                 className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   statusFilter === st.id
-                    ? "bg-zinc-800 text-zinc-100 border border-zinc-700 font-semibold"
-                    : "bg-zinc-950/60 hover:bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800/80"
+                    ? "dark:bg-[#181824] bg-stone-100 text-stone-900 dark:text-stone-100 border dark:border-[#272732] border-stone-300 font-semibold"
+                    : "dark:bg-[#181824] bg-stone-100 hover:dark:bg-[#12121a] bg-stone-50 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200"
                 }`}
               >
                 <span className={statusFilter === st.id && st.color ? st.color : ""}>{st.label}</span>
-                <span className="ml-1 text-[10px] font-mono text-zinc-500">({st.count})</span>
+                <span className="ml-1 text-[10px] font-mono text-stone-400 dark:text-stone-500">({st.count})</span>
               </button>
             ))}
           </div>
@@ -431,12 +431,12 @@ export default function FeaturesAdminPage() {
 
       {/* Categorized Sections */}
       {loading ? (
-        <div className="py-16 text-center text-xs text-zinc-500 flex items-center justify-center gap-2">
+        <div className="py-16 text-center text-xs text-stone-400 dark:text-stone-500 flex items-center justify-center gap-2">
           <RefreshCw className="w-4 h-4 animate-spin text-violet-500" />
           <span>Loading feature definitions...</span>
         </div>
       ) : filteredFeatures.length === 0 ? (
-        <div className="py-16 text-center text-xs text-zinc-500 bg-white dark:bg-zinc-900/50 rounded-2xl border border-zinc-200 dark:border-zinc-800">
+        <div className="py-16 text-center text-xs text-stone-400 dark:text-stone-500 bg-white dark:dark:bg-[#12121a] bg-white rounded-2xl border border-stone-200 dark:dark:border-[#272732] border-stone-200">
           No features matched your search criteria or category filter.
         </div>
       ) : (
@@ -454,20 +454,20 @@ export default function FeaturesAdminPage() {
             return (
               <section
                 key={cat.key}
-                className="rounded-3xl bg-zinc-900/50 border border-zinc-800/80 p-5 sm:p-6 shadow-xs space-y-5"
+                className="rounded-3xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 p-5 sm:p-6 shadow-xs space-y-5"
               >
                 {/* Section Header */}
-                <div className="flex items-start justify-between border-b border-zinc-800/80 pb-4">
+                <div className="flex items-start justify-between border-b dark:border-[#272732] border-stone-200 pb-4">
                   <div>
                     <div className="flex items-center gap-2">
                       <div className="w-8 h-8 rounded-xl bg-violet-950/50 border border-violet-600/30 flex items-center justify-center text-violet-400">
                         <Icon className="w-4 h-4" />
                       </div>
-                      <h2 className="text-base font-bold text-zinc-100 tracking-tight">
+                      <h2 className="text-base font-bold text-stone-900 dark:text-stone-100 tracking-tight">
                         {cat.label}
                       </h2>
                     </div>
-                    <p className="text-xs text-zinc-400 mt-1 max-w-2xl leading-relaxed">
+                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 max-w-2xl leading-relaxed">
                       {cat.description}
                     </p>
                   </div>
@@ -481,7 +481,7 @@ export default function FeaturesAdminPage() {
                       <span className="font-bold block text-xs uppercase tracking-wider text-amber-300">
                         Bunny Stream CDN Exclusivity Active
                       </span>
-                      <p className="text-zinc-300 leading-relaxed text-[11px]">
+                      <p className="text-stone-700 dark:text-stone-300 leading-relaxed text-[11px]">
                         Edclipse routes 100% of course video traffic exclusively through Bunny Stream CDN. Legacy Google Drive video streaming is permanently retired, disabled, and locked against reactivation to ensure low-latency, tamper-resistant HLS delivery across all devices.
                       </p>
                     </div>
@@ -499,17 +499,17 @@ export default function FeaturesAdminPage() {
                         key={f.id}
                         className={`p-5 rounded-2xl border transition-all flex flex-col justify-between ${
                           isRetired
-                            ? "bg-zinc-900/40 border-amber-900/30 opacity-85"
+                            ? "dark:bg-[#12121a] bg-white border-amber-900/30 opacity-85"
                             : isKilled
                             ? "bg-rose-950/20 border-rose-900/60 shadow-lg shadow-rose-950/20"
                             : f.globalEnabled
-                            ? "bg-zinc-900/90 border-zinc-800 shadow-xs"
-                            : "bg-zinc-950/80 border-zinc-900 opacity-70"
+                            ? "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 shadow-xs"
+                            : "dark:bg-[#181824] bg-stone-100 border-zinc-900 opacity-70"
                         }`}
                       >
                         <div>
                           <div className="flex items-start justify-between gap-3 mb-2.5">
-                            <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">
+                            <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400">
                               {f.category}
                             </span>
 
@@ -526,15 +526,15 @@ export default function FeaturesAdminPage() {
                                 ACTIVE
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700 text-[10px] font-semibold">
+                              <span className="px-2 py-0.5 rounded dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 border dark:border-[#272732] border-stone-300 text-[10px] font-semibold">
                                 DISABLED
                               </span>
                             )}
                           </div>
 
-                          <h3 className="text-sm font-bold text-zinc-100 mb-1">{f.name}</h3>
+                          <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 mb-1">{f.name}</h3>
                           <code className="text-[11px] text-violet-400 font-mono block mb-2">{f.key}</code>
-                          <p className="text-xs text-zinc-400 leading-relaxed mb-4">
+                          <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed mb-4">
                             {isRetired
                               ? "Permanently retired. Edclipse now exclusively uses Bunny Stream CDN for video delivery."
                               : f.description || "No description provided."}
@@ -554,11 +554,11 @@ export default function FeaturesAdminPage() {
                           )}
                         </div>
 
-                        <div className="pt-4 border-t border-zinc-800/80 space-y-3">
+                        <div className="pt-4 border-t dark:border-[#272732] border-stone-200 space-y-3">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="text-zinc-400">Global Status:</span>
+                            <span className="text-stone-500 dark:text-stone-400">Global Status:</span>
                             {isRetired ? (
-                              <span className="text-xs font-semibold text-zinc-500 italic">
+                              <span className="text-xs font-semibold text-stone-400 dark:text-stone-500 italic">
                                 Non-Activatable
                               </span>
                             ) : (
@@ -569,7 +569,7 @@ export default function FeaturesAdminPage() {
                                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
                                   f.globalEnabled
                                     ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
-                                    : "bg-zinc-800 text-zinc-400 border border-zinc-700/60"
+                                    : "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 border dark:border-[#272732] border-stone-300/60"
                                 } ${isKilled || isRetired || !canToggleFeature ? "opacity-40 cursor-not-allowed" : "cursor-pointer hover:opacity-90"}`}
                               >
                                 {f.globalEnabled ? "ENABLED" : "DISABLED"}
@@ -579,7 +579,7 @@ export default function FeaturesAdminPage() {
 
                           {!isRetired && (
                             <div className="flex items-center justify-between text-xs pt-1">
-                              <span className="text-zinc-400">Emergency Circuit:</span>
+                              <span className="text-stone-500 dark:text-stone-400">Emergency Circuit:</span>
                               <button
                                 onClick={() => {
                                   setKillModalFeature(f);
@@ -589,10 +589,10 @@ export default function FeaturesAdminPage() {
                                 title={!canKillSwitch ? "Kill switch restricted (system.features.kill_switch required)" : undefined}
                                 className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
                                   !canKillSwitch
-                                    ? "bg-zinc-900 text-zinc-600 border border-zinc-800 cursor-not-allowed opacity-40"
+                                    ? "dark:bg-[#12121a] bg-stone-50 text-zinc-600 border dark:border-[#272732] border-stone-200 cursor-not-allowed opacity-40"
                                     : isKilled
                                     ? "bg-rose-600 hover:bg-rose-500 text-white shadow-xs cursor-pointer"
-                                    : "bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700/60 cursor-pointer"
+                                    : "dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-300/60 cursor-pointer"
                                 }`}
                               >
                                 <Power className="w-3.5 h-3.5" />
@@ -614,22 +614,22 @@ export default function FeaturesAdminPage() {
       {/* KILL SWITCH CONFIRMATION MODAL */}
       {killModalFeature && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-4">
+          <div className="w-full max-w-md dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-2xl p-6 shadow-2xl space-y-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-rose-950/60 border border-rose-500/40 flex items-center justify-center text-rose-400 shrink-0">
                 <ShieldAlert className="w-6 h-6" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-zinc-100">
+                <h2 className="text-base font-bold text-stone-900 dark:text-stone-100">
                   {killModalFeature.killSwitchActive ? "Disengage Kill Switch" : "Trigger Emergency Kill Switch"}
                 </h2>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-stone-500 dark:text-stone-400">
                   Feature: <span className="text-rose-400 font-mono">{killModalFeature.key}</span>
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-zinc-300 leading-relaxed">
+            <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed">
               {killModalFeature.killSwitchActive
                 ? "Disengaging the emergency kill switch restores normal feature resolution and evaluation for this module."
                 : "Engaging this circuit breaker immediately drops all student access to this feature globally across every device and endpoint regardless of subscription tier or beta overrides."}
@@ -637,7 +637,7 @@ export default function FeaturesAdminPage() {
 
             {!killModalFeature.killSwitchActive && (
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1.5">
                   Reason for Incident / Audit Log
                 </label>
                 <input
@@ -646,7 +646,7 @@ export default function FeaturesAdminPage() {
                   value={killReason}
                   onChange={(e) => setKillReason(e.target.value)}
                   placeholder="e.g. Upstream API outage or security concern"
-                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 text-xs focus:outline-none focus:border-rose-500 placeholder-zinc-500"
+                  className="w-full px-3 py-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-900 dark:text-stone-100 text-xs focus:outline-none focus:border-rose-500 placeholder-zinc-500"
                 />
               </div>
             )}
@@ -655,7 +655,7 @@ export default function FeaturesAdminPage() {
               <button
                 type="button"
                 onClick={() => setKillModalFeature(null)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>

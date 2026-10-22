@@ -431,21 +431,21 @@ export function BunnyBulkImportModal({
       title=""
       maxWidth="max-w-6xl"
     >
-      <div className="flex flex-col h-[85vh] bg-zinc-950 text-zinc-100">
+      <div className="flex flex-col h-[85vh] dark:bg-[#181824] bg-stone-50 text-stone-900 dark:text-stone-100">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-800 bg-zinc-900/60">
+        <div className="flex items-center justify-between px-6 py-4 border-b dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500">
               <FolderPlus className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+              <h2 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                 Bulk Import Bunny Videos
                 <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 font-semibold border border-amber-500/20">
                   Step {step} of 2
                 </span>
               </h2>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-stone-500 dark:text-stone-400">
                 {step === 1
                   ? "Select multiple videos from your Bunny Stream library to import as draft lectures."
                   : "Review target section, rename lectures, and arrange your curriculum sequence."}
@@ -455,7 +455,7 @@ export function BunnyBulkImportModal({
           <button
             type="button"
             onClick={handleModalClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+            className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -465,22 +465,22 @@ export function BunnyBulkImportModal({
         {step === 1 && (
           <div className="flex-1 flex flex-col overflow-hidden">
             {/* Filter & Search Bar */}
-            <div className="p-4 border-b border-zinc-800 bg-zinc-900/30 flex flex-wrap items-center justify-between gap-3">
+            <div className="p-4 border-b dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 flex-1 min-w-[260px]">
                 <div className="relative flex-1">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 dark:text-stone-500" />
                   <input
                     type="text"
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
                     placeholder="Search by video title..."
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg pl-9 pr-8 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500/50"
+                    className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg pl-9 pr-8 py-2 text-xs text-stone-900 dark:text-stone-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500/50"
                   />
                   {searchInput && (
                     <button
                       type="button"
                       onClick={() => setSearchInput("")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:text-stone-300"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -489,7 +489,7 @@ export function BunnyBulkImportModal({
               </div>
 
               {/* Status Filter Tabs */}
-              <div className="flex items-center bg-zinc-900/90 p-1 rounded-lg border border-zinc-800 gap-1 overflow-x-auto">
+              <div className="flex items-center dark:bg-[#12121a] bg-white p-1 rounded-lg border dark:border-[#272732] border-stone-200 gap-1 overflow-x-auto">
                 {(
                   [
                     { id: "UNASSIGNED", label: "Unassigned" },
@@ -509,8 +509,8 @@ export function BunnyBulkImportModal({
                     className={cn(
                       "px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap",
                       activeTab === tab.id
-                        ? "bg-amber-500 text-zinc-950 font-semibold shadow-sm"
-                        : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50"
+                        ? "bg-violet-600 text-white font-bold shadow-sm"
+                        : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100"
                     )}
                   >
                     {tab.label}
@@ -523,16 +523,16 @@ export function BunnyBulkImportModal({
                 type="button"
                 onClick={handleSelectAllOnPage}
                 disabled={videos.length === 0}
-                className="px-3 py-1.5 rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-xs font-semibold text-zinc-300 transition-colors disabled:opacity-40"
+                className="px-3 py-1.5 rounded-lg border dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-xs font-semibold text-stone-700 dark:text-stone-300 transition-colors disabled:opacity-40"
               >
                 {isAllCurrentPageSelected ? "Deselect Page" : "Select All on Page"}
               </button>
             </div>
 
             {/* Video Grid */}
-            <div className="flex-1 overflow-y-auto p-4 bg-zinc-950">
+            <div className="flex-1 overflow-y-auto p-4 dark:bg-[#181824] bg-stone-50">
               {isLoading ? (
-                <div className="flex flex-col items-center justify-center h-64 text-zinc-500 gap-3">
+                <div className="flex flex-col items-center justify-center h-64 text-stone-400 dark:text-stone-500 gap-3">
                   <RefreshCw className="w-6 h-6 animate-spin text-amber-500" />
                   <p className="text-xs">Loading Bunny Stream video library...</p>
                 </div>
@@ -543,15 +543,15 @@ export function BunnyBulkImportModal({
                   <button
                     type="button"
                     onClick={fetchLibrary}
-                    className="px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 hover:bg-zinc-800"
+                    className="px-3 py-1.5 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg text-xs text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100"
                   >
                     Try Again
                   </button>
                 </div>
               ) : videos.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-64 text-zinc-500 gap-2">
+                <div className="flex flex-col items-center justify-center h-64 text-stone-400 dark:text-stone-500 gap-2">
                   <Film className="w-8 h-8 text-zinc-600" />
-                  <p className="text-xs font-semibold text-zinc-400">No videos found</p>
+                  <p className="text-xs font-semibold text-stone-500 dark:text-stone-400">No videos found</p>
                   <p className="text-[11px] text-zinc-600">
                     {debouncedSearch
                       ? "No videos matching your search criteria."
@@ -574,7 +574,7 @@ export function BunnyBulkImportModal({
                           "relative rounded-xl border p-3 cursor-pointer transition-all flex flex-col justify-between group",
                           isSelected
                             ? "border-amber-500 bg-amber-500/5 ring-1 ring-amber-500/40"
-                            : "border-zinc-800/80 bg-zinc-900/40 hover:border-zinc-700 hover:bg-zinc-900/70"
+                            : "dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white hover:dark:border-[#272732] border-stone-300 hover:dark:bg-[#12121a] bg-white"
                         )}
                       >
                         {/* Checkbox badge */}
@@ -592,7 +592,7 @@ export function BunnyBulkImportModal({
                         </div>
 
                         {/* Thumbnail & duration */}
-                        <div className="relative aspect-video rounded-lg overflow-hidden bg-black/60 border border-zinc-800/80 mb-2.5">
+                        <div className="relative aspect-video rounded-lg overflow-hidden bg-black/60 border dark:border-[#272732] border-stone-200 mb-2.5">
                           {video.thumbnailUrl ? (
                             <img
                               src={video.thumbnailUrl}
@@ -607,8 +607,8 @@ export function BunnyBulkImportModal({
                           )}
 
                           {/* Duration Pill */}
-                          <div className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 backdrop-blur-sm text-[10px] font-mono text-zinc-300 flex items-center gap-1">
-                            <Clock className="w-2.5 h-2.5 text-zinc-400" />
+                          <div className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 backdrop-blur-sm text-[10px] font-mono text-stone-700 dark:text-stone-300 flex items-center gap-1">
+                            <Clock className="w-2.5 h-2.5 text-stone-500 dark:text-stone-400" />
                             {formatTime(video.length)}
                           </div>
 
@@ -617,7 +617,7 @@ export function BunnyBulkImportModal({
                             type="button"
                             data-testid="bulk-video-preview"
                             onClick={(e) => handleOpenPreview(video, e)}
-                            className="absolute top-1.5 right-1.5 p-1 rounded-md bg-black/70 hover:bg-black text-zinc-300 hover:text-white transition-colors"
+                            className="absolute top-1.5 right-1.5 p-1 rounded-md bg-black/70 hover:bg-black text-stone-700 dark:text-stone-300 hover:text-white transition-colors"
                             title="Preview video"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -627,13 +627,13 @@ export function BunnyBulkImportModal({
                         {/* Title & Metadata */}
                         <div>
                           <h4
-                            className="text-xs font-semibold text-zinc-200 line-clamp-2 mb-2 title-hover"
+                            className="text-xs font-semibold text-stone-800 dark:text-stone-200 line-clamp-2 mb-2 title-hover"
                             title={video.title}
                           >
                             {video.title}
                           </h4>
 
-                          <div className="flex items-center justify-between text-[11px] pt-2 border-t border-zinc-800/60 text-zinc-500">
+                          <div className="flex items-center justify-between text-[11px] pt-2 border-t dark:border-[#272732] border-stone-200 text-stone-400 dark:text-stone-500">
                             {/* Processing Status */}
                             <span
                               className={cn(
@@ -658,7 +658,7 @@ export function BunnyBulkImportModal({
                                 Assigned ({video.assignedCount})
                               </span>
                             ) : (
-                              <span className="text-[10px] text-zinc-500 font-medium">Unassigned</span>
+                              <span className="text-[10px] text-stone-400 dark:text-stone-500 font-medium">Unassigned</span>
                             )}
                           </div>
                         </div>
@@ -670,9 +670,9 @@ export function BunnyBulkImportModal({
             </div>
 
             {/* Bottom Selection Tray & Pagination */}
-            <div className="p-4 border-t border-zinc-800 bg-zinc-900/60 flex flex-wrap items-center justify-between gap-3">
+            <div className="p-4 border-t dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white flex flex-wrap items-center justify-between gap-3">
               {/* Pagination */}
-              <div className="flex items-center gap-2 text-xs text-zinc-400">
+              <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
                 <span>
                   Page {currentPage} of {totalPages} ({totalItems} total)
                 </span>
@@ -681,7 +681,7 @@ export function BunnyBulkImportModal({
                     type="button"
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                     disabled={currentPage <= 1 || isLoading}
-                    className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-300"
+                    className="p-1 rounded dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 disabled:opacity-40 text-stone-700 dark:text-stone-300"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -689,7 +689,7 @@ export function BunnyBulkImportModal({
                     type="button"
                     onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                     disabled={currentPage >= totalPages || isLoading}
-                    className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-300"
+                    className="p-1 rounded dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 disabled:opacity-40 text-stone-700 dark:text-stone-300"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -702,7 +702,7 @@ export function BunnyBulkImportModal({
                   <button
                     type="button"
                     onClick={handleClearAllSelections}
-                    className="text-xs text-zinc-400 hover:text-zinc-200 underline underline-offset-4"
+                    className="text-xs text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 underline underline-offset-4"
                   >
                     Clear All ({selectedCount})
                   </button>
@@ -727,14 +727,14 @@ export function BunnyBulkImportModal({
         {step === 2 && (
           <div className="flex-1 flex flex-col overflow-hidden">
             {/* Target Destination Selectors */}
-            <div className="p-4 border-b border-zinc-800 bg-zinc-900/40 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="p-4 border-b dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white grid grid-cols-1 sm:grid-cols-3 gap-3">
               {/* Target Course */}
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">Target Course</label>
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1.5">Target Course</label>
                 <select
                   value={targetCourseId}
                   onChange={(e) => handleCourseChange(e.target.value)}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-amber-500"
+                  className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg px-3 py-2 text-xs text-stone-900 dark:text-stone-100 focus:outline-none focus:border-amber-500"
                 >
                   {courses.map((course) => (
                     <option key={course.id} value={course.id}>
@@ -746,12 +746,12 @@ export function BunnyBulkImportModal({
 
               {/* Target Section */}
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">Target Section</label>
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1.5">Target Section</label>
                 <select
                   value={targetSectionId}
                   onChange={(e) => setTargetSectionId(e.target.value)}
                   disabled={availableSections.length === 0}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-amber-500 disabled:opacity-50"
+                  className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg px-3 py-2 text-xs text-stone-900 dark:text-stone-100 focus:outline-none focus:border-amber-500 disabled:opacity-50"
                 >
                   {availableSections.length === 0 ? (
                     <option value="">No sections available in this course</option>
@@ -767,8 +767,8 @@ export function BunnyBulkImportModal({
 
               {/* Default Lecture Status */}
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">Default Lecture Status</label>
-                <div className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 rounded-lg p-1">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1.5">Default Lecture Status</label>
+                <div className="flex items-center gap-2 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-1">
                   <button
                     type="button"
                     onClick={() => setDefaultStatus("DRAFT")}
@@ -776,7 +776,7 @@ export function BunnyBulkImportModal({
                       "flex-1 py-1 rounded text-xs font-semibold transition-colors",
                       defaultStatus === "DRAFT"
                         ? "bg-amber-500 text-zinc-950 shadow-sm"
-                        : "text-zinc-400 hover:text-zinc-200"
+                        : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
                     )}
                   >
                     DRAFT (Safe)
@@ -788,7 +788,7 @@ export function BunnyBulkImportModal({
                       "flex-1 py-1 rounded text-xs font-semibold transition-colors",
                       defaultStatus === "PUBLISHED"
                         ? "bg-emerald-500 text-zinc-950 shadow-sm"
-                        : "text-zinc-400 hover:text-zinc-200"
+                        : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
                     )}
                   >
                     PUBLISHED
@@ -806,12 +806,12 @@ export function BunnyBulkImportModal({
             )}
 
             {/* Proposed Lectures Sequence Table */}
-            <div className="flex-1 overflow-y-auto p-4 bg-zinc-950">
+            <div className="flex-1 overflow-y-auto p-4 dark:bg-[#181824] bg-stone-50">
               <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-bold text-zinc-300 uppercase tracking-wider">
+                <h3 className="text-xs font-bold text-stone-700 dark:text-stone-300 uppercase tracking-wider">
                   Proposed Lectures Sequence ({configuredItems.length} items)
                 </h3>
-                <span className="text-[11px] text-zinc-500">
+                <span className="text-[11px] text-stone-400 dark:text-stone-500">
                   Drag or use arrows to adjust lesson sequence. Lecture titles can be edited directly.
                 </span>
               </div>
@@ -824,12 +824,12 @@ export function BunnyBulkImportModal({
                     <div
                       key={item.bunnyVideoId}
                       className={cn(
-                        "rounded-xl border p-3 bg-zinc-900/40 flex items-center gap-3 transition-colors",
+                        "rounded-xl border p-3 dark:bg-[#12121a] bg-white flex items-center gap-3 transition-colors",
                         isColliding
                           ? "border-red-500/60 bg-red-500/5 ring-1 ring-red-500/30"
                           : item.isAssigned
                           ? "border-amber-500/40 bg-amber-500/5"
-                          : "border-zinc-800"
+                          : "dark:border-[#272732] border-stone-200"
                       )}
                     >
                       {/* Order Controls */}
@@ -838,19 +838,19 @@ export function BunnyBulkImportModal({
                           type="button"
                           onClick={() => handleMoveItem(index, "UP")}
                           disabled={index === 0}
-                          className="p-1 rounded text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 disabled:opacity-20"
+                          className="p-1 rounded text-stone-400 dark:text-stone-500 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 disabled:opacity-20"
                           title="Move up"
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
                         </button>
-                        <span className="text-xs font-mono font-bold text-zinc-400">
+                        <span className="text-xs font-mono font-bold text-stone-500 dark:text-stone-400">
                           {String(index + 1).padStart(2, "0")}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleMoveItem(index, "DOWN")}
                           disabled={index === configuredItems.length - 1}
-                          className="p-1 rounded text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 disabled:opacity-20"
+                          className="p-1 rounded text-stone-400 dark:text-stone-500 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 disabled:opacity-20"
                           title="Move down"
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
@@ -858,7 +858,7 @@ export function BunnyBulkImportModal({
                       </div>
 
                       {/* Thumbnail */}
-                      <div className="relative w-20 aspect-video rounded overflow-hidden bg-black shrink-0 border border-zinc-800">
+                      <div className="relative w-20 aspect-video rounded overflow-hidden bg-black shrink-0 border dark:border-[#272732] border-stone-200">
                         {item.thumbnailUrl ? (
                           <img
                             src={item.thumbnailUrl}
@@ -870,7 +870,7 @@ export function BunnyBulkImportModal({
                             <Film className="w-4 h-4" />
                           </div>
                         )}
-                        <span className="absolute bottom-0.5 right-0.5 px-1 rounded bg-black/80 text-[9px] font-mono text-zinc-300">
+                        <span className="absolute bottom-0.5 right-0.5 px-1 rounded bg-black/80 text-[9px] font-mono text-stone-700 dark:text-stone-300">
                           {formatTime(item.duration)}
                         </span>
                       </div>
@@ -883,7 +883,7 @@ export function BunnyBulkImportModal({
                           value={item.title}
                           onChange={(e) => handleUpdateItemTitle(index, e.target.value)}
                           placeholder="Lecture title"
-                          className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-zinc-100 font-semibold focus:outline-none focus:border-amber-500"
+                          className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg px-3 py-1.5 text-xs text-stone-900 dark:text-stone-100 font-semibold focus:outline-none focus:border-amber-500"
                         />
 
                         {/* Duplicate Alert & Intentional Reuse Checkbox */}
@@ -894,13 +894,13 @@ export function BunnyBulkImportModal({
                               Video already assigned elsewhere in curriculum
                             </span>
 
-                            <label className="flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer select-none">
+                            <label className="flex items-center gap-1.5 text-[11px] text-stone-700 dark:text-stone-300 cursor-pointer select-none">
                               <input
                                 type="checkbox"
                                 data-testid="bulk-duplicate-checkbox"
                                 checked={item.allowDuplicate}
                                 onChange={() => handleToggleAllowDuplicate(index)}
-                                className="w-3.5 h-3.5 rounded bg-zinc-900 border-zinc-700 text-amber-500 focus:ring-0"
+                                className="w-3.5 h-3.5 rounded dark:bg-[#12121a] bg-stone-50 dark:border-[#272732] border-stone-300 text-amber-500 focus:ring-0"
                               />
                               <span>Confirm intentional duplicate assignment</span>
                             </label>
@@ -912,7 +912,7 @@ export function BunnyBulkImportModal({
                       <button
                         type="button"
                         onClick={() => handleRemoveConfiguredItem(index)}
-                        className="p-2 text-zinc-500 hover:text-red-400 hover:bg-zinc-800/80 rounded-lg transition-colors"
+                        className="p-2 text-stone-400 dark:text-stone-500 hover:text-red-400 hover:dark:bg-[#181824] bg-stone-100 rounded-lg transition-colors"
                         title="Remove from import"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -924,20 +924,20 @@ export function BunnyBulkImportModal({
             </div>
 
             {/* Bottom Actions for Step 2 */}
-            <div className="p-4 border-t border-zinc-800 bg-zinc-900/60 flex items-center justify-between">
+            <div className="p-4 border-t dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white flex items-center justify-between">
               <button
                 type="button"
                 onClick={() => setStep(1)}
                 disabled={isSubmitting}
-                className="px-4 py-2 rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-xs font-semibold text-zinc-300 flex items-center gap-1.5 transition-colors disabled:opacity-40"
+                className="px-4 py-2 rounded-lg border dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-xs font-semibold text-stone-700 dark:text-stone-300 flex items-center gap-1.5 transition-colors disabled:opacity-40"
               >
                 <ChevronLeft className="w-4 h-4" />
                 Back to Selection
               </button>
 
               <div className="flex items-center gap-3">
-                <span className="text-xs text-zinc-400">
-                  Ready to import <strong className="text-zinc-200">{configuredItems.length}</strong> lecture(s)
+                <span className="text-xs text-stone-500 dark:text-stone-400">
+                  Ready to import <strong className="text-stone-800 dark:text-stone-200">{configuredItems.length}</strong> lecture(s)
                 </span>
                 <button
                   type="button"
@@ -966,10 +966,10 @@ export function BunnyBulkImportModal({
         {/* In-Modal Video Preview Player Overlay */}
         {previewingVideo && (
           <div className="absolute inset-0 z-30 bg-black/90 backdrop-blur-md flex flex-col p-6 animate-fade-in">
-            <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
+            <div className="flex items-center justify-between pb-4 border-b dark:border-[#272732] border-stone-200">
               <div className="flex items-center gap-2">
                 <Play className="w-4 h-4 text-amber-500" />
-                <h3 className="text-sm font-bold text-zinc-100 line-clamp-1">
+                <h3 className="text-sm font-bold text-white line-clamp-1">
                   Preview: {previewingVideo.title}
                 </h3>
               </div>
@@ -977,7 +977,7 @@ export function BunnyBulkImportModal({
                 type="button"
                 data-testid="bulk-preview-close"
                 onClick={handleClosePreview}
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+                className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -985,7 +985,7 @@ export function BunnyBulkImportModal({
 
             <div className="flex-1 flex items-center justify-center p-4">
               {isPreviewLoading ? (
-                <div className="flex flex-col items-center gap-2 text-zinc-400">
+                <div className="flex flex-col items-center gap-2 text-stone-500 dark:text-stone-400">
                   <RefreshCw className="w-6 h-6 animate-spin text-amber-500" />
                   <span className="text-xs">Generating secure preview token...</span>
                 </div>
@@ -995,7 +995,7 @@ export function BunnyBulkImportModal({
                   {previewError}
                 </div>
               ) : previewEmbedUrl ? (
-                <div className="w-full max-w-4xl aspect-video rounded-xl overflow-hidden shadow-2xl border border-zinc-800 bg-black">
+                <div className="w-full max-w-4xl aspect-video rounded-xl overflow-hidden shadow-2xl border dark:border-[#272732] border-stone-200 bg-black">
                   <iframe
                     src={previewEmbedUrl}
                     className="w-full h-full border-0"

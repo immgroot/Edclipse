@@ -1382,26 +1382,26 @@ export default function AdminContentPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header & Course Selector */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b dark:border-[#272732] border-stone-200">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-100 flex items-center gap-2.5">
+          <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2.5">
             <FolderTree className="w-6 h-6 text-amber-400" />
             <span>Curriculum & Content Manager</span>
           </h1>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
             Fast syllabus editor with drag-and-drop ordering and instant lecture creation.
           </p>
         </div>
 
         {/* Course Dropdown Selector */}
         <div className="flex items-center gap-3">
-          <label className="text-xs font-mono text-zinc-400 uppercase shrink-0">
+          <label className="text-xs font-mono text-stone-500 dark:text-stone-400 uppercase shrink-0">
             Course:
           </label>
           <select
             value={selectedCourseId}
             onChange={(e) => setSelectedCourseId(e.target.value)}
-            className="bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-medium text-zinc-200 focus:border-amber-500 transition-colors"
+            className="dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs font-medium text-stone-800 dark:text-stone-200 focus:border-amber-500 transition-colors"
           >
             {courses.map((c) => (
               <option key={c.id} value={c.id}>
@@ -1413,7 +1413,7 @@ export default function AdminContentPage() {
           {canCreateSection && (
             <button
               onClick={handleOpenAddSection}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-600 hover:bg-amber-500 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-600/20 transition-all shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-violet-600/20 transition-all shrink-0 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Add Section</span>
@@ -1427,7 +1427,7 @@ export default function AdminContentPage() {
                 setBulkImportTargetSectionId(null);
                 setIsBulkImportModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-amber-400 font-semibold text-xs rounded-xl transition-all shrink-0 cursor-pointer shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3 py-2 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-amber-400 font-semibold text-xs rounded-xl transition-all shrink-0 cursor-pointer shadow-sm"
               title="Bulk import Bunny videos into this course"
             >
               <FolderPlus className="w-4 h-4 text-amber-500" />
@@ -1439,16 +1439,16 @@ export default function AdminContentPage() {
 
       {/* Main Content Area */}
       {isSectionsLoading ? (
-        <div className="text-center py-20 text-xs text-zinc-500 font-mono">
+        <div className="text-center py-20 text-xs text-stone-400 dark:text-stone-500 font-mono">
           Loading curriculum...
         </div>
       ) : sections.length === 0 ? (
-        <div className="text-center py-16 bg-zinc-900/30 border border-dashed border-zinc-800 rounded-2xl p-8 space-y-3">
+        <div className="text-center py-16 dark:bg-[#12121a] bg-white border border-dashed dark:border-[#272732] border-stone-200 rounded-2xl p-8 space-y-3">
           <FolderTree className="w-10 h-10 text-zinc-600 mx-auto" />
-          <h3 className="text-base font-medium text-zinc-300">
+          <h3 className="text-base font-medium text-stone-700 dark:text-stone-300">
             No sections in this course yet.
           </h3>
-          <p className="text-xs text-zinc-500 max-w-sm mx-auto">
+          <p className="text-xs text-stone-400 dark:text-stone-500 max-w-sm mx-auto">
             Click &quot;Add Section&quot; to begin building your curriculum.
           </p>
           {canCreateSection && (
@@ -1464,9 +1464,9 @@ export default function AdminContentPage() {
       ) : (
         <div className="space-y-4">
           {/* Bulk Operations Toolbar */}
-          <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="p-3 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-semibold text-zinc-300">Curriculum Stats:</span>
+              <span className="font-semibold text-stone-700 dark:text-stone-300">Curriculum Stats:</span>
               <span className="px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40 text-emerald-400 font-mono text-[10px]">
                 {publishedLecturesCount} / {totalLecturesCount} Published
               </span>
@@ -1475,7 +1475,7 @@ export default function AdminContentPage() {
                   {draftLecturesCount} Draft
                 </span>
               )}
-              <span className="text-zinc-500 font-mono text-[11px]">
+              <span className="text-stone-400 dark:text-stone-500 font-mono text-[11px]">
                 • {lecturesWithVideoCount} with video
               </span>
             </div>
@@ -1490,7 +1490,7 @@ export default function AdminContentPage() {
                     <button
                       type="button"
                       onClick={prepareBulkPublishSelected}
-                      className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold rounded text-xs flex items-center gap-1 cursor-pointer"
+                      className="px-2.5 py-1 bg-violet-600 hover:bg-violet-500 text-white font-bold rounded text-xs flex items-center gap-1 cursor-pointer"
                     >
                       <Globe className="w-3.5 h-3.5" />
                       <span>Publish Selected</span>
@@ -1499,7 +1499,7 @@ export default function AdminContentPage() {
                   <button
                     type="button"
                     onClick={prepareBulkUnpublishSelected}
-                    className="px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium rounded text-xs flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 font-medium rounded text-xs flex items-center gap-1 cursor-pointer"
                   >
                     <EyeOff className="w-3.5 h-3.5" />
                     <span>Unpublish Selected</span>
@@ -1507,7 +1507,7 @@ export default function AdminContentPage() {
                   <button
                     type="button"
                     onClick={clearSelection}
-                    className="text-[11px] text-zinc-400 hover:text-zinc-200 px-1 py-0.5"
+                    className="text-[11px] text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 px-1 py-0.5"
                   >
                     Deselect
                   </button>
@@ -1517,7 +1517,7 @@ export default function AdminContentPage() {
                   <button
                     type="button"
                     onClick={selectAllLectures}
-                    className="px-2.5 py-1 bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/60 text-zinc-300 rounded-lg text-xs flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 dark:bg-[#181824] bg-stone-100 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-300/60 text-stone-700 dark:text-stone-300 rounded-lg text-xs flex items-center gap-1 cursor-pointer"
                   >
                     <CheckSquare className="w-3.5 h-3.5" />
                     <span>Select All ({totalLecturesCount})</span>
@@ -1536,7 +1536,7 @@ export default function AdminContentPage() {
                     <button
                       type="button"
                       onClick={prepareBulkUnpublishCourse}
-                      className="px-2.5 py-1 bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/60 text-zinc-400 hover:text-amber-400 rounded-lg text-xs flex items-center gap-1 cursor-pointer"
+                      className="px-2.5 py-1 dark:bg-[#181824] bg-stone-100 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-300/60 text-stone-500 dark:text-stone-400 hover:text-amber-400 rounded-lg text-xs flex items-center gap-1 cursor-pointer"
                     >
                       <EyeOff className="w-3.5 h-3.5" />
                       <span>Unpublish All</span>
@@ -1546,7 +1546,7 @@ export default function AdminContentPage() {
                     type="button"
                     onClick={handleFetchReadiness}
                     disabled={isLoadingReadiness}
-                    className="px-2.5 py-1 bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/60 text-zinc-300 rounded-lg text-xs flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 dark:bg-[#181824] bg-stone-100 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-300/60 text-stone-700 dark:text-stone-300 rounded-lg text-xs flex items-center gap-1 cursor-pointer"
                     title="Audit course publication readiness"
                   >
                     <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
@@ -1574,10 +1574,10 @@ export default function AdminContentPage() {
                 <div
                   key={section.id}
                   id={`admin-section-${section.id}`}
-                  className="bg-zinc-900/80 border border-zinc-800 rounded-xl overflow-hidden shadow-lg scroll-mt-24"
+                  className="dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl overflow-hidden shadow-lg scroll-mt-24"
                 >
                   {/* Section Header */}
-                  <div className="p-4 bg-zinc-900/90 border-b border-zinc-800/80 flex items-center justify-between gap-3">
+                  <div className="p-4 dark:bg-[#12121a] bg-white border-b dark:border-[#272732] border-stone-200 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       {/* Section Checkbox */}
                       <input
@@ -1587,7 +1587,7 @@ export default function AdminContentPage() {
                           e.stopPropagation();
                           toggleSelectSection(section.id);
                         }}
-                        className="w-4 h-4 rounded text-amber-500 border-zinc-700 bg-zinc-950 cursor-pointer shrink-0"
+                        className="w-4 h-4 rounded text-amber-500 dark:border-[#272732] border-stone-300 dark:bg-[#181824] bg-stone-50 cursor-pointer shrink-0"
                         title="Select/deselect all lectures in this section"
                       />
 
@@ -1604,16 +1604,16 @@ export default function AdminContentPage() {
                         className="flex items-center gap-2 text-left min-w-0 flex-1 group"
                       >
                         {isExpanded ? (
-                          <ChevronDown className="w-4 h-4 text-zinc-400 group-hover:text-zinc-200" />
+                          <ChevronDown className="w-4 h-4 text-stone-500 dark:text-stone-400 group-hover:text-stone-800 dark:text-stone-200" />
                         ) : (
-                          <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-zinc-200" />
+                          <ChevronRight className="w-4 h-4 text-stone-500 dark:text-stone-400 group-hover:text-stone-800 dark:text-stone-200" />
                         )}
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="text-[10px] font-mono text-amber-400 uppercase tracking-wider font-semibold">
                               Section {sIdx + 1}
                             </span>
-                            <h3 className="text-sm font-semibold text-zinc-100 truncate group-hover:text-amber-300 transition-colors">
+                            <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100 truncate group-hover:text-amber-300 transition-colors">
                               {section.title}
                             </h3>
                             <span
@@ -1624,14 +1624,14 @@ export default function AdminContentPage() {
                               className={`text-[9px] font-mono px-1.5 py-0.2 rounded border cursor-pointer transition-colors ${
                                 section.status === "PUBLISHED"
                                   ? "bg-emerald-950/40 border-emerald-800/40 text-emerald-400 hover:bg-emerald-900/60"
-                                  : "bg-zinc-800 border-zinc-700 text-zinc-400 hover:bg-zinc-700"
+                                  : "dark:bg-[#181824] bg-stone-100 dark:border-[#272732] border-stone-300 text-stone-500 dark:text-stone-400 hover:bg-zinc-700"
                               }`}
                               title="Click to toggle section status between DRAFT and PUBLISHED"
                             >
                               {section.status}
                             </span>
                           </div>
-                          <div className="text-[11px] text-zinc-500 font-mono mt-0.5">
+                          <div className="text-[11px] text-stone-400 dark:text-stone-500 font-mono mt-0.5">
                             {totalLectures} lectures • {formatDuration(totalSecDuration)}
                           </div>
                         </div>
@@ -1655,7 +1655,7 @@ export default function AdminContentPage() {
                       <button
                         type="button"
                         onClick={() => prepareBulkUnpublishSection(section.id, section.title)}
-                        className="px-2 py-1 text-xs font-medium text-zinc-400 hover:text-amber-400 bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/60 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                        className="px-2 py-1 text-xs font-medium text-stone-500 dark:text-stone-400 hover:text-amber-400 dark:bg-[#181824] bg-stone-100 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-300/60 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
                         title="Revert section and all lectures to draft"
                       >
                         <EyeOff className="w-3 h-3" />
@@ -1679,7 +1679,7 @@ export default function AdminContentPage() {
                           setBulkImportTargetSectionId(section.id);
                           setIsBulkImportModalOpen(true);
                         }}
-                        className="px-2.5 py-1 text-xs font-medium text-amber-300/90 bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/60 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1 text-xs font-medium text-amber-300/90 dark:bg-[#181824] bg-stone-100 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-300/60 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
                         title="Bulk import Bunny videos into this section"
                       >
                         <FolderPlus className="w-3.5 h-3.5 text-amber-400" />
@@ -1690,7 +1690,7 @@ export default function AdminContentPage() {
                     {canEditSection && (
                       <button
                         onClick={() => handleOpenEditSection(section)}
-                        className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-[#181824] rounded-lg transition-colors cursor-pointer"
                         title="Edit Section Title"
                       >
                         <Edit className="w-4 h-4" />
@@ -1700,7 +1700,7 @@ export default function AdminContentPage() {
                     {canDeleteSection && (
                       <button
                         onClick={() => setDeleteSectionTarget(section)}
-                        className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 text-stone-400 dark:text-stone-500 hover:text-rose-400 hover:bg-stone-100 dark:hover:bg-[#181824] rounded-lg transition-colors cursor-pointer"
                         title="Delete Section"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1711,9 +1711,9 @@ export default function AdminContentPage() {
 
                 {/* Section Lectures Body */}
                 {isExpanded && (
-                  <div className="p-3 bg-zinc-950/40">
+                  <div className="p-3 dark:bg-[#181824] bg-stone-50/40">
                     {section.lectures.length === 0 ? (
-                      <div className="text-center py-6 text-xs text-zinc-500">
+                      <div className="text-center py-6 text-xs text-stone-400 dark:text-stone-500">
                         No lectures in this section.{" "}
                         {canCreateLecture && (
                           <button
@@ -1736,7 +1736,7 @@ export default function AdminContentPage() {
                         renderItem={(lecture, lectureHandleProps) => (
                           <div
                             key={lecture.id}
-                            className="p-3 bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700 rounded-lg flex items-center justify-between gap-3 group transition-colors"
+                            className="p-3 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300 rounded-lg flex items-center justify-between gap-3 group transition-colors"
                           >
                             {/* Left: Drag handle + Checkbox + Details */}
                             <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -1750,13 +1750,13 @@ export default function AdminContentPage() {
                                 type="checkbox"
                                 checked={selectedLectureIds.has(lecture.id)}
                                 onChange={() => toggleSelectLecture(lecture.id)}
-                                className="w-3.5 h-3.5 rounded bg-zinc-950 border-zinc-750 text-amber-500 focus:ring-0 focus:ring-offset-0 cursor-pointer shrink-0"
+                                className="w-3.5 h-3.5 rounded dark:bg-[#181824] bg-stone-50 border-zinc-750 text-amber-500 focus:ring-0 focus:ring-offset-0 cursor-pointer shrink-0"
                                 title="Select lecture for bulk actions"
                               />
 
                               <div className="min-w-0 space-y-0.5">
                                 <div className="flex items-center gap-2">
-                                  <span className="text-xs font-medium text-zinc-200 truncate group-hover:text-white">
+                                  <span className="text-xs font-medium text-stone-800 dark:text-stone-200 truncate group-hover:text-white">
                                     {lecture.title}
                                   </span>
 
@@ -1767,14 +1767,14 @@ export default function AdminContentPage() {
                                       className={`text-[9px] font-mono px-1.5 py-0.5 rounded border transition-colors cursor-pointer flex items-center gap-1 ${
                                         lecture.status === "PUBLISHED"
                                           ? "bg-emerald-950/40 border-emerald-800/40 text-emerald-400 hover:bg-emerald-900/50"
-                                          : "bg-zinc-800 border-zinc-700 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200"
+                                          : "dark:bg-[#181824] bg-stone-100 dark:border-[#272732] border-stone-300 text-stone-500 dark:text-stone-400 hover:bg-zinc-700 hover:text-stone-800 dark:text-stone-200"
                                       }`}
                                       title={`Click to ${lecture.status === "PUBLISHED" ? "unpublish" : "publish"} this lecture`}
                                     >
                                       {lecture.status === "PUBLISHED" ? (
                                         <CheckCircle2 className="w-2.5 h-2.5 text-emerald-400" />
                                       ) : (
-                                        <EyeOff className="w-2.5 h-2.5 text-zinc-400" />
+                                        <EyeOff className="w-2.5 h-2.5 text-stone-500 dark:text-stone-400" />
                                       )}
                                       <span>{lecture.status}</span>
                                     </button>
@@ -1783,25 +1783,25 @@ export default function AdminContentPage() {
                                       className={`text-[9px] font-mono px-1.5 py-0.2 rounded border ${
                                         lecture.status === "PUBLISHED"
                                           ? "bg-emerald-950/40 border-emerald-800/40 text-emerald-400"
-                                          : "bg-zinc-800 border-zinc-700 text-zinc-400"
+                                          : "dark:bg-[#181824] bg-stone-100 dark:border-[#272732] border-stone-300 text-stone-500 dark:text-stone-400"
                                       }`}
                                     >
                                       {lecture.status}
                                     </span>
                                   )}
 
-                                  <span className="text-[10px] font-mono text-zinc-500 uppercase bg-zinc-950 px-1.5 py-0.2 rounded border border-zinc-850">
+                                  <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500 uppercase dark:bg-[#181824] bg-stone-50 px-1.5 py-0.2 rounded border border-zinc-850">
                                     {lecture.videoProvider}
                                   </span>
                                 </div>
 
-                                <div className="flex items-center gap-2 text-[11px] text-zinc-500 font-mono">
+                                <div className="flex items-center gap-2 text-[11px] text-stone-400 dark:text-stone-500 font-mono">
                                   <span className="flex items-center gap-1">
                                     <Clock className="w-3 h-3 text-zinc-600" />
                                     {formatTime(lecture.duration)}
                                   </span>
                                   <span>•</span>
-                                  <span className="truncate max-w-xs text-zinc-400">
+                                  <span className="truncate max-w-xs text-stone-500 dark:text-stone-400">
                                     {lecture.videoUrl || "No video URL"}
                                   </span>
                                 </div>
@@ -1813,7 +1813,7 @@ export default function AdminContentPage() {
                                       Bunny: Ready
                                     </span>
                                   ) : (
-                                    <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-zinc-950 border border-zinc-800 text-zinc-500">
+                                    <span className="text-[9px] font-mono px-1.5 py-0.2 rounded dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-400 dark:text-stone-500">
                                       Bunny: None
                                     </span>
                                   )}
@@ -1836,7 +1836,7 @@ export default function AdminContentPage() {
                                   className={`p-1.5 rounded transition-colors flex items-center gap-1 cursor-pointer ${
                                     (lecture.attachments?.length || 0) > 0
                                       ? "text-violet-400 hover:text-violet-300 bg-violet-950/40 border border-violet-800/40"
-                                      : "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
+                                      : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:text-stone-100 hover:dark:bg-[#181824] bg-stone-100"
                                   }`}
                                   title={`Manage Attachments (${lecture.attachments?.length || 0})`}
                                 >
@@ -1859,7 +1859,7 @@ export default function AdminContentPage() {
                               {canEditLecture && (
                                 <button
                                   onClick={() => handleOpenEditLecture(lecture)}
-                                  className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                                  className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:text-stone-100 hover:dark:bg-[#181824] bg-stone-100 rounded transition-colors cursor-pointer"
                                   title="Edit Lecture"
                                 >
                                   <Edit className="w-3.5 h-3.5" />
@@ -1871,7 +1871,7 @@ export default function AdminContentPage() {
                                 <button
                                   type="button"
                                   onClick={() => setSubtitleModalLecture(lecture)}
-                                  className="p-1.5 text-zinc-400 hover:text-amber-300 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                                  className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-amber-300 hover:dark:bg-[#181824] bg-stone-100 rounded transition-colors cursor-pointer"
                                   title="Manage Video Captions & Subtitles"
                                 >
                                   <Languages className="w-3.5 h-3.5" />
@@ -1884,7 +1884,7 @@ export default function AdminContentPage() {
                                     setMoveLectureTarget(lecture);
                                     setDestinationSectionId(section.id);
                                   }}
-                                  className="p-1.5 text-zinc-400 hover:text-amber-300 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                                  className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-amber-300 hover:dark:bg-[#181824] bg-stone-100 rounded transition-colors cursor-pointer"
                                   title="Move to another section"
                                 >
                                   <MoveRight className="w-3.5 h-3.5" />
@@ -1894,7 +1894,7 @@ export default function AdminContentPage() {
                               {canCreateLecture && (
                                 <button
                                   onClick={() => handleDuplicateLecture(lecture)}
-                                  className="p-1.5 text-zinc-400 hover:text-violet-300 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                                  className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-violet-300 hover:dark:bg-[#181824] bg-stone-100 rounded transition-colors cursor-pointer"
                                   title="Duplicate Lecture"
                                 >
                                   <Copy className="w-3.5 h-3.5" />
@@ -1904,7 +1904,7 @@ export default function AdminContentPage() {
                               {canDeleteLecture && (
                                 <button
                                   onClick={() => setDeleteLectureTarget(lecture)}
-                                  className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                                  className="p-1.5 text-stone-400 dark:text-stone-500 hover:text-rose-400 hover:dark:bg-[#181824] bg-stone-100 rounded transition-colors cursor-pointer"
                                   title="Delete Lecture"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -1933,7 +1933,7 @@ export default function AdminContentPage() {
       >
         <form onSubmit={handleSaveSection} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+            <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
               Section Title *
             </label>
             <input
@@ -1942,12 +1942,12 @@ export default function AdminContentPage() {
               value={sectionTitle}
               onChange={(e) => setSectionTitle(e.target.value)}
               placeholder="e.g. Setting up a Hacking Lab"
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+            <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
               Description (Optional)
             </label>
             <textarea
@@ -1955,12 +1955,12 @@ export default function AdminContentPage() {
               value={sectionDescription}
               onChange={(e) => setSectionDescription(e.target.value)}
               placeholder="Brief section scope..."
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors resize-none"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors resize-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+            <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
               Status
             </label>
             <div className="flex items-center gap-4 pt-1">
@@ -1973,17 +1973,17 @@ export default function AdminContentPage() {
                     onChange={() => setSectionStatus(st)}
                     className="accent-amber-500"
                   />
-                  <span className="text-zinc-300">{st}</span>
+                  <span className="text-stone-700 dark:text-stone-300">{st}</span>
                 </label>
               ))}
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-800">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t dark:border-[#272732] border-stone-200">
             <button
               type="button"
               onClick={() => setIsSectionModalOpen(false)}
-              className="px-4 py-2 text-xs font-medium text-zinc-300 hover:text-white bg-zinc-800 rounded-lg"
+              className="px-4 py-2 text-xs font-medium text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white bg-stone-100 dark:bg-[#181824] rounded-lg"
             >
               Cancel
             </button>
@@ -2007,9 +2007,9 @@ export default function AdminContentPage() {
       >
         <form onSubmit={handleSaveLecture} className="space-y-4">
           {/* Video & Caption Status Overview Panel */}
-          <div className="p-3.5 rounded-xl bg-zinc-950/80 border border-zinc-800 space-y-2.5">
+          <div className="p-3.5 rounded-xl dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 space-y-2.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-zinc-400 font-mono uppercase text-[10px] tracking-wider">Video Status</span>
+              <span className="text-stone-500 dark:text-stone-400 font-mono uppercase text-[10px] tracking-wider">Video Status</span>
               <div className="flex items-center gap-1.5">
                 <span className={`w-2 h-2 rounded-full ${
                   bunnyUploadState === "uploading"
@@ -2026,7 +2026,7 @@ export default function AdminContentPage() {
                     ? "bg-rose-500"
                     : "bg-zinc-600"
                 }`} />
-                <span className="font-semibold text-zinc-200">
+                <span className="font-semibold text-stone-800 dark:text-stone-200">
                   {bunnyUploadState === "uploading"
                     ? `Uploading TUS (${bunnyUploadProgress || 0}%)`
                     : bunnyUploadState === "paused"
@@ -2044,14 +2044,14 @@ export default function AdminContentPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-zinc-800/80 text-[11px]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t dark:border-[#272732] border-stone-200 text-[11px]">
               <div>
-                <span className="text-zinc-500 block text-[10px] uppercase font-mono">Provider</span>
-                <span className="font-medium text-zinc-300 capitalize">{lectureProvider.replace("-", " ")}</span>
+                <span className="text-stone-400 dark:text-stone-500 block text-[10px] uppercase font-mono">Provider</span>
+                <span className="font-medium text-stone-700 dark:text-stone-300 capitalize">{lectureProvider.replace("-", " ")}</span>
               </div>
               <div>
-                <span className="text-zinc-500 block text-[10px] uppercase font-mono">Captions / Subtitles</span>
-                <span className="font-medium text-zinc-300">
+                <span className="text-stone-400 dark:text-stone-500 block text-[10px] uppercase font-mono">Captions / Subtitles</span>
+                <span className="font-medium text-stone-700 dark:text-stone-300">
                   {editingLecture?.attachments?.some(
                     (a) =>
                       (a.fileType || "").toLowerCase() === "vtt" ||
@@ -2067,7 +2067,7 @@ export default function AdminContentPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+            <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
               Lecture Title *
             </label>
             <input
@@ -2076,19 +2076,19 @@ export default function AdminContentPage() {
               value={lectureTitle}
               onChange={(e) => setLectureTitle(e.target.value)}
               placeholder="e.g. Installing Kali Linux as a VM on Windows"
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Video Provider *
               </label>
               <select
                 value={lectureProvider}
                 onChange={(e) => setLectureProvider(e.target.value as VideoProvider)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 focus:border-amber-500 transition-colors"
               >
                 <option value="bunny">Bunny Stream CDN (Primary)</option>
                 <option value="direct">Direct MP4 / CDN URL</option>
@@ -2099,7 +2099,7 @@ export default function AdminContentPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Duration (mm:ss or seconds)
               </label>
               <input
@@ -2107,7 +2107,7 @@ export default function AdminContentPage() {
                 value={lectureDurationStr}
                 onChange={(e) => setLectureDurationStr(e.target.value)}
                 placeholder="e.g. 09:16 or 556"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
               />
             </div>
           </div>
@@ -2121,7 +2121,7 @@ export default function AdminContentPage() {
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     <span>Bunny Stream is not configured</span>
                   </div>
-                  <p className="text-[11px] text-zinc-400 leading-relaxed">
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
                     To enable direct video uploads and automated HLS streaming, set{" "}
                     <code className="text-amber-300 font-mono">BUNNY_STREAM_LIBRARY_ID</code> and{" "}
                     <code className="text-amber-300 font-mono">BUNNY_STREAM_API_KEY</code> in your environment variables.
@@ -2131,7 +2131,7 @@ export default function AdminContentPage() {
                 <div className="space-y-3">
                   {/* Attached Video Card if video is attached */}
                   {lectureBunnyVideoId ? (
-                    <div className="p-4 rounded-xl bg-zinc-950 border border-emerald-500/40 space-y-3 shadow-sm">
+                    <div className="p-4 rounded-xl dark:bg-[#181824] bg-stone-50 border border-emerald-500/40 space-y-3 shadow-sm">
                       <div className="flex items-center justify-between text-xs">
                         <div className="flex items-center gap-2">
                           <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
@@ -2139,7 +2139,7 @@ export default function AdminContentPage() {
                             Bunny Video Attached
                           </span>
                         </div>
-                        <span className="text-[10px] font-mono text-zinc-400 bg-zinc-900 px-2 py-0.5 rounded border border-zinc-800">
+                        <span className="text-[10px] font-mono text-stone-500 dark:text-stone-400 dark:bg-[#12121a] bg-stone-50 px-2 py-0.5 rounded border dark:border-[#272732] border-stone-200">
                           GUID: {lectureBunnyVideoId}
                         </span>
                       </div>
@@ -2150,18 +2150,18 @@ export default function AdminContentPage() {
                             <img
                               src={lectureThumbnailUrl}
                               alt="Thumbnail"
-                              className="w-20 h-12 object-cover rounded-lg border border-zinc-800 bg-zinc-900 shrink-0"
+                              className="w-20 h-12 object-cover rounded-lg border dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-stone-50 shrink-0"
                             />
                           ) : (
-                            <div className="w-20 h-12 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-600 shrink-0">
+                            <div className="w-20 h-12 rounded-lg dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 flex items-center justify-center text-zinc-600 shrink-0">
                               <Film className="w-5 h-5" />
                             </div>
                           )}
                           <div className="space-y-0.5">
-                            <p className="text-xs font-semibold text-zinc-100 line-clamp-1">
+                            <p className="text-xs font-semibold text-stone-900 dark:text-stone-100 line-clamp-1">
                               {lectureTitle || "Attached Video Asset"}
                             </p>
-                            <p className="text-[10px] text-zinc-400 font-mono">
+                            <p className="text-[10px] text-stone-500 dark:text-stone-400 font-mono">
                               /api/video/{lectureBunnyVideoId}
                               {lectureDurationStr && ` • ${lectureDurationStr}`}
                             </p>
@@ -2173,7 +2173,7 @@ export default function AdminContentPage() {
                           <button
                             type="button"
                             onClick={() => handleOpenStaffPreview(lectureBunnyVideoId)}
-                            className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-semibold flex items-center gap-1.5 border border-zinc-800 transition-colors"
+                            className="px-2.5 py-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-800 dark:text-stone-200 text-xs font-semibold flex items-center gap-1.5 border dark:border-[#272732] border-stone-200 transition-colors"
                             title="Preview attached video"
                           >
                             <Play className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
@@ -2185,14 +2185,14 @@ export default function AdminContentPage() {
                             type="button"
                             disabled={!canReplaceBunny}
                             onClick={() => setIsBunnyPickerOpen(true)}
-                            className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-200 text-xs font-semibold flex items-center gap-1.5 border border-zinc-800 transition-colors"
+                            className="px-2.5 py-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed text-stone-800 dark:text-stone-200 text-xs font-semibold flex items-center gap-1.5 border dark:border-[#272732] border-stone-200 transition-colors"
                             title={
                               canReplaceBunny
                                 ? "Replace with another library video"
                                 : "Permission required: content.curriculum.video.replace"
                             }
                           >
-                            <RefreshCw className="w-3.5 h-3.5 text-zinc-400" />
+                            <RefreshCw className="w-3.5 h-3.5 text-stone-500 dark:text-stone-400" />
                             <span>Replace</span>
                           </button>
 
@@ -2218,11 +2218,11 @@ export default function AdminContentPage() {
                     /* Primary Action when NO video attached: Browse Library */
                     <div className="flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-amber-500/10 via-zinc-900 to-zinc-900 border border-amber-500/30">
                       <div className="space-y-0.5">
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-100">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-900 dark:text-stone-100">
                           <Film className="w-4 h-4 text-amber-400" />
                           <span>Bunny Stream Video Library</span>
                         </div>
-                        <p className="text-[11px] text-zinc-400">
+                        <p className="text-[11px] text-stone-500 dark:text-stone-400">
                           Browse videos in your Bunny Stream library, preview, and attach with one click.
                         </p>
                       </div>
@@ -2245,8 +2245,8 @@ export default function AdminContentPage() {
 
                   {/* Upload State Cards */}
                   {bunnyUploadState === "uploading" || bunnyUploadState === "paused" ? (
-                    <div className="p-4 rounded-xl bg-zinc-950 border border-violet-500/40 space-y-3">
-                      <div className="flex items-center justify-between text-xs font-medium text-zinc-300">
+                    <div className="p-4 rounded-xl dark:bg-[#181824] bg-stone-50 border border-violet-500/40 space-y-3">
+                      <div className="flex items-center justify-between text-xs font-medium text-stone-700 dark:text-stone-300">
                         <div className="flex items-center gap-2">
                           <span
                             className={cn(
@@ -2254,7 +2254,7 @@ export default function AdminContentPage() {
                               bunnyUploadState === "uploading" ? "bg-violet-400 animate-ping" : "bg-amber-400"
                             )}
                           />
-                          <span className="font-semibold text-zinc-200">
+                          <span className="font-semibold text-stone-800 dark:text-stone-200">
                             {bunnyUploadState === "uploading" ? "Uploading via Resumable TUS..." : "Upload Paused"}
                           </span>
                         </div>
@@ -2262,7 +2262,7 @@ export default function AdminContentPage() {
                       </div>
 
                       {/* Progress Bar */}
-                      <div className="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
+                      <div className="w-full h-2 dark:bg-[#181824] bg-stone-100 rounded-full overflow-hidden">
                         <div
                           className={cn(
                             "h-full transition-all duration-200",
@@ -2273,7 +2273,7 @@ export default function AdminContentPage() {
                       </div>
 
                       {/* Transfer Stats: File, Speed, ETA */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400 font-mono">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-stone-400 font-mono">
                         <span className="truncate max-w-[200px]" title={bunnyUploadFileName}>
                           {bunnyUploadFileName || "video.mp4"} ({formatFileSize(bunnyUploadFileSize)})
                         </span>
@@ -2284,12 +2284,12 @@ export default function AdminContentPage() {
                       </div>
 
                       {/* Pause / Resume / Cancel Controls */}
-                      <div className="flex items-center justify-end gap-2 pt-1 border-t border-zinc-800/60">
+                      <div className="flex items-center justify-end gap-2 pt-1 border-t dark:border-[#272732] border-stone-200">
                         {bunnyUploadState === "uploading" ? (
                           <button
                             type="button"
                             onClick={handlePauseBunnyUpload}
-                            className="px-2.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-medium flex items-center gap-1 border border-zinc-800 transition-colors"
+                            className="px-2.5 py-1 rounded-md dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 text-xs font-medium flex items-center gap-1 border dark:border-[#272732] border-stone-200 transition-colors"
                           >
                             <Pause className="w-3 h-3 text-amber-400" />
                             <span>Pause</span>
@@ -2298,7 +2298,7 @@ export default function AdminContentPage() {
                           <button
                             type="button"
                             onClick={handleResumeBunnyUpload}
-                            className="px-2.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-medium flex items-center gap-1 border border-zinc-800 transition-colors"
+                            className="px-2.5 py-1 rounded-md dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 text-xs font-medium flex items-center gap-1 border dark:border-[#272732] border-stone-200 transition-colors"
                           >
                             <Play className="w-3 h-3 text-emerald-400" />
                             <span>Resume</span>
@@ -2314,7 +2314,7 @@ export default function AdminContentPage() {
                         </button>
                       </div>
 
-                      <p className="text-[10px] text-zinc-500 font-mono text-center">
+                      <p className="text-[10px] text-stone-400 dark:text-stone-500 font-mono text-center">
                         Chunked 5 MB resumable transfer direct to Bunny Stream edge with presigned SHA-256 token
                       </p>
                     </div>
@@ -2329,7 +2329,7 @@ export default function AdminContentPage() {
                         <Clock className="w-4 h-4 text-amber-400 animate-pulse shrink-0" />
                         <span>Bunny Stream is transcoding and optimizing video into multi-bitrate HLS/DASH...</span>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-zinc-400 bg-zinc-950/60 p-2.5 rounded-lg border border-amber-500/20">
+                      <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 dark:bg-[#181824] bg-stone-100 p-2.5 rounded-lg border border-amber-500/20">
                         <span>
                           <strong>Continue in Background:</strong> You can save this lecture now. Bunny will finish encoding automatically.
                         </span>
@@ -2337,7 +2337,7 @@ export default function AdminContentPage() {
                           <button
                             type="button"
                             onClick={() => handleOpenStaffPreview(lectureBunnyVideoId)}
-                            className="ml-2 px-2 py-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-medium shrink-0 border border-zinc-800"
+                            className="ml-2 px-2 py-1 rounded dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 text-xs font-medium shrink-0 border dark:border-[#272732] border-stone-200"
                           >
                             Check Preview
                           </button>
@@ -2354,7 +2354,7 @@ export default function AdminContentPage() {
                         <button
                           type="button"
                           onClick={() => setBunnyUploadState("idle")}
-                          className="text-[11px] text-zinc-400 hover:text-zinc-200 underline"
+                          className="text-[11px] text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 underline"
                         >
                           Dismiss
                         </button>
@@ -2365,7 +2365,7 @@ export default function AdminContentPage() {
                     </div>
                   ) : !lectureBunnyVideoId ? (
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between text-xs font-semibold text-zinc-300 uppercase">
+                      <div className="flex items-center justify-between text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase">
                         <span>Or Upload New Video File</span>
                         {!canUploadBunny && (
                           <span className="text-[10px] text-rose-400 font-normal lowercase">
@@ -2386,10 +2386,10 @@ export default function AdminContentPage() {
                           }
                         }}
                         className={cn(
-                          "p-5 border-2 border-dashed rounded-xl bg-zinc-950/60 text-center space-y-2 transition-colors",
+                          "p-5 border-2 border-dashed rounded-xl dark:bg-[#181824] bg-stone-100 text-center space-y-2 transition-colors",
                           canUploadBunny
-                            ? "border-zinc-700 hover:border-violet-500/80 cursor-pointer"
-                            : "border-zinc-800 opacity-60 cursor-not-allowed"
+                            ? "dark:border-[#272732] border-stone-300 hover:border-violet-500/80 cursor-pointer"
+                            : "dark:border-[#272732] border-stone-200 opacity-60 cursor-not-allowed"
                         )}
                         onClick={() => {
                           if (!canUploadBunny) {
@@ -2400,11 +2400,11 @@ export default function AdminContentPage() {
                           if (fileInput) fileInput.click();
                         }}
                       >
-                        <Upload className="w-6 h-6 text-zinc-500 mx-auto" />
-                        <p className="text-xs font-medium text-zinc-200">
+                        <Upload className="w-6 h-6 text-stone-400 dark:text-stone-500 mx-auto" />
+                        <p className="text-xs font-medium text-stone-800 dark:text-stone-200">
                           Drop video here or click to choose
                         </p>
-                        <p className="text-[10px] text-zinc-500 font-mono">
+                        <p className="text-[10px] text-stone-400 dark:text-stone-500 font-mono">
                           Direct browser-to-Bunny resumable TUS upload • Up to 10 GB
                         </p>
                         <input
@@ -2425,7 +2425,7 @@ export default function AdminContentPage() {
 
                   {/* Manual Video URL or GUID (Advanced/Fallback input) */}
                   <details className="group pt-1">
-                    <summary className="text-[11px] text-zinc-500 hover:text-zinc-300 cursor-pointer select-none font-mono flex items-center gap-1">
+                    <summary className="text-[11px] text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:text-stone-300 cursor-pointer select-none font-mono flex items-center gap-1">
                       <span>Advanced: Manual Video URL or GUID</span>
                     </summary>
                     <div className="pt-2">
@@ -2446,7 +2446,7 @@ export default function AdminContentPage() {
                           }
                         }}
                         placeholder="https://player.mediadelivery.net/embed/123456/abcdef-guid or GUID"
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+                        className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-xs font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
                       />
                     </div>
                   </details>
@@ -2455,7 +2455,7 @@ export default function AdminContentPage() {
             </div>
           ) : (
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Video Stream URL *
               </label>
               <input
@@ -2464,7 +2464,7 @@ export default function AdminContentPage() {
                 value={lectureUrl}
                 onChange={(e) => setLectureUrl(e.target.value)}
                 placeholder="https://your-bucket.r2.cloudflarestorage.com/video.mp4"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
               />
             </div>
           )}
@@ -2480,7 +2480,7 @@ export default function AdminContentPage() {
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+            <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
               Description / Study Notes
             </label>
             <textarea
@@ -2488,13 +2488,13 @@ export default function AdminContentPage() {
               value={lectureDescription}
               onChange={(e) => setLectureDescription(e.target.value)}
               placeholder="Lecture overview, terminal commands, or resources mentioned..."
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors resize-none"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors resize-none"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Thumbnail URL (Optional)
               </label>
               <input
@@ -2502,12 +2502,12 @@ export default function AdminContentPage() {
                 value={lectureThumbnailUrl}
                 onChange={(e) => setLectureThumbnailUrl(e.target.value)}
                 placeholder="https://example.com/poster.jpg"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Publish Status
               </label>
               <div className="flex items-center gap-4 pt-2">
@@ -2520,7 +2520,7 @@ export default function AdminContentPage() {
                       onChange={() => setLectureStatus(st)}
                       className="accent-amber-500"
                     />
-                    <span className="text-zinc-300">{st}</span>
+                    <span className="text-stone-700 dark:text-stone-300">{st}</span>
                   </label>
                 ))}
               </div>
@@ -2529,10 +2529,10 @@ export default function AdminContentPage() {
 
           {/* Manage Attachments Link if Editing */}
           {editingLecture && (
-            <div className="p-3 bg-zinc-950/70 border border-zinc-800 rounded-lg flex items-center justify-between">
+            <div className="p-3 dark:bg-[#181824] bg-stone-50/70 border dark:border-[#272732] border-stone-200 rounded-lg flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Paperclip className="w-4 h-4 text-violet-400" />
-                <span className="text-xs text-zinc-300 font-medium">
+                <span className="text-xs text-stone-700 dark:text-stone-300 font-medium">
                   Study Materials ({editingLecture.attachments?.length || 0} attached)
                 </span>
               </div>
@@ -2548,10 +2548,10 @@ export default function AdminContentPage() {
 
           {/* Manage Subtitles & Captions Link if Editing */}
           {editingLecture && (Boolean(editingLecture.bunnyVideoId || editingLecture.videoProvider === "bunny" || lectureBunnyVideoId)) && (
-            <div className="p-3 bg-zinc-950/70 border border-zinc-800 rounded-lg flex items-center justify-between">
+            <div className="p-3 dark:bg-[#181824] bg-stone-50/70 border dark:border-[#272732] border-stone-200 rounded-lg flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Languages className="w-4 h-4 text-amber-400" />
-                <span className="text-xs text-zinc-300 font-medium">
+                <span className="text-xs text-stone-700 dark:text-stone-300 font-medium">
                   Video Captions & Subtitles
                 </span>
               </div>
@@ -2568,11 +2568,11 @@ export default function AdminContentPage() {
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-800">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t dark:border-[#272732] border-stone-200">
             <button
               type="button"
               onClick={() => setIsLectureModalOpen(false)}
-              className="px-4 py-2 text-xs font-medium text-zinc-300 hover:text-white bg-zinc-800 rounded-lg"
+              className="px-4 py-2 text-xs font-medium text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white bg-stone-100 dark:bg-[#181824] rounded-lg"
             >
               Cancel
             </button>
@@ -2596,13 +2596,13 @@ export default function AdminContentPage() {
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+            <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
               Destination Section
             </label>
             <select
               value={destinationSectionId}
               onChange={(e) => setDestinationSectionId(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 focus:border-amber-500"
             >
               {sections.map((s, idx) => (
                 <option key={s.id} value={s.id}>
@@ -2612,10 +2612,10 @@ export default function AdminContentPage() {
             </select>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-800">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t dark:border-[#272732] border-stone-200">
             <button
               onClick={() => setMoveLectureTarget(null)}
-              className="px-4 py-2 text-xs font-medium text-zinc-300 hover:text-white bg-zinc-800 rounded-lg"
+              className="px-4 py-2 text-xs font-medium text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white bg-stone-100 dark:bg-[#181824] rounded-lg"
             >
               Cancel
             </button>
@@ -2640,27 +2640,27 @@ export default function AdminContentPage() {
         <div className="space-y-6">
           {/* List of Existing Attachments */}
           <div className="space-y-2">
-            <h4 className="text-xs font-semibold text-zinc-300 uppercase tracking-wider">
+            <h4 className="text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase tracking-wider">
               Current Attachments ({attachmentsList.length})
             </h4>
 
             {isLoadingAttachments ? (
-              <div className="py-6 text-center text-xs font-mono text-zinc-500">
+              <div className="py-6 text-center text-xs font-mono text-stone-400 dark:text-stone-500">
                 Loading attachments...
               </div>
             ) : attachmentsList.length === 0 ? (
-              <div className="py-6 px-4 bg-zinc-950/50 border border-dashed border-zinc-800 rounded-xl text-center text-xs text-zinc-500">
+              <div className="py-6 px-4 dark:bg-[#181824]/50 bg-stone-100/50 border border-dashed dark:border-[#272732] border-stone-200 rounded-xl text-center text-xs text-stone-400 dark:text-stone-500">
                 No attachments added yet. Use the form below to attach study notes, PDFs, code, or slides.
               </div>
             ) : (
-              <div className="divide-y divide-zinc-800 border border-zinc-800 rounded-xl bg-zinc-950/40 overflow-hidden max-h-48 overflow-y-auto">
+              <div className="divide-y dark:divide-[#272732] divide-stone-200 border dark:border-[#272732] border-stone-200 rounded-xl dark:bg-[#181824] bg-stone-50/40 overflow-hidden max-h-48 overflow-y-auto">
                 {attachmentsList.map((att) => (
                   <div
                     key={att.id}
-                    className="p-3 flex items-center justify-between gap-3 hover:bg-zinc-900/50 transition-colors"
+                    className="p-3 flex items-center justify-between gap-3 hover:dark:bg-[#12121a] bg-white transition-colors"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="p-1.5 rounded-lg bg-zinc-900 text-violet-400 border border-zinc-800 shrink-0">
+                      <div className="p-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 text-violet-400 border dark:border-[#272732] border-stone-200 shrink-0">
                         {att.fileType === "pdf" ? (
                           <FileText className="w-4 h-4 text-rose-400" />
                         ) : ["txt", "markdown", "code"].includes(att.fileType) ? (
@@ -2670,10 +2670,10 @@ export default function AdminContentPage() {
                         )}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-medium text-zinc-200 truncate">
+                        <p className="text-xs font-medium text-stone-800 dark:text-stone-200 truncate">
                           {att.title}
                         </p>
-                        <div className="flex items-center gap-2 text-[10px] text-zinc-500 font-mono">
+                        <div className="flex items-center gap-2 text-[10px] text-stone-400 dark:text-stone-500 font-mono">
                           <span className="uppercase">{att.fileType}</span>
                           {att.fileSize && <span>• {att.fileSize}</span>}
                         </div>
@@ -2685,7 +2685,7 @@ export default function AdminContentPage() {
                         href={`/api/attachments/${att.id}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="p-1 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded transition-colors"
+                        className="p-1 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 rounded transition-colors"
                         title="Preview attachment"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -2694,7 +2694,7 @@ export default function AdminContentPage() {
                         <button
                           type="button"
                           onClick={() => handleDeleteAttachment(att.id)}
-                          className="p-1 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded transition-colors"
+                          className="p-1 text-stone-400 dark:text-stone-500 hover:text-rose-400 hover:dark:bg-[#181824] bg-stone-100 rounded transition-colors"
                           title="Delete attachment"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -2714,22 +2714,22 @@ export default function AdminContentPage() {
           {/* Add New Attachment Form */}
           <form
             onSubmit={handleCreateAttachment}
-            className="p-4 rounded-xl bg-zinc-950/80 border border-zinc-800 space-y-4"
+            className="p-4 rounded-xl dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 space-y-4"
           >
-            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-              <h4 className="text-xs font-semibold text-zinc-200 uppercase tracking-wider">
+            <div className="flex items-center justify-between pb-2 border-b dark:border-[#272732] border-stone-200">
+              <h4 className="text-xs font-semibold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
                 Add New Attachment
               </h4>
 
               {/* Upload vs URL Tabs */}
-              <div className="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800">
+              <div className="flex items-center gap-1 dark:bg-[#12121a] bg-stone-50 p-0.5 rounded-lg border dark:border-[#272732] border-stone-200">
                 <button
                   type="button"
                   onClick={() => setAttachmentMode("upload")}
                   className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
                     attachmentMode === "upload"
-                      ? "bg-amber-500 text-zinc-950 font-semibold"
-                      : "text-zinc-400 hover:text-zinc-200"
+                      ? "bg-violet-600 text-white font-bold"
+                      : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
                   }`}
                 >
                   Upload File
@@ -2739,8 +2739,8 @@ export default function AdminContentPage() {
                   onClick={() => setAttachmentMode("url")}
                   className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
                     attachmentMode === "url"
-                      ? "bg-amber-500 text-zinc-950 font-semibold"
-                      : "text-zinc-400 hover:text-zinc-200"
+                      ? "bg-violet-600 text-white font-bold"
+                      : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
                   }`}
                 >
                   External / Drive URL
@@ -2749,7 +2749,7 @@ export default function AdminContentPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+              <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                 Attachment Title *
               </label>
               <input
@@ -2758,13 +2758,13 @@ export default function AdminContentPage() {
                 value={newAttachmentTitle}
                 onChange={(e) => setNewAttachmentTitle(e.target.value)}
                 placeholder="e.g. Chapter 16 Cheatsheet.pdf"
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+                className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
               />
             </div>
 
             {attachmentMode === "upload" ? (
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                   Choose File *
                 </label>
                 <input
@@ -2777,16 +2777,16 @@ export default function AdminContentPage() {
                       setNewAttachmentTitle(f.name);
                     }
                   }}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2 text-xs text-zinc-400 file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-zinc-800 file:text-zinc-200 hover:file:bg-zinc-700 cursor-pointer"
+                  className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2 text-xs text-stone-500 dark:text-stone-400 file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:dark:bg-[#181824] bg-stone-100 file:text-stone-800 dark:text-stone-200 hover:file:bg-zinc-700 cursor-pointer"
                 />
-                <p className="text-[11px] text-zinc-500 mt-1">
+                <p className="text-[11px] text-stone-400 dark:text-stone-500 mt-1">
                   Supports PDF, TXT, Markdown (.md), DOC, Code, ZIP, images, etc.
                 </p>
               </div>
             ) : (
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                     File URL or Google Drive Link *
                   </label>
                   <input
@@ -2795,18 +2795,18 @@ export default function AdminContentPage() {
                     value={newAttachmentUrl}
                     onChange={(e) => setNewAttachmentUrl(e.target.value)}
                     placeholder="https://drive.google.com/file/d/... or direct file link"
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+                    className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-xs font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase mb-1">
                     File Type
                   </label>
                   <select
                     value={newAttachmentType}
                     onChange={(e) => setNewAttachmentType(e.target.value)}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 text-xs text-zinc-100 focus:border-amber-500 transition-colors"
+                    className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-xs text-stone-900 dark:text-stone-100 focus:border-amber-500 transition-colors"
                   >
                     <option value="pdf">PDF Document (.pdf)</option>
                     <option value="txt">Text File (.txt)</option>
@@ -2906,9 +2906,9 @@ export default function AdminContentPage() {
           maxWidth="max-w-4xl"
         >
           <div className="space-y-4">
-            <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-zinc-800 flex items-center justify-center">
+            <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border dark:border-[#272732] border-stone-200 flex items-center justify-center">
               {isStaffPreviewLoading ? (
-                <div className="flex flex-col items-center gap-2 text-zinc-400">
+                <div className="flex flex-col items-center gap-2 text-stone-500 dark:text-stone-400">
                   <RefreshCw className="w-6 h-6 animate-spin text-amber-500" />
                   <span className="text-xs font-mono">Generating secure signed embed URL...</span>
                 </div>
@@ -2927,14 +2927,14 @@ export default function AdminContentPage() {
                 />
               ) : null}
             </div>
-            <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
-              <span className="text-zinc-500 text-[11px] font-mono">
+            <div className="flex items-center justify-between pt-2 border-t dark:border-[#272732] border-stone-200">
+              <span className="text-stone-400 dark:text-stone-500 text-[11px] font-mono">
                 Staff Preview • Zero student enrollment or public exposure
               </span>
               <button
                 type="button"
                 onClick={() => setStaffPreviewModalOpen(false)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium rounded-lg transition-colors cursor-pointer"
+                className="px-4 py-2 dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 text-xs font-medium rounded-lg transition-colors cursor-pointer"
               >
                 Close Preview
               </button>
@@ -2958,7 +2958,7 @@ export default function AdminContentPage() {
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>Video Already in Use</span>
               </div>
-              <p className="text-xs text-zinc-300 leading-relaxed">
+              <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed">
                 {duplicateConflictDialog.videoTitle && (
                   <>
                     <strong>&quot;{duplicateConflictDialog.videoTitle}&quot;</strong> is currently attached to:
@@ -2973,23 +2973,23 @@ export default function AdminContentPage() {
                   </li>
                 ))}
               </ul>
-              <p className="text-[11px] text-zinc-400 pt-1">
+              <p className="text-[11px] text-stone-500 dark:text-stone-400 pt-1">
                 Attaching the same video to multiple lectures is permitted, but ensure this is intentional before proceeding.
               </p>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-800">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setDuplicateConflictDialog((prev) => ({ ...prev, isOpen: false }))}
-                className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-300 transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-xs font-medium text-stone-700 dark:text-stone-300 transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={duplicateConflictDialog.onConfirm}
-                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <Check className="w-4 h-4" />
                 <span>Confirm & Attach Video</span>
@@ -3036,11 +3036,11 @@ export default function AdminContentPage() {
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="p-2.5 rounded-lg bg-emerald-950/40 border border-emerald-800/40 text-emerald-400">
                   <span className="font-bold text-base block">{bulkModal.readyCount ?? selectedLectureIds.size}</span>
-                  <span className="text-[10px] text-zinc-400">Ready to Publish (Video Verified)</span>
+                  <span className="text-[10px] text-stone-500 dark:text-stone-400">Ready to Publish (Video Verified)</span>
                 </div>
                 <div className="p-2.5 rounded-lg bg-amber-950/40 border border-amber-800/40 text-amber-400">
                   <span className="font-bold text-base block">{bulkModal.unreadyCount ?? 0}</span>
-                  <span className="text-[10px] text-zinc-400">Kept in Draft (Missing Video)</span>
+                  <span className="text-[10px] text-stone-500 dark:text-stone-400">Kept in Draft (Missing Video)</span>
                 </div>
               </div>
             )}
@@ -3063,18 +3063,18 @@ export default function AdminContentPage() {
               </div>
             ) : null}
 
-            <p className="text-xs text-zinc-300">
+            <p className="text-xs text-stone-700 dark:text-stone-300">
               {bulkModal.mode.includes("PUBLISH")
                 ? `Ready lectures (${bulkModal.readyCount ?? selectedLectureIds.size}) will immediately become visible to enrolled students.`
                 : "Lectures will be marked as DRAFT and hidden from enrolled students."}
             </p>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-800">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 disabled={isBulkSubmitting}
                 onClick={() => setBulkModal(null)}
-                className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-300 transition-colors cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-xs font-medium text-stone-700 dark:text-stone-300 transition-colors cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -3119,21 +3119,21 @@ export default function AdminContentPage() {
           <div className="space-y-4">
             {/* Summary counters */}
             <div className="grid grid-cols-3 gap-2">
-              <div className="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-center">
-                <span className="text-[10px] uppercase font-mono text-zinc-500 block">Blockers</span>
+              <div className="p-2.5 rounded-lg dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-center">
+                <span className="text-[10px] uppercase font-mono text-stone-400 dark:text-stone-500 block">Blockers</span>
                 <span className={`text-base font-semibold ${(readinessReport.blockersCount || 0) > 0 ? "text-rose-400" : "text-emerald-400"}`}>
                   {readinessReport.blockersCount ?? 0}
                 </span>
               </div>
-              <div className="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-center">
-                <span className="text-[10px] uppercase font-mono text-zinc-500 block">Warnings</span>
-                <span className={`text-base font-semibold ${(readinessReport.warningsCount || 0) > 0 ? "text-amber-400" : "text-zinc-400"}`}>
+              <div className="p-2.5 rounded-lg dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-center">
+                <span className="text-[10px] uppercase font-mono text-stone-400 dark:text-stone-500 block">Warnings</span>
+                <span className={`text-base font-semibold ${(readinessReport.warningsCount || 0) > 0 ? "text-amber-400" : "text-stone-500 dark:text-stone-400"}`}>
                   {readinessReport.warningsCount ?? 0}
                 </span>
               </div>
-              <div className="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-center">
-                <span className="text-[10px] uppercase font-mono text-zinc-500 block">Information</span>
-                <span className="text-base font-semibold text-zinc-300">
+              <div className="p-2.5 rounded-lg dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-center">
+                <span className="text-[10px] uppercase font-mono text-stone-400 dark:text-stone-500 block">Information</span>
+                <span className="text-base font-semibold text-stone-700 dark:text-stone-300">
                   {readinessReport.infosCount ?? 0}
                 </span>
               </div>
@@ -3150,7 +3150,7 @@ export default function AdminContentPage() {
                         ? "bg-rose-950/30 border-rose-800/40 text-rose-300"
                         : issue.severity === "WARNING"
                         ? "bg-amber-950/30 border-amber-800/40 text-amber-300"
-                        : "bg-zinc-900 border-zinc-800 text-zinc-300"
+                        : "dark:bg-[#12121a] bg-stone-50 dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300"
                     }`}
                   >
                     <div className="flex items-center gap-1.5 font-semibold">
@@ -3159,7 +3159,7 @@ export default function AdminContentPage() {
                       ) : issue.severity === "WARNING" ? (
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                       ) : (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-stone-500 dark:text-stone-400 shrink-0" />
                       )}
                       <span>{issue.message}</span>
                     </div>
@@ -3176,11 +3176,11 @@ export default function AdminContentPage() {
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-800">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setReadinessModalOpen(false)}
-                className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-300 transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-xs font-medium text-stone-700 dark:text-stone-300 transition-colors cursor-pointer"
               >
                 Close
               </button>

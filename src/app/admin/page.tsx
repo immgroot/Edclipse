@@ -103,13 +103,13 @@ export default function AdminDashboardPage() {
   if (isLoading) {
     return (
       <div className="space-y-8 animate-pulse">
-        <div className="h-10 w-64 bg-zinc-900 rounded-xl" />
+        <div className="h-10 w-64 dark:bg-[#181824] bg-stone-200 rounded-xl" />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-32 bg-zinc-900/60 rounded-2xl border border-zinc-800" />
+            <div key={i} className="h-32 dark:bg-[#12121a] bg-white rounded-2xl border dark:border-[#272732] border-stone-200" />
           ))}
         </div>
-        <div className="h-44 bg-zinc-900/40 rounded-2xl border border-zinc-800" />
+        <div className="h-44 dark:bg-[#12121a] bg-white rounded-2xl border dark:border-[#272732] border-stone-200" />
       </div>
     );
   }
@@ -140,16 +140,16 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-8 animate-fade-in pb-12 max-w-7xl">
       {/* 1. Header & Live Platform Status */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b dark:border-[#272732] border-stone-200 pb-5">
         <div>
           <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-amber-400">
             <Activity className="w-3.5 h-3.5" />
             <span>Platform Operations & Control</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-zinc-100 mt-1">
+          <h1 className="text-2xl sm:text-3xl font-bold text-stone-900 dark:text-stone-100 mt-1">
             Operations Command Center
           </h1>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-stone-600 dark:text-stone-400 mt-1">
             Real-time fulfillment triage, payment verification, student access governance, and regional commerce.
           </p>
         </div>
@@ -178,13 +178,13 @@ export default function AdminDashboardPage() {
 
       {/* 2. TOP KPI SUMMARY BAR (Controlled by console.dashboard.kpi.view) */}
       {hasCapability("console.dashboard.kpi.view") ? (
-        <div className="p-4 rounded-2xl bg-zinc-900/40 border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-violet-600/10 text-violet-400 border border-violet-500/20">
               <Activity className="w-4 h-4" />
             </div>
             <div>
-              <div className="text-xs font-mono uppercase tracking-wider text-zinc-400 font-bold">
+              <div className="text-xs font-mono uppercase tracking-wider text-stone-500 font-bold">
                 Operational Telemetry Pulse
               </div>
               <div className="text-xs text-zinc-500 font-mono mt-0.5 flex items-center gap-2">
@@ -268,7 +268,7 @@ export default function AdminDashboardPage() {
                     className={`p-4 rounded-2xl border transition-all flex flex-col justify-between group h-full ${
                       (queue.pendingPayments || 0) > 0
                         ? "bg-amber-950/20 hover:bg-amber-950/30 border-amber-800/50 hover:border-amber-600/60 shadow-lg shadow-amber-950/20"
-                        : "bg-zinc-900/60 hover:bg-zinc-900 border-zinc-800/80 hover:border-zinc-700"
+                        : "dark:bg-[#12121a] bg-white hover:border-brand-500/40 dark:border-[#272732] border-stone-200 shadow-xs"
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -282,7 +282,7 @@ export default function AdminDashboardPage() {
                         >
                           <CreditCard className="w-4 h-4" />
                         </div>
-                        <span className="text-xs font-semibold text-zinc-200">Payment Proofs</span>
+                        <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">Payment Proofs</span>
                       </div>
                       {canOpen ? (
                         <ArrowUpRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 transition-colors" />
@@ -294,7 +294,7 @@ export default function AdminDashboardPage() {
                     </div>
 
                     <div className="mt-4 flex items-baseline justify-between">
-                      <div className="text-2xl font-bold font-mono text-zinc-100">
+                      <div className="text-2xl font-bold font-mono text-stone-900 dark:text-stone-100">
                         <LockedDataBadge
                           capability="console.dashboard.orders_card.financial_data"
                           value={queue.pendingPayments !== null ? queue.pendingPayments : "—"}
@@ -339,7 +339,7 @@ export default function AdminDashboardPage() {
                     className={`p-4 rounded-2xl border transition-all flex flex-col justify-between group h-full ${
                       (queue.openSupportTickets || 0) > 0
                         ? "bg-rose-950/20 hover:bg-rose-950/30 border-rose-800/50 hover:border-rose-600/60 shadow-lg shadow-rose-950/20"
-                        : "bg-zinc-900/60 hover:bg-zinc-900 border-zinc-800/80 hover:border-zinc-700"
+                        : "dark:bg-[#12121a] bg-white hover:border-brand-500/40 dark:border-[#272732] border-stone-200 shadow-xs"
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -353,7 +353,7 @@ export default function AdminDashboardPage() {
                         >
                           <LifeBuoy className="w-4 h-4" />
                         </div>
-                        <span className="text-xs font-semibold text-zinc-200">Support Desk</span>
+                        <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">Support Desk</span>
                       </div>
                       {canOpen ? (
                         <ArrowUpRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 transition-colors" />
@@ -365,7 +365,7 @@ export default function AdminDashboardPage() {
                     </div>
 
                     <div className="mt-4 flex items-baseline justify-between">
-                      <div className="text-2xl font-bold font-mono text-zinc-100">
+                      <div className="text-2xl font-bold font-mono text-stone-900 dark:text-stone-100">
                         {queue.openSupportTickets !== null ? queue.openSupportTickets : "—"}
                       </div>
                       <span
@@ -406,7 +406,7 @@ export default function AdminDashboardPage() {
                     className={`p-4 rounded-2xl border transition-all flex flex-col justify-between group h-full ${
                       (queue.pendingUsers || 0) > 0
                         ? "bg-blue-950/20 hover:bg-blue-950/30 border-blue-800/50 hover:border-blue-600/60 shadow-lg shadow-blue-950/20"
-                        : "bg-zinc-900/60 hover:bg-zinc-900 border-zinc-800/80 hover:border-zinc-700"
+                        : "dark:bg-[#12121a] bg-white hover:border-brand-500/40 dark:border-[#272732] border-stone-200 shadow-xs"
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -420,7 +420,7 @@ export default function AdminDashboardPage() {
                         >
                           <UserCheck className="w-4 h-4" />
                         </div>
-                        <span className="text-xs font-semibold text-zinc-200">Student Approvals</span>
+                        <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">Student Approvals</span>
                       </div>
                       {canOpen ? (
                         <ArrowUpRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 transition-colors" />
@@ -432,7 +432,7 @@ export default function AdminDashboardPage() {
                     </div>
 
                     <div className="mt-4 flex items-baseline justify-between">
-                      <div className="text-2xl font-bold font-mono text-zinc-100">
+                      <div className="text-2xl font-bold font-mono text-stone-900 dark:text-stone-100">
                         {queue.pendingUsers !== null ? queue.pendingUsers : "—"}
                       </div>
                       <span
@@ -473,7 +473,7 @@ export default function AdminDashboardPage() {
                     className={`p-4 rounded-2xl border transition-all flex flex-col justify-between group h-full ${
                       (queue.pendingTrialReviews || 0) > 0
                         ? "bg-violet-950/20 hover:bg-violet-950/30 border-violet-800/50 hover:border-violet-600/60 shadow-lg shadow-violet-950/20"
-                        : "bg-zinc-900/60 hover:bg-zinc-900 border-zinc-800/80 hover:border-zinc-700"
+                        : "dark:bg-[#12121a] bg-white hover:border-brand-500/40 dark:border-[#272732] border-stone-200 shadow-xs"
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -487,7 +487,7 @@ export default function AdminDashboardPage() {
                         >
                           <ShieldAlert className="w-4 h-4" />
                         </div>
-                        <span className="text-xs font-semibold text-zinc-200">Trial Reviews</span>
+                        <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">Trial Reviews</span>
                       </div>
                       {canOpen ? (
                         <ArrowUpRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 transition-colors" />
@@ -499,7 +499,7 @@ export default function AdminDashboardPage() {
                     </div>
 
                     <div className="mt-4 flex items-baseline justify-between">
-                      <div className="text-2xl font-bold font-mono text-zinc-100">
+                      <div className="text-2xl font-bold font-mono text-stone-900 dark:text-stone-100">
                         {queue.pendingTrialReviews !== null ? queue.pendingTrialReviews : "—"}
                       </div>
                       <span
@@ -535,11 +535,11 @@ export default function AdminDashboardPage() {
       {/* 4. MULTI-CURRENCY REGIONAL REVENUE SNAPSHOT (console.dashboard.regional_revenue.view) */}
       {hasCapability("console.dashboard.regional_revenue.view") ? (
         revenue ? (
-          <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-800/80 pb-3">
+          <div className="p-6 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b dark:border-[#272732] border-stone-200 pb-3">
               <div className="flex items-center gap-2">
                 <Coins className="w-4 h-4 text-emerald-400" />
-                <h2 className="text-sm font-bold text-zinc-100">
+                <h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">
                   Current Month Regional Gross Settlement
                 </h2>
               </div>
@@ -550,7 +550,7 @@ export default function AdminDashboardPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
               {/* PKR Card */}
-              <div className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800/80 flex flex-col justify-between space-y-2">
+              <div className="p-4 rounded-xl dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 flex flex-col justify-between space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-mono text-zinc-400 uppercase font-semibold">
                     Pakistan (PKR)
@@ -560,7 +560,7 @@ export default function AdminDashboardPage() {
                   </span>
                 </div>
                 <div>
-                  <div className="text-2xl font-bold font-mono text-zinc-100">
+                  <div className="text-2xl font-bold font-mono text-stone-900 dark:text-stone-100">
                     <LockedDataBadge
                       capability="console.dashboard.regional_revenue.data"
                       value={revenue.PKR.formatted}
@@ -574,7 +574,7 @@ export default function AdminDashboardPage() {
               </div>
 
               {/* INR Card */}
-              <div className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800/80 flex flex-col justify-between space-y-2">
+              <div className="p-4 rounded-xl dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 flex flex-col justify-between space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-mono text-zinc-400 uppercase font-semibold">
                     India (INR)
@@ -584,7 +584,7 @@ export default function AdminDashboardPage() {
                   </span>
                 </div>
                 <div>
-                  <div className="text-2xl font-bold font-mono text-zinc-100">
+                  <div className="text-2xl font-bold font-mono text-stone-900 dark:text-stone-100">
                     <LockedDataBadge
                       capability="console.dashboard.regional_revenue.data"
                       value={revenue.INR.formatted}
@@ -598,7 +598,7 @@ export default function AdminDashboardPage() {
               </div>
 
               {/* USD Card */}
-              <div className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800/80 flex flex-col justify-between space-y-2">
+              <div className="p-4 rounded-xl dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 flex flex-col justify-between space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-mono text-zinc-400 uppercase font-semibold">
                     Global (USD)
@@ -608,7 +608,7 @@ export default function AdminDashboardPage() {
                   </span>
                 </div>
                 <div>
-                  <div className="text-2xl font-bold font-mono text-zinc-100">
+                  <div className="text-2xl font-bold font-mono text-stone-900 dark:text-stone-100">
                     <LockedDataBadge
                       capability="console.dashboard.regional_revenue.data"
                       value={revenue.USD.formatted}
@@ -641,61 +641,61 @@ export default function AdminDashboardPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* Total Courses */}
-            <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex flex-col justify-between space-y-2">
+            <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xs flex flex-col justify-between space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-mono text-zinc-400 uppercase">
+                <span className="text-xs font-mono text-stone-500 dark:text-stone-400 uppercase font-bold">
                   Published Courses
                 </span>
                 <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400">
                   <BookOpen className="w-4 h-4" />
                 </div>
               </div>
-              <div className="text-2xl font-bold text-zinc-100 font-mono">
+              <div className="text-2xl font-bold text-stone-900 dark:text-stone-100 font-mono">
                 {stats?.totalCourses || 0}
               </div>
             </div>
 
             {/* Total Sections */}
-            <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex flex-col justify-between space-y-2">
+            <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xs flex flex-col justify-between space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-mono text-zinc-400 uppercase">
+                <span className="text-xs font-mono text-stone-500 dark:text-stone-400 uppercase font-bold">
                   Curriculum Sections
                 </span>
                 <div className="p-2 rounded-xl bg-violet-500/10 text-violet-400">
                   <FolderTree className="w-4 h-4" />
                 </div>
               </div>
-              <div className="text-2xl font-bold text-zinc-100 font-mono">
+              <div className="text-2xl font-bold text-stone-900 dark:text-stone-100 font-mono">
                 {stats?.totalSections || 0}
               </div>
             </div>
 
             {/* Total Lectures */}
-            <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex flex-col justify-between space-y-2">
+            <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xs flex flex-col justify-between space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-mono text-zinc-400 uppercase">
+                <span className="text-xs font-mono text-stone-500 dark:text-stone-400 uppercase font-bold">
                   Lectures & Labs
                 </span>
                 <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400">
                   <Video className="w-4 h-4" />
                 </div>
               </div>
-              <div className="text-2xl font-bold text-zinc-100 font-mono">
+              <div className="text-2xl font-bold text-stone-900 dark:text-stone-100 font-mono">
                 {stats?.totalLectures || 0}
               </div>
             </div>
 
             {/* Total Content Length */}
-            <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex flex-col justify-between space-y-2">
+            <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 shadow-xs flex flex-col justify-between space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-mono text-zinc-400 uppercase">
+                <span className="text-xs font-mono text-stone-500 dark:text-stone-400 uppercase font-bold">
                   Video Library Duration
                 </span>
                 <div className="p-2 rounded-xl bg-blue-500/10 text-blue-400">
                   <Clock className="w-4 h-4" />
                 </div>
               </div>
-              <div className="text-2xl font-bold font-mono text-zinc-100">
+              <div className="text-2xl font-bold font-mono text-stone-900 dark:text-stone-100">
                 {formatDuration(stats?.totalDurationSeconds || 0)}
               </div>
             </div>
@@ -795,7 +795,7 @@ export default function AdminDashboardPage() {
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-semibold text-zinc-200 truncate">
+                          <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 truncate">
                             {act.lectureTitle}
                           </span>
                           {act.completed && (

@@ -573,15 +573,15 @@ export function ConsoleAccessDesigner({
   }, [currentPage, effective40Result]);
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-80px)] bg-zinc-950 text-zinc-100 animate-in fade-in duration-200">
+    <div className="flex flex-col min-h-[calc(100vh-80px)] dark:bg-[#181824] bg-stone-50 text-stone-900 dark:text-stone-100 animate-in fade-in duration-200">
       {/* -------------------------------------------------------------------- */}
       {/* 1. TOP HEADER & WORKSPACE TOOLBAR */}
       {/* -------------------------------------------------------------------- */}
-      <header className="sticky top-0 z-30 bg-zinc-950/95 backdrop-blur border-b border-zinc-800/80 px-4 sm:px-6 py-3.5 space-y-3">
+      <header className="sticky top-0 z-30 dark:bg-[#181824] bg-stone-50/95 backdrop-blur border-b dark:border-[#272732] border-stone-200 px-4 sm:px-6 py-3.5 space-y-3">
         {/* Breadcrumb + Title + Save Actions */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono">
+            <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400 font-mono">
               <button
                 type="button"
                 onClick={handleBackAttempt}
@@ -592,13 +592,13 @@ export function ConsoleAccessDesigner({
               <span>/</span>
               <span>{mode === "role" ? "Roles & Capabilities" : "Staff Members"}</span>
               <span>/</span>
-              <span className="text-zinc-200 font-bold">
+              <span className="text-stone-800 dark:text-stone-200 font-bold">
                 {mode === "role" ? roleName || roleCode : staffMember?.name || staffMember?.email}
               </span>
             </div>
 
             <div className="flex items-center gap-2.5">
-              <h1 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <h1 className="text-lg sm:text-xl font-bold text-stone-900 dark:text-white flex items-center gap-2">
                 <Sliders className="w-5 h-5 text-violet-400" />
                 <span>
                   {mode === "role"
@@ -608,7 +608,7 @@ export function ConsoleAccessDesigner({
               </h1>
 
               {mode === "role" ? (
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700 font-bold">
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-300 font-bold">
                   {roleCode}
                 </span>
               ) : (
@@ -633,7 +633,7 @@ export function ConsoleAccessDesigner({
                 type="button"
                 onClick={handleDiscard}
                 disabled={isSaving}
-                className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 rounded-xl dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Discard</span>
@@ -674,14 +674,14 @@ export function ConsoleAccessDesigner({
           </div>
 
           {/* Tab Selector */}
-          <div className="flex items-center gap-1 shrink-0 bg-zinc-900/80 p-0.5 rounded-lg border border-zinc-800">
+          <div className="flex items-center gap-1 shrink-0 dark:bg-[#12121a] bg-white p-0.5 rounded-lg border dark:border-[#272732] border-stone-200">
             <button
               type="button"
               onClick={() => setActiveTab("designer")}
               className={`px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer ${
                 activeTab === "designer"
-                  ? "bg-zinc-800 text-white font-semibold"
-                  : "text-zinc-400 hover:text-zinc-200"
+                  ? "dark:bg-[#181824] bg-stone-100 text-stone-900 dark:text-white font-semibold"
+                  : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
               }`}
             >
               Designer
@@ -691,8 +691,8 @@ export function ConsoleAccessDesigner({
               onClick={() => setActiveTab("preview")}
               className={`px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer flex items-center gap-1 ${
                 activeTab === "preview"
-                  ? "bg-zinc-800 text-white font-semibold"
-                  : "text-zinc-400 hover:text-zinc-200"
+                  ? "dark:bg-[#181824] bg-stone-100 text-stone-900 dark:text-white font-semibold"
+                  : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
               }`}
             >
               <Eye className="w-3 h-3" />
@@ -703,8 +703,8 @@ export function ConsoleAccessDesigner({
               onClick={() => setActiveTab("diff")}
               className={`px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer flex items-center gap-1 ${
                 activeTab === "diff"
-                  ? "bg-zinc-800 text-white font-semibold"
-                  : "text-zinc-400 hover:text-zinc-200"
+                  ? "dark:bg-[#181824] bg-stone-100 text-stone-900 dark:text-white font-semibold"
+                  : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
               }`}
             >
               <span>Diff</span>
@@ -740,17 +740,17 @@ export function ConsoleAccessDesigner({
           {/* ---------------------------------------------------------------- */}
           {/* LEFT COLUMN: PAGE NAVIGATOR (~300px) */}
           {/* ---------------------------------------------------------------- */}
-          <aside className="w-full md:w-80 lg:w-84 shrink-0 border-r border-zinc-800 bg-zinc-950/60 flex flex-col h-auto md:h-[calc(100vh-175px)] overflow-hidden">
+          <aside className="w-full md:w-80 lg:w-84 shrink-0 border-r dark:border-[#272732] border-stone-200 dark:bg-[#181824] bg-stone-100 flex flex-col h-auto md:h-[calc(100vh-175px)] overflow-hidden">
             {/* Search Input */}
-            <div className="p-3 border-b border-zinc-800 bg-zinc-900/30">
+            <div className="p-3 border-b dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-stone-400 dark:text-stone-500 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter pages or capabilities..."
-                  className="w-full pl-8 pr-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                  className="w-full pl-8 pr-3 py-1.5 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:border-violet-500"
                 />
               </div>
             </div>
@@ -759,7 +759,7 @@ export function ConsoleAccessDesigner({
             <nav className="flex-1 overflow-y-auto p-2 space-y-3">
               {searchFilteredSections.map((sec) => (
                 <div key={sec.id} className="space-y-1">
-                  <div className="px-2.5 py-1 text-[10px] uppercase tracking-wider font-mono font-bold text-zinc-500 flex items-center justify-between">
+                  <div className="px-2.5 py-1 text-[10px] uppercase tracking-wider font-mono font-bold text-stone-400 dark:text-stone-500 flex items-center justify-between">
                     <span>{sec.title}</span>
                     <span className="text-[9px] text-zinc-600">{sec.pages.length} pages</span>
                   </div>
@@ -801,12 +801,12 @@ export function ConsoleAccessDesigner({
                           }}
                           className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs transition cursor-pointer ${
                             isSelected
-                              ? "bg-violet-600/20 text-violet-200 border border-violet-500/40 font-semibold"
-                              : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-transparent"
+                              ? "bg-violet-600/20 text-violet-900 dark:text-violet-200 border border-violet-500/40 font-semibold"
+                              : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-[#12121a] border border-transparent"
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <span className={isSelected ? "text-violet-400" : "text-zinc-500"}>
+                            <span className={isSelected ? "text-violet-400" : "text-stone-400 dark:text-stone-500"}>
                               {renderIcon(pg.iconName, "w-4 h-4")}
                             </span>
                             <span className="truncate">{pg.title}</span>
@@ -823,7 +823,7 @@ export function ConsoleAccessDesigner({
                               className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${
                                 isSelected
                                   ? "bg-violet-950/80 text-violet-300 border border-violet-800/40"
-                                  : "bg-zinc-900 text-zinc-500 border border-zinc-800"
+                                  : "dark:bg-[#12121a] bg-stone-50 text-stone-400 dark:text-stone-500 border dark:border-[#272732] border-stone-200"
                               }`}
                               title={`Configured: ${configuredCount}/${allPageActions.length}, Effective: ${effectiveCount}/${allPageActions.length}`}
                             >
@@ -846,7 +846,7 @@ export function ConsoleAccessDesigner({
           {/* ---------------------------------------------------------------- */}
           <main className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 h-auto md:h-[calc(100vh-175px)]">
             {/* Page Header Card */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-3">
+            <div className="p-4 sm:p-5 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-violet-600/20 text-violet-300 border border-violet-500/30 flex items-center justify-center shrink-0">
@@ -854,27 +854,27 @@ export function ConsoleAccessDesigner({
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h2 className="text-base sm:text-lg font-bold text-white">
+                      <h2 className="text-base sm:text-lg font-bold text-stone-900 dark:text-white">
                         {currentPage.title}
                       </h2>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-300">
                         {currentPage.route}
                       </span>
                     </div>
-                    <p className="text-xs text-zinc-400 mt-0.5">{currentPage.description}</p>
+                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">{currentPage.description}</p>
                   </div>
                 </div>
 
                 {/* Presentation Status Badge */}
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] text-zinc-400">Navigation:</span>
+                  <span className="text-[11px] text-stone-500 dark:text-stone-400">Navigation:</span>
                   <span
                     className={`text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded border ${
                       currentPageStatus === "AVAILABLE"
                         ? "bg-emerald-950/60 text-emerald-300 border-emerald-800/50"
                         : currentPageStatus === "LOCKED"
                         ? "bg-amber-950/60 text-amber-300 border-amber-800/50"
-                        : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                        : "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-300"
                     }`}
                   >
                     {currentPageStatus}
@@ -896,13 +896,13 @@ export function ConsoleAccessDesigner({
                 ).length;
 
                 return (
-                  <div className="pt-3 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
+                  <div className="pt-3 border-t dark:border-[#272732] border-stone-200 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs font-mono">
-                      <span className="text-zinc-400">
-                        Configured: <strong className="text-zinc-200">{currentPageConfiguredCount}/{currentPageActions.length}</strong>
+                      <span className="text-stone-500 dark:text-stone-400">
+                        Configured: <strong className="text-stone-800 dark:text-stone-200">{currentPageConfiguredCount}/{currentPageActions.length}</strong>
                       </span>
                       <span className="text-zinc-600">•</span>
-                      <span className="text-zinc-400">
+                      <span className="text-stone-500 dark:text-stone-400">
                         Effective: <strong className={currentPageEffectiveCount < currentPageConfiguredCount ? "text-amber-400 font-bold" : "text-emerald-400 font-bold"}>
                           {currentPageEffectiveCount}/{currentPageActions.length}
                         </strong>
@@ -919,21 +919,21 @@ export function ConsoleAccessDesigner({
                       <button
                         type="button"
                         onClick={() => handleBulkPage("ALLOW_ALL")}
-                        className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium transition cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 text-xs font-medium transition cursor-pointer"
                       >
                         {mode === "role" ? "Enable All" : "Allow All"}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleBulkPage("DENY_ALL")}
-                        className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium transition cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 text-xs font-medium transition cursor-pointer"
                       >
                         {mode === "role" ? "Disable All" : "Deny All"}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleBulkPage("RESET_ALL")}
-                        className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-200 text-xs font-medium transition cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 text-xs font-medium transition cursor-pointer"
                       >
                         Reset Page
                       </button>
@@ -948,25 +948,25 @@ export function ConsoleAccessDesigner({
               {currentPage.featureGroups.map((group) => (
                 <div
                   key={group.id}
-                  className="rounded-2xl border border-zinc-800 bg-zinc-900/40 overflow-hidden shadow-sm"
+                  className="rounded-2xl border dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white overflow-hidden shadow-sm"
                 >
                   {/* Group Header */}
-                  <div className="px-4 sm:px-5 py-3 border-b border-zinc-800/80 bg-zinc-950/50 flex items-center justify-between">
+                  <div className="px-4 sm:px-5 py-3 border-b dark:border-[#272732] border-stone-200 dark:bg-[#181824]/50 bg-stone-100/50 flex items-center justify-between">
                     <div>
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-stone-800 dark:text-stone-200">
                         {group.title}
                       </h3>
                       {group.description && (
-                        <p className="text-[11px] text-zinc-400 mt-0.5">{group.description}</p>
+                        <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">{group.description}</p>
                       )}
                     </div>
-                    <span className="text-[10px] font-mono text-zinc-500">
+                    <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500">
                       {group.actions.length} action{group.actions.length > 1 ? "s" : ""}
                     </span>
                   </div>
 
                   {/* Actions List */}
-                  <div className="divide-y divide-zinc-800/60">
+                  <div className="divide-y dark:divide-[#272732] divide-stone-200">
                     {group.actions.map((action) => {
                       const isOwnerOnly = action.isOwnerOnly || OWNER_ONLY_PERMISSIONS.includes(action.permissionId);
                       const isRoleAllowed = draftRolePerms.has(action.permissionId);
@@ -1002,12 +1002,12 @@ export function ConsoleAccessDesigner({
                       return (
                         <div
                           key={action.permissionId}
-                          className="p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4 hover:bg-zinc-900/30 transition"
+                          className="p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4 hover:dark:bg-[#12121a] bg-white transition"
                         >
                           {/* Left Details */}
                           <div className="space-y-1.5 min-w-0 flex-1 max-w-2xl">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-semibold text-white">
+                              <span className="text-sm font-semibold text-stone-900 dark:text-white">
                                 {action.label}
                               </span>
 
@@ -1018,7 +1018,7 @@ export function ConsoleAccessDesigner({
                                     ? "bg-rose-950/80 text-rose-300 border-rose-800/50"
                                     : action.sensitivity === "SENSITIVE"
                                     ? "bg-amber-950/80 text-amber-300 border-amber-800/50"
-                                    : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                                    : "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-300"
                                 }`}
                               >
                                 {action.sensitivity}
@@ -1034,7 +1034,7 @@ export function ConsoleAccessDesigner({
                               {/* Real Security Policy Restricted Badge */}
                               {isBlockedByPolicy && (
                                 <div className="flex flex-wrap items-center gap-1.5 text-[9px] font-mono">
-                                  <span className="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">
+                                  <span className="px-1.5 py-0.5 rounded dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-300">
                                     Configured: <strong className="text-white">{isConfiguredGranted ? "ON" : "OFF"}</strong>
                                   </span>
                                   <span className="px-1.5 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-800/60 font-semibold">
@@ -1071,7 +1071,7 @@ export function ConsoleAccessDesigner({
                               )}
                             </div>
 
-                            <p className="text-xs text-zinc-400 leading-relaxed">
+                            <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
                               {action.description}
                             </p>
 
@@ -1085,7 +1085,7 @@ export function ConsoleAccessDesigner({
 
                             <div className="flex flex-wrap items-center gap-3 text-[11px] pt-1">
                               {/* Technical Code */}
-                              <span className="text-zinc-500 font-mono text-[10px]">
+                              <span className="text-stone-400 dark:text-stone-500 font-mono text-[10px]">
                                 {action.permissionId}
                               </span>
 
@@ -1113,7 +1113,7 @@ export function ConsoleAccessDesigner({
                             {mode === "role" ? (
                               /* ROLE MODE CONTROL: Toggle Switch */
                               isOwnerOnly || roleCode === "FOUNDER" ? (
-                                <span className="text-xs font-mono text-zinc-500 italic">
+                                <span className="text-xs font-mono text-stone-400 dark:text-stone-500 italic">
                                   {roleCode === "FOUNDER" ? "Inherent Root Access" : "Owner Locked"}
                                 </span>
                               ) : (
@@ -1124,14 +1124,14 @@ export function ConsoleAccessDesigner({
                                     onChange={() => toggleRolePermission(action.permissionId)}
                                     className="sr-only peer"
                                   />
-                                  <div className="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-violet-600"></div>
+                                  <div className="w-11 h-6 dark:bg-[#181824] bg-stone-100 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-violet-600"></div>
                                   <span
                                     className={`ml-2 text-xs font-mono min-w-[70px] ${
                                       isRoleAllowed
                                         ? effectiveActive
-                                          ? "text-zinc-300"
+                                          ? "text-stone-700 dark:text-stone-300"
                                           : "text-amber-400 font-semibold"
-                                        : "text-zinc-500"
+                                        : "text-stone-400 dark:text-stone-500"
                                     }`}
                                   >
                                     {isRoleAllowed ? (effectiveActive ? "Granted" : "Restricted") : "Denied"}
@@ -1141,19 +1141,19 @@ export function ConsoleAccessDesigner({
                             ) : (
                               /* STAFF MODE CONTROL: Tri-State Segmented Control (DEFAULT | ALLOW | DENY) */
                               isOwnerOnly ? (
-                                <span className="text-xs font-mono text-zinc-500 italic">
+                                <span className="text-xs font-mono text-stone-400 dark:text-stone-500 italic">
                                   Owner Locked
                                 </span>
                               ) : (
-                                <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+                                <div className="flex items-center gap-1 dark:bg-[#181824] bg-stone-50 p-1 rounded-xl border dark:border-[#272732] border-stone-200">
                                   {/* DEFAULT Button */}
                                   <button
                                     type="button"
                                     onClick={() => setStaffOverride(action.permissionId, "DEFAULT")}
                                     className={`px-2.5 py-1 rounded-lg text-xs font-mono transition cursor-pointer ${
                                       currentOverride === "DEFAULT"
-                                        ? "bg-zinc-800 text-zinc-200 font-bold border border-zinc-700 shadow-sm"
-                                        : "text-zinc-500 hover:text-zinc-300"
+                                        ? "dark:bg-[#181824] bg-stone-100 text-stone-800 dark:text-stone-200 font-bold border dark:border-[#272732] border-stone-300 shadow-sm"
+                                        : "text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:text-stone-300"
                                     }`}
                                     title={`Inherit upstream: ${roleDefaultsSet.has(action.permissionId) ? "Granted by Role" : "Denied by Role"}`}
                                   >
@@ -1167,7 +1167,7 @@ export function ConsoleAccessDesigner({
                                     className={`px-2.5 py-1 rounded-lg text-xs font-mono transition cursor-pointer ${
                                       currentOverride === "ALLOW"
                                         ? "bg-emerald-600 text-white font-bold shadow-sm shadow-emerald-950"
-                                        : "text-zinc-500 hover:text-emerald-400"
+                                        : "text-stone-400 dark:text-stone-500 hover:text-emerald-400"
                                     }`}
                                     title={isBlockedByPolicy ? `Configured: ON, Effective: BLOCKED (Reason: ${blockReason})` : undefined}
                                   >
@@ -1181,7 +1181,7 @@ export function ConsoleAccessDesigner({
                                     className={`px-2.5 py-1 rounded-lg text-xs font-mono transition cursor-pointer ${
                                       currentOverride === "DENY"
                                         ? "bg-rose-600 text-white font-bold shadow-sm shadow-rose-950"
-                                        : "text-zinc-500 hover:text-rose-400"
+                                        : "text-stone-400 dark:text-stone-500 hover:text-rose-400"
                                     }`}
                                   >
                                     DENY
@@ -1206,14 +1206,14 @@ export function ConsoleAccessDesigner({
       {/* -------------------------------------------------------------------- */}
       {activeTab === "preview" && (
         <div className="flex-1 p-4 sm:p-6 max-w-5xl mx-auto w-full space-y-6">
-          <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex items-start justify-between gap-4">
+          <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 flex items-start justify-between gap-4">
             <div className="flex items-start gap-3">
               <Compass className="w-5 h-5 text-violet-400 shrink-0 mt-0.5" />
               <div>
-                <h3 className="text-sm font-bold text-white">Console Navigation Experience Preview</h3>
-                <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+                <h3 className="text-sm font-bold text-stone-900 dark:text-white">Console Navigation Experience Preview</h3>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 leading-relaxed">
                   This preview renders exactly how the Admin Console sidebar appears to{" "}
-                  <span className="font-semibold text-zinc-200">
+                  <span className="font-semibold text-stone-800 dark:text-stone-200">
                     {mode === "role" ? `all ${roleName || roleCode} staff` : staffMember?.name || staffMember?.email}
                   </span>{" "}
                   under current effective 4.0 permissions. Hidden pages are omitted; locked pages are rendered with a lock icon.
@@ -1256,13 +1256,13 @@ export function ConsoleAccessDesigner({
           {/* Render All Navigation Sections in Preview */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {DESIGNER_SECTIONS_4_0.map((sec) => (
-              <div key={sec.id} className="p-4 rounded-2xl bg-zinc-900/40 border border-zinc-800 space-y-3">
-                <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
-                  <div className="flex items-center gap-2 font-bold text-xs uppercase tracking-wider text-zinc-200">
+              <div key={sec.id} className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 space-y-3">
+                <div className="flex items-center justify-between border-b dark:border-[#272732] border-stone-200 pb-2">
+                  <div className="flex items-center gap-2 font-bold text-xs uppercase tracking-wider text-stone-800 dark:text-stone-200">
                     {renderIcon(sec.iconName, "w-4 h-4 text-violet-400")}
                     <span>{sec.title}</span>
                   </div>
-                  <span className="text-[10px] font-mono text-zinc-500">{sec.pages.length} pages</span>
+                  <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500">{sec.pages.length} pages</span>
                 </div>
 
                 <div className="space-y-2">
@@ -1282,7 +1282,7 @@ export function ConsoleAccessDesigner({
                       return (
                         <div
                           key={pg.id}
-                          className="p-2.5 rounded-xl border border-dashed border-zinc-800 text-zinc-600 text-xs flex items-center justify-between"
+                          className="p-2.5 rounded-xl border border-dashed dark:border-[#272732] border-stone-200 text-zinc-600 text-xs flex items-center justify-between"
                         >
                           <div className="flex items-center gap-2">
                             {renderIcon(pg.iconName, "w-3.5 h-3.5 text-zinc-700")}
@@ -1298,8 +1298,8 @@ export function ConsoleAccessDesigner({
                         key={pg.id}
                         className={`p-3 rounded-xl border text-xs space-y-2 ${
                           status === "AVAILABLE"
-                            ? "bg-zinc-900 border-zinc-700/80 text-zinc-200"
-                            : "bg-zinc-950 border-amber-900/40 text-zinc-400 opacity-75"
+                            ? "dark:bg-[#12121a] bg-stone-50 dark:border-[#272732] border-stone-300 text-stone-800 dark:text-stone-200"
+                            : "dark:bg-[#181824] bg-stone-50 border-amber-900/40 text-stone-500 dark:text-stone-400 opacity-75"
                         }`}
                       >
                         <div className="flex items-center justify-between">
@@ -1322,14 +1322,14 @@ export function ConsoleAccessDesigner({
                         </div>
 
                         {/* Capabilities preview */}
-                        <div className="pt-2 border-t border-zinc-800/80 space-y-1 text-[11px]">
+                        <div className="pt-2 border-t dark:border-[#272732] border-stone-200 space-y-1 text-[11px]">
                           {pg.featureGroups.flatMap((fg) => fg.actions).slice(0, 4).map((a) => {
                             const isAllowed = Boolean(effective40Result.capabilities[a.permissionId]);
                             return (
                               <div
                                 key={a.permissionId}
                                 className={`flex items-center gap-1.5 ${
-                                  isAllowed ? "text-emerald-400" : "text-zinc-500"
+                                  isAllowed ? "text-emerald-400" : "text-stone-400 dark:text-stone-500"
                                 }`}
                               >
                                 {isAllowed ? (
@@ -1357,11 +1357,11 @@ export function ConsoleAccessDesigner({
       {/* -------------------------------------------------------------------- */}
       {activeTab === "diff" && (
         <div className="flex-1 p-4 sm:p-6 max-w-3xl mx-auto w-full space-y-6">
-          <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex items-start gap-3">
+          <div className="p-4 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 flex items-start gap-3">
             <History className="w-5 h-5 text-violet-400 shrink-0 mt-0.5" />
             <div>
-              <h3 className="text-sm font-bold text-white">Pending Staged Changes Diff</h3>
-              <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+              <h3 className="text-sm font-bold text-stone-900 dark:text-white">Pending Staged Changes Diff</h3>
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 leading-relaxed">
                 Review all staged modifications before saving. Nothing is persisted to the authoritative server
                 until you click Save Changes.
               </p>
@@ -1369,15 +1369,15 @@ export function ConsoleAccessDesigner({
           </div>
 
           {!hasUnsavedChanges ? (
-            <div className="py-16 text-center text-xs text-zinc-500 font-mono">
+            <div className="py-16 text-center text-xs text-stone-400 dark:text-stone-500 font-mono">
               Zero unsaved changes. All configurations are currently in sync with server defaults.
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 space-y-3">
-                <div className="text-xs font-bold text-white flex items-center justify-between border-b border-zinc-800 pb-2">
+              <div className="rounded-2xl border dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white p-4 space-y-3">
+                <div className="text-xs font-bold text-white flex items-center justify-between border-b dark:border-[#272732] border-stone-200 pb-2">
                   <span>Modifications ({unsavedCount})</span>
-                  <span className="text-[10px] font-mono text-zinc-400">
+                  <span className="text-[10px] font-mono text-stone-500 dark:text-stone-400">
                     {mode === "role" ? `Affects role: ${roleCode}` : `Affects person: ${staffMember?.name || staffMember?.email}`}
                   </span>
                 </div>
@@ -1419,14 +1419,14 @@ export function ConsoleAccessDesigner({
                             ? "bg-emerald-950/20 border-emerald-800/40 text-emerald-300"
                             : d.newEffect === "DENY"
                             ? "bg-rose-950/20 border-rose-800/40 text-rose-300"
-                            : "bg-zinc-900 border-zinc-800 text-zinc-300"
+                            : "dark:bg-[#12121a] bg-stone-50 dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300"
                         }`}
                       >
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-zinc-400">{d.permissionKey}</span>
+                          <span className="font-mono text-stone-500 dark:text-stone-400">{d.permissionKey}</span>
                         </div>
                         <div className="flex items-center gap-2 font-mono text-[11px]">
-                          <span className="text-zinc-500">{d.prevEffect}</span>
+                          <span className="text-stone-400 dark:text-stone-500">{d.prevEffect}</span>
                           <span>→</span>
                           <span
                             className={`font-bold ${
@@ -1434,7 +1434,7 @@ export function ConsoleAccessDesigner({
                                 ? "text-emerald-400"
                                 : d.newEffect === "DENY"
                                 ? "text-rose-400"
-                                : "text-zinc-300"
+                                : "text-stone-700 dark:text-stone-300"
                             }`}
                           >
                             {d.newEffect}
@@ -1450,7 +1450,7 @@ export function ConsoleAccessDesigner({
                 <button
                   type="button"
                   onClick={handleDiscard}
-                  className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-xl dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 text-xs font-semibold cursor-pointer"
                 >
                   Discard Changes
                 </button>
@@ -1479,7 +1479,7 @@ export function ConsoleAccessDesigner({
           onClick={() => setInspectingPermissionId(null)}
         >
           <div
-            className="w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-2xl shadow-2xl p-5 space-y-4"
+            className="w-full max-w-lg dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-2xl shadow-2xl p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             {(() => {
@@ -1488,16 +1488,16 @@ export function ConsoleAccessDesigner({
 
               return (
                 <>
-                  <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+                  <div className="flex items-center justify-between border-b dark:border-[#272732] border-stone-200 pb-3">
                     <div className="flex items-center gap-2">
                       <ShieldCheck className="w-5 h-5 text-violet-400" />
                       <div>
-                        <h4 className="text-sm font-bold text-white">{explanation.capabilityName}</h4>
+                        <h4 className="text-sm font-bold text-stone-900 dark:text-white">{explanation.capabilityName}</h4>
                         <div className="flex items-center gap-2 mt-0.5">
-                          <span className="text-[10px] font-mono text-zinc-500">
+                          <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500">
                             {explanation.capabilityId}
                           </span>
-                          <span className="text-[10px] text-zinc-400">
+                          <span className="text-[10px] text-stone-500 dark:text-stone-400">
                             • {explanation.section} → {explanation.page}
                           </span>
                         </div>
@@ -1506,42 +1506,42 @@ export function ConsoleAccessDesigner({
                     <button
                       type="button"
                       onClick={() => setInspectingPermissionId(null)}
-                      className="text-zinc-500 hover:text-zinc-300 p-1 cursor-pointer"
+                      className="text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:text-stone-300 p-1 cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
 
                   <div className="space-y-2 text-xs">
-                    <div className="p-3 bg-zinc-900 rounded-xl space-y-2">
+                    <div className="p-3 dark:bg-[#12121a] bg-stone-50 rounded-xl space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-zinc-400">Role Default:</span>
+                        <span className="text-stone-500 dark:text-stone-400">Role Default:</span>
                         <span className="font-mono font-semibold">
                           {explanation.adminTrace.roleDefault}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-zinc-400">Personal Override:</span>
+                        <span className="text-stone-500 dark:text-stone-400">Personal Override:</span>
                         <span
                           className={`font-mono font-semibold ${
                             explanation.adminTrace.individualOverride === "ALLOW"
                               ? "text-emerald-400"
                               : explanation.adminTrace.individualOverride === "DENY"
                               ? "text-rose-400"
-                              : "text-zinc-400"
+                              : "text-stone-500 dark:text-stone-400"
                           }`}
                         >
                           {explanation.adminTrace.individualOverride}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-zinc-400">Temporary Elevation:</span>
+                        <span className="text-stone-500 dark:text-stone-400">Temporary Elevation:</span>
                         <span className="font-mono">
                           {explanation.adminTrace.temporaryActive ? "ACTIVE" : "NONE"}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-zinc-400">Prerequisites Status:</span>
+                        <span className="text-stone-500 dark:text-stone-400">Prerequisites Status:</span>
                         <span
                           className={`font-mono font-semibold ${
                             explanation.adminTrace.dependencies.passed
@@ -1555,7 +1555,7 @@ export function ConsoleAccessDesigner({
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-zinc-400">Branch Ceiling:</span>
+                        <span className="text-stone-500 dark:text-stone-400">Branch Ceiling:</span>
                         <span
                           className={`font-mono font-semibold ${
                             explanation.adminTrace.isCeilingRestricted
@@ -1570,16 +1570,16 @@ export function ConsoleAccessDesigner({
                       </div>
                       {explanation.adminTrace.precedenceStep && (
                         <div className="flex items-center justify-between">
-                          <span className="text-zinc-400">Precedence Step:</span>
-                          <span className="font-mono text-zinc-300">
+                          <span className="text-stone-500 dark:text-stone-400">Precedence Step:</span>
+                          <span className="font-mono text-stone-700 dark:text-stone-300">
                             {explanation.adminTrace.precedenceStep}
                           </span>
                         </div>
                       )}
                       {explanation.adminTrace.branchCeilingReason && (
                         <div className="flex items-center justify-between">
-                          <span className="text-zinc-400">Ceiling Policy:</span>
-                          <span className="font-mono text-zinc-300">
+                          <span className="text-stone-500 dark:text-stone-400">Ceiling Policy:</span>
+                          <span className="font-mono text-stone-700 dark:text-stone-300">
                             {explanation.adminTrace.branchCeilingReason}
                           </span>
                         </div>
@@ -1591,11 +1591,11 @@ export function ConsoleAccessDesigner({
                       className={`p-3.5 rounded-xl border flex items-center justify-between ${
                         explanation.allowed
                           ? "bg-emerald-950/40 border-emerald-800 text-emerald-200"
-                          : "bg-zinc-900 border-zinc-800 text-zinc-300"
+                          : "dark:bg-[#12121a] bg-stone-50 dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300"
                       }`}
                     >
                       <div className="space-y-0.5">
-                        <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 dark:text-stone-400 block">
                           Final Effective Access ({explanation.presentation})
                         </span>
                         <span className="text-base font-bold font-mono">
@@ -1605,21 +1605,21 @@ export function ConsoleAccessDesigner({
                       {explanation.allowed ? (
                         <CheckCircle2 className="w-6 h-6 text-emerald-400" />
                       ) : (
-                        <Lock className="w-6 h-6 text-zinc-500" />
+                        <Lock className="w-6 h-6 text-stone-400 dark:text-stone-500" />
                       )}
                     </div>
 
                     {/* Plain-English Reason */}
-                    <div className="p-3 bg-zinc-900/60 border border-zinc-800/80 rounded-xl space-y-1">
+                    <div className="p-3 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl space-y-1">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 dark:text-stone-500">
                           Evaluation Code
                         </span>
                         <span className="text-[10px] font-mono text-violet-400">
                           {explanation.reason}
                         </span>
                       </div>
-                      <p className="text-xs text-zinc-300 leading-relaxed pt-1">
+                      <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed pt-1">
                         {explanation.explanation}
                       </p>
                     </div>
@@ -1629,7 +1629,7 @@ export function ConsoleAccessDesigner({
                     <button
                       type="button"
                       onClick={() => setInspectingPermissionId(null)}
-                      className="px-4 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold cursor-pointer"
+                      className="px-4 py-1.5 rounded-xl dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 text-xs font-semibold cursor-pointer"
                     >
                       Close Inspector
                     </button>
@@ -1650,18 +1650,18 @@ export function ConsoleAccessDesigner({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
         >
-          <div className="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl shadow-2xl p-5 space-y-4">
+          <div className="w-full max-w-md dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-2xl shadow-2xl p-5 space-y-4">
             <div className="flex items-center gap-2.5 text-amber-400">
               <AlertTriangle className="w-5 h-5 shrink-0" />
-              <h4 className="text-sm font-bold text-white">Missing Required Prerequisites</h4>
+              <h4 className="text-sm font-bold text-stone-900 dark:text-white">Missing Required Prerequisites</h4>
             </div>
 
-            <p className="text-xs text-zinc-300 leading-relaxed">
+            <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed">
               Enabling <span className="font-semibold text-white">"{prereqNotice.targetPermLabel}"</span>{" "}
               requires the following prerequisite capability(ies) to be active:
             </p>
 
-            <ul className="p-3 bg-zinc-900 rounded-xl text-xs space-y-1 text-zinc-200 list-disc list-inside">
+            <ul className="p-3 dark:bg-[#12121a] bg-stone-50 rounded-xl text-xs space-y-1 text-stone-800 dark:text-stone-200 list-disc list-inside">
               {prereqNotice.missingLabels.map((lbl, idx) => (
                 <li key={idx} className="font-medium text-amber-300">
                   {lbl}
@@ -1669,15 +1669,15 @@ export function ConsoleAccessDesigner({
               ))}
             </ul>
 
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-[11px] text-stone-500 dark:text-stone-400">
               Would you like to automatically enable the required prerequisite(s) now?
             </p>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-zinc-800">
+            <div className="flex justify-end gap-2 pt-2 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setPrereqNotice(null)}
-                className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-xl dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -1702,18 +1702,18 @@ export function ConsoleAccessDesigner({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
         >
-          <div className="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl shadow-2xl p-5 space-y-4">
+          <div className="w-full max-w-md dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-2xl shadow-2xl p-5 space-y-4">
             <div className="flex items-center gap-2.5 text-amber-400">
               <AlertTriangle className="w-5 h-5 shrink-0" />
-              <h4 className="text-sm font-bold text-white">Active Dependent Capabilities</h4>
+              <h4 className="text-sm font-bold text-stone-900 dark:text-white">Active Dependent Capabilities</h4>
             </div>
 
-            <p className="text-xs text-zinc-300 leading-relaxed">
+            <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed">
               Disabling <span className="font-semibold text-white">"{depNotice.targetPermLabel}"</span>{" "}
               will also disable the following capability(ies) that depend on it:
             </p>
 
-            <ul className="p-3 bg-zinc-900 rounded-xl text-xs space-y-1 text-zinc-200 list-disc list-inside">
+            <ul className="p-3 dark:bg-[#12121a] bg-stone-50 rounded-xl text-xs space-y-1 text-stone-800 dark:text-stone-200 list-disc list-inside">
               {depNotice.affectedLabels.map((lbl, idx) => (
                 <li key={idx} className="font-medium text-amber-300">
                   {lbl}
@@ -1721,15 +1721,15 @@ export function ConsoleAccessDesigner({
               ))}
             </ul>
 
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-[11px] text-stone-500 dark:text-stone-400">
               Would you like to automatically disable this capability and its dependents?
             </p>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-zinc-800">
+            <div className="flex justify-end gap-2 pt-2 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setDepNotice(null)}
-                className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-xl dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-700 dark:text-stone-300 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -1754,22 +1754,22 @@ export function ConsoleAccessDesigner({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
         >
-          <div className="w-full max-w-sm bg-zinc-950 border border-zinc-800 rounded-2xl shadow-2xl p-5 space-y-4">
+          <div className="w-full max-w-sm dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-2xl shadow-2xl p-5 space-y-4">
             <div className="flex items-center gap-2 text-amber-400">
               <AlertCircle className="w-5 h-5" />
-              <h4 className="text-sm font-bold text-white">Unsaved Changes</h4>
+              <h4 className="text-sm font-bold text-stone-900 dark:text-white">Unsaved Changes</h4>
             </div>
 
-            <p className="text-xs text-zinc-300 leading-relaxed">
+            <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed">
               You have {unsavedCount} unsaved change{unsavedCount > 1 ? "s" : ""} in the Console Access Designer.
               Navigating away now will discard all staged modifications.
             </p>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-zinc-800">
+            <div className="flex justify-end gap-2 pt-2 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setIsConfirmingBack(false)}
-                className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-xl dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 text-stone-800 dark:text-stone-200 text-xs font-semibold cursor-pointer"
               >
                 Keep Editing
               </button>

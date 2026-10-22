@@ -297,16 +297,16 @@ export default function AdminHomepageEditorPage() {
   return (
     <div className="space-y-8 pb-12 max-w-5xl">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b dark:border-[#272732] border-stone-200 pb-5">
         <div>
           <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-violet-400">
             <Eye className="w-3.5 h-3.5" />
             <span>Storefront Management</span>
           </div>
-          <h1 className="text-2xl font-bold text-zinc-100 mt-1">
+          <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100 mt-1">
             Homepage & Discovery Editor (5.0)
           </h1>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
             Configure storefront hero slides, dynamic audience targeting, section order, and custom modules.
           </p>
         </div>
@@ -325,7 +325,7 @@ export default function AdminHomepageEditorPage() {
               <Link
                 href="/"
                 target="_blank"
-                className="px-3.5 py-2 rounded-xl text-xs font-medium text-zinc-300 hover:text-white bg-zinc-800 hover:bg-zinc-700 transition-colors flex items-center gap-1.5"
+                className="px-3.5 py-2 rounded-xl text-xs font-medium text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 transition-colors flex items-center gap-1.5"
               >
                 <span>Live Preview</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -356,20 +356,20 @@ export default function AdminHomepageEditorPage() {
 
       {isLoading ? (
         <div className="space-y-4">
-          <div className="h-40 rounded-2xl bg-zinc-900 animate-pulse" />
-          <div className="h-60 rounded-2xl bg-zinc-900 animate-pulse" />
+          <div className="h-40 rounded-2xl dark:bg-[#12121a] bg-stone-50 animate-pulse" />
+          <div className="h-60 rounded-2xl dark:bg-[#12121a] bg-stone-50 animate-pulse" />
         </div>
       ) : (
         <div className="space-y-8">
           {/* 1. Modules List */}
-          <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-5">
+          <div className="p-6 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 space-y-5">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+                <h2 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                   <Layers className="w-4 h-4 text-violet-400" />
                   <span>Storefront Discovery Modules ({sections.length})</span>
                 </h2>
-                <p className="text-xs text-zinc-400 mt-0.5">
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                   Arrange module sequence and customize persona audience visibility.
                 </p>
               </div>
@@ -397,8 +397,8 @@ export default function AdminHomepageEditorPage() {
                     key={section.id}
                     className={`p-4 rounded-2xl border transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 ${
                       section.enabled
-                        ? "bg-zinc-950/70 border-zinc-800/90"
-                        : "bg-zinc-950/30 border-zinc-800/40 opacity-60"
+                        ? "dark:bg-[#181824] bg-stone-50/70 dark:border-[#272732] border-stone-200/90"
+                        : "dark:bg-[#181824] bg-stone-50/30 dark:border-[#272732] border-stone-200 opacity-60"
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -408,7 +408,7 @@ export default function AdminHomepageEditorPage() {
                           type="button"
                           disabled={idx === 0 || !canReorderRows}
                           onClick={() => handleMoveSection(idx, "UP")}
-                          className="p-1 rounded-md bg-zinc-900 hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-zinc-900 text-zinc-300 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                          className="p-1 rounded-md dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 disabled:opacity-30 disabled:hover:dark:bg-[#12121a] bg-stone-50 text-stone-700 dark:text-stone-300 transition-colors cursor-pointer disabled:cursor-not-allowed"
                           title={!canReorderRows ? "Row reordering restricted (content.homepage.rows.reorder required)" : "Move Up"}
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
@@ -417,7 +417,7 @@ export default function AdminHomepageEditorPage() {
                           type="button"
                           disabled={idx === sections.length - 1 || !canReorderRows}
                           onClick={() => handleMoveSection(idx, "DOWN")}
-                          className="p-1 rounded-md bg-zinc-900 hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-zinc-900 text-zinc-300 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                          className="p-1 rounded-md dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 disabled:opacity-30 disabled:hover:dark:bg-[#12121a] bg-stone-50 text-stone-700 dark:text-stone-300 transition-colors cursor-pointer disabled:cursor-not-allowed"
                           title={!canReorderRows ? "Row reordering restricted (content.homepage.rows.reorder required)" : "Move Down"}
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
@@ -425,16 +425,16 @@ export default function AdminHomepageEditorPage() {
                       </div>
 
                       <div className="flex items-center gap-2.5">
-                        <span className="w-6 h-6 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-[11px] font-mono font-bold text-violet-400">
+                        <span className="w-6 h-6 rounded-lg dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 flex items-center justify-center text-[11px] font-mono font-bold text-violet-400">
                           {idx + 1}
                         </span>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold text-zinc-100 block">
+                            <span className="text-xs font-semibold text-stone-900 dark:text-stone-100 block">
                               {section.name}
                             </span>
                             {section.moduleType && (
-                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700/50">
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 border dark:border-[#272732] border-stone-300">
                                 {section.moduleType}
                               </span>
                             )}
@@ -451,7 +451,7 @@ export default function AdminHomepageEditorPage() {
                               {section.status || "PUBLISHED"}
                             </button>
                           </div>
-                          <span className="text-[11px] text-zinc-400 block font-mono mt-0.5">
+                          <span className="text-[11px] text-stone-500 dark:text-stone-400 block font-mono mt-0.5">
                             ID: {section.id}
                           </span>
                         </div>
@@ -462,7 +462,7 @@ export default function AdminHomepageEditorPage() {
                       {/* Audience Selector */}
                       <div className="flex flex-col gap-1">
                         <div className="flex items-center gap-2">
-                          <label className="text-[11px] text-zinc-400 uppercase font-mono">
+                          <label className="text-[11px] text-stone-500 dark:text-stone-400 uppercase font-mono">
                             Audience:
                           </label>
                           <select
@@ -470,7 +470,7 @@ export default function AdminHomepageEditorPage() {
                             onChange={(e) =>
                               handleUpdateAudience(section.id, e.target.value as HomepageSectionAudience)
                             }
-                            className="bg-zinc-900 border border-zinc-700/80 rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
+                            className="dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-300 rounded-lg px-2.5 py-1 text-xs text-stone-800 dark:text-stone-200 focus:outline-none focus:border-violet-500"
                           >
                             <optgroup label="Canonical Audiences">
                               <option value="EVERYONE">Everyone / Approved Students</option>
@@ -493,7 +493,7 @@ export default function AdminHomepageEditorPage() {
                             ⚠️ Deprecated Legacy Audience: This section uses legacy audience '{section.audience}'. Select a canonical audience above to update.
                           </div>
                         )}
-                        <span className="text-[10px] text-zinc-500 italic max-w-xs">
+                        <span className="text-[10px] text-stone-400 dark:text-stone-500 italic max-w-xs">
                           {section.audience === "EVERYONE" || section.audience === "ALL"
                             ? "Show this section to all approved students."
                             : section.audience === "AUTHENTICATED_STUDENTS"
@@ -511,14 +511,14 @@ export default function AdminHomepageEditorPage() {
                       {/* Target Tier (if SPECIFIC_TIER) */}
                       {section.audience === "SPECIFIC_TIER" && (
                         <div className="flex items-center gap-1.5">
-                          <label className="text-[11px] text-zinc-400 uppercase font-mono">
+                          <label className="text-[11px] text-stone-500 dark:text-stone-400 uppercase font-mono">
                             Tier:
                           </label>
                           {tiers.length > 0 ? (
                             <select
                               value={section.targetTierId || ""}
                               onChange={(e) => handleUpdateTargetTier(section.id, e.target.value)}
-                              className="bg-zinc-900 border border-zinc-700/80 rounded-lg px-2 py-1 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
+                              className="dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-300 rounded-lg px-2 py-1 text-xs text-stone-800 dark:text-stone-200 focus:outline-none focus:border-violet-500"
                             >
                               <option value="">Select Tier...</option>
                               {tiers.map((t) => (
@@ -533,19 +533,19 @@ export default function AdminHomepageEditorPage() {
                               placeholder="e.g. tier slug"
                               value={section.targetTierId || ""}
                               onChange={(e) => handleUpdateTargetTier(section.id, e.target.value)}
-                              className="bg-zinc-900 border border-zinc-700/80 rounded-lg px-2 py-1 text-xs text-zinc-200 w-28 focus:outline-none focus:border-violet-500"
+                              className="dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-300 rounded-lg px-2 py-1 text-xs text-stone-800 dark:text-stone-200 w-28 focus:outline-none focus:border-violet-500"
                             />
                           )}
                         </div>
                       )}
 
                       {/* Empty Auto-Hide */}
-                      <label className="flex items-center gap-1.5 cursor-pointer text-xs text-zinc-400 hover:text-zinc-200">
+                      <label className="flex items-center gap-1.5 cursor-pointer text-xs text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200">
                         <input
                           type="checkbox"
                           checked={section.emptyHide || false}
                           onChange={(e) => handleToggleEmptyHide(section.id, e.target.checked)}
-                          className="w-3.5 h-3.5 rounded text-violet-600 focus:ring-violet-500 border-zinc-700 bg-zinc-900 cursor-pointer"
+                          className="w-3.5 h-3.5 rounded text-violet-600 focus:ring-violet-500 dark:border-[#272732] border-stone-300 dark:bg-[#12121a] bg-stone-50 cursor-pointer"
                         />
                         <span className="text-[11px]">Auto-Hide Empty</span>
                       </label>
@@ -556,9 +556,9 @@ export default function AdminHomepageEditorPage() {
                           type="checkbox"
                           checked={section.enabled}
                           onChange={(e) => handleToggleSection(section.id, e.target.checked)}
-                          className="w-4 h-4 rounded text-violet-600 focus:ring-violet-500 border-zinc-700 bg-zinc-900 cursor-pointer"
+                          className="w-4 h-4 rounded text-violet-600 focus:ring-violet-500 dark:border-[#272732] border-stone-300 dark:bg-[#12121a] bg-stone-50 cursor-pointer"
                         />
-                        <span className="text-xs text-zinc-300">
+                        <span className="text-xs text-stone-700 dark:text-stone-300">
                           {section.enabled ? "Visible" : "Hidden"}
                         </span>
                       </label>
@@ -568,7 +568,7 @@ export default function AdminHomepageEditorPage() {
                         <button
                           type="button"
                           onClick={() => handleDeleteSection(section.id)}
-                          className="p-1 rounded text-zinc-500 hover:text-rose-400 transition-colors cursor-pointer"
+                          className="p-1 rounded text-stone-400 dark:text-stone-500 hover:text-rose-400 transition-colors cursor-pointer"
                           title="Delete module"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -582,14 +582,14 @@ export default function AdminHomepageEditorPage() {
           </div>
 
           {/* 2. Hero Slides Management */}
-          <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-5">
+          <div className="p-6 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 space-y-5">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+                <h2 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-violet-400" />
                   <span>Hero Carousel Slides ({(config.heroSlides || []).length})</span>
                 </h2>
-                <p className="text-xs text-zinc-400 mt-0.5">
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                   Customize the slides displayed in the rotating discovery carousel.
                 </p>
               </div>
@@ -610,9 +610,9 @@ export default function AdminHomepageEditorPage() {
               {(config.heroSlides || []).map((slide, idx) => (
                 <div
                   key={slide.id}
-                  className="p-5 rounded-2xl bg-zinc-950/80 border border-zinc-800/90 space-y-4"
+                  className="p-5 rounded-2xl dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200/90 space-y-4"
                 >
-                  <div className="flex items-center justify-between border-b border-zinc-800/60 pb-3">
+                  <div className="flex items-center justify-between border-b dark:border-[#272732] border-stone-200 pb-3">
                     <span className="text-xs font-mono font-bold text-violet-400">
                       Slide #{idx + 1}
                     </span>
@@ -620,7 +620,7 @@ export default function AdminHomepageEditorPage() {
                       <button
                         type="button"
                         onClick={() => handleDeleteSlide(idx)}
-                        className="p-1 rounded-lg text-zinc-500 hover:text-rose-400 transition-colors cursor-pointer"
+                        className="p-1 rounded-lg text-stone-400 dark:text-stone-500 hover:text-rose-400 transition-colors cursor-pointer"
                         title="Delete slide"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -630,46 +630,46 @@ export default function AdminHomepageEditorPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1 sm:col-span-2">
-                      <label className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider">
+                      <label className="text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase tracking-wider">
                         Slide Title
                       </label>
                       <input
                         type="text"
                         value={slide.title}
                         onChange={(e) => handleUpdateSlide(idx, "title", e.target.value)}
-                        className="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl px-3.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
+                        className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-300 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-stone-100 focus:outline-none focus:border-violet-500"
                         placeholder="Master Modern Cybersecurity..."
                       />
                     </div>
 
                     <div className="space-y-1 sm:col-span-2">
-                      <label className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider">
+                      <label className="text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase tracking-wider">
                         Slide Subtitle / Description
                       </label>
                       <textarea
                         rows={2}
                         value={slide.subtitle}
                         onChange={(e) => handleUpdateSlide(idx, "subtitle", e.target.value)}
-                        className="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl px-3.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
+                        className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-300 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-stone-100 focus:outline-none focus:border-violet-500"
                         placeholder="Comprehensive hands-on labs..."
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider">
+                      <label className="text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase tracking-wider">
                         Badge Pill (Optional)
                       </label>
                       <input
                         type="text"
                         value={slide.badge || ""}
                         onChange={(e) => handleUpdateSlide(idx, "badge", e.target.value)}
-                        className="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl px-3.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
+                        className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-300 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-stone-100 focus:outline-none focus:border-violet-500"
                         placeholder="Industry Standard • Practical Labs"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider">
+                      <label className="text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase tracking-wider">
                         Primary CTA Text
                       </label>
                       <input
@@ -678,13 +678,13 @@ export default function AdminHomepageEditorPage() {
                         onChange={(e) =>
                           handleUpdateSlide(idx, "primaryCtaText", e.target.value)
                         }
-                        className="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl px-3.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
+                        className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-300 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-stone-100 focus:outline-none focus:border-violet-500"
                         placeholder="Explore Courses"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider">
+                      <label className="text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase tracking-wider">
                         Primary CTA Link
                       </label>
                       <input
@@ -693,13 +693,13 @@ export default function AdminHomepageEditorPage() {
                         onChange={(e) =>
                           handleUpdateSlide(idx, "primaryCtaLink", e.target.value)
                         }
-                        className="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl px-3.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
+                        className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-300 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-stone-100 focus:outline-none focus:border-violet-500"
                         placeholder="#courses or /courses"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider">
+                      <label className="text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase tracking-wider">
                         Secondary CTA Text
                       </label>
                       <input
@@ -708,13 +708,13 @@ export default function AdminHomepageEditorPage() {
                         onChange={(e) =>
                           handleUpdateSlide(idx, "secondaryCtaText", e.target.value)
                         }
-                        className="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl px-3.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
+                        className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-300 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-stone-100 focus:outline-none focus:border-violet-500"
                         placeholder="Get All-Access Pass"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider">
+                      <label className="text-[11px] font-semibold text-stone-700 dark:text-stone-300 uppercase tracking-wider">
                         Secondary CTA Link
                       </label>
                       <input
@@ -723,7 +723,7 @@ export default function AdminHomepageEditorPage() {
                         onChange={(e) =>
                           handleUpdateSlide(idx, "secondaryCtaLink", e.target.value)
                         }
-                        className="w-full bg-zinc-900 border border-zinc-700/80 rounded-xl px-3.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
+                        className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-300 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-stone-100 focus:outline-none focus:border-violet-500"
                         placeholder="/subscribe"
                       />
                     </div>
@@ -738,16 +738,16 @@ export default function AdminHomepageEditorPage() {
       {/* Add Module Modal */}
       {addModuleModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="bg-zinc-950 border border-zinc-800 rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-              <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+          <div className="dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b dark:border-[#272732] border-stone-200 pb-3">
+              <h3 className="text-base font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
                 <Plus className="w-4 h-4 text-emerald-400" />
                 <span>Add Homepage Module</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setAddModuleModalOpen(false)}
-                className="p-1 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900"
+                className="p-1 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:text-stone-100 hover:dark:bg-[#12121a] bg-stone-50"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -755,18 +755,18 @@ export default function AdminHomepageEditorPage() {
 
             <div className="space-y-4">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-zinc-300">Module Title</label>
+                <label className="text-xs font-semibold text-stone-700 dark:text-stone-300">Module Title</label>
                 <input
                   type="text"
                   value={newModuleName}
                   onChange={(e) => setNewModuleName(e.target.value)}
                   placeholder="e.g. Specialized Red Teaming Tracks"
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
+                  className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-stone-100 focus:outline-none focus:border-violet-500"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-zinc-300">
+                <label className="text-xs font-semibold text-stone-700 dark:text-stone-300">
                   Unique Identifier (slug)
                 </label>
                 <input
@@ -774,17 +774,17 @@ export default function AdminHomepageEditorPage() {
                   value={newModuleId}
                   onChange={(e) => setNewModuleId(e.target.value)}
                   placeholder="e.g. red_team_tracks"
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-100 font-mono focus:outline-none focus:border-violet-500"
+                  className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-stone-100 font-mono focus:outline-none focus:border-violet-500"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-zinc-300">Module Type</label>
+                  <label className="text-xs font-semibold text-stone-700 dark:text-stone-300">Module Type</label>
                   <select
                     value={newModuleType}
                     onChange={(e) => setNewModuleType(e.target.value as any)}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
+                    className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-800 dark:text-stone-200 focus:outline-none focus:border-violet-500"
                   >
                     <option value="CUSTOM_COLLECTION">Custom Collection</option>
                     <option value="SPECIALIZED_TRACKS">Specialized Tracks</option>
@@ -796,11 +796,11 @@ export default function AdminHomepageEditorPage() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-zinc-300">Initial Audience</label>
+                  <label className="text-xs font-semibold text-stone-700 dark:text-stone-300">Initial Audience</label>
                   <select
                     value={newModuleAudience}
                     onChange={(e) => setNewModuleAudience(e.target.value as any)}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
+                    className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl px-3 py-2 text-xs text-stone-800 dark:text-stone-200 focus:outline-none focus:border-violet-500"
                   >
                     <option value="EVERYONE">Everyone / Approved Students</option>
                     <option value="AUTHENTICATED_STUDENTS">All Logged-in Students</option>
@@ -812,11 +812,11 @@ export default function AdminHomepageEditorPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-800">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t dark:border-[#272732] border-stone-200">
               <button
                 type="button"
                 onClick={() => setAddModuleModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-zinc-200 bg-zinc-900 hover:bg-zinc-800 transition-colors"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 transition-colors"
               >
                 Cancel
               </button>
@@ -835,17 +835,17 @@ export default function AdminHomepageEditorPage() {
       {/* Audience Experience Simulator Modal */}
       {previewModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="bg-zinc-950 border border-zinc-800 rounded-3xl max-w-2xl w-full p-6 sm:p-7 space-y-6 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-4 shrink-0">
+          <div className="dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-3xl max-w-2xl w-full p-6 sm:p-7 space-y-6 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between border-b dark:border-[#272732] border-stone-200 pb-4 shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-violet-950/60 border border-violet-800/50 text-violet-400">
                   <Monitor className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-zinc-100">
+                  <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">
                     Storefront Audience Simulator (Authoritative)
                   </h3>
-                  <p className="text-xs text-zinc-400">
+                  <p className="text-xs text-stone-500 dark:text-stone-400">
                     Test live rendering decisions across guest, student, subscriber, and staff personas.
                   </p>
                 </div>
@@ -854,7 +854,7 @@ export default function AdminHomepageEditorPage() {
               <button
                 type="button"
                 onClick={() => setPreviewModalOpen(false)}
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:text-stone-100 hover:dark:bg-[#12121a] bg-stone-50 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -862,7 +862,7 @@ export default function AdminHomepageEditorPage() {
 
             {/* Persona Switcher Tabs */}
             <div className="space-y-2 shrink-0">
-              <div className="flex items-center p-1 bg-zinc-900 rounded-2xl border border-zinc-800 overflow-x-auto">
+              <div className="flex items-center p-1 dark:bg-[#12121a] bg-stone-50 rounded-2xl border dark:border-[#272732] border-stone-200 overflow-x-auto">
                 {[
                   { id: "STUDENT_NO_PASS", label: "Active Student (No Pass)" },
                   { id: "SUBSCRIBER", label: "Subscriber (Any Tier)" },
@@ -877,7 +877,7 @@ export default function AdminHomepageEditorPage() {
                     className={`flex-1 min-w-[100px] py-2 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap text-center ${
                       previewPersona === tab.id
                         ? "bg-violet-600 text-white shadow-md shadow-violet-950/50"
-                        : "text-zinc-400 hover:text-zinc-200"
+                        : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
                     }`}
                   >
                     {tab.label}
@@ -886,13 +886,13 @@ export default function AdminHomepageEditorPage() {
               </div>
 
               {previewPersona === "SPECIFIC_TIER" && (
-                <div className="flex items-center gap-2 px-3 py-2 bg-zinc-900/60 rounded-xl border border-zinc-800 text-xs">
-                  <span className="text-zinc-400">Simulate Member with Tier:</span>
+                <div className="flex items-center gap-2 px-3 py-2 dark:bg-[#12121a] bg-white rounded-xl border dark:border-[#272732] border-stone-200 text-xs">
+                  <span className="text-stone-500 dark:text-stone-400">Simulate Member with Tier:</span>
                   {tiers.length > 0 ? (
                     <select
                       value={previewTierId}
                       onChange={(e) => setPreviewTierId(e.target.value)}
-                      className="bg-zinc-950 border border-zinc-700 px-2 py-1 rounded text-zinc-200 text-xs"
+                      className="dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-300 px-2 py-1 rounded text-stone-800 dark:text-stone-200 text-xs"
                     >
                       {tiers.map((t) => (
                         <option key={t.id} value={t.slug || t.id}>
@@ -906,7 +906,7 @@ export default function AdminHomepageEditorPage() {
                       value={previewTierId}
                       onChange={(e) => setPreviewTierId(e.target.value)}
                       placeholder="e.g. tier slug"
-                      className="bg-zinc-950 border border-zinc-700 px-2 py-0.5 rounded text-zinc-200 text-xs w-36 font-mono"
+                      className="dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-300 px-2 py-0.5 rounded text-stone-800 dark:text-stone-200 text-xs w-36 font-mono"
                     />
                   )}
                 </div>
@@ -915,7 +915,7 @@ export default function AdminHomepageEditorPage() {
 
             {/* Simulated Stream of Sections */}
             <div className="space-y-3 overflow-y-auto pr-1 flex-1 no-scrollbar">
-              <div className="text-[11px] font-mono text-zinc-400 uppercase tracking-wider flex items-center justify-between">
+              <div className="text-[11px] font-mono text-stone-500 dark:text-stone-400 uppercase tracking-wider flex items-center justify-between">
                 <span>Rendering Sequence</span>
                 <span>Active Persona: {previewPersona}</span>
               </div>
@@ -949,18 +949,18 @@ export default function AdminHomepageEditorPage() {
                     key={sec.id}
                     className={`p-4 rounded-2xl border transition-all ${
                       isAllowed
-                        ? "bg-zinc-900/80 border-emerald-500/40 shadow-sm"
-                        : "bg-zinc-950/40 border-zinc-800/50 opacity-50"
+                        ? "dark:bg-[#12121a] bg-white border-emerald-500/40 shadow-sm"
+                        : "dark:bg-[#181824] bg-stone-50/40 dark:border-[#272732] border-stone-200 opacity-50"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2.5">
-                        <span className="w-5 h-5 rounded-md bg-zinc-800 flex items-center justify-center text-[10px] font-mono font-bold text-zinc-300">
+                        <span className="w-5 h-5 rounded-md dark:bg-[#181824] bg-stone-100 flex items-center justify-center text-[10px] font-mono font-bold text-stone-700 dark:text-stone-300">
                           {idx + 1}
                         </span>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-zinc-100 block">
+                            <span className="text-xs font-bold text-stone-900 dark:text-stone-100 block">
                               {sec.name}
                             </span>
                             {sec.status === "DRAFT" && (
@@ -969,7 +969,7 @@ export default function AdminHomepageEditorPage() {
                               </span>
                             )}
                           </div>
-                          <span className="text-[11px] text-zinc-400 block font-mono">
+                          <span className="text-[11px] text-stone-500 dark:text-stone-400 block font-mono">
                             {sec.id} • Rule: {sec.audience}
                           </span>
                         </div>
@@ -980,12 +980,12 @@ export default function AdminHomepageEditorPage() {
                           className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                             isAllowed
                               ? "bg-emerald-950/60 text-emerald-400 border border-emerald-800/40"
-                              : "bg-zinc-900 text-zinc-400 border border-zinc-800"
+                              : "dark:bg-[#12121a] bg-stone-50 text-stone-500 dark:text-stone-400 border dark:border-[#272732] border-stone-200"
                           }`}
                         >
                           {isAllowed ? "RENDERED" : "SUPPRESSED"}
                         </span>
-                        <span className="text-[10px] text-zinc-400 block mt-0.5">
+                        <span className="text-[10px] text-stone-500 dark:text-stone-400 block mt-0.5">
                           {reason}
                         </span>
                       </div>
@@ -995,11 +995,11 @@ export default function AdminHomepageEditorPage() {
               })}
             </div>
 
-            <div className="border-t border-zinc-800 pt-4 flex items-center justify-end shrink-0">
+            <div className="border-t dark:border-[#272732] border-stone-200 pt-4 flex items-center justify-end shrink-0">
               <button
                 type="button"
                 onClick={() => setPreviewModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-300 bg-zinc-900 hover:bg-zinc-800 transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-700 dark:text-stone-300 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 transition-colors cursor-pointer"
               >
                 Close Simulator
               </button>

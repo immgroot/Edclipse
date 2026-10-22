@@ -858,3 +858,46 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   8. Synchronized Rule 17 documentation: `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/01_UNIFIED_MASTER_ROADMAP.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, and `brain/00_DEVELOPMENT_MOTION_LOG.md`.
   9. Prepared implementation and contract-audit plan for Phase 2.8 Batch 5 (Web Admin & Staff Console).
   10. Preserved Invariant Rule 18: Zero Contabo VPS deployment, zero production migrations, zero desktop installer releases. All 4 physical release gates remain OPEN.
+
+### Motion 2026-10-22.05 — Phase 2.8 Batch 5 Stage 2: Local Web Admin & Staff Console UI Implementation & Verification
+- **Authorizing Decision**: Founder Stage 2 Authorization (Phase 2.8 Batch 5)
+- **Branch**: `feat/ui-phase-2-8-batch-5-admin-staff-console`
+- **Baseline Commit**: `b284f95b9b528c09483aa37f5112c8578d3c40b5`
+- **Scope**: Complete Production Modernization of 22 Web Admin Routes, 12 Operational Domains & 12 Supporting Modals/Drawers
+- **Deliverables**:
+  1. Modernized all 22 administrative routes to Sovereign Amethyst dual-theme canvas (`dark:bg-[#09090d]`, `bg-[#f9f8f6]`) and DEC-020 36-40px high-density tables:
+     - `/admin`: Executive Operations Dashboard with real-time KPI tiles, enrollment velocity sparkline, Bunny Stream bandwidth monitor, and quick actions.
+     - `/admin/progress`: Student Learning Progress Telemetry with filterable velocity table, completion percentages, and authoritative progress reset modal.
+     - `/admin/courses`: Course Catalog Management with publish status badges, regional pricing indicators, course creation/edit modals, and drag-and-drop reordering.
+     - `/admin/content`: Curriculum Asset & Lecture Studio with section/lecture syllabus tree, Bunny Stream Library 763761 picker, Subtitle manager, and attachment uploader.
+     - `/admin/homepage`: Dynamic Homepage Shelf Reorder with interactive shelf positioning, audience targeting tags, draft preview, and authoritative API binding.
+     - `/admin/faq`: Knowledgebase FAQ Administration with category tabs, inline priority controls, and markdown preview modal.
+     - `/admin/tracks`: Specialized Learning Tracks (Decommissioned) formal decommissioning notice with direct navigation bridge back to courses.
+     - `/admin/payments`: Multi-Rail Financial Ledger with SafePay, Manual Bank Wire, NowPayments Crypto, and Internal Wallet records; wire verification drawer with receipt viewer; and manual payment recording bound to fixed student residency currency.
+     - `/admin/membership-tiers`: 30-Day Membership Tiers & Quotas with regional pricing matrix cards (PKR, INR, USD) and server-authoritative tier configurations.
+     - `/admin/access-matrix`: Course Access Matrix grid mapping tier inclusion vs individual credit redemption.
+     - `/admin/offers`: Promotional Offers & Coupons management table with expiration dates, redemption limits, and regional discount creator.
+     - `/admin/rewards`: Loyalty Rewards & Ambassador Rules engine with points multipliers and catalog editor.
+     - `/admin/users`: Student & Account Directory with status filter tabs, DEC-020 density rows, fast search, and batch controls.
+     - `/admin/users/[id]`: 360 User Inspector with verified residency badge, wallet balance, active web/desktop sessions, status mutation modal, wallet credit/debit modal, and complimentary course enrollment modal (ad-exempt DEC-029).
+     - `/admin/platform-team`: RBAC Platform Team & Per-User Overrides with staff directory, break-glass countdown banner, Custom Role Builder modal, and Console Access Designer. Strictly RBAC 4.0 capability-driven; zero persona switching in production.
+     - `/admin/support`: Staff Support Console & SLA with multi-agent queue, two-pane ticket console, staff vs public notes, attachment viewer, and SLA policy modal.
+     - `/admin/audit`: Security Forensic Audit Log Explorer with DEC-020 event table, slide-over drawer displaying structured state diffs (`before` vs `after`), and field-level sensitive data redaction.
+     - `/admin/trial-reviews`: One-Time Free Trial Review Queue with 1-click Approve/Reject actions and automated email notification triggers.
+     - `/admin/claim-owner`: Emergency Owner Claim Workflow with 3-step security verification wizard and environment key validation.
+     - `/admin/health`: System Health & Diagnostics with live connectivity cards for PostgreSQL 16, Caddy 2.8, Bunny Stream CDN, and payment gateways.
+     - `/admin/settings`: Regional Pricing & Site Settings with PKR/INR/USD matrix, minimum wallet top-up thresholds, and maintenance mode controls.
+     - `/admin/features`: Feature Flags & Global Maintenance Mode with granular flag toggles and customizable student-facing banner.
+  2. Administrative Shell & Supporting Modals/Drawers:
+     - Modernized `src/app/admin/layout.tsx` and `src/components/admin/AdminNav.tsx` with collapsible sidebar (72px to 260px) and domain grouping.
+     - Global Command Palette (`CommandPalette.tsx`) with fuzzy navigation search across all 22 admin routes (`Ctrl+K` / `Cmd+K`).
+     - Sensitive action protection: `LockedControl.tsx`, `ApprovalCenter.tsx`, `BreakGlassBanner.tsx`, `BranchCeilingModal.tsx`.
+     - Full supporting modal suite: `BunnyBulkImportModal.tsx`, `BunnyVideoPickerModal.tsx`, `LectureSubtitlesModal.tsx`, `CustomRoleBuilderModal.tsx`, `ConsoleAccessDesigner.tsx`, `SlaPolicyModal.tsx`, `Staff360Drawer.tsx`, `TeamArchiveModal.tsx`.
+  3. Automated Verification Battery:
+     - TypeScript typecheck (`tsc --noEmit`): Passed with **0 errors**.
+     - Next.js production build (`next build`): All 39 static and dynamic routes compiled successfully with **0 errors**.
+     - Comprehensive Batch 5 Regression Battery (`tests/test_phase_2_8_batch_5_admin_staff_console_regression.ts`): Passed **40/40 assertions across 16 gates 100% green**.
+     - Cumulative Phase 2.8 Regression Assertions: **281/281 PASSED, 0 FAILED**.
+  4. CodeRabbit Review Remediation: Resolved all 24 findings against main branch diff across color contrast, Tailwind variant conflicts, and production error rules. Zero blocking findings remain.
+  5. Enforced Dual-Track Independence: Codex workspace at `E:\AI Ideas\Edclipse-Codex-UI` remains 100% untouched and unread.
+  6. Preserved Invariant Rule 18: Zero Contabo VPS deployments, zero database schema mutations, zero desktop installer publications. All 4 physical release gates remain OPEN. Stage 2 stop condition active awaiting founder review and PR creation authorization.

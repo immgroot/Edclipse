@@ -198,9 +198,9 @@ export function BranchCeilingModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-zinc-950 border border-zinc-800 rounded-2xl shadow-2xl overflow-hidden">
+      <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-2xl shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-5 border-b border-zinc-800/80 flex items-center justify-between bg-zinc-900/40">
+        <div className="px-6 py-5 border-b dark:border-[#272732] border-stone-200 flex items-center justify-between dark:bg-[#12121a] bg-white">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-violet-950/60 border border-violet-800/50 flex items-center justify-center text-violet-300">
               <Shield className="w-5 h-5" />
@@ -208,41 +208,41 @@ export function BranchCeilingModal({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-lg font-bold text-white">Edit Branch Ceiling</h2>
-                <span className="font-mono text-xs px-2 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-zinc-300 font-semibold">
+                <span className="font-mono text-xs px-2 py-0.5 rounded dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-300 text-stone-700 dark:text-stone-300 font-semibold">
                   {branch.code}
                 </span>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-violet-950/50 text-violet-300 border border-violet-800/40 font-mono">
                   {totalAllowed} of {totalPossible} allowed
                 </span>
               </div>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                Maximum security boundary for all roles and staff inside the <strong className="text-zinc-200">{branch.name}</strong> branch.
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                Maximum security boundary for all roles and staff inside the <strong className="text-stone-800 dark:text-stone-200">{branch.name}</strong> branch.
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 transition-colors"
+            className="p-2 text-stone-500 dark:text-stone-400 hover:text-white rounded-lg hover:dark:bg-[#181824] bg-stone-100 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Plain-English Definition Banner */}
-        <div className="p-4 bg-violet-950/20 border-b border-violet-900/30 text-xs space-y-1.5 text-zinc-300">
+        <div className="p-4 bg-violet-950/20 border-b border-violet-900/30 text-xs space-y-1.5 text-stone-700 dark:text-stone-300">
           <div className="flex items-center gap-2 font-semibold text-violet-300">
             <Info className="w-4 h-4 text-violet-400 shrink-0" />
             <span>Understanding Branch Ceilings</span>
           </div>
-          <ul className="list-disc list-inside space-y-1 text-zinc-400 pl-1 text-[11px] leading-relaxed">
+          <ul className="list-disc list-inside space-y-1 text-stone-500 dark:text-stone-400 pl-1 text-[11px] leading-relaxed">
             <li>
-              <strong className="text-zinc-200">Absolute Maximum:</strong> A branch ceiling defines the absolute maximum permissions anyone in this branch can ever have.
+              <strong className="text-stone-800 dark:text-stone-200">Absolute Maximum:</strong> A branch ceiling defines the absolute maximum permissions anyone in this branch can ever have.
             </li>
             <li>
-              <strong className="text-zinc-200">Strict Enforcement:</strong> Even if a role default or individual grant includes a permission, if it is toggled OFF here, it will be strictly <span className="text-rose-400 font-semibold">BLOCKED</span>.
+              <strong className="text-stone-800 dark:text-stone-200">Strict Enforcement:</strong> Even if a role default or individual grant includes a permission, if it is toggled OFF here, it will be strictly <span className="text-rose-400 font-semibold">BLOCKED</span>.
             </li>
             <li>
-              <strong className="text-zinc-200">Owner Authority:</strong> Only the Platform Owner (Super Admin) can modify branch ceilings.
+              <strong className="text-stone-800 dark:text-stone-200">Owner Authority:</strong> Only the Platform Owner (Super Admin) can modify branch ceilings.
             </li>
           </ul>
           {!isOwner && (
@@ -254,29 +254,29 @@ export function BranchCeilingModal({
         </div>
 
         {/* Toolbar: Search + Global Expand/Collapse */}
-        <div className="px-6 py-3 border-b border-zinc-800/60 bg-zinc-900/20 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-6 py-3 border-b dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-stone-50/20 flex flex-wrap items-center justify-between gap-3">
           <div className="relative flex-1 min-w-[240px]">
-            <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-2.5" />
+            <Search className="w-4 h-4 text-stone-400 dark:text-stone-500 absolute left-3 top-2.5" />
             <input
               type="text"
               placeholder="Search permissions by name, key, or purpose..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-zinc-900 border border-zinc-800 rounded-lg text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+              className="w-full pl-9 pr-3 py-1.5 text-xs dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500"
             />
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={expandAll}
-              className="px-2.5 py-1 text-[11px] font-medium text-zinc-400 hover:text-white bg-zinc-900 hover:bg-zinc-800 rounded-md border border-zinc-800 transition-colors"
+              className="px-2.5 py-1 text-[11px] font-medium text-stone-500 dark:text-stone-400 hover:text-white dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 rounded-md border dark:border-[#272732] border-stone-200 transition-colors"
             >
               Expand All
             </button>
             <button
               type="button"
               onClick={collapseAll}
-              className="px-2.5 py-1 text-[11px] font-medium text-zinc-400 hover:text-white bg-zinc-900 hover:bg-zinc-800 rounded-md border border-zinc-800 transition-colors"
+              className="px-2.5 py-1 text-[11px] font-medium text-stone-500 dark:text-stone-400 hover:text-white dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 rounded-md border dark:border-[#272732] border-stone-200 transition-colors"
             >
               Collapse All
             </button>
@@ -292,7 +292,7 @@ export function BranchCeilingModal({
         )}
 
         {/* Body: 8 Collapsible Friendly Categories */}
-        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4 divide-y divide-zinc-800/40">
+        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4 divide-y dark:divide-[#272732] divide-stone-200/40">
           {filteredCategories.map((cat) => {
             const isCollapsed = Boolean(collapsedCategories[cat.id]);
             const allowedInCategory = cat.permissionIds.filter((pId) => selectedPermissions.has(pId)).length;
@@ -303,13 +303,13 @@ export function BranchCeilingModal({
             return (
               <div key={cat.id} className="pt-4 first:pt-0 space-y-2">
                 {/* Category Header */}
-                <div className="flex items-center justify-between p-3 rounded-xl bg-zinc-900/60 border border-zinc-800/70 hover:border-zinc-700/80 transition-all">
+                <div className="flex items-center justify-between p-3 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200/70 hover:dark:border-[#272732] border-stone-300 transition-all">
                   <button
                     type="button"
                     onClick={() => toggleCategoryCollapse(cat.id)}
                     className="flex items-center gap-3 text-left flex-1 cursor-pointer"
                   >
-                    <div className="p-1.5 rounded-lg bg-zinc-800/80 border border-zinc-700/50">
+                    <div className="p-1.5 rounded-lg dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-300">
                       {CATEGORY_ICONS[cat.id] || <Shield className="w-4 h-4 text-violet-400" />}
                     </div>
                     <div>
@@ -320,14 +320,14 @@ export function BranchCeilingModal({
                             allSelected
                               ? "bg-emerald-950/60 text-emerald-300 border-emerald-800/50"
                               : noneSelected
-                              ? "bg-zinc-800 text-zinc-500 border-zinc-700"
+                              ? "dark:bg-[#181824] bg-stone-100 text-stone-400 dark:text-stone-500 dark:border-[#272732] border-stone-300"
                               : "bg-amber-950/60 text-amber-300 border-amber-800/50"
                           }`}
                         >
                           {allowedInCategory} of {totalInCategory} allowed
                         </span>
                       </div>
-                      <p className="text-[11px] text-zinc-400 mt-0.5">{cat.description}</p>
+                      <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">{cat.description}</p>
                     </div>
                   </button>
 
@@ -337,7 +337,7 @@ export function BranchCeilingModal({
                         <button
                           type="button"
                           onClick={() => selectAllCategory(cat)}
-                          className="px-2 py-0.5 text-[10px] font-medium text-zinc-400 hover:text-emerald-300 hover:bg-emerald-950/40 rounded transition-colors"
+                          className="px-2 py-0.5 text-[10px] font-medium text-stone-500 dark:text-stone-400 hover:text-emerald-300 hover:bg-emerald-950/40 rounded transition-colors"
                         >
                           Allow All
                         </button>
@@ -345,7 +345,7 @@ export function BranchCeilingModal({
                         <button
                           type="button"
                           onClick={() => clearAllCategory(cat)}
-                          className="px-2 py-0.5 text-[10px] font-medium text-zinc-400 hover:text-rose-300 hover:bg-rose-950/40 rounded transition-colors"
+                          className="px-2 py-0.5 text-[10px] font-medium text-stone-500 dark:text-stone-400 hover:text-rose-300 hover:bg-rose-950/40 rounded transition-colors"
                         >
                           Block All
                         </button>
@@ -354,7 +354,7 @@ export function BranchCeilingModal({
                     <button
                       type="button"
                       onClick={() => toggleCategoryCollapse(cat.id)}
-                      className="p-1 text-zinc-400 hover:text-white rounded"
+                      className="p-1 text-stone-500 dark:text-stone-400 hover:text-white rounded"
                     >
                       {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
                     </button>
@@ -376,12 +376,12 @@ export function BranchCeilingModal({
                           className={`p-3 rounded-xl border transition-all flex items-start justify-between gap-3 ${
                             isAllowed
                               ? "bg-emerald-950/20 border-emerald-900/40 hover:border-emerald-700/50"
-                              : "bg-zinc-900/30 border-zinc-800/60 opacity-60 hover:opacity-100"
+                              : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 opacity-60 hover:opacity-100"
                           } ${isOwner ? "cursor-pointer" : "cursor-default"}`}
                         >
                           <div className="space-y-1 min-w-0 flex-1">
                             <div className="flex items-center gap-2">
-                              <span className="text-xs font-semibold text-white leading-tight">
+                              <span className="text-xs font-semibold text-stone-900 dark:text-white leading-tight">
                                 {perm.label}
                               </span>
                               {perm.riskLevel === "HIGH_RISK" && (
@@ -395,10 +395,10 @@ export function BranchCeilingModal({
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] text-zinc-400 leading-snug">
+                            <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-snug">
                               {perm.description}
                             </p>
-                            <span className="font-mono text-[10px] text-zinc-500 block truncate">
+                            <span className="font-mono text-[10px] text-stone-400 dark:text-stone-500 block truncate">
                               {perm.id}
                             </span>
                           </div>
@@ -412,7 +412,7 @@ export function BranchCeilingModal({
                               togglePermission(perm.id);
                             }}
                             className={`w-10 h-5 rounded-full p-0.5 transition-colors shrink-0 mt-0.5 relative ${
-                              isAllowed ? "bg-emerald-600" : "bg-zinc-800"
+                              isAllowed ? "bg-emerald-600" : "dark:bg-[#181824] bg-stone-100"
                             } ${!isOwner ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
                           >
                             <div
@@ -434,7 +434,7 @@ export function BranchCeilingModal({
         {/* Removal Warning Modal / Confirmation Overlay */}
         {showRemovalWarning && (
           <div className="absolute inset-0 z-20 bg-black/85 backdrop-blur-sm p-6 flex items-center justify-center animate-fade-in">
-            <div className="w-full max-w-lg bg-zinc-950 border border-amber-500/50 rounded-2xl p-6 shadow-2xl space-y-4">
+            <div className="w-full max-w-lg dark:bg-[#181824] bg-stone-50 border border-amber-500/50 rounded-2xl p-6 shadow-2xl space-y-4">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-xl bg-amber-950/60 border border-amber-700/50 flex items-center justify-center text-amber-400 shrink-0">
                   <AlertTriangle className="w-5 h-5" />
@@ -448,11 +448,11 @@ export function BranchCeilingModal({
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-amber-950/30 border border-amber-900/40 text-xs text-zinc-300 space-y-1.5">
+              <div className="p-3 rounded-xl bg-amber-950/30 border border-amber-900/40 text-xs text-stone-700 dark:text-stone-300 space-y-1.5">
                 <p className="font-semibold text-amber-300 text-[11px]">
                   Immediate Impact Warning:
                 </p>
-                <p className="text-[11px] text-zinc-400 leading-relaxed">
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
                   Removing these permissions will immediately revoke them from all staff in this branch,
                   even if their role normally includes them.
                 </p>
@@ -471,7 +471,7 @@ export function BranchCeilingModal({
                   type="button"
                   onClick={() => setShowRemovalWarning(false)}
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white hover:bg-zinc-900 transition-colors"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#12121a] bg-stone-50 transition-colors"
                 >
                   Cancel & Review
                 </button>
@@ -496,8 +496,8 @@ export function BranchCeilingModal({
         )}
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-zinc-800 bg-zinc-900/60 flex items-center justify-between">
-          <div className="text-xs text-zinc-400">
+        <div className="px-6 py-4 border-t dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white flex items-center justify-between">
+          <div className="text-xs text-stone-500 dark:text-stone-400">
             {removedPermissions.length > 0 && (
               <span className="text-amber-400 flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5" />
@@ -509,7 +509,7 @@ export function BranchCeilingModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] bg-stone-100 transition-colors"
             >
               Cancel
             </button>
@@ -520,7 +520,7 @@ export function BranchCeilingModal({
               className={`px-5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-lg ${
                 isOwner
                   ? "bg-violet-600 hover:bg-violet-500 text-white shadow-violet-950/40 cursor-pointer"
-                  : "bg-zinc-800 text-zinc-500 cursor-not-allowed border border-zinc-700"
+                  : "dark:bg-[#181824] bg-stone-100 text-stone-400 dark:text-stone-500 cursor-not-allowed border dark:border-[#272732] border-stone-300"
               }`}
             >
               {isSubmitting ? (

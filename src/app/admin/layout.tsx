@@ -109,7 +109,7 @@ export default async function AdminLayout({
 
   return (
     <AdminPermissionsProvider value={effectiveContext}>
-      <div className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-[#09090b] flex flex-col text-zinc-100 select-none md:select-auto">
+      <div className="h-[100dvh] max-h-[100dvh] overflow-hidden dark:bg-[#09090d] bg-[#f9f8f6] flex flex-col text-stone-900 dark:text-stone-100 select-none md:select-auto">
         {/* Pinned Top Simulation Banner (renders only when previewing) */}
         <AdminSimulationTopBanner />
 
@@ -122,7 +122,7 @@ export default async function AdminLayout({
           <AdminNav user={session} effectivePermissions={effectiveContext as any} />
 
           {/* Main Admin Workspace */}
-          <main className="flex-1 h-full overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-6 flex flex-col min-w-0 bg-[#09090b]">
+          <main className="flex-1 h-full overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-6 flex flex-col min-w-0 dark:bg-[#09090d] bg-[#f9f8f6]">
             <AdminPreviewRouteGuard serverLockedItem={directUrlLockedItem}>
               {children}
             </AdminPreviewRouteGuard>
