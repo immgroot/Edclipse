@@ -6,7 +6,8 @@
 **Active Working Branch:** `feat/ui-phase-2-8-batch-6-windows-desktop`  
 **Application Target:** `apps/edclipse-desktop` (Tauri 2.0 / React 19 / TypeScript 5.7 / Vite 6 / Rust Core)  
 **Governance:** Mandatory System Rules 17 & 18  
-**Stage 1 Status:** **`STAGE 1 COMPLETED — INTERACTIVE PROTOTYPE STUDIO & 40 VISUAL PROOFS GENERATED; STOP CONDITION ENFORCED`**
+**Stage 1 Status:** **`STAGE 1 COMPLETED — INTERACTIVE PROTOTYPE STUDIO & 40 VISUAL PROOFS GENERATED`**  
+**Stage 2 Status:** **`STAGE 2 COMPLETED — LOCAL DESKTOP UI IMPLEMENTED, 172/172 VITEST TESTS PASSING, PRODUCTION VITE BUILD VERIFIED; RULE 18 STOP CONDITION ENFORCED`**
 
 ---
 
@@ -249,4 +250,42 @@ In strict adherence to **Edclipse Master Rule 18**:
 - **Gate 3 (Production Storage & CDN)**: **LOCKED / BLOCKED** (Zero Bunny Stream or Storage mutations).
 - **Gate 4 (Desktop Standalone Installer)**: **LOCKED / BLOCKED** (Zero NSIS or MSI installer releases published).
 - **Dual-Track Isolation**: The separate Codex workspace at `E:\AI Ideas\Edclipse-Codex-UI` is strictly untouched and unread (0 reads, 0 writes).
-- **Stop Condition Active**: Stage 1 is complete. Zero desktop production source files (`apps/edclipse-desktop/src/*`) have been modified. Work is stopped awaiting founder review and authorization for Stage 2.
+- **Stop Condition Active**: Stage 2 local UI implementation is complete, verified, and documented. Zero database migrations executed, zero VPS deployments, zero desktop installers published. Work is stopped awaiting founder review and authorization before Draft PR creation.
+
+---
+
+## 9. Stage 2 Implementation & Verification Summary
+
+### A. Implemented View & Shell Modernization Inventory
+1. **Desktop Shell Primitives**:
+   - `TitleBar.tsx`: Modernized to frameless Windows 11 styling with `DesktopSymbol` brand emblem, dynamic hardware telemetry badge (`CUDA float16` vs graceful `CPU int8` fallback), live connection beacon (`ONLINE (WATCHDOG 60s)` / `SIMULATION (UNVERIFIED)` / `OFFLINE (LOCAL WORKSPACE SAFE)`), and native frameless window controls (Minimize, Maximize/Restore, Close).
+   - `Sidebar.tsx`: Modernized with Sovereign Amethyst styling (`border-brand/30`), dynamic inference badge (`RTX` / `CUDA` / `CPU`), and explicit `(Proposed)` status badge for `Students`.
+   - `AdminQuickNav.tsx`: Modernized to Sovereign Amethyst semantic tokens (`surface`, `surface-elevated`, `border-border-base`, `text-content-primary`, `text-brand`), preserving SSO bridge jumps to Web Admin portals (`/admin/support`, `/admin/payments`, `/admin/rbac`, `/admin/health`, `/admin/audit`, `/admin/users`).
+   - `PlaceholderView.tsx`: Modernized with Sovereign Amethyst styling, banner gradients, and direct SSO bridge launch button to the Web Admin Student Directory (`/admin/users`).
+   - `LockedWelcomeScreen.tsx`: Modernized canvas to Sovereign Amethyst deep `#09090d` canvas with accessible contrast and clean authentication pairing triggers.
+2. **Native Operational & System Views**:
+   - `OverviewView.tsx`: Modernized KPI summary cards and dynamic VRAM display.
+   - `HardwareStatusView.tsx`: Fully modernized and made dynamic, displaying GPU utilization, VRAM, and driver when GPU is present, with clean, graceful CPU int8 fallback when GPU is absent.
+   - `AccessMatrixView.tsx`: Comprehensively modernized from legacy `slate-*` hardcoded classes to Sovereign Amethyst semantic tokens (`app`, `surface`, `surface-elevated`, `border-border-base`, `content-primary`, `content-secondary`, `content-muted`), preserving all 4.0 capability resolution engine logic, personal overrides, and trusted workstation device telemetry.
+   - `Select.tsx`: Normalized option background and text tokens for seamless trimodal theming.
+   - `tauri.ts`: Added native window control helpers (`minimizeWindow`, `toggleMaximizeWindow`, `closeWindow`) integrating `@tauri-apps/api/window` with web-safe fallbacks.
+
+### B. Existing vs Deferred StudentsView Decision (Requirement 6)
+- **API Audit Finding**: Comprehensive scan of `src/app/api/desktop/*` confirmed that **zero** `/api/desktop/students` endpoint exists on the backend.
+- **Enforcement**: In strict compliance with Requirement 6 and Edclipse Master Rule 18, zero unauthorized backend endpoints were invented.
+- **Resolution**: `StudentsView` is deliberately preserved as a documented proposal rendered via `PlaceholderView.tsx` with single-click SSO bridge delegation (`/admin/users`) to the Web Admin console.
+
+### C. Quality & Test Battery Results (Requirement 7)
+- **Baseline Vitest Suite**: 15 test files, 162/162 tests passed 100% green.
+- **Expanded Suite**: Added `apps/edclipse-desktop/src/test/batch-6-desktop-ui.test.tsx` (10 tests) covering:
+  - Frameless TitleBar rendering, brand symbol, and dynamic breadcrumbs.
+  - Dynamic GPU hardware telemetry (`CUDA float16`) vs graceful CPU fallback (`CPU int8`).
+  - Live connection status beacon states (`ONLINE (WATCHDOG 60s)`, `SIMULATION`, `OFFLINE`).
+  - Native window controls integration (Minimize, Maximize, Close).
+  - Sidebar navigation and dynamic inference badges (`RTX`, `CUDA`, `CPU`).
+  - Proposed StudentsView rendering and authenticated SSO delegation to `/admin/users`.
+  - AdminQuickNav dropdown toggling and SSO portal launch.
+- **Total Vitest Results**: **16/16 test files passed, 172/172 tests passed 100% GREEN in 14.59s**.
+- **TypeScript Typecheck**: `tsc --noEmit` passed with 0 errors.
+- **Production Build**: `vite build` completed cleanly in 5.75s with 2,020 modules transformed.
+

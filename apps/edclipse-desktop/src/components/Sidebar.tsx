@@ -62,7 +62,7 @@ interface NavGroupDef {
 export const Sidebar: React.FC<SidebarProps> = ({
   activeView,
   onSelectView,
-  hardware: _hardware,
+  hardware,
   session,
   authState,
   onOpenAuth,
@@ -72,6 +72,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const isAuthenticated = authState === "AUTHENTICATED" && session !== null;
   const isCourseViewActive = ["workspace", "videos", "curriculum", "importer"].includes(activeView);
   const [isCoursesExpanded, setIsCoursesExpanded] = useState<boolean>(true);
+
+  // Dynamic inference badge (never hardcoding specific GPU model as universal requirement)
+  const isGpu = Boolean(hardware?.gpu_detected && hardware?.gpu_verified);
+  const gpuBadge = isGpu
+    ? hardware?.gpu_name?.includes("RTX")
+      ? "RTX"
+      : "CUDA"
+    : "CPU";
 
   // Auto-expand courses group if a course subview is active
   useEffect(() => {
@@ -126,7 +134,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     {
       title: "CONTENT MANAGEMENT",
       items: [
-        { id: "studio", label: "AI Subtitle Studio", icon: Subtitles, badge: "RTX 5080", badgeVariant: "success" },
+        {
+          id: "studio",
+          label: "AI Subtitle Studio",
+          icon: Subtitles,
+          badge: gpuBadge,
+          badgeVariant: isGpu ? "success" : "neutral",
+        },
         { id: "queue", label: "Subtitle Queue", icon: ListOrdered },
         { id: "models", label: "AI Model Manager", icon: Layers },
         { id: "history", label: "Transcription History", icon: Clock },
@@ -169,10 +183,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         },
         {
           id: "students",
-          label: "Students & Enrollments",
+          label: "Students",
           icon: Users,
-          badge: "Plan",
-          badgeVariant: "neutral",
+          badge: "Proposed",
+          badgeVariant: "warning",
           isPlaceholder: true,
           requiredCapability: "users.directory.view",
         },
@@ -212,13 +226,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     >
       {/* Top Header / Brand */}
       <div>
-        <div className="h-14 px-3.5 border-b border-border-subtle flex items-center justify-between gap-2">
+        <div className="h-12 px-3 border-b border-border-subtle flex items-center justify-between gap-2">
           <div
             className="flex items-center gap-2.5 min-w-0 cursor-pointer"
             onClick={() => onSelectView("overview")}
           >
-            <div className="w-8 h-8 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-center shadow-md shadow-brand/10 shrink-0">
-              <DesktopSymbol size={22} />
+            <div className="w-7 h-7 rounded-lg bg-surface-elevated border border-border-base flex items-center justify-center shadow-md shadow-brand/10 shrink-0">
+              <DesktopSymbol size={18} />
             </div>
             {!isCollapsed && (
               <div className="min-w-0">
@@ -245,7 +259,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Scrollable Navigation Items */}
-        <div className="p-2 space-y-4 max-h-[calc(100vh-140px)] overflow-y-auto">
+        <div className="p-2 space-y-4 max-h-[calc(100vh-130px)] overflow-y-auto">
           {navGroups.map((group, gIdx) => (
             <div key={gIdx} className="space-y-1">
               {!isCollapsed && (
@@ -270,8 +284,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         isCollapsed ? "justify-center px-0 py-2.5" : "justify-between px-2.5 py-2"
                       } rounded-xl text-xs font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer ${
                         isCourseViewActive
-                          ? "bg-brand/10 text-brand font-semibold"
-                          : "text-content-secondary hover:text-content-primary hover:bg-surface-elevated"
+                          ? "bg-brand/15 text-brand font-semibold border border-brand/30 shadow-xs"
+                          : "text-content-secondary hover:text-content-primary hover:bg-surface-elevated border border-transparent"
                       }`}
                       title={isCollapsed ? "Courses" : undefined}
                     >
@@ -311,8 +325,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               onClick={() => onSelectView(subItem.id)}
                               className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 cursor-pointer ${
                                 isSubActive
-                                  ? "bg-brand/15 text-brand font-semibold shadow-xs"
-                                  : "text-content-secondary hover:text-content-primary hover:bg-surface-elevated"
+                                  ? "bg-brand/15 text-brand font-semibold shadow-xs border border-brand/30"
+                                  : "text-content-secondary hover:text-content-primary hover:bg-surface-elevated border border-transparent"
                               }`}
                             >
                               <div className="flex items-center gap-2 min-w-0">
@@ -352,8 +366,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         isCollapsed ? "justify-center px-0 py-2.5" : "justify-between px-2.5 py-2"
                       } rounded-xl text-xs font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer ${
                         isActive
-                          ? "bg-brand/15 text-brand font-semibold shadow-xs"
-                          : "text-content-secondary hover:text-content-primary hover:bg-surface-elevated"
+                          ? "bg-brand/15 text-brand dark:text-violet-300 font-semibold border border-brand/30 shadow-xs"
+                          : "text-content-secondary hover:text-content-primary hover:bg-surface-elevated border border-transparent"
                       }`}
                       title={isCollapsed ? item.label : undefined}
                     >

@@ -2,8 +2,8 @@
 
 **Current Baseline Commit**: `e741bebe2f8a8ea8d3b769f3fe2b542e74e4c275` (`origin/main`)  
 **Active Working Branch**: `feat/ui-phase-2-8-batch-6-windows-desktop`  
-**Current Milestone**: Phase 2.8 Batch 6 — Stage 1 (Windows Desktop Control Center Modernization) COMPLETED  
-**Status**: **`BATCH 6 STAGE 1 (DESIGN PROTOTYPE STUDIO, ARCHITECTURE AUDIT & 40 VISUAL PROOFS) COMPLETED; ALL 162 DESKTOP VITEST TESTS 100% GREEN; PRODUCTION DESKTOP SOURCE UNTOUCHED; RULE 18 PHYSICAL GATES LOCKED; AWAITING FOUNDER AUTHORIZATION FOR STAGE 2`**  
+**Current Milestone**: Phase 2.8 Batch 6 — Stage 2 (Local Windows Desktop UI Implementation) COMPLETED  
+**Status**: **`BATCH 6 STAGE 2 (LOCAL WINDOWS DESKTOP UI IMPLEMENTATION) COMPLETED; 172/172 DESKTOP VITEST TESTS 100% GREEN; PRODUCTION VITE BUILD VERIFIED; RULE 18 PHYSICAL GATES LOCKED; AWAITING FOUNDER AUTHORIZATION FOR DRAFT PR CREATION`**  
 **Last Synchronized**: 2026-10-22  
 
 ---
@@ -89,7 +89,19 @@
      * Automated Pre-flight Verification: All 15 test files, **162/162 Vitest tests passed 100% green** in 14.90s.
      * Zero Production Mutations: Zero files in `apps/edclipse-desktop/src/*` modified during Stage 1.
 
-8. **Rule 18 Boundaries & Stop Condition**:
+8. **Phase 2.8 Batch 6 Stage 2 Completed (Windows Desktop Control Center Modernization)**:
+   - Target Application: `apps/edclipse-desktop` (Tauri 2.0 / Vite 6 / React 19 / TypeScript 5.7 / Rust Core).
+   - Core Domains & Deliverables:
+     * Desktop Shell Primitives: `TitleBar.tsx` modernized to frameless Windows 11 with `DesktopSymbol`, dynamic hardware telemetry (`CUDA float16` vs `CPU int8` fallback), live connection beacon (`ONLINE (WATCHDOG 60s)` / `SIMULATION` / `OFFLINE`), and native frameless window controls (Minimize, Maximize, Close).
+     * Navigation: `Sidebar.tsx` modernized with Sovereign Amethyst styling (`border-brand/30`), dynamic inference badges (`RTX` / `CUDA` / `CPU`), and explicit `(Proposed)` status for `Students`.
+     * Admin Portals & SSO: `AdminQuickNav.tsx` modernized to Sovereign Amethyst semantic tokens with 1-click SSO bridge delegation to Web Admin portals (`/admin/users`, `/admin/support`, `/admin/payments`, `/admin/rbac`, `/admin/health`, `/admin/audit`).
+     * Proposed Students View: In strict compliance with Requirement 6, confirmed zero `/api/desktop/students` backend endpoints exist; deliberately kept `StudentsView` as a documented proposal rendered through `PlaceholderView.tsx` with authenticated SSO launch to `/admin/users`.
+     * Access Matrix & Governance: `AccessMatrixView.tsx` completely modernized from legacy `slate-*` hardcoded classes to Sovereign Amethyst semantic tokens (`app`, `surface`, `surface-elevated`, `border-border-base`, `content-primary`, `content-secondary`, `content-muted`), preserving all 4.0 capability resolution engine logic, personal overrides, and trusted workstation device telemetry.
+     * System Hardware: `HardwareStatusView.tsx` and `OverviewView.tsx` modernized with dynamic GPU and CPU fallback telemetry.
+     * Test Battery: Expanded from 162 to **172/172 Vitest tests passing 100% GREEN** with `batch-6-desktop-ui.test.tsx`.
+     * Production Build: `vite build` completed cleanly in 5.75s with 2,020 modules transformed and zero TypeScript errors (`tsc --noEmit`).
+
+9. **Rule 18 Boundaries & Stop Condition**:
    - Baseline branch: `main` (Commit `e741bebe2f8a8ea8d3b769f3fe2b542e74e4c275`).
    - Clean feature branch: `feat/ui-phase-2-8-batch-6-windows-desktop`.
    - Gate 1: Production VPS Deployment (`169.58.74.10`) — **LOCKED / BLOCKED** (0 deployments).
@@ -97,4 +109,4 @@
    - Gate 3: Production Bunny Storage & Stream CDN — **LOCKED / BLOCKED** (0 mutations).
    - Gate 4: Desktop Standalone Installer Publishing (NSIS/MSI) — **LOCKED / BLOCKED** (0 publications).
    - Dual-Track Isolation: Codex workspace `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
-   - Stop condition strictly enforced: Awaiting founder review and explicit authorization before commencing Stage 2 production desktop implementation.
+   - Stop condition strictly enforced: Local Stage 2 implementation, verification, CodeRabbit review, and living documentation completed. Awaiting explicit founder authorization before Draft PR creation.

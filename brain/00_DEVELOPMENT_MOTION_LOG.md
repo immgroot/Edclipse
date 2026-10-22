@@ -974,4 +974,53 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
      - Zero production desktop source files (`apps/edclipse-desktop/src/*`) modified.
 - **Next Step**: Await founder authorization to proceed with Stage 2 (Local Web Admin & Desktop UI Implementation).
-- **Status**: **`STAGE 1 COMPLETED / STOP CONDITION ENFORCED`**
+- **Status**: **`STAGE 1 COMPLETED`**
+
+---
+
+## 2026-10-22.08 — Phase 2.8 Batch 6 Stage 2: Local Windows Desktop UI Implementation & Verification
+- **Milestone**: Phase 2.8 Batch 6 — Stage 2 (Local Windows Desktop UI Implementation)
+- **Target Branch**: `feat/ui-phase-2-8-batch-6-windows-desktop`
+- **Application Target**: `apps/edclipse-desktop` (Tauri 2.0 / Vite 6 / React 19 / TypeScript 5.7 / Rust Core)
+- **Scope & Objectives**:
+  1. Desktop Shell Primitives Modernization:
+     - Frameless Windows 11 `TitleBar.tsx`: Embedded `DesktopSymbol`, dynamic hardware telemetry pill (`CUDA float16` vs graceful `CPU int8` fallback), live connection status beacon (`ONLINE (WATCHDOG 60s)` / `SIMULATION (UNVERIFIED)` / `OFFLINE (LOCAL WORKSPACE SAFE)`), and native frameless window controls (Minimize, Maximize/Restore, Close).
+     - Responsive Navigation `Sidebar.tsx`: Sovereign Amethyst styling (`border-brand/30`), dynamic inference badge (`RTX` / `CUDA` / `CPU`), and explicit `(Proposed)` status badge for `Students`.
+     - Administrative SSO Bridge `AdminQuickNav.tsx`: Modernized to Sovereign Amethyst semantic tokens with authenticated 1-click jumps to Web Admin consoles (`/admin/users`, `/admin/support`, `/admin/payments`, `/admin/rbac`, `/admin/health`, `/admin/audit`).
+     - Proposal Surface `PlaceholderView.tsx`: Modernized with Sovereign Amethyst styling, banner gradients, and direct SSO bridge launch button to the Web Admin Student Directory (`/admin/users`).
+     - Welcome Canvas `LockedWelcomeScreen.tsx`: Modernized to Sovereign Amethyst deep `#09090d` canvas with accessible light/dark error contrast.
+  2. Operational & Governance View Modernization:
+     - `AccessMatrixView.tsx`: Comprehensively modernized from legacy `slate-*` hardcoded classes to Sovereign Amethyst semantic tokens (`app`, `surface`, `surface-elevated`, `border-border-base`, `content-primary`, `content-secondary`, `content-muted`), preserving all 4.0 capability resolution engine logic, personal overrides, and trusted workstation device telemetry.
+     - `HardwareStatusView.tsx` & `OverviewView.tsx`: Modernized with dynamic hardware detection; distinguishes verified GPU from detected-but-unverified GPU and host CPU fallback.
+     - `Select.tsx`: Normalized option background and text tokens for seamless trimodal theming.
+  3. Tauri 2.0 Native Window Controls & Capability Alignment:
+     - Added native window control helpers (`minimizeWindow`, `toggleMaximizeWindow`, `closeWindow`) in `apps/edclipse-desktop/src/services/tauri.ts` integrating `@tauri-apps/api/window` with web-safe fallbacks.
+     - Granted `core:window:allow-minimize`, `core:window:allow-toggle-maximize`, `core:window:allow-close`, and `core:window:allow-start-dragging` permissions in `apps/edclipse-desktop/src-tauri/capabilities/default.json`.
+  4. Requirement 6 Compliance (Existing vs Deferred StudentsView):
+     - Exhaustive backend scan confirmed zero `/api/desktop/students` or `/api/desktop/admin/students` endpoints exist.
+     - In strict compliance with Requirement 6 and Edclipse Master Rule 18, zero unauthorized backend endpoints were invented.
+     - `StudentsView` is preserved as a documented proposal rendered through `PlaceholderView.tsx` with authenticated SSO bridge delegation (`/admin/users`) to Web Admin.
+  5. Automated Verification & Regression Battery:
+     - Expanded Vitest test battery with `apps/edclipse-desktop/src/test/batch-6-desktop-ui.test.tsx` (10 tests).
+     - Executed full Vitest suite: Passed **16/16 test files, 172/172 tests 100% GREEN in 14.77s**.
+     - Executed TypeScript typecheck: `tsc --noEmit` passed with 0 errors.
+     - Executed production Vite build: `vite build` completed cleanly in 1.95s with 2,020 modules transformed.
+  6. CodeRabbit Review & Remediation:
+     - Executed `coderabbit review --agent --uncommitted --include-untracked`.
+     - Analyzed and remediated all 8 review findings:
+       * AccessMatrixView: Staff name and device label converted to `text-content-primary` for light theme contrast.
+       * LockedWelcomeScreen: Authentication error panel updated to accessible light/dark contrast (`text-rose-700 dark:text-rose-300`).
+       * TitleBar: Foreground title and breadcrumb tokens updated to accessible light/dark semantic tokens.
+       * TitleBar: Added `data-tauri-drag-region` to non-interactive brand and breadcrumb regions.
+       * PlaceholderView: Gated "Open in Web Admin" SSO button behind staff capability access (`users.directory.view` / `platform.users.view` / superadmin).
+       * HardwareStatusView: Added distinct state for detected-but-unverified GPU vs absent GPU.
+       * HardwareStatusView: Replaced fallback static telemetry numbers with "Probing..." / dynamic measurements.
+       * Tauri Capabilities: Added explicit window control permissions in `default.json`.
+  7. Rule 18 Governance & Dual-Track Invariants:
+     - Gate 1: Production VPS Deployment (`169.58.74.10`) — **LOCKED / BLOCKED** (0 deployments).
+     - Gate 2: Production Database Schema Migrations / DDL — **LOCKED / BLOCKED** (0 mutations).
+     - Gate 3: Production Bunny Storage & Stream CDN — **LOCKED / BLOCKED** (0 mutations).
+     - Gate 4: Desktop Standalone Installer Publishing (NSIS/MSI) — **LOCKED / BLOCKED** (0 publications).
+     - Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+- **Next Step**: Await founder review and explicit authorization before creating Draft PR for Batch 6.
+- **Status**: **`STAGE 2 COMPLETED / STOP CONDITION ENFORCED`**

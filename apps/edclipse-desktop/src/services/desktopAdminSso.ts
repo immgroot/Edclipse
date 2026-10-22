@@ -70,6 +70,14 @@ export const ADMIN_PORTALS: AdminPortalDef[] = [
     requiredCapability: "staff.roster.view",
     badge: "Staff",
   },
+  {
+    id: "users",
+    label: "Student Directory",
+    destination: "/admin/users",
+    description: "Student accounts, residency verification, enrollment quotas & wallet inspection",
+    requiredCapability: "users.directory.view",
+    badge: "Students",
+  },
 ];
 
 /**

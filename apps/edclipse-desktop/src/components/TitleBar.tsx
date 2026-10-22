@@ -1,9 +1,21 @@
 import React from "react";
-import { Sun, Moon, Shield, RefreshCw, Search, ShieldCheck, Globe, AlertTriangle, LogOut } from "lucide-react";
+import {
+  Sun,
+  Moon,
+  RefreshCw,
+  Search,
+  Globe,
+  LogOut,
+  Minus,
+  Square,
+  X,
+} from "lucide-react";
 import { HardwareInfo, ActiveView, DesktopSession } from "../types";
 import { getEnvironmentConfig } from "../services/desktopEnvironment";
 import { APP_VERSION } from "../version";
 import { AdminQuickNav } from "./AdminQuickNav";
+import { DesktopSymbol } from "./brand/DesktopLogo";
+import { minimizeWindow, toggleMaximizeWindow, closeWindow } from "../services/tauri";
 
 interface TitleBarProps {
   activeView: ActiveView;
@@ -29,7 +41,7 @@ const VIEW_BREADCRUMBS: Record<ActiveView, { section: string; page: string }> = 
   queue: { section: "CONTENT", page: "Subtitle Batch Queue" },
   curriculum: { section: "CONTENT", page: "Curriculum Manager (Phase D4)" },
   importer: { section: "CONTENT MANAGEMENT", page: "Smart Course Importer (Phase D3.5)" },
-  students: { section: "MANAGEMENT", page: "Students (Future)" },
+  students: { section: "MANAGEMENT", page: "Students (Proposed)" },
   payments: { section: "ADMINISTRATION", page: "Payments & Invoices (SSO)" },
   support: { section: "ADMINISTRATION", page: "Support Desk (SSO)" },
   "access-matrix": { section: "ADMINISTRATION", page: "Access Matrix (SSO)" },
@@ -54,7 +66,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   onOpenAuth,
   onSignOut,
 }) => {
-  const isGpu = hardware?.gpu_detected && hardware?.gpu_verified;
+  const isGpu = Boolean(hardware?.gpu_detected && hardware?.gpu_verified);
   const [envConfig, setEnvConfig] = React.useState(getEnvironmentConfig());
   const [currentTime, setCurrentTime] = React.useState(Date.now());
 
@@ -81,31 +93,112 @@ export const TitleBar: React.FC<TitleBarProps> = ({
 
   const breadcrumb = VIEW_BREADCRUMBS[activeView] || { section: "EDCLIPSE", page: "Desktop" };
 
+  // Dynamic hardware label (Never hardcodes specific GPU model as universal requirement)
+  const hardwareLabel = isGpu
+    ? `${hardware?.gpu_name || "NVIDIA GPU"} (CUDA float16)`
+    : hardware?.cpu_model
+    ? `${hardware.cpu_model} (CPU int8)`
+    : "CPU Engine (int8)";
+
   return (
-    <header className="h-14 border-b border-border-base bg-surface px-4 flex items-center justify-between shrink-0 select-none transition-colors duration-150">
-      {/* Left: Window Title & Dynamic Breadcrumb */}
-      <div className="flex items-center gap-2.5 min-w-0">
-        <span className="text-[11px] font-bold text-content-muted tracking-wider uppercase font-mono">
-          {breadcrumb.section}
-        </span>
-        <span className="text-content-muted text-xs">/</span>
-        <span className="text-xs font-semibold text-content-primary truncate">
-          {breadcrumb.page}
-        </span>
+    <header
+      data-tauri-drag-region
+      className="h-12 border-b border-border-base bg-[#f4f4f5] dark:bg-[#0d0d14] px-3.5 flex items-center justify-between shrink-0 select-none transition-colors duration-150 z-30"
+    >
+      {/* Left: Brand Symbol, Title & Dynamic Breadcrumb */}
+      <div data-tauri-drag-region className="flex items-center gap-3 min-w-0 pointer-events-auto">
+        <div data-tauri-drag-region className="flex items-center gap-2">
+          <div className="w-5 h-5 rounded-md bg-purple-500/20 text-purple-400 flex items-center justify-center">
+            <DesktopSymbol className="w-3.5 h-3.5" />
+          </div>
+          <span data-tauri-drag-region className="text-xs font-bold tracking-wider font-mono text-content-primary">
+            EDCLIPSE DESKTOP
+          </span>
+        </div>
+        <span className="text-stone-400 dark:text-stone-600 text-xs">•</span>
+        <div data-tauri-drag-region className="flex items-center gap-1.5 text-xs truncate">
+          <span data-tauri-drag-region className="text-[11px] font-bold text-stone-500 dark:text-stone-400 tracking-wider uppercase font-mono hidden sm:inline">
+            {breadcrumb.section}
+          </span>
+          <span className="text-stone-400 dark:text-stone-500 text-xs hidden sm:inline">/</span>
+          <span data-tauri-drag-region className="font-semibold text-purple-600 dark:text-purple-400 truncate">
+            {breadcrumb.page}
+          </span>
+        </div>
       </div>
 
-      {/* Middle/Right: Actions & Status Pills */}
-      <div className="flex items-center gap-2.5">
-        {/* Global Search Button */}
+      {/* Middle: System Heartbeat & Hardware Pill */}
+      <div className="hidden lg:flex items-center gap-3 pointer-events-auto">
+        {/* Connection Beacon */}
+        {isAuthenticated ? (
+          isSimulated ? (
+            <div
+              onClick={onOpenAuth}
+              className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 text-[11px] font-mono cursor-pointer hover:bg-amber-500/20 transition-colors"
+              title="Simulated Dev Staff Session"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+              <span>SIMULATION (UNVERIFIED)</span>
+            </div>
+          ) : (
+            <div
+              onClick={onOpenAuth}
+              className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-mono cursor-pointer hover:bg-emerald-500/20 transition-colors"
+              title="Verified Staff Connection (Watchdog 60s active)"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>ONLINE (WATCHDOG 60s)</span>
+            </div>
+          )
+        ) : session?.accessToken && isExpired ? (
+          <div
+            onClick={onOpenAuth}
+            className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20 text-[11px] font-mono cursor-pointer hover:bg-rose-500/20 transition-colors"
+            title="Session expired"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
+            <span>SESSION EXPIRED</span>
+          </div>
+        ) : (
+          <div
+            onClick={onOpenAuth}
+            className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-stone-800 text-stone-400 border border-white/10 text-[11px] font-mono cursor-pointer hover:bg-stone-700 transition-colors"
+            title="Offline Local Studio Mode"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-stone-500" />
+            <span>OFFLINE (LOCAL WORKSPACE SAFE)</span>
+          </div>
+        )}
+
+        {/* Dynamic Inference Hardware Pill */}
+        <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-300 border border-purple-500/20 text-[11px] font-mono">
+          <span className={`w-1.5 h-1.5 rounded-full ${isGpu ? "bg-purple-400 animate-pulse" : "bg-amber-400"}`} />
+          <span className="truncate max-w-[220px]" title={hardwareLabel}>
+            {hardwareLabel}
+          </span>
+          <button
+            onClick={onRefreshHardware}
+            disabled={isRefreshing}
+            className="text-stone-400 hover:text-stone-200 transition-colors ml-0.5"
+            title="Refresh hardware status"
+          >
+            <RefreshCw className={`w-2.5 h-2.5 ${isRefreshing ? "animate-spin text-purple-400" : ""}`} />
+          </button>
+        </div>
+      </div>
+
+      {/* Right: Actions, Identity, Controls & Windows Buttons */}
+      <div className="flex items-center gap-2 pointer-events-auto">
+        {/* Global Search Button (Ctrl+K) */}
         {onOpenSearch && (
           <button
             onClick={onOpenSearch}
-            className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-elevated hover:bg-surface-subtle text-content-secondary hover:text-content-primary border border-border-base text-xs transition-colors"
+            className="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-surface-elevated hover:bg-surface text-content-primary border border-border-base text-xs transition-colors"
             title="Global Quick Search (Ctrl+K)"
           >
             <Search className="w-3.5 h-3.5 text-content-muted" />
-            <span>Search modules & cues...</span>
-            <kbd className="px-1.5 py-0.5 text-[9px] font-mono text-content-muted bg-surface rounded border border-border-base">
+            <span className="text-[11px]">Jump...</span>
+            <kbd className="px-1.5 py-0.2 text-[9px] font-mono text-content-muted bg-surface-subtle rounded border border-border-base">
               Ctrl+K
             </kbd>
           </button>
@@ -114,10 +207,10 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         {/* Target Environment Badge */}
         <div
           onClick={onOpenAuth}
-          className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-mono font-semibold cursor-pointer border transition-colors ${
+          className={`hidden xl:flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-mono font-semibold cursor-pointer border transition-colors ${
             envConfig.isProduction
-              ? "bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-300 hover:bg-blue-500/20"
-              : "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300 hover:bg-amber-500/20"
+              ? "bg-blue-500/10 border-blue-500/30 text-blue-300 hover:bg-blue-500/20"
+              : "bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/20"
           }`}
           title={`Target Server: ${envConfig.label} (${envConfig.serverUrl}) - Click to configure`}
         >
@@ -125,70 +218,25 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           <span>{envConfig.badgeLabel}</span>
         </div>
 
-        {/* Hardware Status Pill */}
-        <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-surface-elevated border border-border-base text-[11px] font-mono">
-          <span className={`w-1.5 h-1.5 rounded-full ${isGpu ? "bg-emerald-500" : "bg-amber-500"}`} />
-          <span className="text-content-primary font-medium">
-            {isGpu ? "RTX 5080 (CUDA float16)" : "Ryzen 9 (CPU int8)"}
-          </span>
-          <button
-            onClick={onRefreshHardware}
-            disabled={isRefreshing}
-            className="text-content-muted hover:text-content-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded transition-colors ml-0.5"
-            title="Refresh hardware status"
-          >
-            <RefreshCw className={`w-3 h-3 ${isRefreshing ? "animate-spin text-amber-500" : ""}`} />
-          </button>
-        </div>
-
-        {/* Admin Quick Nav SSO Bridge (When staff is authenticated) */}
+        {/* Admin Quick Nav SSO Bridge */}
         {isAuthenticated && (
           <AdminQuickNav session={session} onOpenAuth={onOpenAuth} />
         )}
 
-        {/* Security / Connection Pill with Truth-in-UI */}
-        {isAuthenticated ? (
-          isSimulated ? (
-            <div
-              onClick={onOpenAuth}
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-[10px] font-mono font-semibold cursor-pointer hover:bg-amber-500/20 transition-colors"
-              title="Simulated Dev Staff Session (Unverified against live backend)"
-            >
-              <AlertTriangle className="w-3.5 h-3.5" />
-              <span>Dev Simulation (Unverified)</span>
-            </div>
-          ) : (
-            <div
-              onClick={onOpenAuth}
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-[10px] font-mono font-semibold cursor-pointer hover:bg-emerald-500/20 transition-colors"
-              title="Verified Staff Connection with Server-Authoritative RBAC"
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Staff Connected</span>
-            </div>
-          )
-        ) : session?.accessToken && isExpired ? (
+        {/* Staff Profile Pill */}
+        {isAuthenticated && session?.user ? (
           <div
             onClick={onOpenAuth}
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-[10px] font-mono font-semibold cursor-pointer hover:bg-amber-500/20 transition-colors"
-            title="Staff Session Expired — Click to reconnect"
+            className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-purple-950/60 border border-purple-500/30 text-purple-300 text-xs cursor-pointer hover:bg-purple-900/60 transition"
+            title={`${session.user.name} (${session.user.role})`}
           >
-            <AlertTriangle className="w-3.5 h-3.5" />
-            <span>Session Expired</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-purple-400" />
+            <span className="font-medium text-[11px] truncate max-w-[130px]">{session.user.name}</span>
           </div>
-        ) : (
-          <div
-            onClick={onOpenAuth}
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface-elevated border border-border-base text-content-secondary text-[10px] font-mono cursor-pointer hover:bg-surface-subtle transition-colors"
-            title="Signed out / Offline Local Studio Mode"
-          >
-            <Shield className="w-3 h-3 text-emerald-500" />
-            <span>Offline Private</span>
-          </div>
-        )}
+        ) : null}
 
         {/* Version Badge */}
-        <span className="hidden xl:inline-flex items-center px-2 py-0.5 rounded-md bg-surface-elevated border border-border-base text-[10px] font-mono text-content-tertiary">
+        <span className="hidden 2xl:inline-flex items-center px-1.5 py-0.5 rounded bg-surface-elevated border border-border-base text-[10px] font-mono text-content-muted">
           v{APP_VERSION}
         </span>
 
@@ -196,21 +244,46 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         {isAuthenticated && onSignOut && (
           <button
             onClick={onSignOut}
-            className="p-2 rounded-xl bg-surface-elevated hover:bg-rose-500/10 text-content-secondary hover:text-rose-400 border border-border-base hover:border-rose-500/30 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg bg-surface-elevated hover:bg-rose-500/20 text-content-muted hover:text-rose-500 border border-border-base hover:border-rose-500/30 transition-colors cursor-pointer"
             title="Sign Out of Edclipse Desktop"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-3.5 h-3.5" />
           </button>
         )}
 
         {/* Theme Toggle Button */}
         <button
           onClick={onToggleTheme}
-          className="p-2 rounded-xl bg-surface-elevated hover:bg-surface-subtle text-content-secondary hover:text-content-primary border border-border-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand transition-colors cursor-pointer"
+          className="p-1.5 rounded-lg bg-surface-elevated hover:bg-surface text-content-muted hover:text-content-primary border border-border-base transition-colors cursor-pointer"
           title={`Switch Theme (Current: ${theme})`}
         >
-          {theme === "dark" ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-violet-500" />}
+          {theme === "dark" ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-violet-500" />}
         </button>
+
+        {/* Windows 11 Native Frameless Window Buttons */}
+        <div className="flex items-center ml-1 border-l border-border-base pl-1.5">
+          <button
+            onClick={minimizeWindow}
+            className="w-7 h-7 flex items-center justify-center hover:bg-surface-elevated text-content-muted hover:text-content-primary rounded transition"
+            title="Minimize"
+          >
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={toggleMaximizeWindow}
+            className="w-7 h-7 flex items-center justify-center hover:bg-surface-elevated text-content-muted hover:text-content-primary rounded transition"
+            title="Maximize / Restore"
+          >
+            <Square className="w-3 h-3" />
+          </button>
+          <button
+            onClick={closeWindow}
+            className="w-7 h-7 flex items-center justify-center hover:bg-rose-600 hover:text-white text-content-muted rounded transition"
+            title="Close"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
     </header>
   );

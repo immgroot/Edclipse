@@ -154,8 +154,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </h3>
             <p className="text-[11px] text-content-muted font-mono">
               {isGpu
-                ? `${(hardware?.gpu_vram_total_mb ? (hardware.gpu_vram_total_mb / 1024).toFixed(0) : "16")} GB GDDR7 VRAM • float16`
-                : `${hardware?.cpu_logical_cores || 32} Logical Threads • int8`}
+                ? `${(hardware?.gpu_vram_total_mb ? (hardware.gpu_vram_total_mb / 1024).toFixed(0) : "16")} GB VRAM • float16`
+                : `${hardware?.cpu_logical_cores || 8} Logical Threads • int8`}
             </p>
           </div>
           <div className="pt-1 flex items-center gap-1.5 text-[11px] text-emerald-500 font-medium">

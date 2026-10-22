@@ -341,16 +341,16 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
   }
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-slate-950 text-slate-100 overflow-hidden font-sans">
+    <div className="flex-1 flex flex-col h-full bg-app text-content-primary overflow-hidden font-sans">
       {/* Top Header Bar */}
-      <header className="px-6 py-4 bg-slate-900 border-b border-slate-800 flex items-center justify-between shrink-0">
+      <header className="px-6 py-4 bg-surface border-b border-border-base flex items-center justify-between shrink-0">
         <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+          <div className="w-10 h-10 rounded-lg bg-brand/10 border border-brand/20 flex items-center justify-center text-brand">
             <Shield className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <h1 className="text-lg font-semibold text-white tracking-tight">
+              <h1 className="text-lg font-semibold text-content-primary tracking-tight">
                 Staff Access Matrix & Remote Device Manager
               </h1>
               <Badge variant="brand" className="text-xs uppercase font-mono">
@@ -360,7 +360,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                 Read-Only Foundation
               </Badge>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-content-secondary mt-0.5">
               Authoritative RBAC 4.0 capability derivation, individual overrides, and trusted device telemetry.
             </p>
           </div>
@@ -372,12 +372,12 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
             size="sm"
             onClick={() => (activeMainTab === "DIRECTORY" ? loadDirectory() : loadDevices())}
             disabled={activeMainTab === "DIRECTORY" ? isLoadingDirectory : isLoadingDevices}
-            className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs"
+            className="border-border-base bg-surface-elevated hover:bg-surface text-content-secondary text-xs"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 mr-1.5 ${
                 (activeMainTab === "DIRECTORY" ? isLoadingDirectory : isLoadingDevices)
-                  ? "animate-spin text-indigo-400"
+                  ? "animate-spin text-brand"
                   : ""
               }`}
             />
@@ -389,7 +389,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
             size="sm"
             onClick={handleLaunchWebSso}
             disabled={isSsoLaunching}
-            className="border-indigo-500/30 bg-indigo-950/40 hover:bg-indigo-900/60 text-indigo-300 text-xs"
+            className="border-brand/30 bg-brand/10 hover:bg-brand/20 text-brand text-xs"
             title="Open legacy Web Access Matrix console via secure desktop SSO bridge"
           >
             <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
@@ -414,13 +414,13 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
 
       {/* Main Tabs (Directory vs Devices) */}
       {!selectedStaffId && (
-        <div className="px-6 pt-3 bg-slate-900/50 border-b border-slate-800 flex items-center space-x-6 shrink-0">
+        <div className="px-6 pt-3 bg-surface-elevated/40 border-b border-border-base flex items-center space-x-6 shrink-0">
           <button
             onClick={() => setActiveMainTab("DIRECTORY")}
             className={`pb-3 text-sm font-medium flex items-center space-x-2 border-b-2 transition-colors ${
               activeMainTab === "DIRECTORY"
-                ? "border-indigo-500 text-white"
-                : "border-transparent text-slate-400 hover:text-slate-200"
+                ? "border-brand text-content-primary"
+                : "border-transparent text-content-muted hover:text-content-secondary"
             }`}
           >
             <Users className="w-4 h-4" />
@@ -434,8 +434,8 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
             onClick={() => setActiveMainTab("DEVICES")}
             className={`pb-3 text-sm font-medium flex items-center space-x-2 border-b-2 transition-colors ${
               activeMainTab === "DEVICES"
-                ? "border-indigo-500 text-white"
-                : "border-transparent text-slate-400 hover:text-slate-200"
+                ? "border-brand text-content-primary"
+                : "border-transparent text-content-muted hover:text-content-secondary"
             }`}
           >
             <Monitor className="w-4 h-4" />
@@ -471,15 +471,15 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
         {activeMainTab === "DIRECTORY" && !selectedStaffId && (
           <div className="space-y-4">
             {/* Filter Bar */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-900/60 p-3 rounded-lg border border-slate-800">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-surface-elevated/60 p-3 rounded-lg border border-border-base">
               <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <Search className="w-4 h-4 text-content-muted absolute left-3 top-2.5" />
                 <input
                   type="text"
                   placeholder="Search staff by name or email..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 bg-slate-800/80 border border-slate-700 rounded-md text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                  className="w-full pl-9 pr-3 py-1.5 bg-surface border border-border-base rounded-md text-xs text-content-primary placeholder:text-content-muted focus:outline-none focus:border-brand"
                 />
               </div>
 
@@ -487,7 +487,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                 <select
                   value={roleFilter}
                   onChange={(e) => setRoleFilter(e.target.value)}
-                  className="w-full px-3 py-1.5 bg-slate-800/80 border border-slate-700 rounded-md text-xs text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-1.5 bg-surface border border-border-base rounded-md text-xs text-content-primary focus:outline-none focus:border-brand"
                 >
                   <option value="ALL">All Roles</option>
                   {roles.map((r) => (
@@ -502,7 +502,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                 <select
                   value={branchFilter}
                   onChange={(e) => setBranchFilter(e.target.value)}
-                  className="w-full px-3 py-1.5 bg-slate-800/80 border border-slate-700 rounded-md text-xs text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-1.5 bg-surface border border-border-base rounded-md text-xs text-content-primary focus:outline-none focus:border-brand"
                 >
                   <option value="ALL">All Branches</option>
                   {branches.map((b) => (
@@ -517,7 +517,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="w-full px-3 py-1.5 bg-slate-800/80 border border-slate-700 rounded-md text-xs text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-1.5 bg-surface border border-border-base rounded-md text-xs text-content-primary focus:outline-none focus:border-brand"
                 >
                   <option value="ALL">All Account Standings</option>
                   <option value="ACTIVE">Active Staff Only</option>
@@ -527,9 +527,9 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
             </div>
 
             {/* Staff Directory Table */}
-            <div className="bg-slate-900/60 border border-slate-800 rounded-lg overflow-hidden">
+            <div className="bg-surface border border-border-base rounded-lg overflow-hidden">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900 border-b border-slate-800 text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+                <thead className="bg-surface-elevated border-b border-border-base text-content-muted font-semibold uppercase tracking-wider text-[11px]">
                   <tr>
                     <th className="py-3 px-4">Staff Member</th>
                     <th className="py-3 px-4">Canonical Role & Branch</th>
@@ -539,11 +539,11 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                     <th className="py-3 px-4 text-right">Inspection</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody className="divide-y divide-border-subtle">
                   {isLoadingDirectory ? (
                     <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-400">
-                        <RefreshCw className="w-6 h-6 animate-spin mx-auto text-indigo-400 mb-2" />
+                      <td colSpan={6} className="py-12 text-center text-content-muted">
+                        <RefreshCw className="w-6 h-6 animate-spin mx-auto text-brand mb-2" />
                         <span>Deriving staff access directory from authoritative store...</span>
                       </td>
                     </tr>
@@ -552,7 +552,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                       <td colSpan={6} className="py-12 text-center text-rose-400">
                         <AlertCircle className="w-8 h-8 mx-auto text-rose-500 mb-2" />
                         <p className="font-medium text-rose-300">Failed to load staff directory</p>
-                        <p className="text-slate-400 text-xs mt-1">{directoryError}</p>
+                        <p className="text-content-muted text-xs mt-1">{directoryError}</p>
                         <Button
                           variant="outline"
                           size="sm"
@@ -565,10 +565,10 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                     </tr>
                   ) : staffList.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-400">
-                        <Users className="w-8 h-8 mx-auto text-slate-600 mb-2" />
-                        <p className="font-medium text-slate-300">No staff accounts matched criteria.</p>
-                        <p className="text-slate-500 text-[11px] mt-1">Try broadening your search or role filters.</p>
+                      <td colSpan={6} className="py-12 text-center text-content-muted">
+                        <Users className="w-8 h-8 mx-auto text-content-muted mb-2" />
+                        <p className="font-medium text-content-secondary">No staff accounts matched criteria.</p>
+                        <p className="text-content-muted text-[11px] mt-1">Try broadening your search or role filters.</p>
                       </td>
                     </tr>
                   ) : (
@@ -576,15 +576,15 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                       <tr
                         key={staff.id}
                         onClick={() => handleSelectStaff(staff.id)}
-                        className="hover:bg-slate-800/40 cursor-pointer transition-colors"
+                        className="hover:bg-surface-elevated/40 cursor-pointer transition-colors"
                       >
                         <td className="py-3 px-4">
                           <div className="flex items-center space-x-2">
-                            <div className="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 font-medium text-xs">
+                            <div className="w-7 h-7 rounded-full bg-surface-elevated border border-border-base flex items-center justify-center text-content-secondary font-medium text-xs">
                               {staff.name ? staff.name.charAt(0).toUpperCase() : "U"}
                             </div>
                             <div>
-                              <div className="font-medium text-slate-200 flex items-center space-x-1.5">
+                              <div className="font-medium text-content-primary flex items-center space-x-1.5">
                                 <span>{staff.name || "Unnamed Staff"}</span>
                                 {staff.isPlatformOwner && (
                                   <Badge variant="brand" className="text-[10px] px-1 py-0 font-mono">
@@ -592,16 +592,16 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                                   </Badge>
                                 )}
                               </div>
-                              <div className="text-slate-500 text-[11px]">{staff.email}</div>
+                              <div className="text-content-muted text-[11px]">{staff.email}</div>
                             </div>
                           </div>
                         </td>
 
                         <td className="py-3 px-4">
-                          <div className="font-medium text-slate-300">
+                          <div className="font-medium text-content-secondary">
                             {staff.staffRole?.name || staff.role}
                           </div>
-                          <div className="text-slate-500 text-[11px]">
+                          <div className="text-content-muted text-[11px]">
                             {staff.staffBranch?.name || "Global Platform"}
                           </div>
                         </td>
@@ -625,7 +625,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                                 {staff.overridesCount} override{staff.overridesCount > 1 ? "s" : ""}
                               </Badge>
                             ) : (
-                              <span className="text-slate-500 text-[11px]">Role baseline</span>
+                              <span className="text-content-muted text-[11px]">Role baseline</span>
                             )}
                             {staff.activeTemporaryGrantsCount > 0 && (
                               <Badge variant="info" className="text-[10px]">
@@ -637,11 +637,11 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
 
                         <td className="py-3 px-4">
                           <div className="flex items-center space-x-1.5">
-                            <Monitor className="w-3.5 h-3.5 text-slate-400" />
-                            <span className="text-slate-300 font-mono">
+                            <Monitor className="w-3.5 h-3.5 text-content-muted" />
+                            <span className="text-content-secondary font-mono">
                               {staff.activeDeviceCount} active
                             </span>
-                            <span className="text-slate-500 text-[11px]">
+                            <span className="text-content-muted text-[11px]">
                               / {staff.deviceCount} total
                             </span>
                           </div>
@@ -651,7 +651,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="text-indigo-400 hover:text-indigo-300 hover:bg-indigo-950/40 text-xs py-1 px-2"
+                            className="text-brand hover:text-brand-hover hover:bg-brand/10 text-xs py-1 px-2"
                             onClick={(e) => {
                               e.stopPropagation();
                               handleSelectStaff(staff.id);
@@ -679,7 +679,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
             <div className="flex items-center justify-between">
               <button
                 onClick={handleBackToDirectory}
-                className="flex items-center space-x-1.5 text-xs text-slate-400 hover:text-white transition-colors"
+                className="flex items-center space-x-1.5 text-xs text-content-muted hover:text-white transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Return to Staff Directory</span>
@@ -691,7 +691,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                   size="sm"
                   onClick={() => selectedStaffId && handleSelectStaff(selectedStaffId)}
                   disabled={isLoadingProfile}
-                  className="border-slate-700 bg-slate-800 text-slate-300 text-xs py-1"
+                  className="border-border-base bg-surface-elevated text-content-secondary text-xs py-1"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 mr-1 ${isLoadingProfile ? "animate-spin" : ""}`} />
                   Re-evaluate Engine
@@ -700,12 +700,12 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
             </div>
 
             {isLoadingProfile ? (
-              <div className="py-20 text-center text-slate-400">
-                <RefreshCw className="w-8 h-8 animate-spin mx-auto text-indigo-400 mb-3" />
-                <p className="font-medium text-slate-300">
+              <div className="py-20 text-center text-content-muted">
+                <RefreshCw className="w-8 h-8 animate-spin mx-auto text-brand mb-3" />
+                <p className="font-medium text-content-secondary">
                   Executing Authoritative RBAC 4.0 Resolution Engine...
                 </p>
-                <p className="text-slate-500 text-xs mt-1">
+                <p className="text-content-muted text-xs mt-1">
                   Evaluating permanent invariants, branch ceilings, personal overrides, and DAG dependencies.
                 </p>
               </div>
@@ -727,15 +727,15 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
             ) : (
               <>
                 {/* Staff Summary Card */}
-                <div className="bg-slate-900 border border-slate-800 rounded-lg p-5">
+                <div className="bg-surface border border-border-base rounded-lg p-5">
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="flex items-start space-x-4">
-                      <div className="w-12 h-12 rounded-lg bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 text-lg font-bold">
+                      <div className="w-12 h-12 rounded-lg bg-brand/15 border border-brand/30 flex items-center justify-center text-brand text-lg font-bold">
                         {selectedProfile.user.name?.charAt(0).toUpperCase() || "U"}
                       </div>
                       <div>
                         <div className="flex items-center space-x-2">
-                          <h2 className="text-base font-semibold text-white">
+                          <h2 className="text-base font-semibold text-content-primary">
                             {selectedProfile.user.name || "Staff Member"}
                           </h2>
                           {selectedProfile.user.isPlatformOwner && (
@@ -753,16 +753,16 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                             </Badge>
                           )}
                         </div>
-                        <div className="text-xs text-slate-400 mt-0.5">
-                          {selectedProfile.user.email} • ID: <span className="font-mono text-slate-300">{selectedProfile.user.id}</span>
+                        <div className="text-xs text-content-secondary mt-0.5">
+                          {selectedProfile.user.email} • ID: <span className="font-mono text-content-secondary">{selectedProfile.user.id}</span>
                         </div>
-                        <div className="flex items-center space-x-3 text-xs text-slate-400 mt-2">
+                        <div className="flex items-center space-x-3 text-xs text-content-muted mt-2">
                           <span>
-                            Role: <strong className="text-slate-200">{selectedProfile.user.staffRole?.name || selectedProfile.user.role}</strong>
+                            Role: <strong className="text-content-primary">{selectedProfile.user.staffRole?.name || selectedProfile.user.role}</strong>
                           </span>
                           <span>•</span>
                           <span>
-                            Branch: <strong className="text-slate-200">{selectedProfile.user.staffBranch?.name || "Global Platform"}</strong>
+                            Branch: <strong className="text-content-primary">{selectedProfile.user.staffBranch?.name || "Global Platform"}</strong>
                           </span>
                           <span>•</span>
                           <span>
@@ -774,42 +774,42 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
 
                     {/* Quick Metric Pills */}
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-center text-xs">
-                      <div className="bg-slate-800/80 p-2.5 rounded border border-slate-700/60">
+                      <div className="bg-surface-elevated p-2.5 rounded border border-border-base">
                         <div className="text-emerald-400 font-bold text-base font-mono">
                           {selectedProfile.summary.allowedCount}
                         </div>
-                        <div className="text-slate-400 text-[10px] uppercase tracking-wider">Allowed</div>
+                        <div className="text-content-muted text-[10px] uppercase tracking-wider">Allowed</div>
                       </div>
-                      <div className="bg-slate-800/80 p-2.5 rounded border border-slate-700/60">
-                        <div className="text-slate-300 font-bold text-base font-mono">
+                      <div className="bg-surface-elevated p-2.5 rounded border border-border-base">
+                        <div className="text-content-secondary font-bold text-base font-mono">
                           {selectedProfile.summary.lockedCount}
                         </div>
-                        <div className="text-slate-400 text-[10px] uppercase tracking-wider">Locked</div>
+                        <div className="text-content-muted text-[10px] uppercase tracking-wider">Locked</div>
                       </div>
-                      <div className="bg-slate-800/80 p-2.5 rounded border border-slate-700/60">
+                      <div className="bg-surface-elevated p-2.5 rounded border border-border-base">
                         <div className="text-amber-400 font-bold text-base font-mono">
                           {selectedProfile.summary.overridesCount}
                         </div>
-                        <div className="text-slate-400 text-[10px] uppercase tracking-wider">Overrides</div>
+                        <div className="text-content-muted text-[10px] uppercase tracking-wider">Overrides</div>
                       </div>
-                      <div className="bg-slate-800/80 p-2.5 rounded border border-slate-700/60">
-                        <div className="text-indigo-400 font-bold text-base font-mono">
+                      <div className="bg-surface-elevated p-2.5 rounded border border-border-base">
+                        <div className="text-brand font-bold text-base font-mono">
                           {selectedProfile.summary.activeDevicesCount}
                         </div>
-                        <div className="text-slate-400 text-[10px] uppercase tracking-wider">Devices</div>
+                        <div className="text-content-muted text-[10px] uppercase tracking-wider">Devices</div>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Sub-tab navigation: Capability Matrix vs Trusted Devices */}
-                <div className="flex items-center space-x-6 border-b border-slate-800 pb-2">
+                <div className="flex items-center space-x-6 border-b border-border-base pb-2">
                   <button
                     onClick={() => setProfileSubTab("CAPABILITIES")}
                     className={`text-xs font-semibold flex items-center space-x-2 pb-1 border-b-2 transition-colors ${
                       profileSubTab === "CAPABILITIES"
-                        ? "border-indigo-500 text-white"
-                        : "border-transparent text-slate-400 hover:text-slate-200"
+                        ? "border-brand text-content-primary"
+                        : "border-transparent text-content-muted hover:text-content-secondary"
                     }`}
                   >
                     <Shield className="w-3.5 h-3.5" />
@@ -820,8 +820,8 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                     onClick={() => setProfileSubTab("DEVICES")}
                     className={`text-xs font-semibold flex items-center space-x-2 pb-1 border-b-2 transition-colors ${
                       profileSubTab === "DEVICES"
-                        ? "border-indigo-500 text-white"
-                        : "border-transparent text-slate-400 hover:text-slate-200"
+                        ? "border-brand text-content-primary"
+                        : "border-transparent text-content-muted hover:text-content-secondary"
                     }`}
                   >
                     <Monitor className="w-3.5 h-3.5" />
@@ -833,15 +833,15 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                 {profileSubTab === "CAPABILITIES" && (
                   <div className="space-y-4">
                     {/* Capability Filter Bar */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-900/60 p-3 rounded-lg border border-slate-800">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-surface-elevated/60 p-3 rounded-lg border border-border-base">
                       <div className="relative">
-                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                        <Search className="w-4 h-4 text-content-muted absolute left-3 top-2.5" />
                         <input
                           type="text"
                           placeholder="Search capabilities by name, ID or route..."
                           value={capabilitySearch}
                           onChange={(e) => setCapabilitySearch(e.target.value)}
-                          className="w-full pl-9 pr-3 py-1.5 bg-slate-800/80 border border-slate-700 rounded-md text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                          className="w-full pl-9 pr-3 py-1.5 bg-surface border border-border-base rounded-md text-xs text-content-primary placeholder:text-content-muted focus:outline-none focus:border-brand"
                         />
                       </div>
 
@@ -849,7 +849,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                         <select
                           value={capabilityCategoryFilter}
                           onChange={(e) => setCapabilityCategoryFilter(e.target.value)}
-                          className="w-full px-3 py-1.5 bg-slate-800/80 border border-slate-700 rounded-md text-xs text-white focus:outline-none focus:border-indigo-500"
+                          className="w-full px-3 py-1.5 bg-surface border border-border-base rounded-md text-xs text-content-primary focus:outline-none focus:border-brand"
                         >
                           <option value="ALL">All Capability Groups</option>
                           {capabilitySections.map((sec) => (
@@ -865,8 +865,8 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                           onClick={() => setCapabilityStatusFilter("ALL")}
                           className={`px-2.5 py-1 rounded text-xs transition-colors ${
                             capabilityStatusFilter === "ALL"
-                              ? "bg-slate-700 text-white font-medium"
-                              : "bg-slate-800/80 text-slate-400 hover:text-slate-200"
+                              ? "bg-surface-elevated text-content-primary font-medium border border-border-base"
+                              : "bg-surface text-content-muted hover:text-content-secondary border border-border-base"
                           }`}
                         >
                           All ({selectedProfile.capabilityItems.length})
@@ -876,7 +876,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                           className={`px-2.5 py-1 rounded text-xs transition-colors ${
                             capabilityStatusFilter === "ALLOWED"
                               ? "bg-emerald-950 border border-emerald-700 text-emerald-300 font-medium"
-                              : "bg-slate-800/80 text-slate-400 hover:text-slate-200"
+                              : "bg-surface text-content-muted hover:text-content-secondary border border-border-base"
                           }`}
                         >
                           Allowed ({selectedProfile.summary.allowedCount})
@@ -885,8 +885,8 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                           onClick={() => setCapabilityStatusFilter("LOCKED")}
                           className={`px-2.5 py-1 rounded text-xs transition-colors ${
                             capabilityStatusFilter === "LOCKED"
-                              ? "bg-slate-800 border border-slate-600 text-slate-200 font-medium"
-                              : "bg-slate-800/80 text-slate-400 hover:text-slate-200"
+                              ? "bg-surface-elevated border border-border-base text-content-secondary font-medium"
+                              : "bg-surface text-content-muted hover:text-content-secondary border border-border-base"
                           }`}
                         >
                           Locked ({selectedProfile.summary.lockedCount})
@@ -896,7 +896,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                           className={`px-2.5 py-1 rounded text-xs transition-colors ${
                             capabilityStatusFilter === "OVERRIDDEN"
                               ? "bg-amber-950 border border-amber-700 text-amber-300 font-medium"
-                              : "bg-slate-800/80 text-slate-400 hover:text-slate-200"
+                              : "bg-surface text-content-muted hover:text-content-secondary border border-border-base"
                           }`}
                         >
                           Overrides
@@ -917,11 +917,11 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                               {selectedProfile.overrides.map((ovr) => (
                                 <div
                                   key={ovr.id}
-                                  className="text-xs bg-slate-900/80 p-2 rounded border border-slate-800 flex items-start justify-between"
+                                  className="text-xs bg-surface-elevated p-2 rounded border border-border-base flex items-start justify-between"
                                 >
                                   <div>
-                                    <div className="font-mono text-slate-200">{ovr.permission}</div>
-                                    {ovr.reason && <div className="text-slate-400 text-[11px] mt-0.5">{ovr.reason}</div>}
+                                    <div className="font-mono text-content-primary">{ovr.permission}</div>
+                                    {ovr.reason && <div className="text-content-muted text-[11px] mt-0.5">{ovr.reason}</div>}
                                   </div>
                                   <Badge
                                     variant={ovr.effect === "ALLOW" ? "success" : "danger"}
@@ -945,12 +945,12 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                               {selectedProfile.temporaryGrants.map((tmp) => (
                                 <div
                                   key={tmp.id}
-                                  className="text-xs bg-slate-900/80 p-2 rounded border border-slate-800 flex items-start justify-between"
+                                  className="text-xs bg-surface-elevated p-2 rounded border border-border-base flex items-start justify-between"
                                 >
                                   <div>
-                                    <div className="font-mono text-slate-200">{tmp.capabilityId}</div>
-                                    {tmp.reason && <div className="text-slate-400 text-[11px] mt-0.5">{tmp.reason}</div>}
-                                    <div className="text-slate-500 text-[10px] mt-0.5">
+                                    <div className="font-mono text-content-primary">{tmp.capabilityId}</div>
+                                    {tmp.reason && <div className="text-content-muted text-[11px] mt-0.5">{tmp.reason}</div>}
+                                    <div className="text-content-muted text-[10px] mt-0.5">
                                       Expires: {new Date(tmp.expiresAt).toLocaleString()}
                                     </div>
                                   </div>
@@ -966,9 +966,9 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                     )}
 
                     {/* Capabilities List */}
-                    <div className="bg-slate-900/60 border border-slate-800 rounded-lg overflow-hidden">
+                    <div className="bg-surface border border-border-base rounded-lg overflow-hidden">
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-slate-900 border-b border-slate-800 text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+                        <thead className="bg-surface-elevated border-b border-border-base text-content-muted font-semibold uppercase tracking-wider text-[11px]">
                           <tr>
                             <th className="py-3 px-4">Capability Name & ID</th>
                             <th className="py-3 px-4">Group</th>
@@ -978,21 +978,21 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                             <th className="py-3 px-4">Resolution Origin</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-800/60">
+                        <tbody className="divide-y divide-border-subtle">
                           {filteredCapabilities.length === 0 ? (
                             <tr>
-                              <td colSpan={6} className="py-8 text-center text-slate-500">
+                              <td colSpan={6} className="py-8 text-center text-content-muted">
                                 No capabilities match the current search or status filter.
                               </td>
                             </tr>
                           ) : (
                             filteredCapabilities.map((cap) => (
-                              <tr key={cap.id} className="hover:bg-slate-800/30 transition-colors">
+                              <tr key={cap.id} className="hover:bg-surface-elevated/30 transition-colors">
                                 <td className="py-3 px-4">
-                                  <div className="font-medium text-slate-200">{cap.name}</div>
-                                  <div className="font-mono text-[11px] text-slate-400">{cap.id}</div>
+                                  <div className="font-medium text-content-primary">{cap.name}</div>
+                                  <div className="font-mono text-[11px] text-content-muted">{cap.id}</div>
                                   {cap.description && (
-                                    <div className="text-slate-500 text-[11px] mt-0.5 line-clamp-1">
+                                    <div className="text-content-muted text-[11px] mt-0.5 line-clamp-1">
                                       {cap.description}
                                     </div>
                                   )}
@@ -1011,7 +1011,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                                       <span>ALLOW</span>
                                     </span>
                                   ) : (
-                                    <span className="text-slate-500 font-mono text-[11px] flex items-center space-x-1">
+                                    <span className="text-content-muted font-mono text-[11px] flex items-center space-x-1">
                                       <XCircle className="w-3 h-3" />
                                       <span>DENY</span>
                                     </span>
@@ -1031,7 +1031,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                                       TEMPORARY
                                     </Badge>
                                   ) : (
-                                    <span className="text-slate-500 text-[11px]">—</span>
+                                    <span className="text-content-muted text-[11px]">—</span>
                                   )}
                                 </td>
 
@@ -1048,8 +1048,8 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                                 </td>
 
                                 <td className="py-3 px-4">
-                                  <div className="text-slate-300 text-[11px]">{cap.explanation}</div>
-                                  <div className="text-slate-500 text-[10px] font-mono mt-0.5">
+                                  <div className="text-content-secondary text-[11px]">{cap.explanation}</div>
+                                  <div className="text-content-muted text-[10px] font-mono mt-0.5">
                                     Reason: {cap.reason}
                                   </div>
                                 </td>
@@ -1065,14 +1065,14 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                 {/* SUBTAB 2: REGISTERED DEVICES FOR THIS STAFF */}
                 {profileSubTab === "DEVICES" && (
                   <div className="space-y-4">
-                    <div className="bg-slate-900/60 border border-slate-800 rounded-lg p-4">
-                      <h3 className="text-xs font-semibold text-slate-300 uppercase tracking-wider mb-3">
+                    <div className="bg-surface border border-border-base rounded-lg p-4">
+                      <h3 className="text-xs font-semibold text-content-secondary uppercase tracking-wider mb-3">
                         Registered Desktop Workstations for {selectedProfile.user.name}
                       </h3>
 
                       {selectedProfile.devices.length === 0 ? (
-                        <div className="py-8 text-center text-slate-500 text-xs">
-                          <Monitor className="w-6 h-6 mx-auto mb-2 text-slate-600" />
+                        <div className="py-8 text-center text-content-muted text-xs">
+                          <Monitor className="w-6 h-6 mx-auto mb-2 text-content-muted" />
                           <span>No desktop devices currently enrolled for this staff member.</span>
                         </div>
                       ) : (
@@ -1082,18 +1082,18 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                               key={dev.id}
                               className={`p-3.5 rounded-lg border text-xs space-y-2 ${
                                 dev.status === "ACTIVE"
-                                  ? "bg-slate-900 border-slate-700/80"
-                                  : "bg-slate-950/60 border-rose-900/40 opacity-75"
+                                  ? "bg-surface border-border-base"
+                                  : "bg-surface-subtle/60 border-rose-900/40 opacity-75"
                               }`}
                             >
                               <div className="flex items-start justify-between">
                                 <div className="flex items-center space-x-2">
-                                  <div className="w-8 h-8 rounded bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300">
+                                  <div className="w-8 h-8 rounded bg-surface-elevated border border-border-base flex items-center justify-center text-content-secondary">
                                     <Laptop className="w-4 h-4" />
                                   </div>
                                   <div>
-                                    <div className="font-semibold text-white">{dev.deviceLabel}</div>
-                                    <div className="text-slate-400 font-mono text-[11px]">
+                                    <div className="font-semibold text-content-primary">{dev.deviceLabel}</div>
+                                    <div className="text-content-muted font-mono text-[11px]">
                                       ID: {dev.clientDeviceId}
                                     </div>
                                   </div>
@@ -1106,28 +1106,28 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                                 </Badge>
                               </div>
 
-                              <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-400 border-t border-slate-800/80 pt-2">
+                              <div className="grid grid-cols-2 gap-2 text-[11px] text-content-muted border-t border-border-subtle pt-2">
                                 <div>
-                                  OS: <span className="text-slate-200">{dev.osVersion || "Unknown"}</span>
+                                  OS: <span className="text-content-primary">{dev.osVersion || "Unknown"}</span>
                                 </div>
                                 <div>
-                                  App Version: <span className="text-slate-200 font-mono">{dev.appVersion || "Unknown"}</span>
+                                  App Version: <span className="text-content-primary font-mono">{dev.appVersion || "Unknown"}</span>
                                 </div>
                                 <div>
                                   Registered:{" "}
-                                  <span className="text-slate-200">
+                                  <span className="text-content-primary">
                                     {new Date(dev.createdAt).toLocaleDateString()}
                                   </span>
                                 </div>
                                 <div>
                                   Last Seen:{" "}
-                                  <span className="text-slate-200">
+                                  <span className="text-content-primary">
                                     {dev.lastSeenAt ? new Date(dev.lastSeenAt).toLocaleString() : "Never seen"}
                                   </span>
                                 </div>
                                 <div>
                                   IP Address:{" "}
-                                  <span className="text-slate-200 font-mono">{dev.ipAddress || "[REDACTED]"}</span>
+                                  <span className="text-content-primary font-mono">{dev.ipAddress || "[REDACTED]"}</span>
                                 </div>
                               </div>
 
@@ -1154,15 +1154,15 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
         {activeMainTab === "DEVICES" && (
           <div className="space-y-4">
             {/* Filter & Metric Bar */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-900/60 p-3 rounded-lg border border-slate-800">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-surface-elevated/60 p-3 rounded-lg border border-border-base">
               <div className="relative md:col-span-2">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <Search className="w-4 h-4 text-content-muted absolute left-3 top-2.5" />
                 <input
                   type="text"
                   placeholder="Search devices by label, owner name, email or client device ID..."
                   value={devicesSearch}
                   onChange={(e) => setDevicesSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 bg-slate-800/80 border border-slate-700 rounded-md text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                  className="w-full pl-9 pr-3 py-1.5 bg-surface border border-border-base rounded-md text-xs text-content-primary placeholder:text-content-muted focus:outline-none focus:border-brand"
                 />
               </div>
 
@@ -1170,7 +1170,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                 <select
                   value={devicesStatusFilter}
                   onChange={(e) => setDevicesStatusFilter(e.target.value as any)}
-                  className="w-full px-3 py-1.5 bg-slate-800/80 border border-slate-700 rounded-md text-xs text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-1.5 bg-surface border border-border-base rounded-md text-xs text-content-primary focus:outline-none focus:border-brand"
                 >
                   <option value="ALL">All Device Statuses ({deviceStats.total})</option>
                   <option value="ACTIVE">Active Workstations Only ({deviceStats.active})</option>
@@ -1179,19 +1179,19 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
               </div>
 
               <div className="flex items-center justify-end space-x-2 text-xs">
-                <div className="bg-slate-800/80 px-3 py-1 rounded border border-slate-700 text-emerald-400 font-mono">
+                <div className="bg-surface-elevated px-3 py-1 rounded border border-border-base text-emerald-500 font-mono">
                   {deviceStats.active} Active
                 </div>
-                <div className="bg-slate-800/80 px-3 py-1 rounded border border-slate-700 text-rose-400 font-mono">
+                <div className="bg-surface-elevated px-3 py-1 rounded border border-border-base text-rose-500 font-mono">
                   {deviceStats.revoked} Revoked
                 </div>
               </div>
             </div>
 
             {/* Devices Inventory Table */}
-            <div className="bg-slate-900/60 border border-slate-800 rounded-lg overflow-hidden">
+            <div className="bg-surface border border-border-base rounded-lg overflow-hidden">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900 border-b border-slate-800 text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+                <thead className="bg-surface-elevated border-b border-border-base text-content-muted font-semibold uppercase tracking-wider text-[11px]">
                   <tr>
                     <th className="py-3 px-4">Workstation Label & OS</th>
                     <th className="py-3 px-4">Authorized Staff Owner</th>
@@ -1201,11 +1201,11 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                     <th className="py-3 px-4 text-right">Revocation Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody className="divide-y divide-border-subtle">
                   {isLoadingDevices ? (
                     <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-400">
-                        <RefreshCw className="w-6 h-6 animate-spin mx-auto text-indigo-400 mb-2" />
+                      <td colSpan={6} className="py-12 text-center text-content-muted">
+                        <RefreshCw className="w-6 h-6 animate-spin mx-auto text-brand mb-2" />
                         <span>Querying trusted device posture and telemetry...</span>
                       </td>
                     </tr>
@@ -1214,7 +1214,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                       <td colSpan={6} className="py-12 text-center text-rose-400">
                         <AlertCircle className="w-8 h-8 mx-auto text-rose-500 mb-2" />
                         <p className="font-medium text-rose-300">Failed to load device inventory</p>
-                        <p className="text-slate-400 text-xs mt-1">{devicesError}</p>
+                        <p className="text-content-muted text-xs mt-1">{devicesError}</p>
                         <Button
                           variant="outline"
                           size="sm"
@@ -1227,25 +1227,25 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                     </tr>
                   ) : devicesList.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-400">
-                        <Monitor className="w-8 h-8 mx-auto text-slate-600 mb-2" />
-                        <p className="font-medium text-slate-300">No desktop devices match search query.</p>
+                      <td colSpan={6} className="py-12 text-center text-content-muted">
+                        <Monitor className="w-8 h-8 mx-auto text-content-muted mb-2" />
+                        <p className="font-medium text-content-secondary">No desktop devices match search query.</p>
                       </td>
                     </tr>
                   ) : (
                     devicesList.map((dev) => (
-                      <tr key={dev.id} className="hover:bg-slate-800/40 transition-colors">
+                      <tr key={dev.id} className="hover:bg-surface-elevated/40 transition-colors">
                         <td className="py-3 px-4">
                           <div className="flex items-center space-x-2.5">
-                            <div className="w-8 h-8 rounded bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 shrink-0">
+                            <div className="w-8 h-8 rounded bg-surface-elevated border border-border-base flex items-center justify-center text-content-secondary shrink-0">
                               <Laptop className="w-4 h-4" />
                             </div>
                             <div>
-                              <div className="font-semibold text-slate-200">{dev.deviceLabel}</div>
-                              <div className="text-slate-400 text-[11px] font-mono">
+                              <div className="font-semibold text-content-primary">{dev.deviceLabel}</div>
+                              <div className="text-content-muted text-[11px] font-mono">
                                 {dev.osVersion || "Unknown OS"} • App {dev.appVersion ? `v${dev.appVersion}` : "version unknown"}
                               </div>
-                              <div className="text-slate-500 text-[10px] font-mono">
+                              <div className="text-content-muted text-[10px] font-mono">
                                 ID: {dev.clientDeviceId}
                               </div>
                             </div>
@@ -1253,10 +1253,10 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                         </td>
 
                         <td className="py-3 px-4">
-                          <div className="font-medium text-slate-200">
+                          <div className="font-medium text-content-primary">
                             {dev.userName || "Unknown Staff"}
                           </div>
-                          <div className="text-slate-400 text-[11px]">{dev.userEmail}</div>
+                          <div className="text-content-muted text-[11px]">{dev.userEmail}</div>
                           {dev.userRole && (
                             <Badge variant="neutral" className="text-[10px] mt-0.5">
                               {dev.userRole}
@@ -1284,16 +1284,16 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                         </td>
 
                         <td className="py-3 px-4">
-                          <div className="text-slate-300 text-[11px]">
+                          <div className="text-content-secondary text-[11px]">
                             Last Seen: {dev.lastSeenAt ? new Date(dev.lastSeenAt).toLocaleString() : "Never seen"}
                           </div>
-                          <div className="text-slate-500 text-[10px]">
+                          <div className="text-content-muted text-[10px]">
                             Enrolled: {new Date(dev.createdAt).toLocaleDateString()}
                           </div>
                         </td>
 
                         <td className="py-3 px-4">
-                          <span className="text-slate-300 font-mono text-[11px]">
+                          <span className="text-content-secondary font-mono text-[11px]">
                             {dev.ipAddress || "[REDACTED]"}
                           </span>
                         </td>
@@ -1302,9 +1302,9 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                           <button
                             disabled
                             title="Remote device revocation mutations require dual-authorization (Phase 2.6 read-only foundation)"
-                            className="px-2.5 py-1 rounded bg-slate-800 text-slate-500 border border-slate-700/50 cursor-not-allowed text-[11px] font-mono flex items-center space-x-1 ml-auto"
+                            className="px-2.5 py-1 rounded bg-surface-subtle text-content-muted border border-border-base cursor-not-allowed text-[11px] font-mono flex items-center space-x-1 ml-auto"
                           >
-                            <Lock className="w-3 h-3 text-slate-500" />
+                            <Lock className="w-3 h-3 text-content-muted" />
                             <span>Revoke Locked</span>
                           </button>
                         </td>

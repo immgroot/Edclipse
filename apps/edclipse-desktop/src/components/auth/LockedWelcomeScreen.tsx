@@ -96,7 +96,7 @@ export const LockedWelcomeScreen: React.FC<LockedWelcomeScreenProps> = ({
   };
 
   return (
-    <div className="relative min-h-screen w-full bg-surface flex flex-col justify-between items-center p-6 select-none overflow-hidden">
+    <div className="relative min-h-screen w-full bg-[#09090d] dark:bg-[#09090d] light:bg-[#f9f8f6] flex flex-col justify-between items-center p-6 select-none overflow-hidden">
       {/* Background ambient gradient glow */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] bg-brand/10 blur-[120px] rounded-full pointer-events-none" />
 
@@ -157,11 +157,11 @@ export const LockedWelcomeScreen: React.FC<LockedWelcomeScreenProps> = ({
 
           {/* Error Message if present */}
           {errorMessage && (
-            <div className="mb-5 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-start gap-2.5 text-xs text-rose-300">
-              <ShieldAlert className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
+            <div className="mb-5 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-start gap-2.5 text-xs text-rose-700 dark:text-rose-300">
+              <ShieldAlert className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
               <div className="flex-1">
                 <p className="font-semibold">Authentication Notice</p>
-                <p className="text-rose-200/90 text-[11px] mt-0.5">{errorMessage}</p>
+                <p className="text-rose-600 dark:text-rose-200/90 text-[11px] mt-0.5">{errorMessage}</p>
               </div>
             </div>
           )}

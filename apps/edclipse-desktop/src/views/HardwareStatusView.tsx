@@ -3,6 +3,7 @@ import {
   Zap,
   Cpu,
   RefreshCw,
+  Info,
 } from "lucide-react";
 import { HardwareInfo } from "../types";
 import { Card, CardHeader } from "../components/ui/Card";
@@ -20,10 +21,13 @@ export const HardwareStatusView: React.FC<HardwareStatusViewProps> = ({
   onRefreshHardware,
   isRefreshing,
 }) => {
-  const vramTotalMb = hardware?.gpu_vram_total_mb || 16303;
-  const vramFreeMb = hardware?.gpu_vram_free_mb || 14502;
-  const vramUsedMb = vramTotalMb - vramFreeMb;
-  const vramPct = Math.round((vramUsedMb / vramTotalMb) * 100);
+  const hasGpuHardware = Boolean(hardware?.gpu_detected);
+  const isGpuVerified = Boolean(hasGpuHardware && hardware?.gpu_verified);
+  const isGpu = isGpuVerified;
+  const vramTotalMb = hardware?.gpu_vram_total_mb || 0;
+  const vramFreeMb = hardware?.gpu_vram_free_mb || 0;
+  const vramUsedMb = vramTotalMb > vramFreeMb ? vramTotalMb - vramFreeMb : 0;
+  const vramPct = vramTotalMb > 0 ? Math.round((vramUsedMb / vramTotalMb) * 100) : 0;
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
@@ -32,8 +36,8 @@ export const HardwareStatusView: React.FC<HardwareStatusViewProps> = ({
         <div>
           <div className="flex items-center gap-2 mb-1">
             <h1 className="text-xl font-bold text-content-primary">Hardware & Workstation Telemetry</h1>
-            <Badge variant="success" dot>
-              Live Verified
+            <Badge variant={isGpu ? "success" : hasGpuHardware ? "warning" : "neutral"} dot>
+              {isGpu ? "Live Verified (CUDA)" : hasGpuHardware ? "GPU Detected (Unverified)" : "CPU Fallback Active"}
             </Badge>
           </div>
           <p className="text-xs text-content-secondary">
@@ -60,13 +64,23 @@ export const HardwareStatusView: React.FC<HardwareStatusViewProps> = ({
             <span className="text-xs font-semibold text-content-secondary uppercase tracking-wider">
               1. Hardware Detection
             </span>
-            <Badge variant="success">VERIFIED</Badge>
+            <Badge variant={isGpu ? "success" : hasGpuHardware ? "warning" : "neutral"}>
+              {isGpu ? "VERIFIED" : hasGpuHardware ? "UNVERIFIED" : "CPU ONLY"}
+            </Badge>
           </div>
           <p className="text-sm font-bold text-content-primary truncate">
-            {hardware?.gpu_name || "NVIDIA GeForce RTX 5080"}
+            {isGpu
+              ? hardware?.gpu_name || "NVIDIA GPU Detected"
+              : hasGpuHardware
+              ? `${hardware?.gpu_name || "NVIDIA GPU"} (Verification Pending)`
+              : "No Dedicated GPU"}
           </p>
           <p className="text-xs text-content-secondary leading-relaxed">
-            Hardware presence detected in PCI bus and WMI subsystem. 16 GB GDDR7 VRAM confirmed.
+            {isGpu
+              ? `Hardware detected in PCI bus. ${(vramTotalMb / 1024).toFixed(1)} GB VRAM confirmed.`
+              : hasGpuHardware
+              ? "NVIDIA hardware detected on PCI bus; CUDA accelerator verification pending or unverified."
+              : "Host processor detected. Speech-to-text inference runs in multi-threaded CPU mode."}
           </p>
         </Card>
 
@@ -76,13 +90,21 @@ export const HardwareStatusView: React.FC<HardwareStatusViewProps> = ({
             <span className="text-xs font-semibold text-content-secondary uppercase tracking-wider">
               2. Runtime Compatibility
             </span>
-            <Badge variant="success">COMPATIBLE</Badge>
+            <Badge variant={isGpu ? "success" : "info"}>
+              {isGpu ? "COMPATIBLE" : "CPU THREADS"}
+            </Badge>
           </div>
           <p className="text-sm font-bold text-content-primary truncate">
-            CUDA 13.4 / cuBLAS 12 / cuDNN 9
+            {isGpu
+              ? `CUDA ${hardware?.gpu_cuda_version || "Runtime"}`
+              : hardware
+              ? `${hardware.cpu_logical_cores} Execution Threads`
+              : "Probing CPU Threads..."}
           </p>
           <p className="text-xs text-content-secondary leading-relaxed">
-            Driver {hardware?.gpu_driver_version || "617.42"} loaded. Dynamic DLL paths registered in Python sidecar.
+            {isGpu
+              ? `Driver ${hardware?.gpu_driver_version || "Active"} loaded. Dynamic DLL paths registered in CTranslate2.`
+              : "Python virtualenv runtime and CTranslate2 CPU engine active with zero cloud dependencies."}
           </p>
         </Card>
 
@@ -92,13 +114,15 @@ export const HardwareStatusView: React.FC<HardwareStatusViewProps> = ({
             <span className="text-xs font-semibold text-content-secondary uppercase tracking-wider">
               3. Inference Execution
             </span>
-            <Badge variant="success">VERIFIED</Badge>
+            <Badge variant="success">READY</Badge>
           </div>
           <p className="text-sm font-bold text-content-primary truncate">
-            Real GPU Execution Confirmed
+            {isGpu ? "Real GPU Execution Confirmed" : "Host CPU Inference Confirmed"}
           </p>
           <p className="text-xs text-content-secondary leading-relaxed">
-            Verified CUDA float16 live tensor operations with zero CPU fallback warnings.
+            {isGpu
+              ? `Verified CUDA ${hardware?.supported_cuda_types?.join(", ") || "float16"} operations with zero cloud fees.`
+              : `Verified ${hardware?.supported_cpu_types?.join(", ") || "int8"} CPU operations with zero cloud fees.`}
           </p>
         </Card>
       </div>
@@ -109,97 +133,122 @@ export const HardwareStatusView: React.FC<HardwareStatusViewProps> = ({
         <Card className="space-y-4">
           <CardHeader
             title="NVIDIA Dedicated Accelerator"
-            subtitle="Compute capability 12.0 • Blackwell Architecture"
-            icon={<Zap className="w-4 h-4 text-emerald-500" />}
-            action={<Badge variant="success">CUDA Ready</Badge>}
+            subtitle={isGpu ? "CUDA Neural Acceleration Engine" : hasGpuHardware ? "Hardware detected (verification pending)" : "Optional hardware accelerator"}
+            icon={<Zap className={`w-4 h-4 ${isGpu ? "text-emerald-500" : hasGpuHardware ? "text-amber-500" : "text-content-muted"}`} />}
+            action={
+              <Badge variant={isGpu ? "success" : hasGpuHardware ? "warning" : "neutral"}>
+                {isGpu ? "CUDA Ready" : hasGpuHardware ? "Verification Pending" : "Not Detected"}
+              </Badge>
+            }
           />
 
-          <div className="space-y-3 pt-1">
-            <div className="flex items-center justify-between py-2 border-b border-border-subtle text-xs">
-              <span className="text-content-secondary">GPU Device Name</span>
-              <span className="font-semibold text-content-primary">{hardware?.gpu_name}</span>
-            </div>
-
-            <div className="flex items-center justify-between py-2 border-b border-border-subtle text-xs">
-              <span className="text-content-secondary">Driver Version</span>
-              <span className="font-mono text-content-primary">{hardware?.gpu_driver_version}</span>
-            </div>
-
-            <div className="flex items-center justify-between py-2 border-b border-border-subtle text-xs">
-              <span className="text-content-secondary">CUDA Version</span>
-              <span className="font-mono text-content-primary">{hardware?.gpu_cuda_version}</span>
-            </div>
-
-            {/* VRAM Meter */}
-            <div className="space-y-1.5 pt-1">
-              <div className="flex items-center justify-between text-xs font-medium">
-                <span className="text-content-secondary">Video RAM (VRAM) Utilization</span>
-                <span className="font-mono text-content-primary">
-                  {(vramUsedMb / 1024).toFixed(1)} GB / {(vramTotalMb / 1024).toFixed(1)} GB ({vramPct}%)
-                </span>
+          {isGpu ? (
+            <div className="space-y-3 pt-1">
+              <div className="flex items-center justify-between py-2 border-b border-border-subtle text-xs">
+                <span className="text-content-secondary">GPU Device Name</span>
+                <span className="font-semibold text-content-primary">{hardware?.gpu_name}</span>
               </div>
-              <div className="w-full bg-surface-subtle rounded-full h-2 overflow-hidden border border-border-base">
-                <div
-                  className="bg-emerald-500 h-full rounded-full transition-all duration-300"
-                  style={{ width: `${vramPct}%` }}
-                />
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-content-muted font-mono">
-                <span>Free: {(vramFreeMb / 1024).toFixed(1)} GB</span>
-                <span>Total: {(vramTotalMb / 1024).toFixed(1)} GB</span>
-              </div>
-            </div>
 
-            <div className="pt-2">
-              <div className="p-3 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-between text-xs font-mono">
-                <span className="text-content-secondary">Supported Precision:</span>
-                <span className="text-emerald-500 font-bold">
-                  {hardware?.supported_cuda_types.join(", ") || "float16, int8_float16"}
-                </span>
+              <div className="flex items-center justify-between py-2 border-b border-border-subtle text-xs">
+                <span className="text-content-secondary">Driver Version</span>
+                <span className="font-mono text-content-primary">{hardware?.gpu_driver_version || "N/A"}</span>
+              </div>
+
+              <div className="flex items-center justify-between py-2 border-b border-border-subtle text-xs">
+                <span className="text-content-secondary">CUDA Version</span>
+                <span className="font-mono text-content-primary">{hardware?.gpu_cuda_version || "N/A"}</span>
+              </div>
+
+              <div className="py-2 border-b border-border-subtle space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-content-secondary">VRAM Utilization</span>
+                  <span className="font-mono text-content-primary">
+                    {(vramUsedMb / 1024).toFixed(1)} GB / {(vramTotalMb / 1024).toFixed(1)} GB ({vramPct}%)
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-surface-elevated overflow-hidden border border-border-base">
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-300"
+                    style={{ width: `${Math.min(vramPct, 100)}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-between text-xs font-mono">
+                  <span className="text-content-secondary">Supported Precision:</span>
+                  <span className="text-emerald-500 font-bold">
+                    {hardware?.supported_cuda_types.join(", ") || "float16, int8_float16"}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="p-6 text-center space-y-3 bg-surface-elevated/40 rounded-xl border border-border-base">
+              <div className={`w-10 h-10 rounded-full ${hasGpuHardware ? "bg-amber-500/10 text-amber-500" : "bg-surface-elevated text-content-muted"} flex items-center justify-center mx-auto`}>
+                <Info className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-xs font-semibold text-content-primary">
+                  {hasGpuHardware ? "GPU Detected — Verification Pending" : "CPU Inference Mode Active"}
+                </h4>
+                <p className="text-[11px] text-content-secondary max-w-sm mx-auto leading-relaxed">
+                  {hasGpuHardware
+                    ? "NVIDIA GPU hardware was detected on this workstation, but CUDA runtime verification was not confirmed. Inference is executing on host CPU."
+                    : "No NVIDIA GPU was detected on this workstation. Faster-Whisper automatically executes on your host CPU using multi-threaded int8 quantization."}
+                </p>
+              </div>
+            </div>
+          )}
         </Card>
 
-        {/* AMD Host Processor Diagnostics */}
+        {/* Host Processor Diagnostics */}
         <Card className="space-y-4">
           <CardHeader
             title="Host Central Processor (CPU)"
-            subtitle="Zen 5 with 3D V-Cache • Multi-threaded Fallback"
+            subtitle="Multi-threaded Local Inference Engine"
             icon={<Cpu className="w-4 h-4 text-brand" />}
-            action={<Badge variant="brand">High Priority</Badge>}
+            action={<Badge variant="brand">Active</Badge>}
           />
 
           <div className="space-y-3 pt-1">
             <div className="flex items-center justify-between py-2 border-b border-border-subtle text-xs">
               <span className="text-content-secondary">CPU Model</span>
               <span className="font-semibold text-content-primary truncate max-w-[280px]">
-                {hardware?.cpu_model}
+                {hardware ? hardware.cpu_model || "Host Processor" : "Probing processor..."}
               </span>
             </div>
 
             <div className="flex items-center justify-between py-2 border-b border-border-subtle text-xs">
               <span className="text-content-secondary">Logical Execution Threads</span>
               <span className="font-mono text-content-primary font-bold">
-                {hardware?.cpu_logical_cores} Threads
+                {hardware ? `${hardware.cpu_logical_cores} Threads` : "Probing..."}
               </span>
             </div>
 
             <div className="flex items-center justify-between py-2 border-b border-border-subtle text-xs">
               <span className="text-content-secondary">Python Virtualenv Runtime</span>
-              <span className="font-mono text-content-primary">{hardware?.python_version}</span>
+              <span className="font-mono text-content-primary">
+                {hardware?.python_version || (hardware ? "Unknown" : "Probing...")}
+              </span>
             </div>
 
             <div className="flex items-center justify-between py-2 border-b border-border-subtle text-xs">
               <span className="text-content-secondary">CTranslate2 Engine Version</span>
-              <span className="font-mono text-content-primary">{hardware?.ctranslate2_version}</span>
+              <span className="font-mono text-content-primary">
+                {hardware?.ctranslate2_version || (hardware ? "Unknown" : "Probing...")}
+              </span>
             </div>
 
             <div className="pt-2">
               <div className="p-3 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-between text-xs font-mono">
                 <span className="text-content-secondary">CPU Compute Types:</span>
                 <span className="text-brand font-bold">
-                  {hardware?.supported_cpu_types.join(", ") || "int8, float32"}
+                  {hardware?.supported_cpu_types?.length
+                    ? hardware.supported_cpu_types.join(", ")
+                    : hardware
+                    ? "int8"
+                    : "Probing..."}
                 </span>
               </div>
             </div>
