@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { createAuditLog } from "@/lib/auth-server";
 import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
+import { qualifyReferralForSubscriptionPurchase } from "@/lib/referral-service";
 import { creditUserWallet } from "@/lib/wallet";
 import { formatMoney } from "@/lib/payments/regional";
 
@@ -400,53 +401,11 @@ export async function POST(
         });
       }
 
-      // 6. Referral Qualification Check: Award +50 points to referrer if this is their first paid sub
-      const pendingReferral = await tx.referral.findFirst({
-        where: {
-          referredUserId: student.id,
-          status: "PENDING",
-        },
+      // 6. Authoritative Referral Qualification Check (DEC-007 / DEC-030 / Rule SUBSCRIPTION_PURCHASE)
+      await qualifyReferralForSubscriptionPurchase(tx, {
+        referredUserId: student.id,
+        paymentId: payment.id,
       });
-
-      if (pendingReferral) {
-        const loyaltySetting = await tx.loyaltySetting.findUnique({ where: { id: "default" } });
-        const rewardPoints = loyaltySetting?.pointsPerQualifiedReferral || 50;
-
-        await tx.referral.update({
-          where: { id: pendingReferral.id },
-          data: {
-            status: "QUALIFIED",
-            rewardIssuedAt: now,
-            paymentId: payment.id,
-          },
-        });
-
-        await tx.user.update({
-          where: { id: pendingReferral.referrerId },
-          data: { loyaltyPoints: { increment: rewardPoints } },
-        });
-
-        await tx.loyaltyTransaction.create({
-          data: {
-            userId: pendingReferral.referrerId,
-            pointsDelta: rewardPoints,
-            type: "REFERRAL_REWARD",
-            source: "REFERRAL_QUALIFIED",
-            reference: pendingReferral.id,
-            description: `Referral reward for subscription purchase by student ${student.email || student.id}`,
-          },
-        });
-
-        await tx.notification.create({
-          data: {
-            userId: pendingReferral.referrerId,
-            title: "Referral Reward Earned",
-            message: `You earned +${rewardPoints} loyalty points from a qualified referral!`,
-            type: "ACCOUNT",
-            link: "/account",
-          },
-        });
-      }
 
       // 7. Student Notification
       await tx.notification.create({

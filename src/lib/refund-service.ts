@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { syncUserMembership } from "@/lib/subscription-resolver";
 import { formatMoney } from "@/lib/payments/regional";
 import { getOrCreateActiveWalletEra } from "@/lib/wallet";
+import { reverseReferralForSubscriptionRefund } from "@/lib/referral-service";
 
 export interface RefundOptions {
   paymentId: string;
@@ -240,6 +241,13 @@ export async function executeRefund(options: RefundOptions): Promise<RefundResul
         },
       });
     }
+
+    // 5b. Referral Reward Reversal (if a referrer was awarded points for this subscription purchase)
+    await reverseReferralForSubscriptionRefund(tx, {
+      paymentId: payment.id,
+      reason: reason.trim(),
+      adminUserId,
+    });
 
     // 6. Audit Log
     await tx.auditLog.create({

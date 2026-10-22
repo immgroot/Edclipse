@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/db";
 import { ResolvedSubscriptionState } from "@/lib/subscription-resolver";
+import { sendSubscriptionExpiryEmail } from "@/lib/email";
+import { getAppUrl } from "@/lib/app-url";
 
 /**
  * EDCLIPSE MANUAL RENEWAL & PRE-EXPIRY NOTIFICATION ENGINE (DEC-026)
@@ -108,5 +110,102 @@ export async function checkAndSendPreExpiryNotification(
     },
   });
 
+  // Also dispatch email alert safely without blocking
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true, name: true },
+    });
+    if (user?.email) {
+      await sendSubscriptionExpiryEmail({
+        email: user.email,
+        name: user.name || "Student",
+        tierName: planName,
+        daysRemaining,
+        expiresAt: subState.expiresAt,
+        renewalUrl: `${getAppUrl()}/subscribe`,
+      });
+    }
+  } catch (emailErr) {
+    console.error("[ExpiryNotification] Email dispatch failed non-blockingly:", emailErr);
+  }
+
   return { notificationSent: true, reason: "NOTIFICATION_DISPATCHED" };
+}
+
+export interface ExpiryDispatchResult {
+  checkedCount: number;
+  dispatchedCount: number;
+  skippedCount: number;
+  errors: Array<{ userId: string; error: string }>;
+}
+
+/**
+ * Scheduled/Administrative batch worker for T-minus-three-day subscription expiry alerts.
+ * Operates independently of student website visits.
+ */
+export async function dispatchAllSubscriptionExpiryNotifications(
+  now: Date = new Date()
+): Promise<ExpiryDispatchResult> {
+  const threeDaysFromNow = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+
+  const expiringSubs = await prisma.subscriptionPeriod.findMany({
+    where: {
+      status: "ACTIVE",
+      expiresAt: {
+        gt: now,
+        lte: threeDaysFromNow,
+      },
+    },
+    include: {
+      tier: true,
+      offer: true,
+    },
+    orderBy: { expiresAt: "asc" },
+  });
+
+  let dispatchedCount = 0;
+  let skippedCount = 0;
+  const errors: Array<{ userId: string; error: string }> = [];
+
+  for (const sub of expiringSubs) {
+    try {
+      const subState: ResolvedSubscriptionState = {
+        hasActiveMembership: true,
+        membershipType: sub.tier?.isUnlimited ? "UNLIMITED" : "NORMAL",
+        expiresAt: sub.expiresAt,
+        startedAt: sub.startedAt,
+        subscriptionId: sub.id,
+        tierId: sub.tierId,
+        tierName: sub.tierNameSnapshot || sub.tier?.name || sub.offerNameSnapshot || "Membership",
+        tierSlug: sub.tier?.slug || null,
+        accessMode: (sub.tier?.accessMode as any) || "SELECTED_COURSE_RULES",
+        offerName: sub.offerNameSnapshot || null,
+        allowance: {
+          total: sub.totalAllowanceSnapshot,
+          used: 0,
+          remaining: sub.totalAllowanceSnapshot,
+          isUnlimited: Boolean(sub.tier?.isUnlimited),
+        },
+        isExpired: false,
+        isCancelled: false,
+      };
+
+      const res = await checkAndSendPreExpiryNotification(sub.userId, subState, now);
+      if (res.notificationSent) {
+        dispatchedCount++;
+      } else {
+        skippedCount++;
+      }
+    } catch (err: any) {
+      errors.push({ userId: sub.userId, error: err?.message || String(err) });
+    }
+  }
+
+  return {
+    checkedCount: expiringSubs.length,
+    dispatchedCount,
+    skippedCount,
+    errors,
+  };
 }

@@ -1268,3 +1268,22 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   * Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications).
   * Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
 - **Status**: **`PHASE 2.10 SQUASH-MERGED AND VERIFIED ON MAIN; PHASE 2.11 PLANNED; RULE 18 GATES LOCKED; AWAITING FOUNDER AUTHORIZATION`**
+
+### Motion 2026-10-23.01 — Phase 2.11 Paid Membership Lifecycle, Allowance Management & Referral Automation Implementation & Real PG16 Verification
+- **Scope & Objectives**:
+  - Implemented Phase 2.11: Manual subscription renewal engine (`DEC-026`), canonical early renewal anchor (`activeSub.expiresAt + durationDays`), admin-configurable initial vs renewal allowances (`DEC-007`, `DEC-030`), non-stacking unused allowance credits, automated referral qualification (`referralQualificationRule: "SUBSCRIPTION_PURCHASE"`, +50 pts on first verified paid subscription, zero on registration/courses/renewals), subscription refund reversal engine, and T-3 pre-expiry email and in-app notifications.
+- **Target Surfaces**: `prisma/schema.prisma`, `src/lib/referral-service.ts`, `src/lib/membership-renewal.ts`, `src/lib/membership-purchase.ts`, `src/lib/membership-allowances.ts`, `src/lib/refund-service.ts`, `src/lib/payments/fulfillment-service-5-0.ts`, `src/app/admin/membership-tiers/page.tsx`, `src/app/api/cron/subscription-expiry/route.ts`, `tests/test_real_postgres_phase_2_11_membership_lifecycle.ts`.
+- **Git Branch**: `feat/paid-membership-allowances-referrals-phase-2-11`
+- **Baseline Commit**: `2d9df4443d56d77f5de5bb45842076252cd9b24c` (`origin/main`)
+- **Automated Test Battery**:
+  - `tests/test_real_postgres_phase_2_11_membership_lifecycle.ts`: 19 scenarios, **61/61 assertions passed 100% GREEN** against live PostgreSQL 16 database.
+  - `tests/test_real_postgres_starter_concurrency.ts`: 27/27 assertions passed 100% GREEN.
+  - `tests/test_phase_2_10_credit_engine.ts`: 15/15 assertions passed 100% GREEN.
+  - `tests/test_dec_027_starter_credit_pause.ts`: 5/5 assertions passed 100% GREEN.
+  - `tests/test_dec_029_ad_exemption.ts`: 5/5 assertions passed 100% GREEN.
+  - Desktop Vitest (`apps/edclipse-desktop`): 193/193 tests passed (17 files).
+  - TypeScript (`tsc --noEmit`): 0 errors.
+  - Next.js Production Build (`pnpm run build`): 39/39 routes compiled successfully.
+- **Real Hardware / Release Gates**: Production VPS deployment strictly locked under Rule 18 (0 VPS deployments, 0 production DB migrations, 0 desktop installer releases).
+- **Status**: **`LOCALLY VERIFIED`**
+

@@ -776,6 +776,7 @@ model MembershipTier {
   priceINRMinor   Int? // Regional price override for India (in INR Paise)
   durationDays    Int      @default(30)
   courseAllowance Int      @default(3)
+  renewalAllowance Int     @default(1)
   isUnlimited     Boolean  @default(false)
   accessMode      String   @default("SELECTED_COURSE_RULES") // "SELECTED_COURSE_RULES", "ALL_PUBLISHED_COURSES_INCLUDED", "UNLIMITED_ALLOWANCE"
   benefits        String   @default("[]") // JSON string array of features

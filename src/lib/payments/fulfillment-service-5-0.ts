@@ -3,6 +3,7 @@ import { resolvePurchaseAllowance } from "@/lib/membership-allowances";
 import { createAuditLog } from "@/lib/auth-server";
 import { creditUserWallet } from "@/lib/wallet";
 import { syncUserMembership } from "@/lib/subscription-resolver";
+import { qualifyReferralForSubscriptionPurchase } from "@/lib/referral-service";
 import {
   FulfillPaymentParams,
   FulfillmentResult,
@@ -402,7 +403,25 @@ export async function fulfillConfirmedPayment(
         offerNameSnapshot = order.tier.name;
       }
 
-      const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+      // Canonical Early Renewal Policy: if active, extends from activeSub.expiresAt; if expired, extends from now
+      const activeSub = await tx.subscriptionPeriod.findFirst({
+        where: {
+          userId: order.userId,
+          status: "ACTIVE",
+          expiresAt: { gt: now },
+        },
+        orderBy: { expiresAt: "desc" },
+      });
+
+      const isSamePlanRenewal = Boolean(
+        activeSub && (
+          (order.tierId && activeSub.tierId === order.tierId) ||
+          (order.offerId && activeSub.offerId === order.offerId)
+        )
+      );
+
+      const startAnchor = isSamePlanRenewal && activeSub ? activeSub.expiresAt : now;
+      const expiresAt = new Date(startAnchor.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
       const subPeriod = await tx.subscriptionPeriod.create({
         data: {
@@ -410,7 +429,7 @@ export async function fulfillConfirmedPayment(
           offerId: order.offerId,
           tierId: order.tierId,
           status: "ACTIVE",
-          startedAt: now,
+          startedAt: startAnchor,
           expiresAt,
           offerNameSnapshot,
           durationDaysSnapshot: durationDays,
@@ -426,16 +445,24 @@ export async function fulfillConfirmedPayment(
 
       subscriptionPeriodId = subPeriod.id;
 
-      // Update User membership state
+      // Update User membership state with strict non-stacking allowance (DEC-030)
       await tx.user.update({
         where: { id: order.userId },
         data: {
-          membershipType: "NORMAL",
-          membershipStartedAt: now,
+          membershipType: order.tier?.isUnlimited ? "UNLIMITED" : "NORMAL",
+          membershipStartedAt: activeSub ? undefined : now,
           membershipExpiresAt: expiresAt,
-          freeCourseAllowance: { increment: totalAllowance },
+          freeCourseAllowance: order.tier?.isUnlimited ? 999 : totalAllowance,
+          isUnlimitedFreeCourses: Boolean(order.tier?.isUnlimited),
           loyaltyPoints: bonusLoyalty > 0 ? { increment: bonusLoyalty } : undefined,
         },
+      });
+
+      // Referral Qualification Check (Rule: SUBSCRIPTION_PURCHASE)
+      await qualifyReferralForSubscriptionPurchase(tx, {
+        referredUserId: order.userId,
+        paymentId: order.paymentId || order.id,
+        subscriptionPeriodId: subPeriod.id,
       });
     }
 

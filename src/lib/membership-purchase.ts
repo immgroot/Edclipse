@@ -4,6 +4,7 @@ import { resolveItemPriceForRegion, formatMoney } from "@/lib/payments/regional"
 import { resolvePurchaseAllowance } from "@/lib/membership-allowances";
 import { assertManualRenewalAuthorization } from "@/lib/membership-renewal";
 import { getOrCreateActiveWalletEra } from "@/lib/wallet";
+import { qualifyReferralForSubscriptionPurchase } from "@/lib/referral-service";
 
 export interface PurchaseOfferResult {
   success: boolean;
@@ -27,6 +28,7 @@ export interface PurchaseConfirmationOptions {
   expectedPriceMinor?: number;
   expectedDurationDays?: number;
   expectedAllowance?: number;
+  isInteractiveUserAction?: boolean;
 }
 
 /**
@@ -42,7 +44,7 @@ export async function purchaseOfferWithWallet(
 
   // DEC-026: Enforce manual-only renewal policy (strictly blocks automated recurring charges)
   const manualAuth = assertManualRenewalAuthorization({
-    isInteractiveUserAction: true,
+    isInteractiveUserAction: options?.isInteractiveUserAction !== false,
     paymentMethod: "WALLET",
   });
   if (!manualAuth.allowed) {
@@ -390,6 +392,13 @@ export async function purchaseOfferWithWallet(
         },
       });
 
+      // Referral Qualification Check (Rule: SUBSCRIPTION_PURCHASE)
+      await qualifyReferralForSubscriptionPurchase(tx, {
+        referredUserId: user.id,
+        paymentId: payment.id,
+        subscriptionPeriodId: subscriptionPeriod.id,
+      });
+
       // Create Audit Log
       await tx.auditLog.create({
         data: {
@@ -492,6 +501,19 @@ export async function purchaseTierWithWallet(
 ): Promise<PurchaseTierResult> {
   const now = new Date();
 
+  // DEC-026: Enforce manual-only renewal policy (strictly blocks automated recurring charges)
+  const manualAuth = assertManualRenewalAuthorization({
+    isInteractiveUserAction: options?.isInteractiveUserAction !== false,
+    paymentMethod: "WALLET",
+  });
+  if (!manualAuth.allowed) {
+    return {
+      success: false,
+      code: "AUTO_RENEW_PROHIBITED",
+      error: manualAuth.error,
+    };
+  }
+
   // 1. Validate User
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -526,20 +548,22 @@ export async function purchaseTierWithWallet(
     };
   }
 
-  // 3. Strict Anti-Stacking Rule: Exactly ONE Active Subscription
+  // 3. Strict Anti-Stacking & Early Renewal Policy (DEC-026 & 04_MEMBERSHIP_AND_DURATIONS.md)
   const activeSub = await prisma.subscriptionPeriod.findFirst({
     where: {
       userId: user.id,
       status: "ACTIVE",
       expiresAt: { gt: now },
     },
+    orderBy: { expiresAt: "desc" },
   });
 
-  if (activeSub) {
+  // If active subscription exists for a DIFFERENT tier, plan switches occur after expiration
+  if (activeSub && activeSub.tierId && activeSub.tierId !== tier.id) {
     return {
       success: false,
       code: "ACTIVE_SUBSCRIPTION_EXISTS",
-      error: "An active membership subscription already exists. Early renewal or plan stacking is not permitted.",
+      error: "An active membership subscription already exists for a different tier. Plan switches occur upon expiration.",
     };
   }
 
@@ -569,7 +593,9 @@ export async function purchaseTierWithWallet(
   }
 
   const durationDays = tier.durationDays || 30;
-  const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+  // Canonical Early Renewal Policy: if active, extends from currentExpiry; if expired, extends from now
+  const startAnchor = activeSub ? activeSub.expiresAt : now;
+  const expiresAt = new Date(startAnchor.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
   // DEC-030: Resolve initial vs renewal course allowance to prevent repeated initial bonuses
   const priorTierSubscriptionsCount = await prisma.subscriptionPeriod.count({
@@ -578,7 +604,7 @@ export async function purchaseTierWithWallet(
       tierId: tier.id,
     },
   });
-  const isRenewal = priorTierSubscriptionsCount > 0;
+  const isRenewal = Boolean(activeSub) || priorTierSubscriptionsCount > 0;
   const { allowance: totalAllowance } = resolvePurchaseAllowance(tier, isRenewal);
   const receiptNumber = generateOrderNumber("EDC-MEM");
 
@@ -618,18 +644,22 @@ export async function purchaseTierWithWallet(
       // Explicit pessimistic row-level lock on User to prevent concurrent double-subscription
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
 
-      // Strict Anti-Stacking Rule: Re-verify active subscription under lock
+      // Strict Anti-Stacking & Early Renewal Policy: Re-verify active subscription under lock
       const lockedActiveSub = await tx.subscriptionPeriod.findFirst({
         where: {
           userId: user.id,
           status: "ACTIVE",
           expiresAt: { gt: now },
         },
+        orderBy: { expiresAt: "desc" },
       });
 
-      if (lockedActiveSub) {
+      if (lockedActiveSub && lockedActiveSub.tierId && lockedActiveSub.tierId !== tier.id) {
         throw new Error("ACTIVE_SUBSCRIPTION_EXISTS");
       }
+
+      const lockedStartAnchor = lockedActiveSub ? lockedActiveSub.expiresAt : now;
+      const lockedExpiresAt = new Date(lockedStartAnchor.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
       // Re-verify wallet balance in transaction
       if (requiredMinor > 0) {
@@ -684,15 +714,15 @@ export async function purchaseTierWithWallet(
         });
       }
 
-      // Create Subscription Period with benefit snapshots
+      // Create Subscription Period with benefit snapshots (startedAt = lockedStartAnchor, expiresAt = lockedExpiresAt)
       const subscriptionPeriod = await tx.subscriptionPeriod.create({
         data: {
           userId: user.id,
           tierId: tier.id,
           paymentId: payment.id,
           status: "ACTIVE",
-          startedAt: now,
-          expiresAt,
+          startedAt: lockedStartAnchor,
+          expiresAt: lockedExpiresAt,
           tierNameSnapshot: tier.name,
           offerNameSnapshot: tier.name,
           durationDaysSnapshot: durationDays,
@@ -709,8 +739,8 @@ export async function purchaseTierWithWallet(
       // Update User table
       const userUpdateData: any = {
         membershipType: tier.isUnlimited ? "UNLIMITED" : "NORMAL",
-        membershipStartedAt: now,
-        membershipExpiresAt: expiresAt,
+        membershipStartedAt: lockedActiveSub ? undefined : now,
+        membershipExpiresAt: lockedExpiresAt,
         freeCourseAllowance: tier.isUnlimited ? 999 : totalAllowance,
         isUnlimitedFreeCourses: tier.isUnlimited,
       };
@@ -722,6 +752,13 @@ export async function purchaseTierWithWallet(
       await tx.user.update({
         where: { id: user.id },
         data: userUpdateData,
+      });
+
+      // Referral Qualification Check (Rule: SUBSCRIPTION_PURCHASE)
+      await qualifyReferralForSubscriptionPurchase(tx, {
+        referredUserId: user.id,
+        paymentId: payment.id,
+        subscriptionPeriodId: subscriptionPeriod.id,
       });
 
       // Audit Log
