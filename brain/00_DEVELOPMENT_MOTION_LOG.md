@@ -1234,4 +1234,37 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   - Gate 3 (Production Storage & CDN): **LOCKED / BLOCKED** (0 mutations).
   - Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications).
   - Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
-- **Status**: **`FINAL HARDENING COMPLETE / PR #37 UPDATED / AWAITING FOUNDER REVIEW`**
+- **Status**: **`SUPERSEDED BY SQUASH-MERGE (PR #37 MERGED AS 97b9c91)`**
+
+### Motion 2026-10-22.22 — Phase 2.10 PR #37 Archival & Squash-Merge, Post-Merge CI Verification & Phase 2.11 Assessment
+
+- **Branch**: `feat/credit-engine-starter-lifecycle-phase-2-10` -> `main`
+- **Target PR**: [immgroot/Edclipse#37](https://github.com/immgroot/Edclipse/pull/37)
+- **Pre-Merge Head SHA**: `7a75418ef7c749270fa0cba7a30c5d39712caf69`
+- **Squash-Merge Commit SHA on `main`**: `97b9c91fa35f299c417ebc6981924d0407a4c9b8`
+- **Pre-Merge Archival References**:
+  * Archive Branch: `archive/antigravity-phase-2-10-credit-engine-starter-lifecycle`
+  * Annotated Tag: `v1.22.0-phase2-10-credit-engine-verified`
+  * Remote Pointer Verification: Both pointers dereference to exact commit `7a75418ef7c749270fa0cba7a30c5d39712caf69`.
+- **Post-Merge GitHub Actions CI**:
+  * Run ID: [Run #39828738959](https://github.com/immgroot/Edclipse/actions/runs/39828738959)
+  * Workflow: Automated CI (PostgreSQL 16, TypeScript, Migrations, Build)
+  * Outcome: **100% SUCCESS (30/30 steps green on PostgreSQL 16 container)**.
+  * Checks: `test:concurrency:pg` (27/27 real PG16 assertions passed), `test:unit` (15/15 credit engine, 5/5 pause, 5/5 ad-exemption), `test:desktop` (193/193 desktop Vitest), `typecheck` (tsc 0 errors), `build` (Next.js 39 routes cleanly compiled).
+- **Phase 2.9 Operational Status**:
+  * Read-only assessment and revised safe runbook committed.
+  * Contabo VPS (`169.58.74.10`) live database remains 100% untouched.
+  * 0 production mutations executed.
+- **Phase 2.11 Architectural Assessment**:
+  * Audited decisions: DEC-007, DEC-026, DEC-027, DEC-030.
+  * Verified Referral Qualification Rule: `SUBSCRIPTION_PURCHASE` (+50 pts awarded only after referred student completes a verified paid subscription purchase of Core, Plus, or Elite; Free Tier and course purchases yield 0 points).
+  * Manual Renewal Invariant (DEC-026): 0 silent recurring debits, pre-expiry in-app notifications at 3 days.
+  * Allowance Management (DEC-007 / DEC-030): Admin-configurable allowances, instant grant on purchase/renewal, strictly non-stacking.
+  * Entitlement Transitions: Access expiry handling with 100% retention of notes, progress, and bookmarks.
+- **Rule 18 Physical Gates**:
+  * Gate 1 (Production VPS Deployment): **LOCKED / BLOCKED** (0 deployments to `169.58.74.10`).
+  * Gate 2 (Production Database Migrations): **LOCKED / BLOCKED** (0 live migrations executed).
+  * Gate 3 (Production Storage & CDN): **LOCKED / BLOCKED** (0 mutations).
+  * Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications).
+  * Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+- **Status**: **`PHASE 2.10 SQUASH-MERGED AND VERIFIED ON MAIN; PHASE 2.11 PLANNED; RULE 18 GATES LOCKED; AWAITING FOUNDER AUTHORIZATION`**

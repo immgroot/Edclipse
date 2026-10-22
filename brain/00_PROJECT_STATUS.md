@@ -43,7 +43,8 @@ This document establishes the authoritative status for every platform component 
 | **Bunny Stream Video CDN** | ✅ | ✅ | ✅ | ✅ | ✅ | Library 763761; SHA-256 presigned direct TUS uploads; dynamic anti-piracy watermarks. |
 | **PostgreSQL 16 Relational Schema** | ✅ | ✅ | ✅ | ⚠️ | ✅ | 78 models active in database; live verified backup preserved (`457 KB, 634 TOC items`). |
 | **Prisma Migration History (Phase 2.9)** | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | Migrations 1–13 recorded; 14th Stage 3A DDL migration reconciliation assessment completed (Phase 2.9 read-only runbook prepared). |
-| **Credit Engine & Starter Lifecycle (Phase 2.10)** | ✅ | ✅ | ✅ | ⚠️ (PR #37 Open) | ❌ | Implemented on branch feat/credit-engine-starter-lifecycle-phase-2-10; 27/27 real PostgreSQL 16 tests & 15/15 unit battery passing 100% green; DEC-002 fixed 1-credit cost invariant; DEC-004 30-day rolling cycle; DEC-027 pause engine; DEC-028 30-day duration; DEC-029 ad exemption; 5 access modes; pessimistic row-level locking. |
+| **Credit Engine & Starter Lifecycle (Phase 2.10)** | ✅ | ✅ | ✅ | ✅ (PR #37 Merged) | ❌ | Squash-merged to main via PR #37 (Commit `97b9c91`). Pre-merge baseline tag `v1.22.0-phase2-10-credit-engine-verified` (`7a75418`). Post-merge CI Run #39828738959 passed 100% GREEN (30/30 steps). Server-authoritative Credit Redemption Engine with fixed 1-credit invariant (DEC-002), Starter 30-day rolling lifecycle (DEC-004) via email verification trigger & lazy evaluation with zero background daemons; inactivity (30/60/90 days) mathematically capped at 1 credit with zero backlog; DEC-027 pause/resume; DEC-028 30-day duration; DEC-029 100% ad-exempt playback for direct cash purchases; 5 access modes; pessimistic row-locking; 27/27 real PG16 concurrency tests passed; 4/4 CodeRabbit findings remediated; safe Phase 2.9 runbook revised. Production deployment remains locked under Rule 18. |
+| **Paid Membership Lifecycle & Referral Automation (Phase 2.11)** | 📋 (Planned) | ⏳ | ⏳ | ⏳ | ❌ | Planned next milestone: Manual renewal engine (DEC-026), entitlement lifecycle transitions, admin-configurable allowances (DEC-007/030), Starter credit pause/resume execution, referral qualification automation (qualifies only on verified paid subscription purchase, zero points on registration), idempotent reward point ledger, pre-expiry notifications, and PostgreSQL concurrency testing. Implementation pending founder authorization. |
 | **Desktop Standalone Installer** | ❌ | ❌ | ❌ | ❌ | ❌ | Currently runs via developer build (`npm run tauri`); NSIS/MSI pipeline planned for Phase 4. |
 
 ---
@@ -431,3 +432,45 @@ The following verification gates represent outstanding real-world validation req
    - All 24 CodeRabbit review findings resolved; 0 unresolved review threads. Cumulative Phase 2.8 test battery: 281/281 assertions PASSED (40/40 Batch 5 gates).
    - Phase 2.8 Batch 6 (Windows Desktop Control Center Modernization) Stage 1 (Prototype Studio & 40 Visual Proofs), Stage 2 (Local UI Implementation & Tauri Window Controls), Stage 3 (Final Security Review, 21-View Implementation Coverage Audit, CodeRabbit Remediation & Test Suite Expansion), and Stage 2 Extension (Complete Modernization of All 14 Operational Views) completed. 17/17 test files, 193/193 Vitest tests passed 100% green. Zero hardcoded legacy color tokens remain (`slate-*`, `zinc-*`, `gray-*`, `stone-*`). Zero backend invention on `StudentsView` (preserved as proposal with SSO bridge). CodeRabbit review completed with 0 findings across all 6 remediations. Production Vite build verified (2,033 modules transformed in 2.93s, 0 TypeScript errors).
    - In accordance with Rule 18, all 4 physical release gates remain strictly **LOCKED / BLOCKED** (Gate 1: Contabo VPS `169.58.74.10`, Gate 2: Live DB migrations, Gate 3: Bunny Stream/Storage, Gate 4: Desktop installer publishing). Stopped awaiting founder review for PR #36 merge.
+
+
+## 21. Phase 2.10: Fixed 1-Credit Redemption Engine & Starter Rolling Lifecycle (Completed October 22, 2026)
+
+1. **Squash-Merge & Release Verification**:
+   - PR #37 squash-merged into `main` at commit `97b9c91fa35f299c417ebc6981924d0407a4c9b8`.
+   - Pre-merge archival branch: `archive/antigravity-phase-2-10-credit-engine-starter-lifecycle`.
+   - Pre-merge annotated tag: `v1.22.0-phase2-10-credit-engine-verified` referencing exact commit `7a75418ef7c749270fa0cba7a30c5d39712caf69`.
+   - Pre-merge CI Run #39825003385 passed 100% GREEN (30/30 steps).
+   - Post-merge CI Run #39828738959 on commit `97b9c91` passed 100% GREEN (30/30 steps).
+2. **Canonical Business Decisions Enforced**:
+   - **DEC-002**: Fixed 1-Credit Course Redemption Invariant. Variable allowance pricing is strictly prohibited across all tiers.
+   - **DEC-003**: Explicit user manual confirmation modal required; automated silent spending prohibited.
+   - **DEC-004**: Starter Free Tier rolling 30-day lifecycle ($30 \times 86,400$s), non-stacking cap at 1 credit, learning progress retention.
+   - **DEC-027**: Active paid membership pause engine for Starter issuance with deterministic post-expiry resumption and zero backlog accumulation.
+   - **DEC-028**: 30-day course access duration from timestamp of redemption (`Enrollment.expiresAt = now + 30 days`).
+   - **DEC-029**: Direct cash/wallet purchases (`enrollmentType: "PAID"` or `"ADMIN_PAID"`) are strictly 100% ad-exempt during valid access, even on the free Starter tier.
+   - **5 Course Access Modes**: `FREE`, `PAID`, `CREDIT_ONLY`, `PAID_OR_CREDITS`, `MEMBERSHIP_INCLUDED`.
+3. **Starter Execution Model Verification**:
+   - Zero background automation or cron daemons. Operates strictly via email verification hook (first 1 credit) and server-authoritative lazy evaluation from deterministic cycle anchors.
+   - Inactive learners (30, 60, 90 days) receive strictly 1 credit for their active cycle with zero deferred debt.
+   - Transactional pre-redemption reconciliation executed under pessimistic row lock (`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`).
+4. **Real PostgreSQL 16 Concurrency Battery**:
+   - 27/27 real PostgreSQL 16 assertions passed 100% GREEN in `tests/test_real_postgres_starter_concurrency.ts` covering simultaneous redemptions, idempotency, concurrent initial grants, cycle boundary renewal, paid membership pause/resume, entitlement expiry/reactivation, and WAL rollback.
+5. **CodeRabbit Remediations**:
+   - Database safety guard blocking non-test URLs with explicit Contabo IP abort (`169.58.74.10`).
+   - Teardown cleanup of synthetic membership tiers.
+   - Safe preloaded user record projection fallback.
+   - Non-member allowance unified with authoritative Starter cycle state.
+6. **Physical Release Gates (Rule 18)**:
+   - All 4 physical release gates remain strictly **LOCKED / BLOCKED** (0 Contabo VPS deployments, 0 production DB migrations, 0 Bunny mutations, 0 desktop installer releases).
+
+## 22. Upcoming Priority Milestone — Paid Membership Lifecycle, Allowance Management & Referral Automation (Phase 2.11 — PLANNED)
+
+1. **Scope & Canonical Decisions**:
+   - **DEC-026**: Manual subscription renewal engine. Pre-expiry notifications via existing notification channels; zero automated wallet debits.
+   - **DEC-007 / DEC-030**: Admin-configurable first-purchase and renewal allowances per tier (Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5 baseline).
+   - **DEC-027**: Paid membership pause and resume engine for Starter credits.
+   - **Referral Qualification Automation**: Referral points (+50 pts) qualify **exclusively** upon verified paid subscription purchase; registration alone never qualifies. Idempotent reward ledger preventing double-crediting.
+   - **PostgreSQL 16 Concurrency Testing**: Real concurrency battery covering subscription renewal race conditions, multi-device manual renewal, and referral qualification idempotency.
+2. **Governance Gate**:
+   - Implementation strictly held pending explicit founder authorization.

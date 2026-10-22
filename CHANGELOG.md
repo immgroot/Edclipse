@@ -2,7 +2,17 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
-## [1.22.0] — 2026-10-22 (Phase 2.10 Credit Redemption & Starter Rolling Lifecycle Engine Hardening)
+## [1.22.0] — 2026-10-22 (Squash-Merged into `main` — Commit `97b9c91`)
+### Phase 2.10: Fixed 1-Credit Redemption Engine, Starter 30-Day Rolling Lifecycle & Access Resolver (Squash-Merged into `main` — Commit `97b9c91`)
+
+#### Milestone Preservation & Merge Evidence
+- **PR #37 Squash-Merge SHA**: `97b9c91fa35f299c417ebc6981924d0407a4c9b8`
+- **Archival Branch**: `archive/antigravity-phase-2-10-credit-engine-starter-lifecycle`
+- **Annotated Tag**: `v1.22.0-phase2-10-credit-engine-verified` (referencing exact pre-merge commit `7a75418ef7c749270fa0cba7a30c5d39712caf69`)
+- **Pre-Merge CI Runs**: Run #39825003385 & Run #39827217900 (100% GREEN)
+- **Post-Merge CI Run**: Run #39828738959 (100% GREEN, 30/30 steps passed on PostgreSQL 16 container)
+- **CodeRabbit Review**: All 4 review findings remediated; 0 unresolved review threads.
+- **Rule 18 Physical Gates**: All 4 physical release gates remain strictly **LOCKED / BLOCKED** (0 Contabo VPS deployments, 0 production DB migrations, 0 Bunny Stream/Storage mutations, 0 desktop installer releases).
 ### Phase 2.9: Revised Read-Only Migration Reconciliation Assessment & Safe Runbook (Contabo VPS `169.58.74.10`)
 - **Forensic Assessment & Safe Re-evaluation**:
   - Investigated all 15 migrations in `prisma/migrations/`. Confirmed migration 14 (`20261017_phase3a_mfa_schema`) DDL was physically applied during Master Hotfix v2 via idempotent SQL, but `_prisma_migrations` only records migrations 1–13.

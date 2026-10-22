@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `258d6e75b1c26a9230cae35d726235c92fc0a31b` (`origin/main`)  
-**Active Working Branch**: `feat/credit-engine-starter-lifecycle-phase-2-10`  
-**Current Milestone**: Phase 2.9 (Read-Only Migration Assessment) & Phase 2.10 (Credit Engine & Starter Rolling Lifecycle Engine)  
-**Status**: **`PHASE 2.9 READ-ONLY RUNBOOK PREPARED; PHASE 2.10 LOCAL IMPLEMENTATION COMPLETED; 15/15 TESTS GREEN; CODERABBIT REVIEW REMEDIATED; NEXT.JS PRODUCTION BUILD 39/39 ROUTES CLEAN; DESKTOP VITEST 193/193 GREEN; DRAFT PR PREPARED; RULE 18 PHYSICAL GATES LOCKED; AWAITING FOUNDER PR & MERGE REVIEW`**  
+**Current Baseline Commit**: `97b9c91fa35f299c417ebc6981924d0407a4c9b8` (`origin/main`)  
+**Active Working Branch**: `main`  
+**Current Milestone**: Phase 2.10 Merged; Phase 2.11 Architectural Planning & Scope Breakdown  
+**Status**: **`PHASE 2.10 SQUASH-MERGED INTO MAIN (PR #37, COMMIT 97b9c91); POST-MERGE CI RUN #39828738959 100% GREEN (30/30 STEPS); ARCHIVAL REFERENCES PRESERVED; PHASE 2.11 SPECIFICATION PREPARED; RULE 18 RELEASE GATES 100% LOCKED; AWAITING FOUNDER PHASE 2.11 AUTHORIZATION`**
 **Last Synchronized**: 2026-10-22  
 
 ---
@@ -175,3 +175,29 @@
       * `tsc --noEmit`: 0 errors.
       * Next.js build: 39 static and dynamic routes compiled and optimized cleanly with 0 errors.
     - CodeRabbit Review: Remediated all findings locally; zero unresolved findings.
+
+14. **Phase 2.10 PR #37 Squash-Merged to Main & Pre-Merge Archival Verified**:
+    - Pre-Merge Baseline Commit: `7a75418ef7c749270fa0cba7a30c5d39712caf69`.
+    - Immutable Pre-Merge Archival References:
+      * Archive Branch: `archive/antigravity-phase-2-10-credit-engine-starter-lifecycle`
+      * Annotated Tag: `v1.22.0-phase2-10-credit-engine-verified`
+      * Both pointers dereference to exact commit `7a75418ef7c749270fa0cba7a30c5d39712caf69`.
+    - Squash-Merge Commit on `main`: **`97b9c91fa35f299c417ebc6981924d0407a4c9b8`**.
+    - Post-Merge GitHub Actions CI:
+      * Run ID: [Run #39828738959](https://github.com/immgroot/Edclipse/actions/runs/39828738959)
+      * Result: **100% GREEN across all 30 jobs on PostgreSQL 16 container**.
+      * All 27 real PostgreSQL concurrency assertions, 15 credit engine tests, 5 pause tests, 5 ad-exemption tests, 193 desktop Vitest tests, Next.js build, and TypeScript checks passed.
+    - Status: Production release gates remain **100% LOCKED** (0 deployments, 0 production migrations, 0 CDN writes, 0 desktop installer releases).
+
+15. **Phase 2.11 Architectural Assessment & Scope Breakdown (Paid Membership Lifecycle, Allowance Management & Referral Automation)**:
+    - Target: Paid memberships (`Core`, `Plus`, `Elite`), manual renewal engine (DEC-026), dynamic allowance configuration (DEC-007 / DEC-030), and referral qualification rules.
+    - Verified Referral Qualification Rule: In `src/lib/faq-defaults.ts`, `src/app/admin/rewards/page.tsx`, and `src/app/api/admin/loyalty/settings/route.ts`, the rule is strictly `referralQualificationRule: "SUBSCRIPTION_PURCHASE"`. Referral points (+50 pts) qualify **only** after the referred user completes a verified paid subscription purchase (`Core`, `Plus`, `Elite`). Free registrations or course purchases award 0 referral points.
+    - Manual Renewal Invariant (DEC-026): Zero silent recurring charges. Subscriptions expire cleanly at `expiresAt`. Students must click to manually renew. Pre-expiry notifications dispatched at $T - 3$ days.
+    - Allowance Architecture:
+      * Initial Grant on Tier Purchase: Core 2, Plus 5, Elite 8 (admin-configurable).
+      * Manual Renewal Allowance Grant: Core 1, Plus 3, Elite 5 (admin-configurable).
+      * Strict Non-Stacking: Unused credits do not roll over or accumulate across renewals.
+    - Entitlement Transitions:
+      * Access duration for redeemed courses is strictly 30 days (`Enrollment.expiresAt = now + 30 days`), independent of membership duration.
+      * On subscription expiry without renewal: user reverts to Starter tier, active courses remain accessible until their respective 30-day `expiresAt`, after which playback fails with HTTP 403 while preserving notes, progress, and bookmarks.
+    - Dual-Track Isolation: Codex workspace `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).

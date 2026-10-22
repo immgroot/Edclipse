@@ -318,8 +318,8 @@ flowchart TD
   - **Decoupled Migration 15**: Deploying migration 15 (`20261018120000_desktop_workspace_foreign_key_indexes`) is a separate production DDL change requiring independent founder authorization, strictly decoupled from the Stage 1 reconciliation step.
   - **Contingency Protocol Revision**: Direct SQL deletions from `_prisma_migrations` and in-place `pg_restore` over a running database are strictly removed from operational procedures. Contingency mandates traffic isolation, read-only investigation, and formal disaster recovery. Zero production mutations executed.
 
-#### 2.10. Fixed 1-Credit Redemption Engine, Starter 30-Day Rolling Lifecycle & Access Resolver (Phase 2.10)
-- **Status:** **IMPLEMENTED, HARDENED & VERIFIED VIA REAL POSTGRESQL 16 BATTERY (PR #37 OPEN)**
+#### 2.10. Fixed 1-Credit Redemption Engine, Starter 30-Day Rolling Lifecycle & Access Resolver (Phase 2.10 — MERGED TO MAIN)
+- **Status:** **SQUASH-MERGED INTO MAIN (Commit `97b9c91`, PR #37)**
 - **Scope & Deliverables**:
   - **Execution Model Clarification**: Zero background scheduler or cron jobs. The lifecycle operates strictly through:
     1. *Email Verification Hook*: Initial 1 credit grant on first email verification.
@@ -335,6 +335,24 @@ flowchart TD
   - **5 Course Access Modes**: `FREE`, `PAID`, `CREDIT_ONLY`, `PAID_OR_CREDITS`, `MEMBERSHIP_INCLUDED`.
   - **Real PostgreSQL 16 Concurrency Battery**: 27/27 assertions passed 100% green in `tests/test_real_postgres_starter_concurrency.ts` covering simultaneous redemptions, idempotency, concurrent initial grants, cycle boundary renewal, paid membership pause/resume, entitlement expiry/reactivation, and WAL rollback.
   - **Automated Verification**: 15/15 unit assertions green, 5/5 DEC-027 pause green, 5/5 DEC-029 ad exemption green, 193/193 desktop Vitest green, Next.js 39/39 routes clean.
+  - **Milestone Preservation & Merge Evidence**:
+    * PR #37 Squash-Merge SHA: `97b9c91fa35f299c417ebc6981924d0407a4c9b8`
+    * Archival Branch: `archive/antigravity-phase-2-10-credit-engine-starter-lifecycle`
+    * Annotated Tag: `v1.22.0-phase2-10-credit-engine-verified` (`7a75418ef7c749270fa0cba7a30c5d39712caf69`)
+    * Pre-Merge CI Runs: Run #39825003385 & Run #39827217900 (100% GREEN)
+    * Post-Merge CI Run: Run #39828738959 on commit `97b9c91` (100% GREEN, 30/30 steps)
+    * CodeRabbit Review: 4/4 minor findings remediated; 0 unresolved threads.
+    * Physical Release Gates: Gates 1–4 remain LOCKED under Rule 18.
+
+#### 2.11. Paid Membership Lifecycle, Allowance Management & Referral Automation (Phase 2.11 — PLANNED)
+- **Status:** **PLANNED / AWAITING FOUNDER AUTHORIZATION**
+- **Scope & Goals**:
+  - **Manual Subscription Renewal (DEC-026)**: Interactive renewal flow without automated recurring charges. Pre-expiry alerts dispatching 3 days prior to expiration.
+  - **Admin-Configurable Allowances (DEC-007 / DEC-030)**: First-purchase and renewal allowances per tier configurable in Admin Pricing Manager (Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5 baseline).
+  - **Paid Membership Pause & Resume (DEC-027)**: Comprehensive pause engine integration for Starter credits during paid tier holding.
+  - **Referral Qualification Automation**: Referral points (+50 pts) qualify exclusively upon verified first paid subscription purchase; registration alone never qualifies. Idempotent reward point ledger.
+  - **PostgreSQL 16 Concurrency Testing**: Concurrency and idempotency test battery covering multi-device renewal race conditions, simultaneous referral qualifications, and wallet debits.
+  - **Governance Invariant**: Implementation strictly held pending explicit founder authorization.
 
 ---
 
