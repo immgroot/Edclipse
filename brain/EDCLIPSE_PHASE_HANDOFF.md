@@ -45,7 +45,24 @@
    - All 32 high-resolution Playwright proofs captured into `prototypes/phase-2-8-batch-4/screenshots/` across 5 viewports (1920px, 1440px, 768px, 375px, 320px).
    - Design specification completed at `brain/EDCLIPSE_PHASE_2_8_BATCH_4_DESIGN_SPECIFICATION.md`.
 
-6. **Rule 18 Boundaries & Stop Condition**:
+6. **Phase 2.8 Batch 4 Stage 2 (Local UI Implementation & Quality Gate Battery) 100% COMPLETE & COMMITTED (`f6152ff`)**:
+   - Modernized all 8 production surfaces adhering strictly to Sovereign Amethyst design tokens and responsive constraints:
+     * `src/app/account/page.tsx`: Profile overview, verified residency badge (`PK`, `IN`, `GLOBAL`), wallet currency indicator, DEC-026/027 30-day allowance card, quick metrics, course progress summary with player deep links, and institutional name-change policy notice modal (Contract Exception #1).
+     * `src/app/account/security/page.tsx`: Dual-theme Sovereign Amethyst card layout, RFC 6238 TOTP with Step-Up verification modal, Email OTP verification, 64-bit backup recovery codes with `.txt` export, device policy radio controls, active web sessions list with masked IPs, authorized desktop applications panel, 30-day trusted browsers list, and emergency sign-out everywhere modal.
+     * `src/app/wallet/page.tsx`: Authoritative balance hero under the Mandatory Billing Residency Rule (zero client currency switcher controls), pending top-up banner (`UNDER_REVIEW`) with atomic cancellation modal (`POST /api/wallet/topup/cancel`), top-up modal with regional bounds, and authoritative transaction history ledger table with sample bank receipt viewer modal (`GET /api/orders/[id]/receipt`).
+     * `src/app/rewards/page.tsx`: Loyalty balance card, ambassador earning guide, personal referral code/link with 1-click copy toast notification, privacy-masked referrals table, and authoritative rewards redemption catalog strictly sourced from server catalog (`GET /api/loyalty`, Contract Exception #2) with subscription lockout protection.
+     * `src/app/support/page.tsx`: Support desk with single active ticket banner, live threaded SSE message stream with adaptive polling fallback, staff vs student message bubble styling, image attachment viewer with 5h retention badge, reply composer with image upload preview, enlarged image modal, and new support ticket modal enforcing the single unresolved ticket policy.
+     * `src/app/faq/page.tsx` & `src/app/contact/page.tsx`: Searchable FAQ accordion with category filters (Billing, Membership, Security, Video) and instant expand/collapse controls; 3 contact channels (Support Desk, Discord Community, Direct Email), 24-hour rate-limited inquiry form with live countdown timer (`formatCooldown`), and Discord community bridge.
+     * `src/app/terms/page.tsx`, `src/app/privacy/page.tsx`, `src/app/copyright/page.tsx`: Modernized into Sovereign Amethyst container and typography cards while preserving 100% of approved legal clauses, wording, forensic watermarking notices (`EDCLIPSE@username`), wallet non-refundability terms, and DMCA notice procedures verbatim (Contract Exception #4).
+   - Automated Verification:
+     * `tsc --noEmit`: 0 errors.
+     * `next build`: 39/39 routes compiled and statically/dynamically optimized cleanly with 0 errors.
+     * `test_phase_2_8_batch_4_account_wallet_rewards_regression.ts`: 19/19 PASSED across all 6 gates.
+     * Cumulative Phase 2.8 regression tests: 160/160 PASSED across Batches 1, 2, 3, and 4.
+     * CodeRabbit Review: 12/12 findings remediated across light-mode contrast, currency fallback, and audit logging.
+   - Commit `f6152ff` pushed to `origin/feat/ui-phase-2-8-batch-4-account-wallet-rewards`.
+
+7. **Rule 18 Boundaries & Stop Condition**:
    - Active branch: `feat/ui-phase-2-8-batch-4-account-wallet-rewards`.
    - Zero merge to `main`.
    - Zero deployment to Contabo VPS (`169.58.74.10`).
