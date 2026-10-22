@@ -198,7 +198,11 @@ export async function resolveCourseAccess(
       where: { isActive: true },
       orderBy: [{ displayOrder: "asc" }, { priceMinor: "asc" }],
     }),
-    preloaded?.userRecord !== undefined
+    preloaded?.userRecord !== undefined &&
+    preloaded.userRecord !== null &&
+    preloaded.userRecord.emailVerifiedAt !== undefined &&
+    preloaded.userRecord.status !== undefined &&
+    preloaded.userRecord.freeCourseAllowance !== undefined
       ? Promise.resolve(preloaded.userRecord)
       : userId
       ? prisma.user.findUnique({
@@ -1237,9 +1241,11 @@ export async function resolveCourseAccess(
       r.isPurchasable === false
   );
 
+  // Authoritative remaining allowance: for active memberships, subState tracks tier quota;
+  // for non-members / Starter learners, subState.allowance.remaining tracks getStarterCycleState(...).availableCredits.
   const effectiveRemainingAllowance = subState.hasActiveMembership
     ? subState.allowance.remaining
-    : Math.max(subState.allowance.remaining || 0, userRecord?.freeCourseAllowance || 0);
+    : (subState.allowance.remaining ?? 0);
 
   // Can redeem allowance if course is allowance-eligible and user has enough credits (paid allowance or Starter credit)
   const canUseAllowance =

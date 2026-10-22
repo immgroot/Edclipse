@@ -42,8 +42,12 @@ All notable architectural, security, financial, and performance changes to the *
   - Desktop Vitest: 17/17 test files passed, 193/193 tests 100% green.
   - TypeScript: `tsc --noEmit` passed with 0 errors.
   - Next.js Production Build: 39 static and dynamic routes compiled and optimized cleanly with 0 errors.
-- **CodeRabbit Review**:
-  - All review findings addressed: top-level accessMode alignment, Starter allowance fallback, and fixed 1-credit deduction.
+- **CodeRabbit Review Hardening**:
+  - All 4 review findings fully remediated:
+    1. `tests/test_real_postgres_starter_concurrency.ts`: Added strict `DATABASE_URL` localhost/test-db safety guard with explicit abort on Contabo production IP (`169.58.74.10`).
+    2. `tests/test_real_postgres_starter_concurrency.ts`: Tracked `createdTierId` in Test 5 and ensured clean deletion during `finally` teardown.
+    3. `src/lib/course-access-resolver.ts`: Verified that `preloaded.userRecord` requires `emailVerifiedAt`, `status`, and `freeCourseAllowance` to be defined before trusting preloaded context, falling back safely to full database projection if absent.
+    4. `src/lib/course-access-resolver.ts`: Tied non-member `effectiveRemainingAllowance` strictly to `subState.allowance.remaining` from `getStarterCycleState`, eliminating drift between access resolver and enrollment route.
 - **Rule 18 Physical Gates**:
   - All 4 physical release gates remain strictly **LOCKED / BLOCKED** (0 Contabo VPS deployments, 0 production DB migrations, 0 Bunny mutations, 0 desktop installer releases).
 

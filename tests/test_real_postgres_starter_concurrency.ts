@@ -35,12 +35,25 @@ function assert(condition: boolean, message: string) {
 }
 
 async function runRealPostgreSqlBattery() {
+  const dbUrl = process.env.DATABASE_URL || "";
+  const isLocalOrTest = /localhost|127\.0\.0\.1|5432|_test\b/i.test(dbUrl);
+  const isExplicitAllow = process.env.ALLOW_TEST_DB_WRITES === "1";
+  if (!isLocalOrTest && !isExplicitAllow) {
+    throw new Error(
+      `[SAFETY GUARD] Refusing to run test battery against non-test DATABASE_URL: ${dbUrl}. Must be localhost or set ALLOW_TEST_DB_WRITES=1.`
+    );
+  }
+  if (/169\.58\.74\.10/i.test(dbUrl)) {
+    throw new Error("[SAFETY GUARD] CRITICAL: DATABASE_URL points to Contabo VPS production database! Immediate abort.");
+  }
+
   console.log("==============================================================================");
   console.log("EDCLIPSE PHASE 2.10: REAL POSTGRESQL 16 CONCURRENCY & ENTITLEMENT BATTERY");
   console.log("==============================================================================");
 
   const prefix = `test_p210_${Date.now()}`;
   const now = new Date();
+  let createdTierId: string | null = null;
 
   // Provision test fixtures
   console.log("\n[SETUP] Provisioning synthetic test fixtures in PostgreSQL 16...");
@@ -369,8 +382,9 @@ async function runRealPostgreSqlBattery() {
     // ------------------------------------------------------------------------
     console.log("\n--- TEST 5: PAID MEMBERSHIP ACTIVATION & PAUSE ENGINE (DEC-027) ---");
     {
-      const paidTier = await prisma.membershipTier.findFirst({ where: { slug: "plus" } }) ||
-        await prisma.membershipTier.create({
+      let paidTier = await prisma.membershipTier.findFirst({ where: { slug: "plus" } });
+      if (!paidTier) {
+        paidTier = await prisma.membershipTier.create({
           data: {
             slug: `${prefix}-plus`,
             name: "Plus Membership",
@@ -380,6 +394,8 @@ async function runRealPostgreSqlBattery() {
             accessMode: "SELECTED_COURSE_RULES",
           },
         });
+        createdTierId = paidTier.id;
+      }
 
       const subPeriod = await prisma.subscriptionPeriod.create({
         data: {
@@ -547,6 +563,9 @@ async function runRealPostgreSqlBattery() {
     await prisma.progress.deleteMany({ where: { userId: user.id } }).catch(() => {});
     await prisma.enrollment.deleteMany({ where: { userId: user.id } }).catch(() => {});
     await prisma.subscriptionPeriod.deleteMany({ where: { userId: user.id } }).catch(() => {});
+    if (createdTierId) {
+      await prisma.membershipTier.deleteMany({ where: { id: createdTierId } }).catch(() => {});
+    }
     await prisma.lecture.deleteMany({ where: { id: lectureA.id } }).catch(() => {});
     await prisma.section.deleteMany({ where: { id: sectionA.id } }).catch(() => {});
     await prisma.courseAccessRule.deleteMany({ where: { courseId: { in: [courseA.id, courseB.id, courseC.id] } } }).catch(() => {});

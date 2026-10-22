@@ -1215,6 +1215,11 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Verified server-authoritative entitlement enforcement across `resolveSecurePlaybackAuth`, `checkCourseEntitlement`, and `resolveCourseAccess`.
      - Confirmed DEC-002, DEC-003, DEC-004, DEC-027, DEC-028, DEC-029, DEC-030 invariants.
      - Maintained mandatory billing residency rule (PKR ₨, INR ₹, USD $) without client currency switchers.
+  5. **CodeRabbit Review Hardening Remediations**:
+     - `tests/test_real_postgres_starter_concurrency.ts`: Added strict `DATABASE_URL` localhost/test-db safety guard with explicit abort on Contabo production IP (`169.58.74.10`).
+     - `tests/test_real_postgres_starter_concurrency.ts`: Tracked `createdTierId` in Test 5 and ensured clean deletion during `finally` teardown.
+     - `src/lib/course-access-resolver.ts`: Verified that `preloaded.userRecord` requires `emailVerifiedAt`, `status`, and `freeCourseAllowance` to be defined before trusting preloaded context, falling back safely to full database projection if absent.
+     - `src/lib/course-access-resolver.ts`: Tied non-member `effectiveRemainingAllowance` strictly to `subState.allowance.remaining` from `getStarterCycleState`, eliminating drift between access resolver and enrollment route.
 - **Automated Verification Outcomes**:
   - `tests/test_real_postgres_starter_concurrency.ts`: 27/27 real PostgreSQL 16 tests passed 100% green.
   - `tests/test_phase_2_10_credit_engine.ts`: 15/15 unit assertions passed 100% green.
