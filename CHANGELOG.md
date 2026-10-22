@@ -2,8 +2,17 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
-## [1.20.0] — 2026-10-22
-### Phase 2.8 Batch 5: Sovereign Amethyst Web Admin, Staff Console & RBAC Governance Modernization (Stage 2 Implemented & Verified)
+## [1.20.0] — 2026-10-22 (Squash-Merged into `main` — Commit `262eea5`)
+### Phase 2.8 Batch 5: Sovereign Amethyst Web Admin, Staff Console & RBAC Governance Modernization (Squash-Merged into `main` — Commit `262eea5`)
+
+#### Milestone Preservation & Merge Evidence
+- **PR #35 Squash-Merge SHA**: `262eea5c1c592ea07422f993391b484c42f6e9f3`
+- **Archival Branch**: `archive/antigravity-sovereign-amethyst-batch-5-admin-staff-console`
+- **Annotated Tag**: `v1.20.0-batch5-sovereign-amethyst-verified` (referencing exact pre-merge commit `5407111dc74c905ebfa4ef8b6b4afd2b7058cc16`)
+- **Pre-Merge CI Run**: Run #39735261118 (100% GREEN, 29/29 steps passed)
+- **Post-Merge CI Run**: Run #39736635631 (100% GREEN, 29/29 steps passed on PostgreSQL 16 container)
+- **CodeRabbit Review**: All 24 review findings remediated; 0 unresolved review threads.
+- **Rule 18 Physical Gates**: All 4 physical release gates remain strictly **LOCKED / BLOCKED** (0 Contabo VPS deployments, 0 production DB migrations, 0 Bunny Stream/Storage mutations, 0 desktop installer releases).
 
 #### Implemented & Locally Verified (All 22 Administrative Routes Across 12 Domains)
 - **Executive Operations Dashboard (`src/app/admin/page.tsx`)**:

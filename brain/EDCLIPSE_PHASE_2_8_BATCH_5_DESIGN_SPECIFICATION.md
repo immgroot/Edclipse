@@ -212,3 +212,25 @@ Every administrative capability is mapped directly to its underlying server rout
 - Gate 2 (Production Database Migrations): **OPEN / BLOCKED** (Zero DDL/migrations).
 - Gate 3 (Production Storage Writes): **OPEN / BLOCKED** (Zero bucket mutations).
 - Gate 4 (Desktop Standalone Installer): **OPEN / BLOCKED** (Zero releases).
+
+
+---
+
+## 7. Milestone Closure, Archival & Squash-Merge (Completed October 22, 2026)
+
+### Archival Preservation & Pull Request Delivery
+- **Pre-Merge Verified Commit**: `5407111dc74c905ebfa4ef8b6b4afd2b7058cc16`
+- **Archival Branch**: `archive/antigravity-sovereign-amethyst-batch-5-admin-staff-console`
+- **Annotated Release Tag**: `v1.20.0-batch5-sovereign-amethyst-verified` (referencing `5407111dc74c905ebfa4ef8b6b4afd2b7058cc16`)
+- **Pull Request**: [PR #35](https://github.com/immgroot/Edclipse/pull/35) — **SQUASH-MERGED & CLOSED**
+- **Squash-Merge Commit on main**: `262eea5c1c592ea07422f993391b484c42f6e9f3`
+- **Pre-Merge CI Run**: [#39735261118](https://github.com/immgroot/Edclipse/actions/runs/39735261118) — **100% GREEN** (29/29 steps passed)
+- **Post-Merge CI Run**: [#39736635631](https://github.com/immgroot/Edclipse/actions/runs/39736635631) — **100% GREEN** (29/29 steps passed on PostgreSQL 16 Alpine container)
+- **CodeRabbit Review**: All 24 findings remediated; 0 unresolved review threads.
+- **Cumulative Phase 2.8 Assertions**: **281/281 PASSED, 0 FAILED**.
+
+### Reconciled Rule 18 Physical Release Gates Status
+- **Gate 1**: Production VPS Deployment (`169.58.74.10`) — **LOCKED / BLOCKED**
+- **Gate 2**: Production Database Schema Migrations / DDL — **LOCKED / BLOCKED**
+- **Gate 3**: Production Bunny Storage & Stream CDN — **LOCKED / BLOCKED**
+- **Gate 4**: Desktop Standalone Installer Publishing (NSIS/MSI) — **LOCKED / BLOCKED**

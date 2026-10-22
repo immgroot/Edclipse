@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `2a6990e94aefa6681ef90bd05f8d68c60298519d` (`origin/main`)  
-**Active Working Branch**: `feat/ui-phase-2-8-batch-5-admin-staff-console` (transitioning from `main`)  
-**Current Milestone**: Phase 2.8 Batch 4 SQUASH-MERGED; BATCH 5 ADMIN & STAFF CONSOLE PREPARATION  
-**Status**: **`BATCH 5 (22 ADMIN ROUTES) STAGE 2 IMPLEMENTED & LOCALLY VERIFIED ON BRANCH feat/ui-phase-2-8-batch-5-admin-staff-console; 281/281 TESTS PASSING (40/40 BATCH 5 GATES GREEN); DRAFT PR PREPARED; RULE 18 PHYSICAL GATES OPEN`**  
+**Current Baseline Commit**: `262eea5c1c592ea07422f993391b484c42f6e9f3` (`origin/main`)  
+**Active Working Branch**: `feat/ui-phase-2-8-batch-6-windows-desktop` (transitioning from `main`)  
+**Current Milestone**: Phase 2.8 Batch 5 SQUASH-MERGED; BATCH 6 WINDOWS DESKTOP CONTROL CENTER PREPARATION  
+**Status**: **`BATCH 5 (22 ADMIN ROUTES) SQUASH-MERGED TO MAIN (PR #35, COMMIT 262eea5); ARCHIVAL PRESERVED AT v1.20.0-batch5-sovereign-amethyst-verified; CI 100% GREEN (RUN #39736635631); BATCH 6 PREPARATION ACTIVE; RULE 18 PHYSICAL GATES LOCKED`**  
 **Last Synchronized**: 2026-10-22  
 
 ---
@@ -39,29 +39,67 @@
    - Post-merge GitHub Actions CI Run #39721471042 on commit `2a6990e` passed 100% GREEN across all 29 jobs on PostgreSQL 16 container.
    - All 19 CodeRabbit review findings remediated; 0 blocking issues remain.
 
-6. **Phase 2.8 Batch 5 Scope (Web Admin & Staff Console Modernization)**:
-   - Target interfaces:
+6. **Phase 2.8 Batch 5 SQUASH-MERGED TO MAIN (PR #35, Commit `262eea5c1c592ea07422f993391b484c42f6e9f3`)**:
+   - Deliverables: Complete modernization of all 22 administrative and staff routes to Sovereign Amethyst UI.
      * Executive Admin Dashboard (`/admin`)
-     * User Directory & 360 User Inspector (`/admin/users`, `/admin/users/[id]`)
-     * Course & Curriculum Management (`/admin/courses`, `/admin/content`, etc.)
-     * Membership & Offer Management (`/admin/membership-tiers`, `/admin/offers`)
-     * Payments, Orders & Wire Verifications (`/admin/payments`)
-     * Regional Pricing & Platform Settings (`/admin/settings`)
-     * RBAC Platform Team & Per-User Overrides (`/admin/platform-team`)
-     * Staff Access Matrix & Device Manager (`/admin/access-matrix`)
+     * Student Learning Progress Telemetry (`/admin/progress`)
+     * Course Catalog Management (`/admin/courses`)
+     * Curriculum Asset & Lecture Studio (`/admin/content`)
+     * Dynamic Homepage Shelf Reorder (`/admin/homepage`)
+     * Knowledgebase FAQ Administration (`/admin/faq`)
+     * Platform Feature Flags & Kill Switches (`/admin/features`)
+     * Student & Account Directory (`/admin/users`)
+     * User 360 Detail & Per-User Overrides (`/admin/users/[id]`)
      * Staff Support Desk & Ticket Escalations (`/admin/support`)
+     * Multi-Rail Financial Ledger & Wire Verification (`/admin/payments`)
+     * 30-Day Membership Tiers & Quotas (`/admin/membership-tiers`)
+     * Promotional Offers & Coupons (`/admin/offers`)
+     * Loyalty Rewards & Ambassador Rules (`/admin/rewards`)
+     * Platform Health, Telemetry & Diagnostics (`/admin/health`)
+     * Platform Team & RBAC Management (`/admin/platform-team`)
+     * Staff Access Matrix & Device Manager (`/admin/access-matrix`)
      * Security Audit Log Explorer (`/admin/audit`)
-     * Rewards, Loyalty & Referrals Management (`/admin/rewards`)
-     * Platform Health, Progress, Tracks & Trial Reviews (`/admin/health`, `/admin/progress`, `/admin/tracks`, `/admin/trial-reviews`, `/admin/faq`, `/admin/homepage`, `/admin/features`)
-   - Stage 1 execution: Design-first prototype studio, contract classification matrix, 32+ Playwright visual proofs, and zero backend mutations.
+     * Platform Settings & Regional Pricing (`/admin/settings`)
+     * Specialized Learning Tracks (Decommissioned Notice) (`/admin/tracks`)
+     * Trial Reviews & Refund Appeals Queue (`/admin/trial-reviews`)
+     * Emergency Owner Claim Workflow (`/admin/claim-owner`)
+   - Architecture & Invariants:
+     * RBAC 4.0 fail-closed route guards via `checkDirectUrlAccess40` and `<LockedPageShell>`.
+     * Precedence DAG: Permanent Invariants $\rightarrow$ User DENY $\rightarrow$ User ALLOW (with prerequisite validation) $\rightarrow$ Role Defaults.
+     * Sensitive audit diff redaction (passwords, secrets, MFA tokens) and student email/IP masking.
+     * VOIDED payment immutability (HTTP 400 on mutation attempts).
+     * Strict regional pricing residency (PKR, INR, USD; zero client-side arbitrage).
+   - Milestone Archival:
+     * Pre-merge baseline commit: `5407111dc74c905ebfa4ef8b6b4afd2b7058cc16`.
+     * Archival branch: `archive/antigravity-sovereign-amethyst-batch-5-admin-staff-console`.
+     * Annotated tag: `v1.20.0-batch5-sovereign-amethyst-verified`.
+     * Pre-merge CI Run #39735261118: 100% GREEN (29/29 steps).
+     * Post-merge CI Run #39736635631 on `main`: 100% GREEN (29/29 steps on PostgreSQL 16 container).
+     * CodeRabbit review: all 24 findings remediated, 0 unresolved threads.
+     * Cumulative test battery: 281/281 assertions PASSED (40/40 Batch 5 gates).
 
-7. **Rule 18 Boundaries & Stop Condition**:
-   - Baseline branch: `main` (Commit `2a6990e`).
-   - Clean feature branch prepared: `feat/ui-phase-2-8-batch-5-admin-staff-console`.
-   - Zero production implementation begun.
+7. **Phase 2.8 Batch 6 Scope (Windows Desktop Control Center Modernization)**:
+   - Target Application: `apps/edclipse-desktop` (Tauri 2.0 / Vite / React / TypeScript).
+   - Core Domains:
+     * Desktop authentication & device enrollment (OAuth 2.0 PKCE browser loopback)
+     * Staff overview & operational KPI summary (`OverviewView.tsx`)
+     * Staff directory, RBAC 4.0 capability inspector & remote device manager (`AccessMatrixView.tsx`)
+     * Security audit log explorer (`AuditLogExplorerView.tsx`)
+     * Support operations & ticket queue (`SupportDeskView.tsx`)
+     * Financial ledger & bank accounts console (`PaymentsLedgerView.tsx`, `BankAccountsView.tsx`)
+     * Course workspace & curriculum asset browser (`CourseWorkspaceView.tsx`, `CurriculumEditorView.tsx`)
+     * Smart course importer & Bunny Stream TUS video pipeline (`SmartCourseImporterView.tsx`, `VideoLibraryView.tsx`)
+     * Subtitle studio & neural transcription queue (`SubtitleStudioView.tsx`, `SubtitleQueueView.tsx`)
+     * Hardware status & RTX 5080 GPU telemetry (`HardwareStatusView.tsx`)
+     * Permission-aware navigation, desktop notifications, offline & expired-session states.
+
+8. **Rule 18 Boundaries & Stop Condition**:
+   - Baseline branch: `main` (Commit `262eea5c1c592ea07422f993391b484c42f6e9f3`).
+   - Clean feature branch prepared: `feat/ui-phase-2-8-batch-6-windows-desktop`.
+   - Zero production implementation begun for Batch 6.
    - Zero deployment to Contabo VPS (`169.58.74.10`).
    - Zero database migrations or schema mutations.
-   - Zero desktop installer publication.
-   - All 4 physical release gates remain OPEN / BLOCKED.
-   - Dual-Track Independence: Codex workspace at `E:\AI Ideas\Edclipse-Codex-UI` remains 100% untouched and unread.
-   - Stop condition active awaiting founder approval of Batch 5 plan.
+   - Zero desktop installer publication (NSIS/MSI).
+   - All 4 physical release gates remain strictly **LOCKED / BLOCKED**.
+   - Dual-Track Independence: Codex workspace at `E:\AI Ideas\Edclipse-Codex-UI` remains 100% untouched and unread (0 reads, 0 writes).
+   - Stop condition active awaiting founder approval of Batch 6 Stage 1 proposal.

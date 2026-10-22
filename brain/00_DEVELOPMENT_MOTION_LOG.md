@@ -901,3 +901,30 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   4. CodeRabbit Review Remediation: Resolved all 24 findings against main branch diff across color contrast, Tailwind variant conflicts, and production error rules. Zero blocking findings remain.
   5. Enforced Dual-Track Independence: Codex workspace at `E:\AI Ideas\Edclipse-Codex-UI` remains 100% untouched and unread.
   6. Preserved Invariant Rule 18: Zero Contabo VPS deployments, zero database schema mutations, zero desktop installer publications. All 4 physical release gates remain OPEN. Stage 2 stop condition active awaiting founder review and PR creation authorization.
+
+
+### Motion 2026-10-22.06 — Phase 2.8 Batch 5 Milestone Closure, Archival & Squash-Merge
+- **Authorizing Decision**: Founder Batch 5 Archival & Squash-Merge Authorization
+- **Branch**: `feat/ui-phase-2-8-batch-5-admin-staff-console` $\rightarrow$ merged to `main`
+- **Pre-Merge Verified Commit**: `5407111dc74c905ebfa4ef8b6b4afd2b7058cc16`
+- **Archive Branch**: `archive/antigravity-sovereign-amethyst-batch-5-admin-staff-console`
+- **Annotated Release Tag**: `v1.20.0-batch5-sovereign-amethyst-verified` (referencing `5407111dc74c905ebfa4ef8b6b4afd2b7058cc16`)
+- **Pull Request**: [PR #35](https://github.com/immgroot/Edclipse/pull/35) — **SQUASH-MERGED & CLOSED**
+- **Squash-Merge Commit on main**: `262eea5c1c592ea07422f993391b484c42f6e9f3`
+- **CI / Build Evidence**:
+  - Pre-Merge CI Run [#39735261118](https://github.com/immgroot/Edclipse/actions/runs/39735261118): 100% GREEN (29/29 workflow steps passed).
+  - Post-Merge CI Run [#39736635631](https://github.com/immgroot/Edclipse/actions/runs/39736635631): 100% GREEN across all 29 jobs on PostgreSQL 16 Alpine container (Duration: 3m 29s).
+- **Automated Verification**:
+  - Batch 5 Regression Battery (`tests/test_phase_2_8_batch_5_admin_staff_console_regression.ts`): 40/40 assertions PASSED across 16 security gates.
+  - Cumulative Phase 2.8 Battery: 281/281 assertions PASSED (100% GREEN).
+  - Production Build: Next.js 15.5.26 compiled all 39 static and dynamic routes in 5.1s with zero errors.
+  - CodeRabbit Automated Review: All 24 findings remediated; 0 unresolved review threads.
+- **Rule 18 Governance & Physical Release Gates**:
+  - Gate 1: Production VPS Deployment (`169.58.74.10`) — **LOCKED / BLOCKED** (0 deployments).
+  - Gate 2: Production Database Schema Migrations / DDL — **LOCKED / BLOCKED** (0 mutations).
+  - Gate 3: Production Bunny Storage & Stream CDN — **LOCKED / BLOCKED** (0 mutations).
+  - Gate 4: Desktop Standalone Installer Publishing (NSIS/MSI) — **LOCKED / BLOCKED** (0 publications).
+- **Dual-Track Isolation**:
+  - Codex workspace `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+- **Next Milestone**: Phase 2.8 Batch 6 (Windows Desktop Control Center Modernization) on branch `feat/ui-phase-2-8-batch-6-windows-desktop`.
+- **Status**: **`MERGED`**

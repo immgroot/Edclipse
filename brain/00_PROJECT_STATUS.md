@@ -418,10 +418,14 @@ The following verification gates represent outstanding real-world validation req
    - `brain/EDCLIPSE_DESIGN_DECISION_LOG.md`
 4. **Approved Execution Sequence**:
    `Documentation PR -> Phase 2.7 review/merge -> security/architecture checkpoint -> UI/UX design exploration and founder approval -> staged batch implementation`.
-5. **Current Status**: **`BATCHES 1, 2, 3 & 4 SQUASH-MERGED INTO MAIN; BATCH 5 (WEB ADMIN & STAFF CONSOLE) STAGE 2 IMPLEMENTED & LOCALLY VERIFIED (22 ROUTES, 281/281 TESTS PASSING, 40/40 BATCH 5 GATES GREEN)`**.
+5. **Current Status**: **`BATCHES 1, 2, 3, 4 & 5 SQUASH-MERGED INTO MAIN; BATCH 6 (WINDOWS DESKTOP CONTROL CENTER) PREPARATION ACTIVE`**.
    - PR #30 (Brand Horizon E) merged into `main` at commit `cda3feb`.
    - PR #31 (Batch 1 Sovereign Amethyst Shared UI Foundation) squash-merged into `main` at commit `e46cfdd`. Post-merge CI Run #39478067236 passed 100% green.
    - PR #32 (Batch 2 Sovereign Amethyst Storefront & Business Policies DEC-025 through DEC-030) squash-merged into `main` at commit `798d79c`. Post-merge CI Run #130 passed 100% green.
    - Archival checkpoint verified and pushed at branch `archive/antigravity-sovereign-amethyst-batch-2-storefront` and annotated tag `v1.17.0-batch2-sovereign-amethyst-verified` (`d192c5f`).
    - Concurrency & idempotency: Pessimistic PostgreSQL row locks (`SELECT FOR UPDATE`), real PostgreSQL 16 concurrency suite in CI, 50/50 middleware routing assertions, 35/35 Playwright E2E assertions, and clean 39-route Next.js production build.
-   - Contabo VPS deployment and desktop installer publishing remain strictly withheld under Rule 18; all 4 physical release gates remain OPEN pending separate founder authorization.
+   - PR #33 (Batch 3 Sovereign Amethyst Learner Space) squash-merged into `main` at commit `2f5407b`. Post-merge CI Run #39661067451 passed 100% green. Archival branch `archive/antigravity-sovereign-amethyst-batch-3-learner-space` and tag `v1.18.0-batch3-sovereign-amethyst-verified` (`c040196`).
+   - PR #34 (Batch 4 Student Account, Wallet, Rewards & Support/Legal) squash-merged into `main` at commit `2a6990e`. Post-merge CI Run #39721471042 passed 100% green. Archival branch `archive/antigravity-sovereign-amethyst-batch-4-account-wallet-rewards` and tag `v1.19.0-batch4-sovereign-amethyst-verified` (`d7f26a7`).
+   - PR #35 (Batch 5 Sovereign Amethyst Web Admin, Staff Console & RBAC Governance Modernization) squash-merged into `main` at commit `262eea5c1c592ea07422f993391b484c42f6e9f3`. Pre-merge CI Run #39735261118 passed 100% green; post-merge CI Run #39736635631 passed 100% green across 29 jobs on PostgreSQL 16 container. Archival branch `archive/antigravity-sovereign-amethyst-batch-5-admin-staff-console` and annotated tag `v1.20.0-batch5-sovereign-amethyst-verified` (`5407111dc74c905ebfa4ef8b6b4afd2b7058cc16`).
+   - All 24 CodeRabbit review findings resolved; 0 unresolved review threads. Cumulative Phase 2.8 test battery: 281/281 assertions PASSED (40/40 Batch 5 gates).
+   - In accordance with Rule 18, all 4 physical release gates remain strictly **LOCKED / BLOCKED** (Gate 1: Contabo VPS `169.58.74.10`, Gate 2: Live DB migrations, Gate 3: Bunny Stream/Storage, Gate 4: Desktop installer publishing). Next authorized phase: Phase 2.8 Batch 6 (Windows Desktop Control Center Modernization).
