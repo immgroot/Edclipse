@@ -446,16 +446,24 @@ export async function fulfillConfirmedPayment(
       subscriptionPeriodId = subPeriod.id;
 
       // Update User membership state with strict non-stacking allowance (DEC-030)
+      // During early renewal (activeSub exists with expiresAt > now), preserve active allowance until boundary
+      const userUpdateData: any = {
+        membershipType: order.tier?.isUnlimited ? "UNLIMITED" : "NORMAL",
+        membershipExpiresAt: expiresAt,
+        isUnlimitedFreeCourses: Boolean(order.tier?.isUnlimited),
+        loyaltyPoints: bonusLoyalty > 0 ? { increment: bonusLoyalty } : undefined,
+      };
+
+      if (!isSamePlanRenewal) {
+        userUpdateData.membershipStartedAt = now;
+        userUpdateData.freeCourseAllowance = order.tier?.isUnlimited ? 999 : totalAllowance;
+      } else if (order.tier?.isUnlimited) {
+        userUpdateData.freeCourseAllowance = 999;
+      }
+
       await tx.user.update({
         where: { id: order.userId },
-        data: {
-          membershipType: order.tier?.isUnlimited ? "UNLIMITED" : "NORMAL",
-          membershipStartedAt: activeSub ? undefined : now,
-          membershipExpiresAt: expiresAt,
-          freeCourseAllowance: order.tier?.isUnlimited ? 999 : totalAllowance,
-          isUnlimitedFreeCourses: Boolean(order.tier?.isUnlimited),
-          loyaltyPoints: bonusLoyalty > 0 ? { increment: bonusLoyalty } : undefined,
-        },
+        data: userUpdateData,
       });
 
     }

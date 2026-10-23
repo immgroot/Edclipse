@@ -344,15 +344,16 @@ flowchart TD
     * CodeRabbit Review: 4/4 minor findings remediated; 0 unresolved threads.
     * Physical Release Gates: Gates 1–4 remain LOCKED under Rule 18.
 
-#### 2.11. Paid Membership Lifecycle, Allowance Management & Referral Automation (Phase 2.11 — PLANNED)
-- **Status:** **PLANNED / AWAITING FOUNDER AUTHORIZATION**
-- **Scope & Goals**:
-  - **Manual Subscription Renewal (DEC-026)**: Interactive renewal flow without automated recurring charges. Pre-expiry alerts dispatching 3 days prior to expiration.
+#### 2.11. Paid Membership Lifecycle, Allowance Management & Referral Automation (Phase 2.11 — IMPLEMENTED & HARDENED ON BRANCH)
+- **Status:** **IMPLEMENTED & HARDENED ON BRANCH (PR #38 DRAFT; AWAITING FOUNDER MERGE AUTHORIZATION)**
+- **Scope & Deliverables**:
+  - **Manual Subscription Renewal (DEC-026)**: Interactive renewal flow without automated recurring charges. Pre-expiry alerts dispatching 3 days prior to expiration with 24-hour deduplication.
   - **Admin-Configurable Allowances (DEC-007 / DEC-030)**: First-purchase and renewal allowances per tier configurable in Admin Pricing Manager (Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5 baseline).
-  - **Paid Membership Pause & Resume (DEC-027)**: Comprehensive pause engine integration for Starter credits during paid tier holding.
-  - **Referral Qualification Automation**: Referral points (+50 pts) qualify exclusively upon verified first paid subscription purchase; registration alone never qualifies. Idempotent reward point ledger.
-  - **PostgreSQL 16 Concurrency Testing**: Concurrency and idempotency test battery covering multi-device renewal race conditions, simultaneous referral qualifications, and wallet debits.
-  - **Governance Invariant**: Implementation strictly held pending explicit founder authorization.
+  - **Early Renewal & Non-Stacking Hardening**: Preserved active period credits during early renewal; precluded premature spending of future credits; prevented credit accumulation from repeated renewals; activated fresh renewal allowance at cycle boundary.
+  - **Paid Membership Pause & Resume (DEC-027)**: Comprehensive pause engine integration for Starter credits during paid tier holding with zero backlog accumulation.
+  - **Referral Qualification Automation**: Referral points (+50 pts) qualify exclusively upon first verified paid subscription purchase; registration alone never qualifies. Idempotent reward point ledger and refund reversal support.
+  - **PostgreSQL 16 Concurrency Testing**: 24 scenarios, **89/89 passed assertions** against live PostgreSQL 16 database.
+  - **Governance Invariant**: Implemented on branch `feat/paid-membership-allowances-referrals-phase-2-11`, PR #38 in Draft state. Merging and production release strictly held under Rule 18 pending founder authorization.
 
 ---
 

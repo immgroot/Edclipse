@@ -737,13 +737,23 @@ export async function purchaseTierWithWallet(
       });
 
       // Update User table
+      // Strict Anti-Stacking & Early Renewal Invariant (DEC-007, DEC-026, DEC-030):
+      // During an EARLY renewal (where lockedActiveSub exists and lockedActiveSub.expiresAt > now),
+      // the user is currently inside an active period (P1). Their current active allowance and startedAt
+      // must remain untouched. The future period's allowance will activate at the renewal boundary (startedAt).
+      // If there is NO active subscription, initialize membershipStartedAt and grant tier allowance immediately.
       const userUpdateData: any = {
         membershipType: tier.isUnlimited ? "UNLIMITED" : "NORMAL",
-        membershipStartedAt: lockedActiveSub ? undefined : now,
         membershipExpiresAt: lockedExpiresAt,
-        freeCourseAllowance: tier.isUnlimited ? 999 : totalAllowance,
         isUnlimitedFreeCourses: tier.isUnlimited,
       };
+
+      if (!lockedActiveSub) {
+        userUpdateData.membershipStartedAt = now;
+        userUpdateData.freeCourseAllowance = tier.isUnlimited ? 999 : totalAllowance;
+      } else if (tier.isUnlimited) {
+        userUpdateData.freeCourseAllowance = 999;
+      }
 
       if (requiredMinor > 0) {
         userUpdateData.walletBalanceMinor = { decrement: requiredMinor };

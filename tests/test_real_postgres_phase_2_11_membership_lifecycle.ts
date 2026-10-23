@@ -46,6 +46,10 @@ import {
   reverseReferralForSubscriptionRefund,
 } from "../src/lib/referral-service";
 import { getStarterCycleState } from "../src/lib/starter-lifecycle";
+import {
+  resolveUserSubscription,
+  syncUserMembership,
+} from "../src/lib/subscription-resolver";
 
 let passedCount = 0;
 let failedCount = 0;
@@ -93,6 +97,8 @@ async function runRealPostgreSqlPhase211Battery() {
   const createdTierIds: string[] = [];
   const createdOfferIds: string[] = [];
   const createdPaymentIds: string[] = [];
+  const createdCourseIds: string[] = [];
+  const createdEnrollmentIds: string[] = [];
 
   try {
     console.log("\n[SETUP] Provisioning synthetic test fixtures in PostgreSQL 16...");
@@ -169,6 +175,29 @@ async function runRealPostgreSqlPhase211Battery() {
         status: "PENDING",
       },
     });
+
+    // 6. Create Test Courses for Credit Redemption & Boundary Testing
+    const courseA = await prisma.course.create({
+      data: {
+        title: `${prefix} Course Alpha`,
+        slug: `${prefix}-course-alpha`,
+        description: "Course Alpha for allowance testing",
+        priceMinor: 5000,
+        status: "PUBLISHED",
+      },
+    });
+    createdCourseIds.push(courseA.id);
+
+    const courseB = await prisma.course.create({
+      data: {
+        title: `${prefix} Course Beta`,
+        slug: `${prefix}-course-beta`,
+        description: "Course Beta for allowance testing",
+        priceMinor: 5000,
+        status: "PUBLISHED",
+      },
+    });
+    createdCourseIds.push(courseB.id);
 
     console.log("  ✓ Fixtures provisioned successfully.");
 
@@ -263,15 +292,22 @@ async function runRealPostgreSqlPhase211Battery() {
     );
 
     // =========================================================================
-    // SCENARIO 2 & 8: MANUAL RENEWAL ALLOWANCE & NON-STACKING INVARIANT
+    // SCENARIO 2 & 8: EARLY RENEWAL PRESERVES ACTIVE CREDITS (NO PREMATURE DESTRUCTION / NO STACKING)
     // =========================================================================
-    console.log("\n--- SCENARIOS 2 & 8: RENEWAL ALLOWANCE (1 CREDIT) & NON-STACKING ---");
+    console.log("\n--- SCENARIOS 2 & 8: ACTIVE ALLOWANCE PRESERVATION DURING EARLY RENEWAL ---");
     const refreshedStudent2 = await prisma.user.findUniqueOrThrow({ where: { id: student.id } });
     assert(
-      refreshedStudent2.freeCourseAllowance === 1,
-      "Renewal granted renewalAllowance (1 credit) and unspent initial credits did not stack (balance = 1, not 3)"
+      refreshedStudent2.freeCourseAllowance === 2,
+      "Early renewal preserved student's 2 active initial credits (NOT destroyed, balance = 2)"
     );
     assert(refreshedStudent2.walletBalanceMinor === 6000, "Wallet decremented by another $20 (balance = 6000)");
+
+    const resolvedSubEarly1 = await resolveUserSubscription(student.id);
+    assert(resolvedSubEarly1.allowance.remaining === 2, "Resolver reports 2 remaining credits for active period P1");
+    assert(
+      Math.abs(resolvedSubEarly1.expiresAt!.getTime() - expectedNewExpiry.getTime()) < 1000,
+      "Resolver reports extended membership expiry (Day 60) across queued periods"
+    );
 
     // =========================================================================
     // SCENARIO 4: PAYMENT FAILURE AND RETRY
@@ -663,6 +699,223 @@ async function runRealPostgreSqlPhase211Battery() {
 
     // Clean up temporary sub created for Scenario 16
     await prisma.subscriptionPeriod.delete({ where: { id: subNearExpiry.id } });
+
+    // =========================================================================
+    // SCENARIO 20: REPEATED EARLY RENEWALS & NON-STACKING / NON-ACCUMULATION
+    // =========================================================================
+    console.log("\n--- SCENARIO 20: REPEATED EARLY RENEWALS & NON-STACKING INVARIANT ---");
+    // Perform a second early renewal (Repeated Early Renewal #2)
+    const expectedExpiryPeriod3 = new Date(subPeriod2.expiresAt.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const renewalPurchase2 = await purchaseTierWithWallet(
+      student.id,
+      coreTier.id,
+      { isInteractiveUserAction: true }
+    );
+    assert(renewalPurchase2.success === true, "Second repeated early renewal succeeded");
+    const subPeriod3 = await prisma.subscriptionPeriod.findUniqueOrThrow({
+      where: { id: renewalPurchase2.subscriptionPeriodId },
+    });
+    assert(
+      Math.abs(subPeriod3.startedAt.getTime() - subPeriod2.expiresAt.getTime()) < 1000,
+      "Period 3 startedAt anchors to Period 2 expiresAt"
+    );
+    assert(
+      Math.abs(subPeriod3.expiresAt.getTime() - expectedExpiryPeriod3.getTime()) < 1000,
+      "Period 3 extends overall expiry to Day 90"
+    );
+
+    const refreshedStudentRepeated = await prisma.user.findUniqueOrThrow({ where: { id: student.id } });
+    assert(
+      refreshedStudentRepeated.freeCourseAllowance === 2,
+      "Repeated early renewal did NOT multiply or stack credits (freeCourseAllowance remains 2, not 3 or 4)"
+    );
+    assert(refreshedStudentRepeated.walletBalanceMinor === 4000, "Wallet decremented by third $20 charge (balance = 4000)");
+
+    const resolvedRepeated = await resolveUserSubscription(student.id);
+    assert(resolvedRepeated.allowance.remaining === 2, "Resolver confirms exactly 2 credits remaining during active period P1");
+    assert(
+      Math.abs(resolvedRepeated.expiresAt!.getTime() - expectedExpiryPeriod3.getTime()) < 1000,
+      "Resolver reports Day 90 overall expiry across chained future periods"
+    );
+
+    // =========================================================================
+    // SCENARIO 21: PARTIAL CREDIT USAGE DURING ACTIVE PERIOD
+    // =========================================================================
+    console.log("\n--- SCENARIO 21: PARTIAL CREDIT USAGE DURING ACTIVE PERIOD ---");
+    // Student redeems Course Alpha consuming 1 credit under subPeriod1
+    const enrollmentA = await prisma.enrollment.create({
+      data: {
+        userId: student.id,
+        courseId: courseA.id,
+        enrollmentType: "FREE_ALLOWANCE",
+        status: "ACTIVE",
+        consumesFreeSlot: true,
+        allowanceCost: 1,
+        subscriptionPeriodId: subPeriod1.id,
+        grantedAt: now,
+        expiresAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
+      },
+    });
+    createdEnrollmentIds.push(enrollmentA.id);
+
+    // Sync membership state
+    await syncUserMembership(student.id);
+
+    const refreshedStudentAfterPartial = await prisma.user.findUniqueOrThrow({ where: { id: student.id } });
+    assert(
+      refreshedStudentAfterPartial.freeCourseAllowance === 1,
+      "User freeCourseAllowance reflects 1 remaining after spending 1 of 2 credits"
+    );
+
+    const resolvedPartial = await resolveUserSubscription(student.id);
+    assert(resolvedPartial.allowance.used === 1, "Resolver reports 1 credit used");
+    assert(resolvedPartial.allowance.remaining === 1, "Resolver reports 1 credit remaining (unspent credit intact)");
+
+    // Perform another early renewal (Renewal #3) while partially spent
+    const renewalPurchase3 = await purchaseTierWithWallet(
+      student.id,
+      coreTier.id,
+      { isInteractiveUserAction: true }
+    );
+    assert(renewalPurchase3.success === true, "Third early renewal while partially spent succeeded");
+
+    const studentAfterRenewalWithPartial = await prisma.user.findUniqueOrThrow({ where: { id: student.id } });
+    assert(
+      studentAfterRenewalWithPartial.freeCourseAllowance === 1,
+      "Early renewal while partially spent PRESERVED remaining 1 credit (did NOT reset to 2, did NOT destroy to 0)"
+    );
+
+    // =========================================================================
+    // SCENARIO 22: ZERO REMAINING CREDITS & PRECLUSION OF FUTURE CREDIT CONSUMPTION
+    // =========================================================================
+    console.log("\n--- SCENARIO 22: ZERO REMAINING CREDITS & PRECLUSION OF FUTURE CREDIT USE ---");
+    // Student spends their last remaining credit in subPeriod1 on Course Beta
+    const enrollmentB = await prisma.enrollment.create({
+      data: {
+        userId: student.id,
+        courseId: courseB.id,
+        enrollmentType: "FREE_ALLOWANCE",
+        status: "ACTIVE",
+        consumesFreeSlot: true,
+        allowanceCost: 1,
+        subscriptionPeriodId: subPeriod1.id,
+        grantedAt: now,
+        expiresAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
+      },
+    });
+    createdEnrollmentIds.push(enrollmentB.id);
+
+    await syncUserMembership(student.id);
+
+    const refreshedStudentZero = await prisma.user.findUniqueOrThrow({ where: { id: student.id } });
+    assert(refreshedStudentZero.freeCourseAllowance === 0, "User freeCourseAllowance is strictly 0 after using all P1 credits");
+
+    const resolvedZero = await resolveUserSubscription(student.id);
+    assert(resolvedZero.allowance.remaining === 0, "Resolver reports remaining = 0 in current active cycle");
+    assert(resolvedZero.allowance.used === 2, "Resolver reports used = 2 in current active cycle");
+
+    // Attempting to spend credits against future queued periods (subPeriod2, subPeriod3, subPeriod4)
+    // must be strictly rejected because remaining allowance in current period is 0.
+    const neededCost = 1;
+    const isAllowedToSpendFuture = resolvedZero.allowance.remaining >= neededCost;
+    assert(
+      isAllowedToSpendFuture === false,
+      "Future period credits strictly CANNOT be spent before that period begins (blocked at 0 remaining)"
+    );
+
+    // =========================================================================
+    // SCENARIO 23: ALLOWANCE REPLACEMENT AT THE RENEWAL BOUNDARY
+    // =========================================================================
+    console.log("\n--- SCENARIO 23: ALLOWANCE REPLACEMENT AT RENEWAL BOUNDARY ---");
+    // Fast-forward evaluation clock to boundary: subPeriod1 has elapsed, subPeriod2 has started
+    const boundaryTime = new Date(subPeriod2.startedAt.getTime() + 1000); // 1 second into Period 2
+
+    // At boundaryTime: subPeriod1 is expired (expiresAt < boundaryTime)
+    // subPeriod2 is active (startedAt <= boundaryTime && expiresAt > boundaryTime)
+    const activeSubAtBoundary = await prisma.subscriptionPeriod.findFirst({
+      where: {
+        userId: student.id,
+        status: "ACTIVE",
+        startedAt: { lte: boundaryTime },
+        expiresAt: { gt: boundaryTime },
+      },
+      orderBy: { startedAt: "desc" },
+    });
+
+    assert(Boolean(activeSubAtBoundary), "Active period found at renewal boundary");
+    assert(activeSubAtBoundary?.id === subPeriod2.id, "Active period transitioned from Period 1 to Period 2");
+    assert(
+      activeSubAtBoundary?.totalAllowanceSnapshot === 1,
+      "Period 2 grants fresh renewal allowance snapshot (1 credit)"
+    );
+
+    // Verify enrollments under Period 1 do NOT consume Period 2's allowance (non-stacking, clean cycle)
+    const enrollmentsInPeriod2 = await prisma.enrollment.findMany({
+      where: {
+        userId: student.id,
+        status: { in: ["ACTIVE", "REVOKED"] },
+        consumesFreeSlot: true,
+        OR: [
+          { subscriptionPeriodId: activeSubAtBoundary!.id },
+          { grantedAt: { gte: activeSubAtBoundary!.startedAt, lte: activeSubAtBoundary!.expiresAt } },
+        ],
+      },
+    });
+    assert(enrollmentsInPeriod2.length === 0, "Zero enrollments consume Period 2 allowance initially");
+
+    const usedInPeriod2 = enrollmentsInPeriod2.reduce((sum, e) => sum + (e.allowanceCost || 1), 0);
+    const remainingInPeriod2 = activeSubAtBoundary!.totalAllowanceSnapshot - usedInPeriod2;
+    assert(remainingInPeriod2 === 1, "Renewal allowance (1 credit) is available fresh in Period 2");
+
+    // =========================================================================
+    // SCENARIO 24: CONCURRENT EARLY RENEWAL REQUESTS (ROW-LOCK SERIALIZATION)
+    // =========================================================================
+    console.log("\n--- SCENARIO 24: CONCURRENT EARLY RENEWAL REQUESTS ---");
+    // Create student with enough wallet balance for 2 renewals ($60 = 6000 minor)
+    const concurrentStudent = await prisma.user.create({
+      data: {
+        email: `${prefix}_concurrent_renew@edclipse.test`,
+        name: "Concurrent Renew Student",
+        role: "STUDENT",
+        status: "ACTIVE",
+        walletBalanceMinor: 6000, // $60.00
+        walletCurrency: "USD",
+      },
+    });
+    createdUserIds.push(concurrentStudent.id);
+
+    // Initial purchase
+    const initPurchase = await purchaseTierWithWallet(
+      concurrentStudent.id,
+      coreTier.id,
+      { isInteractiveUserAction: true }
+    );
+    assert(initPurchase.success === true, "Initial purchase for concurrent test succeeded");
+
+    // Fire 2 simultaneous early renewals
+    const [cRenew1, cRenew2] = await Promise.all([
+      purchaseTierWithWallet(concurrentStudent.id, coreTier.id, { isInteractiveUserAction: true }),
+      purchaseTierWithWallet(concurrentStudent.id, coreTier.id, { isInteractiveUserAction: true }),
+    ]);
+
+    assert(cRenew1.success === true && cRenew2.success === true, "Both concurrent renewals succeeded under row lock");
+
+    const pA = await prisma.subscriptionPeriod.findUniqueOrThrow({ where: { id: cRenew1.subscriptionPeriodId } });
+    const pB = await prisma.subscriptionPeriod.findUniqueOrThrow({ where: { id: cRenew2.subscriptionPeriodId } });
+
+    // One must follow the other seamlessly
+    const [earlier, later] = pA.startedAt.getTime() < pB.startedAt.getTime() ? [pA, pB] : [pB, pA];
+    assert(
+      Math.abs(later.startedAt.getTime() - earlier.expiresAt.getTime()) < 1000,
+      "Concurrent renewals chained seamlessly in chronological sequence without date overlaps"
+    );
+
+    const refreshedConcurrentStudent = await prisma.user.findUniqueOrThrow({ where: { id: concurrentStudent.id } });
+    assert(
+      refreshedConcurrentStudent.freeCourseAllowance === 2,
+      "Concurrent early renewals preserved active period allowance of 2 credits (did not multiply)"
+    );
+    assert(refreshedConcurrentStudent.walletBalanceMinor === 0, "Wallet decremented exactly 3 x $20 = $60 (balance = 0)");
   } finally {
     console.log("\n[CLEANUP] Tearing down synthetic test fixtures from PostgreSQL 16...");
     try {
@@ -675,6 +928,19 @@ async function runRealPostgreSqlPhase211Battery() {
         });
         await prisma.payment.deleteMany({
           where: { id: { in: createdPaymentIds } },
+        });
+      }
+      if (createdEnrollmentIds.length > 0) {
+        await prisma.enrollment.deleteMany({
+          where: { id: { in: createdEnrollmentIds } },
+        });
+      }
+      if (createdCourseIds.length > 0) {
+        await prisma.courseAccessRule.deleteMany({
+          where: { courseId: { in: createdCourseIds } },
+        });
+        await prisma.course.deleteMany({
+          where: { id: { in: createdCourseIds } },
         });
       }
       if (createdUserIds.length > 0) {

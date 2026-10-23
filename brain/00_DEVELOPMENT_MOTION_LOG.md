@@ -1267,7 +1267,29 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   * Gate 3 (Production Storage & CDN): **LOCKED / BLOCKED** (0 mutations).
   * Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications).
   * Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
-- **Status**: **`PHASE 2.10 SQUASH-MERGED AND VERIFIED ON MAIN; PHASE 2.11 PLANNED; RULE 18 GATES LOCKED; AWAITING FOUNDER AUTHORIZATION`**
+### Motion 2026-10-23.02 — Phase 2.11 PR #38 Final Founder Review, Early Renewal Allowance Hardening & PostgreSQL Battery Expansion
+- **Scope & Objectives**:
+  - Addressed all 5 core audit areas from founder review:
+    1. Hardened Early Renewal & Non-Stacking Allowances: Preserved active period credits during early renewal without premature destruction; precluded early spending of future period credits before period starts; prevented credit accumulation from repeated renewals; activated fresh renewal allowance at renewal boundary (`now >= nextPeriod.startedAt`).
+    2. Payment Settlement Protections: Verified wallet debit atomicity, bank manual verification state transition gating, webhook retry idempotency, and duplicate fulfillment prevention.
+    3. Referral Idempotency & Reversal: Verified conditional atomic claim (`PENDING -> QUALIFIED`), row-level locks on referrer, and automatic refund reversals.
+    4. Notification Scheduling Runbook: Documented exact Contabo VPS execution via HTTP cron endpoint and systemd timer/service.
+    5. CodeRabbit Review: Remediated finding on `fulfillment-service-5-0.ts` (`isSamePlanRenewal` branch guard).
+- **Target Surfaces**: `src/lib/membership-purchase.ts`, `src/lib/subscription-resolver.ts`, `src/lib/payments/fulfillment-service-5-0.ts`, `src/app/api/courses/[slug]/enroll/route.ts`, `src/lib/auth-server.ts`, `src/app/api/admin/users/[id]/courses/route.ts`, `tests/test_real_postgres_phase_2_11_membership_lifecycle.ts`.
+- **Git Branch**: `feat/paid-membership-allowances-referrals-phase-2-11` (Draft PR #38)
+- **Automated Test Battery**:
+  - `tests/test_real_postgres_phase_2_11_membership_lifecycle.ts`: 24 scenarios, **89/89 assertions passed 100% GREEN** against live PostgreSQL 16 database (expanded with repeated early renewals, partial credit usage, zero remaining credits, boundary allowance replacement, and concurrent early renewals).
+  - Desktop Vitest (`apps/edclipse-desktop`): 193/193 tests passed (17 files).
+  - Next.js Production Build (`pnpm run build`): 39/39 static routes generated cleanly.
+  - TypeScript (`tsc --noEmit`): 0 errors.
+  - CodeRabbit CLI: Review completed cleanly (all findings remediated).
+- **Rule 18 Physical Gates**:
+  * Gate 1 (Production VPS Deployment): **LOCKED / BLOCKED** (0 deployments to `169.58.74.10`).
+  * Gate 2 (Production Database Migrations): **LOCKED / BLOCKED** (0 live migrations executed).
+  * Gate 3 (Production Storage & CDN): **LOCKED / BLOCKED** (0 mutations).
+  * Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications).
+  * Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+- **Status**: **`PHASE 2.11 FINAL FOUNDER HARDENING COMPLETE; ALL 89 REAL PG16 TESTS GREEN; PR #38 UPDATED IN DRAFT; RULE 18 GATES LOCKED; AWAITING FOUNDER AUTHORIZATION`**
 
 ### Motion 2026-10-23.01 — Phase 2.11 Paid Membership Lifecycle, Allowance Management & Referral Automation Implementation & Real PG16 Verification
 - **Scope & Objectives**:

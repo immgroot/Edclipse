@@ -308,14 +308,29 @@ export async function PATCH(
       // If it was an allowance enrollment whose credit was previously restored,
       // reinstating it must safely re-claim the allowance slot
       if (isAllowanceEnrollment && fresh.consumesFreeSlot === false) {
-        const activeSub = await tx.subscriptionPeriod.findFirst({
+        const nowReinstatement = new Date();
+        let activeSub = await tx.subscriptionPeriod.findFirst({
           where: {
             userId,
             status: "ACTIVE",
-            expiresAt: { gt: new Date() },
+            startedAt: { lte: nowReinstatement },
+            expiresAt: { gt: nowReinstatement },
           },
+          orderBy: { startedAt: "desc" },
           include: { tier: true },
         });
+
+        if (!activeSub) {
+          activeSub = await tx.subscriptionPeriod.findFirst({
+            where: {
+              userId,
+              status: "ACTIVE",
+              expiresAt: { gt: nowReinstatement },
+            },
+            orderBy: { startedAt: "asc" },
+            include: { tier: true },
+          });
+        }
 
         if (!activeSub) {
           throw new Error("NO_ACTIVE_MEMBERSHIP_FOR_REINSTATEMENT");

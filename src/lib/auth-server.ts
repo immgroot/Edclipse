@@ -1480,14 +1480,31 @@ export async function getUserSubscriptionAndAllowance(userId: string, preloadedU
   let activeSubscription: any = null;
 
   if (user && user.id === userId) {
+    const nowDate = new Date();
     activeSubscription = await prisma.subscriptionPeriod.findFirst({
-      where: { userId, status: "ACTIVE" },
-      orderBy: { createdAt: "desc" },
+      where: {
+        userId,
+        status: "ACTIVE",
+        startedAt: { lte: nowDate },
+        expiresAt: { gt: nowDate },
+      },
+      orderBy: { startedAt: "desc" },
       include: {
         tier: true,
       },
     });
+
+    if (!activeSubscription) {
+      activeSubscription = await prisma.subscriptionPeriod.findFirst({
+        where: { userId, status: "ACTIVE", expiresAt: { gt: nowDate } },
+        orderBy: { startedAt: "asc" },
+        include: {
+          tier: true,
+        },
+      });
+    }
   } else {
+    const nowDate = new Date();
     const fetchedUser = await prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -1512,9 +1529,11 @@ export async function getUserSubscriptionAndAllowance(userId: string, preloadedU
         mfaEnabled: true,
         devicePolicy: true,
         subscriptionPeriods: {
-          where: { status: "ACTIVE" },
-          orderBy: { createdAt: "desc" },
-          take: 1,
+          where: {
+            status: "ACTIVE",
+            expiresAt: { gt: nowDate },
+          },
+          orderBy: { startedAt: "asc" },
           include: {
             tier: {
               select: { id: true, name: true, slug: true, isUnlimited: true, accessMode: true },
@@ -1525,7 +1544,11 @@ export async function getUserSubscriptionAndAllowance(userId: string, preloadedU
     });
     if (!fetchedUser) return null;
     user = fetchedUser;
-    activeSubscription = fetchedUser.subscriptionPeriods[0] || null;
+    // Prefer period that is currently running (startedAt <= now)
+    const runningSub = fetchedUser.subscriptionPeriods.find(
+      (s: any) => s.startedAt && new Date(s.startedAt) <= nowDate && new Date(s.expiresAt) > nowDate
+    );
+    activeSubscription = runningSub || fetchedUser.subscriptionPeriods[0] || null;
   }
 
   if (!user) return null;
@@ -1548,12 +1571,16 @@ export async function getUserSubscriptionAndAllowance(userId: string, preloadedU
   // Canonical resolution: active if unlimited, has active subscription period, or has valid future date
   const isMembershipActive = isUnlimited || isSubPeriodActive || isUserDateActive;
 
-  // Authoritative Expiration Date
+  // Authoritative Expiration Date across all contiguous/future active periods
+  const latestActiveSub = await prisma.subscriptionPeriod.findFirst({
+    where: { userId: user.id, status: "ACTIVE", expiresAt: { gt: now } },
+    orderBy: { expiresAt: "desc" },
+    select: { expiresAt: true },
+  });
+
   const effectiveExpiresAt = isUnlimited
     ? null
-    : isSubPeriodActive && activeSubscription
-    ? activeSubscription.expiresAt
-    : user.membershipExpiresAt || null;
+    : latestActiveSub?.expiresAt || user.membershipExpiresAt || activeSubscription?.expiresAt || null;
 
   const daysRemaining = isUnlimited
     ? Infinity

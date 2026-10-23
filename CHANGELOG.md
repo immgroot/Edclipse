@@ -25,7 +25,9 @@ All notable architectural, security, financial, and performance changes to the *
   - 24-Hour Idempotency: Guaranteed at most 1 notification per user within any rolling 24-hour window.
   - Scheduled batch route `/api/cron/subscription-expiry` with Bearer secret / staff authorization and standalone CLI runner `scripts/dispatch_subscription_expiry_notifications.ts`.
 - **Real PostgreSQL 16 Battery (`tests/test_real_postgres_phase_2_11_membership_lifecycle.ts`)**:
-  - 19 comprehensive test scenarios, **61/61 assertions passed 100% GREEN** against live PostgreSQL 16 database.
+  - 24 comprehensive test scenarios, **89/89 assertions passed 100% GREEN** against live PostgreSQL 16 database (expanded from 61 to 89 assertions covering repeated early renewals, partial credit usage, zero remaining credits during active period, allowance replacement at the renewal boundary, and concurrent early renewal requests under pessimistic row lock).
+- **Early Renewal Allowance Hardening & Non-Stacking Invariants (DEC-007, DEC-026, DEC-030)**:
+  - Hardened early renewal in `membership-purchase.ts`, `subscription-resolver.ts`, `fulfillment-service-5-0.ts`, and `enroll/route.ts`: active credits are preserved and NOT destroyed upon early renewal; future cycle credits cannot be spent before that period starts; students cannot exploit repeated early renewals to stockpile credits; renewal boundary cleanly applies renewal allowance (non-stacking).
 - **Verification & Rule 18 Invariant**:
   - TypeScript typecheck (`tsc --noEmit`): 0 errors.
   - Next.js production build (`pnpm run build`): 39/39 static routes compiled cleanly.

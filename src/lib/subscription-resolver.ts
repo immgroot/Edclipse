@@ -50,21 +50,50 @@ export async function resolveUserSubscription(
 ): Promise<ResolvedSubscriptionState> {
   const now = new Date();
 
-  // Find latest active subscription
-  const activeSub = await prisma.subscriptionPeriod.findFirst({
+  // 1. Find currently running active subscription period (where startedAt <= now and expiresAt > now)
+  let activeSub = await prisma.subscriptionPeriod.findFirst({
     where: {
       userId,
       status: "ACTIVE",
+      startedAt: { lte: now },
       expiresAt: { gt: now },
     },
-    orderBy: { expiresAt: "desc" },
+    orderBy: { startedAt: "desc" },
     include: {
       tier: true,
       offer: true,
     },
   });
 
+  // Fallback: If no period has startedAt <= now but an active future period exists (e.g. advance activation)
+  if (!activeSub) {
+    activeSub = await prisma.subscriptionPeriod.findFirst({
+      where: {
+        userId,
+        status: "ACTIVE",
+        expiresAt: { gt: now },
+      },
+      orderBy: { startedAt: "asc" },
+      include: {
+        tier: true,
+        offer: true,
+      },
+    });
+  }
+
   if (activeSub) {
+    // Determine overall membership expiration across all contiguous/future active periods
+    const latestActiveSub = await prisma.subscriptionPeriod.findFirst({
+      where: {
+        userId,
+        status: "ACTIVE",
+        expiresAt: { gt: now },
+      },
+      orderBy: { expiresAt: "desc" },
+      select: { expiresAt: true },
+    });
+    const overallExpiresAt = latestActiveSub?.expiresAt || activeSub.expiresAt;
+
     // Mode 3 (UNLIMITED_ALLOWANCE) is credit-based catalog selection: it spends configured allowance credits!
     // It is NOT infinite credits. Only true isUnlimited or >=999 snapshot is unlimited.
     const isUnlimited =
@@ -103,7 +132,7 @@ export async function resolveUserSubscription(
     return {
       hasActiveMembership: true,
       membershipType: isUnlimited ? "UNLIMITED" : "NORMAL",
-      expiresAt: activeSub.expiresAt,
+      expiresAt: overallExpiresAt,
       startedAt: activeSub.startedAt,
       subscriptionId: activeSub.id,
       tierId: activeSub.tierId,
