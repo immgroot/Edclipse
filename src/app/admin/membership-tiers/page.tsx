@@ -277,6 +277,8 @@ export default function AdminMembershipTiersPage() {
         payload.description = description.trim() || null;
         payload.durationDays = parseInt(String(durationDays), 10) || 30;
         payload.courseAllowance = isUnlimited ? 0 : parseInt(String(courseAllowance), 10) || 0;
+        const parsedRenewalEdit = parseInt(String(renewalAllowance), 10);
+        payload.renewalAllowance = isUnlimited ? 0 : Number.isNaN(parsedRenewalEdit) ? 1 : Math.max(0, parsedRenewalEdit);
         payload.isUnlimited = isUnlimited;
         payload.accessMode = accessMode;
         payload.benefits = benefits;

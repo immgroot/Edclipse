@@ -597,6 +597,9 @@ export async function sendSubscriptionExpiryEmail({
   const targetUrl = renewalUrl || `${getAppUrl()}/subscribe`;
   const dayText = daysRemaining === 1 ? "1 day" : `${daysRemaining} days`;
   const subject = `Your ${tierName} membership expires in ${dayText} — Edclipse`;
+  const safeName = escapeHtml(name || "there");
+  const safeTier = escapeHtml(tierName);
+  const safeUrl = escapeHtml(targetUrl);
   const formattedDate = expiresAt.toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
@@ -616,7 +619,7 @@ export async function sendSubscriptionExpiryEmail({
         </div>
         <h2 style="color: #ffffff; font-size: 18px; font-weight: 700; margin: 0 0 12px 0;">Your Membership Expires in ${dayText}</h2>
         <p style="color: #d4d4d8; font-size: 14px; line-height: 1.6; margin: 0 0 16px 0;">
-          Hello ${name || "there"}, your <strong>${tierName}</strong> membership is scheduled to expire on <strong>${formattedDate}</strong>.
+          Hello ${safeName}, your <strong>${safeTier}</strong> membership is scheduled to expire on <strong>${formattedDate}</strong>.
         </p>
 
         <p style="color: #a1a1aa; font-size: 13px; line-height: 1.5; margin: 0 0 24px 0;">
@@ -624,7 +627,7 @@ export async function sendSubscriptionExpiryEmail({
         </p>
 
         <div style="text-align: center; margin: 24px 0;">
-          <a href="${targetUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-block; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);">
+          <a href="${safeUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-block; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);">
             Renew Membership Manually
           </a>
         </div>

@@ -320,17 +320,7 @@ export async function PATCH(
           include: { tier: true },
         });
 
-        if (!activeSub) {
-          activeSub = await tx.subscriptionPeriod.findFirst({
-            where: {
-              userId,
-              status: "ACTIVE",
-              expiresAt: { gt: nowReinstatement },
-            },
-            orderBy: { startedAt: "asc" },
-            include: { tier: true },
-          });
-        }
+
 
         if (!activeSub) {
           throw new Error("NO_ACTIVE_MEMBERSHIP_FOR_REINSTATEMENT");

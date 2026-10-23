@@ -203,18 +203,7 @@ export async function POST(
           include: { tier: true, offer: true },
         });
 
-        if (!activeSub) {
-          // Fallback: If no period has startedAt <= now, check if an active period exists
-          activeSub = await tx.subscriptionPeriod.findFirst({
-            where: {
-              userId: user.id,
-              status: "ACTIVE",
-              expiresAt: { gt: now },
-            },
-            orderBy: { startedAt: "asc" },
-            include: { tier: true, offer: true },
-          });
-        }
+
 
         // Re-verify if already actively enrolled under lock to prevent double redemption on concurrent requests
         const existing = await tx.enrollment.findUnique({

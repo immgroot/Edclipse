@@ -28,6 +28,13 @@ All notable architectural, security, financial, and performance changes to the *
   - 24 comprehensive test scenarios, **89/89 assertions passed 100% GREEN** against live PostgreSQL 16 database (expanded from 61 to 89 assertions covering repeated early renewals, partial credit usage, zero remaining credits during active period, allowance replacement at the renewal boundary, and concurrent early renewal requests under pessimistic row lock).
 - **Early Renewal Allowance Hardening & Non-Stacking Invariants (DEC-007, DEC-026, DEC-030)**:
   - Hardened early renewal in `membership-purchase.ts`, `subscription-resolver.ts`, `fulfillment-service-5-0.ts`, and `enroll/route.ts`: active credits are preserved and NOT destroyed upon early renewal; future cycle credits cannot be spent before that period starts; students cannot exploit repeated early renewals to stockpile credits; renewal boundary cleanly applies renewal allowance (non-stacking).
+- **CodeRabbit Review Hardening (6/6 Remediations Verified 100% Clean)**:
+  - `src/lib/referral-service.ts`: Atomic conditional claim on referral status transition (`updateMany({ where: { id: referral.id, status: "QUALIFIED" }, data: { status: "REFUNDED" } })`) guaranteeing idempotent referral points reversal under concurrent refunds.
+  - `prisma/migrations/20261022200000_membership_tier_renewal_allowance/migration.sql`: Added backfill statements for existing tiers (Plus: 3, Elite: 5, Core/Starter: 1) ensuring existing database tiers match the canonical baseline.
+  - `src/app/admin/membership-tiers/page.tsx`: Added `renewalAllowance` persistence in the `canEditMetadata` edit branch.
+  - `src/app/api/courses/[slug]/enroll/route.ts` & `src/app/api/admin/users/[id]/courses/route.ts`: Removed fallback selection of future inactive periods (`startedAt > now`), strictly preventing premature spending of future credits before cycle start.
+  - `src/lib/email.ts`: Applied `escapeHtml` to interpolated `name`, `tierName`, and `safeUrl` attributes in the T-minus-3-day expiry email template.
+  - `src/lib/membership-purchase.ts`: Updated `ACTIVE_SUBSCRIPTION_EXISTS` transaction error mapping to clarify that plan switches to different tiers occur upon expiration.
 - **Verification & Rule 18 Invariant**:
   - TypeScript typecheck (`tsc --noEmit`): 0 errors.
   - Next.js production build (`pnpm run build`): 39/39 static routes compiled cleanly.

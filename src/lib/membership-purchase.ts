@@ -809,7 +809,7 @@ export async function purchaseTierWithWallet(
       return {
         success: false,
         code: "ACTIVE_SUBSCRIPTION_EXISTS",
-        error: "An active membership subscription already exists. Early renewal or stacking is not permitted.",
+        error: "An active membership subscription already exists for a different tier. Plan switches occur upon expiration.",
       };
     }
     if (err.message === "INSUFFICIENT_FUNDS_RACE") {

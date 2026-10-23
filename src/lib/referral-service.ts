@@ -263,12 +263,18 @@ export async function reverseReferralForSubscriptionRefund(
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${referral.referrerId} FOR UPDATE`;
 
   // 4. Update Referral status to REFUNDED
-  await tx.referral.update({
-    where: { id: referral.id },
-    data: {
-      status: "REFUNDED",
-    },
+  // Atomic conditional claim: transition from QUALIFIED -> REFUNDED
+  const claim = await tx.referral.updateMany({
+    where: { id: referral.id, status: "QUALIFIED" },
+    data: { status: "REFUNDED" },
   });
+
+  if (claim.count === 0) {
+    return {
+      reversed: false,
+      reason: "ALREADY_REVERSED_CONCURRENTLY",
+    };
+  }
 
   // 5. Decrement referrer loyalty points
   await tx.user.update({
