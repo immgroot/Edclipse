@@ -76,11 +76,47 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 3. Read Raw Request Body
-    // Must capture exact raw bytes before JSON parsing to preserve signature integrity
-    const rawBody = await req.text();
+    // 3. Read Raw Request Body Stream with strict running byte length cap
+    // Reads chunks while actively enforcing the 64 KB boundary on chunked transfer-encoding requests
+    let rawBodyBuffer: Buffer;
+    if (req.body && typeof req.body.getReader === "function") {
+      const reader = req.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let byteLength = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        byteLength += value.byteLength;
+        if (byteLength > MAX_WEBHOOK_PAYLOAD_BYTES) {
+          await reader.cancel();
+          return NextResponse.json(
+            {
+              success: false,
+              error: "Payload too large. Maximum size is 64 KB.",
+              code: "PAYLOAD_TOO_LARGE",
+            },
+            { status: 413 }
+          );
+        }
+        chunks.push(value);
+      }
+      rawBodyBuffer = Buffer.concat(chunks);
+    } else {
+      const text = await req.text();
+      rawBodyBuffer = Buffer.from(text, "utf8");
+      if (rawBodyBuffer.byteLength > MAX_WEBHOOK_PAYLOAD_BYTES) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Payload too large. Maximum size is 64 KB.",
+            code: "PAYLOAD_TOO_LARGE",
+          },
+          { status: 413 }
+        );
+      }
+    }
 
-    if (!rawBody || rawBody.trim().length === 0) {
+    if (rawBodyBuffer.length === 0 || rawBodyBuffer.toString("utf8").trim().length === 0) {
       return NextResponse.json(
         {
           success: false,
@@ -91,21 +127,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 4. Strict Post-Read Byte Length Validation
-    const byteLength = Buffer.byteLength(rawBody, "utf8");
-    if (byteLength > MAX_WEBHOOK_PAYLOAD_BYTES) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Payload too large. Maximum size is 64 KB.",
-          code: "PAYLOAD_TOO_LARGE",
-        },
-        { status: 413 }
-      );
-    }
-
-    // 5. Delegate to Webhook Processor (Strict HMAC-SHA256 authentication only)
-    const result = await processBunnyWebhook(rawBody, req.headers);
+    // 4. Delegate to Webhook Processor (Strict HMAC-SHA256 authentication on raw bytes)
+    const result = await processBunnyWebhook(rawBodyBuffer, req.headers);
 
     return NextResponse.json(
       {

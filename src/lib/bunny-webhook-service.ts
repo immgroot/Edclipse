@@ -402,6 +402,40 @@ export function mapBunnyWebhookStatus(rawStatus: number): BunnyWebhookStatusInfo
 }
 
 /**
+ * Merges existing and incoming available resolutions under transaction lock.
+ * Prevents a stale concurrent delivery snapshot from overwriting newer resolutions.
+ * Standard resolutions are sorted descending: 2160p, 1440p, 1080p, 720p, 480p, 360p, 240p.
+ */
+export function mergeResolutions(
+  existing: string[] = [],
+  incoming: string[] = [],
+  isAuthoritative = false
+): string[] {
+  const set = new Set<string>();
+  if (isAuthoritative && incoming.length > 0) {
+    for (const r of incoming) {
+      if (r && typeof r === "string") set.add(r.trim());
+    }
+  } else {
+    for (const r of existing) {
+      if (r && typeof r === "string") set.add(r.trim());
+    }
+    for (const r of incoming) {
+      if (r && typeof r === "string") set.add(r.trim());
+    }
+  }
+  const order = ["2160p", "1440p", "1080p", "720p", "480p", "360p", "240p"];
+  return Array.from(set).sort((a, b) => {
+    const idxA = order.indexOf(a);
+    const idxB = order.indexOf(b);
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    return a.localeCompare(b);
+  });
+}
+
+/**
  * Status rank helper for monotonic progression.
  * Guarantees that completed/ready videos NEVER regress to earlier processing states.
  */
@@ -516,28 +550,35 @@ export async function processBunnyWebhook(
   }
 
   // 3. Fast-path pre-check for duplicate delivery using payload hash
+  // Note: Status 4 (ResolutionFinished) signifies an individual resolution completion.
+  // Bunny can send multiple Status 4 webhooks as distinct resolutions finish transcoding (e.g. 360p, 720p, 1080p).
+  // Because the webhook payload body ({ VideoLibraryId, VideoGuid, Status: 4 }) can be identical across resolutions,
+  // we do NOT short-circuit Status 4 via payload hash, ensuring live status queries refresh new resolutions.
+  const isResolutionFinishedEvent = rawStatus === 4;
   const payloadHash = crypto.createHash("sha256").update(rawBuffer).digest("hex");
   const deduplicationWindowStart = new Date(Date.now() - 10 * 60 * 1000);
 
-  const existingDelivery = await prisma.bunnyWebhookEvent.findFirst({
-    where: {
-      payloadHash,
-      receivedAt: { gte: deduplicationWindowStart },
-      status: { in: ["PROCESSED", "IGNORED"] },
-    },
-    orderBy: { receivedAt: "desc" },
-  });
+  if (!isResolutionFinishedEvent) {
+    const existingDelivery = await prisma.bunnyWebhookEvent.findFirst({
+      where: {
+        payloadHash,
+        receivedAt: { gte: deduplicationWindowStart },
+        status: { in: ["PROCESSED", "IGNORED"] },
+      },
+      orderBy: { receivedAt: "desc" },
+    });
 
-  if (existingDelivery) {
-    return {
-      success: true,
-      httpStatus: 200,
-      duplicate: true,
-      videoGuid,
-      videoLibraryId: String(libraryId),
-      rawStatusCode: rawStatus,
-      message: "Duplicate webhook delivery acknowledged without side-effects.",
-    };
+    if (existingDelivery) {
+      return {
+        success: true,
+        httpStatus: 200,
+        duplicate: true,
+        videoGuid,
+        videoLibraryId: String(libraryId),
+        rawStatusCode: rawStatus,
+        message: "Duplicate webhook delivery acknowledged without side-effects.",
+      };
+    }
   }
 
   // 4. Map Webhook Status
@@ -579,6 +620,12 @@ export async function processBunnyWebhook(
         if (liveStatus.status) {
           authoritativeStatus = liveStatus.status;
         }
+        if (Array.isArray(liveStatus.availableResolutions) && liveStatus.availableResolutions.length > 0) {
+          authoritativeResolutions = liveStatus.availableResolutions;
+        }
+        if (liveStatus.thumbnailUrl) {
+          authoritativeThumbnailUrl = liveStatus.thumbnailUrl;
+        }
       }
     } catch {
       // Fallback gracefully to webhook payload data
@@ -619,18 +666,20 @@ export async function processBunnyWebhook(
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${videoGuid}))`;
 
     // 6b. In-transaction deduplication check
-    const inTxExistingDelivery = await tx.bunnyWebhookEvent.findFirst({
-      where: {
-        payloadHash,
-        receivedAt: { gte: deduplicationWindowStart },
-        status: { in: ["PROCESSED", "IGNORED"] },
-      },
-      orderBy: { receivedAt: "desc" },
-    });
+    if (!isResolutionFinishedEvent) {
+      const inTxExistingDelivery = await tx.bunnyWebhookEvent.findFirst({
+        where: {
+          payloadHash,
+          receivedAt: { gte: deduplicationWindowStart },
+          status: { in: ["PROCESSED", "IGNORED"] },
+        },
+        orderBy: { receivedAt: "desc" },
+      });
 
-    if (inTxExistingDelivery) {
-      isDuplicateInTx = true;
-      return;
+      if (inTxExistingDelivery) {
+        isDuplicateInTx = true;
+        return;
+      }
     }
 
     // 6c. Lock and read lectures inside transaction with library constraint
@@ -680,6 +729,89 @@ export async function processBunnyWebhook(
       },
     });
 
+    // 6e-2. Status 4 (ResolutionFinished) Comprehensive No-Change Check:
+    // Compares all prospective lecture, asset, and workspaceUploadJob updates before writing.
+    // Skips redundant writes and audit logging when a repeated delivery makes zero state changes,
+    // while still applying identical payloads when any field (resolution, job status, duration, thumbnail, storage) changes.
+    const isAuthoritativeList = Boolean(options.authoritativeOverride?.availableResolutions);
+
+    if (isResolutionFinishedEvent && (lectures.length > 0 || assets.length > 0 || jobs.length > 0)) {
+      const hasJobChanges = jobs.some((job) => {
+        if (statusInfo.isPlayable || authoritativeStatus === "READY") {
+          return job.status !== "COMPLETED" || job.progressPct !== 100;
+        }
+        if (statusInfo.isFailed || authoritativeStatus === "FAILED") {
+          return job.status !== "FAILED";
+        }
+        return job.status !== "VERIFYING" || job.progressPct < Math.max(job.progressPct, 85);
+      });
+
+      const hasLectureChanges = lectures.some((lec) => {
+        let meta: any = {};
+        try {
+          meta = JSON.parse(lec.videoMetadata || "{}");
+        } catch {}
+        const currentStatus = meta.status || "PROCESSING";
+        const currentRank = getStatusRank(currentStatus);
+        const incomingRank = getStatusRank(authoritativeStatus);
+        const nextStatus = currentRank >= 3 && incomingRank < 3 ? "READY" : authoritativeStatus;
+
+        if (meta.status !== nextStatus) return true;
+        if ((statusInfo.isFailed || authoritativeStatus === "FAILED") && currentRank >= 3) return true;
+        if (
+          authoritativeDuration > 0 &&
+          (lec.duration <= 0 || meta.duration !== authoritativeDuration)
+        ) {
+          return true;
+        }
+        if (
+          authoritativeThumbnailUrl &&
+          (!lec.thumbnailUrl || meta.thumbnailUrl !== authoritativeThumbnailUrl)
+        ) {
+          return true;
+        }
+        if (!lec.bunnyLibraryId && libraryId) return true;
+
+        const existingRes: string[] = Array.isArray(meta.availableResolutions) ? meta.availableResolutions : [];
+        const mergedRes = mergeResolutions(existingRes, authoritativeResolutions, isAuthoritativeList);
+        if (mergedRes.length !== existingRes.length || mergedRes.some((r, i) => r !== existingRes[i])) {
+          return true;
+        }
+        return false;
+      });
+
+      const hasAssetChanges = assets.some((ass) => {
+        let meta: any = {};
+        try {
+          meta = JSON.parse(ass.metadata || "{}");
+        } catch {}
+        const currentRank = getStatusRank(ass.status);
+        const incomingRank = getStatusRank(authoritativeStatus);
+        const nextStatus = currentRank >= 3 && incomingRank < 3 ? "READY" : authoritativeStatus;
+
+        if (ass.status !== nextStatus) return true;
+        if ((statusInfo.isFailed || authoritativeStatus === "FAILED") && currentRank >= 3) return true;
+        if (authoritativeDuration > 0 && ass.duration !== Math.round(authoritativeDuration)) return true;
+        if (authoritativeThumbnailUrl && ass.thumbnailUrl !== authoritativeThumbnailUrl) return true;
+        if (!ass.providerLibraryId && libraryId) return true;
+        if (authoritativeStorageSize > 0 && meta.storageSize !== authoritativeStorageSize) return true;
+
+        const existingRes: string[] = Array.isArray(meta.availableResolutions) ? meta.availableResolutions : [];
+        const mergedRes = mergeResolutions(existingRes, authoritativeResolutions, isAuthoritativeList);
+        if (mergedRes.length !== existingRes.length || mergedRes.some((r, i) => r !== existingRes[i])) {
+          return true;
+        }
+        return false;
+      });
+
+      const hasAnyChanges = hasJobChanges || hasLectureChanges || hasAssetChanges;
+
+      if (!hasAnyChanges) {
+        isDuplicateInTx = true;
+        return;
+      }
+    }
+
     // 6f. Synchronize Lectures under lock
     for (const lecture of lectures) {
       let currentStatus: VideoProcessingStatus = "PROCESSING";
@@ -714,6 +846,17 @@ export async function processBunnyWebhook(
       // Preserve existing captions if present
       const captions = existingMeta.captions || [];
 
+      const isAuthoritativeList =
+        Boolean(options.authoritativeOverride?.availableResolutions);
+      const existingResolutions: string[] = Array.isArray(existingMeta.availableResolutions)
+        ? existingMeta.availableResolutions
+        : [];
+      const mergedResolutions = mergeResolutions(
+        existingResolutions,
+        authoritativeResolutions,
+        isAuthoritativeList
+      );
+
       const updatedMetadata = JSON.stringify({
         ...existingMeta,
         provider: "bunny",
@@ -722,10 +865,7 @@ export async function processBunnyWebhook(
         status: nextStatus,
         duration: authoritativeDuration > 0 ? authoritativeDuration : lecture.duration,
         thumbnailUrl: authoritativeThumbnailUrl || lecture.thumbnailUrl,
-        availableResolutions:
-          authoritativeResolutions.length > 0
-            ? authoritativeResolutions
-            : existingMeta.availableResolutions || [],
+        availableResolutions: mergedResolutions,
         captions,
         ...(lectureFailureOnReady
           ? {
@@ -788,12 +928,20 @@ export async function processBunnyWebhook(
         } catch {}
       }
 
+      const isAuthoritativeList =
+        Boolean(options.authoritativeOverride?.availableResolutions);
+      const existingAssetResolutions: string[] = Array.isArray(existingMeta.availableResolutions)
+        ? existingMeta.availableResolutions
+        : [];
+      const mergedAssetResolutions = mergeResolutions(
+        existingAssetResolutions,
+        authoritativeResolutions,
+        isAuthoritativeList
+      );
+
       const updatedMeta = JSON.stringify({
         ...existingMeta,
-        availableResolutions:
-          authoritativeResolutions.length > 0
-            ? authoritativeResolutions
-            : existingMeta.availableResolutions || [],
+        availableResolutions: mergedAssetResolutions,
         storageSize: authoritativeStorageSize || existingMeta.storageSize || 0,
         rawStatusCode: rawStatus,
         ...(assetFailureOnReady
