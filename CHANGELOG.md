@@ -2,6 +2,45 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [1.23.0-dev] — 2026-10-23 (Feature Branch & Draft PR Preparation)
+### Phase 2.11: Paid Membership Lifecycle, Allowance Management & Referral Automation
+
+#### Architecture, Security & Financial Integrity
+- **Manual Subscription Renewal Engine (DEC-026)**:
+  - Enforced strict manual-only renewal policy platform-wide (`assertManualRenewalAuthorization`). Automated recurring credit card charges or silent wallet balance debits are strictly prohibited and fail-closed.
+  - Implemented Canonical Early Renewal Anchor (`brain/04_MEMBERSHIP_AND_DURATIONS.md` §4): when an active subscriber manually renews early for the same tier, their new subscription period starts at `activeSub.expiresAt` and extends by `tier.durationDays` (`expiresAt = activeSub.expiresAt + durationDays`), preserving 100% of unspent active days.
+  - Plan switches to different tiers occur cleanly upon expiration.
+- **Admin-Configurable Allowances & Non-Stacking Invariant (DEC-007 & DEC-030)**:
+  - Extended `MembershipTier` schema with `renewalAllowance Int @default(1)` and generated database migration `20261022200000_membership_tier_renewal_allowance`.
+  - Baseline Allowance Matrix: Starter (1/1), Core (2/1), Plus (5/3), Elite (8/5). Database-configured tier allowances dynamically override baseline defaults.
+  - Non-Stacking Invariant: Unused allowance credits do NOT accumulate upon renewal or cycle transition. `User.freeCourseAllowance` is set directly to `renewalAllowance`.
+  - Admin Membership Tiers Manager (`/admin/membership-tiers`) updated with separate initial and renewal allowance inputs and table display.
+- **Referral Qualification Automation (`src/lib/referral-service.ts`)**:
+  - Implemented authoritative qualification rule: `referralQualificationRule === "SUBSCRIPTION_PURCHASE"`.
+  - Awards strictly +50 loyalty points via immutable `LoyaltyTransaction` (`REFERRAL_REWARD`) to qualifying referrers only after a referred learner's FIRST verified paid subscription purchase (`Core`, `Plus`, `Elite`, or paid `Offer`).
+  - Strict Disqualifications: Free registration alone, email verification alone, individual course purchases, unpaid/failed/pending orders, ordinary subscription renewals, and self-referrals strictly award 0 referral points.
+  - Automated Reversal Engine (`reverseReferralForSubscriptionRefund`): Refunded subscriptions automatically create an immutable negative `LoyaltyTransaction` (`REVERSAL`, -50 points), deduct points from referrer, and transition referral status to `REFUNDED`.
+- **T-Minus-Three-Day Subscription Expiry Notifications**:
+  - `checkAndSendPreExpiryNotification` & `dispatchAllSubscriptionExpiryNotifications`: Dispatches in-app notification and Sovereign Amethyst styled HTML email when active membership has <= 3 days remaining.
+  - 24-Hour Idempotency: Guaranteed at most 1 notification per user within any rolling 24-hour window.
+  - Scheduled batch route `/api/cron/subscription-expiry` with Bearer secret / staff authorization and standalone CLI runner `scripts/dispatch_subscription_expiry_notifications.ts`.
+- **Real PostgreSQL 16 Battery (`tests/test_real_postgres_phase_2_11_membership_lifecycle.ts`)**:
+  - 24 comprehensive test scenarios, **89/89 assertions passed 100% GREEN** against live PostgreSQL 16 database (expanded from 61 to 89 assertions covering repeated early renewals, partial credit usage, zero remaining credits during active period, allowance replacement at the renewal boundary, and concurrent early renewal requests under pessimistic row lock).
+- **Early Renewal Allowance Hardening & Non-Stacking Invariants (DEC-007, DEC-026, DEC-030)**:
+  - Hardened early renewal in `membership-purchase.ts`, `subscription-resolver.ts`, `fulfillment-service-5-0.ts`, and `enroll/route.ts`: active credits are preserved and NOT destroyed upon early renewal; future cycle credits cannot be spent before that period starts; students cannot exploit repeated early renewals to stockpile credits; renewal boundary cleanly applies renewal allowance (non-stacking).
+- **CodeRabbit Review Hardening (6/6 Remediations Verified 100% Clean)**:
+  - `src/lib/referral-service.ts`: Atomic conditional claim on referral status transition (`updateMany({ where: { id: referral.id, status: "QUALIFIED" }, data: { status: "REFUNDED" } })`) guaranteeing idempotent referral points reversal under concurrent refunds.
+  - `prisma/migrations/20261022200000_membership_tier_renewal_allowance/migration.sql`: Added backfill statements for existing tiers (Plus: 3, Elite: 5, Core/Starter: 1) ensuring existing database tiers match the canonical baseline.
+  - `src/app/admin/membership-tiers/page.tsx`: Added `renewalAllowance` persistence in the `canEditMetadata` edit branch.
+  - `src/app/api/courses/[slug]/enroll/route.ts` & `src/app/api/admin/users/[id]/courses/route.ts`: Removed fallback selection of future inactive periods (`startedAt > now`), strictly preventing premature spending of future credits before cycle start.
+  - `src/lib/email.ts`: Applied `escapeHtml` to interpolated `name`, `tierName`, and `safeUrl` attributes in the T-minus-3-day expiry email template.
+  - `src/lib/membership-purchase.ts`: Updated `ACTIVE_SUBSCRIPTION_EXISTS` transaction error mapping to clarify that plan switches to different tiers occur upon expiration.
+- **Verification & Rule 18 Invariant**:
+  - TypeScript typecheck (`tsc --noEmit`): 0 errors.
+  - Next.js production build (`pnpm run build`): 39/39 static routes compiled cleanly.
+  - Desktop Vitest suite (`apps/edclipse-desktop`): 193/193 tests passed (17 test files).
+  - Physical Release Gates: 100% LOCKED under Rule 18 (0 Contabo VPS deployments, 0 production DB migrations, 0 desktop installer releases).
+
 ## [1.22.0] — 2026-10-22 (Squash-Merged into `main` — Commit `97b9c91`)
 ### Phase 2.10: Fixed 1-Credit Redemption Engine, Starter 30-Day Rolling Lifecycle & Access Resolver (Squash-Merged into `main` — Commit `97b9c91`)
 

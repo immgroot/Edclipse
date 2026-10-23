@@ -206,23 +206,28 @@ export async function POST(req: Request) {
     // 2. SUBSCRIPTION PURCHASE ELIGIBILITY & PRICING
     // ------------------------------------------------------------------------
     else if (purpose === "SUBSCRIPTION_PURCHASE") {
-      // Strict Anti-Stacking Rule: Exactly ONE Active Subscription
+      // Strict Anti-Stacking & Early Renewal Policy (DEC-026 & 04_MEMBERSHIP_AND_DURATIONS.md)
       const activeSub = await prisma.subscriptionPeriod.findFirst({
         where: {
           userId: user.id,
           status: "ACTIVE",
           expiresAt: { gt: now },
         },
+        orderBy: { expiresAt: "desc" },
       });
 
       if (activeSub) {
-        return NextResponse.json(
-          {
-            error: "An active membership subscription already exists. Early renewal or plan stacking is not permitted.",
-            code: "ACTIVE_SUBSCRIPTION_EXISTS",
-          },
-          { status: 400 }
-        );
+        const isSameTier = Boolean(body.tierId && activeSub.tierId === body.tierId);
+        const isSameOffer = Boolean(body.offerId && activeSub.offerId === body.offerId);
+        if (!isSameTier && !isSameOffer) {
+          return NextResponse.json(
+            {
+              error: "An active membership subscription already exists for a different plan. Plan switches occur upon expiration.",
+              code: "ACTIVE_SUBSCRIPTION_EXISTS",
+            },
+            { status: 400 }
+          );
+        }
       }
 
       if (body.tierId) {

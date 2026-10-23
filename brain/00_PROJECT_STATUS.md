@@ -44,7 +44,7 @@ This document establishes the authoritative status for every platform component 
 | **PostgreSQL 16 Relational Schema** | ✅ | ✅ | ✅ | ⚠️ | ✅ | 78 models active in database; live verified backup preserved (`457 KB, 634 TOC items`). |
 | **Prisma Migration History (Phase 2.9)** | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | Migrations 1–13 recorded; 14th Stage 3A DDL migration reconciliation assessment completed (Phase 2.9 read-only runbook prepared). |
 | **Credit Engine & Starter Lifecycle (Phase 2.10)** | ✅ | ✅ | ✅ | ✅ (PR #37 Merged) | ❌ | Squash-merged to main via PR #37 (Commit `97b9c91`). Pre-merge baseline tag `v1.22.0-phase2-10-credit-engine-verified` (`7a75418`). Post-merge CI Run #39828738959 passed 100% GREEN (30/30 steps). Server-authoritative Credit Redemption Engine with fixed 1-credit invariant (DEC-002), Starter 30-day rolling lifecycle (DEC-004) via email verification trigger & lazy evaluation with zero background daemons; inactivity (30/60/90 days) mathematically capped at 1 credit with zero backlog; DEC-027 pause/resume; DEC-028 30-day duration; DEC-029 100% ad-exempt playback for direct cash purchases; 5 access modes; pessimistic row-locking; 27/27 real PG16 concurrency tests passed; 4/4 CodeRabbit findings remediated; safe Phase 2.9 runbook revised. Production deployment remains locked under Rule 18. |
-| **Paid Membership Lifecycle & Referral Automation (Phase 2.11)** | 📋 (Planned) | ⏳ | ⏳ | ⏳ | ❌ | Planned next milestone: Manual renewal engine (DEC-026), entitlement lifecycle transitions, admin-configurable allowances (DEC-007/030), Starter credit pause/resume execution, referral qualification automation (qualifies only on verified paid subscription purchase, zero points on registration), idempotent reward point ledger, pre-expiry notifications, and PostgreSQL concurrency testing. Implementation pending founder authorization. |
+| **Paid Membership Lifecycle & Referral Automation (Phase 2.11)** | ✅ | ✅ | ✅ | ⏳ (Draft PR #38) | ❌ | Implemented in branch feat/paid-membership-allowances-referrals-phase-2-11. Manual renewal engine (DEC-026), canonical early renewal anchor (activeSub.expiresAt + durationDays), admin-configurable renewalAllowance on MembershipTier (DEC-007/030), non-stacking allowance invariant, active credit preservation on early renewal, preclusion of premature future credit consumption, referral qualification automation (+50 pts on first paid subscription purchase, 0 pts on registration/courses/renewals), refund reversal support, T-3 pre-expiry email & in-app alerts, 89/89 real PG16 assertions pass; 193/193 desktop Vitest pass; build 39/39 routes clean; 6/6 CodeRabbit findings remediated with 0 findings remaining. Release gates remain LOCKED under Rule 18. |
 | **Desktop Standalone Installer** | ❌ | ❌ | ❌ | ❌ | ❌ | Currently runs via developer build (`npm run tauri`); NSIS/MSI pipeline planned for Phase 4. |
 
 ---
@@ -464,13 +464,14 @@ The following verification gates represent outstanding real-world validation req
 6. **Physical Release Gates (Rule 18)**:
    - All 4 physical release gates remain strictly **LOCKED / BLOCKED** (0 Contabo VPS deployments, 0 production DB migrations, 0 Bunny mutations, 0 desktop installer releases).
 
-## 22. Upcoming Priority Milestone — Paid Membership Lifecycle, Allowance Management & Referral Automation (Phase 2.11 — PLANNED)
+## 22. Milestone Status — Paid Membership Lifecycle, Allowance Management & Referral Automation (Phase 2.11 — IMPLEMENTED & HARDENED ON BRANCH)
 
 1. **Scope & Canonical Decisions**:
    - **DEC-026**: Manual subscription renewal engine. Pre-expiry notifications via existing notification channels; zero automated wallet debits.
    - **DEC-007 / DEC-030**: Admin-configurable first-purchase and renewal allowances per tier (Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5 baseline).
    - **DEC-027**: Paid membership pause and resume engine for Starter credits.
-   - **Referral Qualification Automation**: Referral points (+50 pts) qualify **exclusively** upon verified paid subscription purchase; registration alone never qualifies. Idempotent reward ledger preventing double-crediting.
-   - **PostgreSQL 16 Concurrency Testing**: Real concurrency battery covering subscription renewal race conditions, multi-device manual renewal, and referral qualification idempotency.
+   - **Early Renewal & Non-Stacking Hardening**: Preserved active period credits during early renewal; precluded premature spending of future credits; prevented credit accumulation from repeated renewals; activated fresh renewal allowance at cycle boundary.
+   - **Referral Qualification Automation**: Referral points (+50 pts) qualify **exclusively** upon first verified paid subscription purchase; registration alone never qualifies. Idempotent reward ledger preventing double-crediting.
+   - **PostgreSQL 16 Concurrency Testing**: Real concurrency battery covering 24 scenarios and **89/89 passed assertions** against live PostgreSQL 16 database.
 2. **Governance Gate**:
-   - Implementation strictly held pending explicit founder authorization.
+   - Implemented on branch `feat/paid-membership-allowances-referrals-phase-2-11`, PR #38 in Draft state. Merging and production release strictly held under Rule 18 pending founder authorization.

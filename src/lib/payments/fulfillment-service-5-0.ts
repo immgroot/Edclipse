@@ -3,6 +3,7 @@ import { resolvePurchaseAllowance } from "@/lib/membership-allowances";
 import { createAuditLog } from "@/lib/auth-server";
 import { creditUserWallet } from "@/lib/wallet";
 import { syncUserMembership } from "@/lib/subscription-resolver";
+import { qualifyReferralForSubscriptionPurchase } from "@/lib/referral-service";
 import {
   FulfillPaymentParams,
   FulfillmentResult,
@@ -402,7 +403,25 @@ export async function fulfillConfirmedPayment(
         offerNameSnapshot = order.tier.name;
       }
 
-      const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+      // Canonical Early Renewal Policy: if active, extends from activeSub.expiresAt; if expired, extends from now
+      const activeSub = await tx.subscriptionPeriod.findFirst({
+        where: {
+          userId: order.userId,
+          status: "ACTIVE",
+          expiresAt: { gt: now },
+        },
+        orderBy: { expiresAt: "desc" },
+      });
+
+      const isSamePlanRenewal = Boolean(
+        activeSub && (
+          (order.tierId && activeSub.tierId === order.tierId) ||
+          (order.offerId && activeSub.offerId === order.offerId)
+        )
+      );
+
+      const startAnchor = isSamePlanRenewal && activeSub ? activeSub.expiresAt : now;
+      const expiresAt = new Date(startAnchor.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
       const subPeriod = await tx.subscriptionPeriod.create({
         data: {
@@ -410,7 +429,7 @@ export async function fulfillConfirmedPayment(
           offerId: order.offerId,
           tierId: order.tierId,
           status: "ACTIVE",
-          startedAt: now,
+          startedAt: startAnchor,
           expiresAt,
           offerNameSnapshot,
           durationDaysSnapshot: durationDays,
@@ -426,17 +445,27 @@ export async function fulfillConfirmedPayment(
 
       subscriptionPeriodId = subPeriod.id;
 
-      // Update User membership state
+      // Update User membership state with strict non-stacking allowance (DEC-030)
+      // During early renewal (activeSub exists with expiresAt > now), preserve active allowance until boundary
+      const userUpdateData: any = {
+        membershipType: order.tier?.isUnlimited ? "UNLIMITED" : "NORMAL",
+        membershipExpiresAt: expiresAt,
+        isUnlimitedFreeCourses: Boolean(order.tier?.isUnlimited),
+        loyaltyPoints: bonusLoyalty > 0 ? { increment: bonusLoyalty } : undefined,
+      };
+
+      if (!isSamePlanRenewal) {
+        userUpdateData.membershipStartedAt = now;
+        userUpdateData.freeCourseAllowance = order.tier?.isUnlimited ? 999 : totalAllowance;
+      } else if (order.tier?.isUnlimited) {
+        userUpdateData.freeCourseAllowance = 999;
+      }
+
       await tx.user.update({
         where: { id: order.userId },
-        data: {
-          membershipType: "NORMAL",
-          membershipStartedAt: now,
-          membershipExpiresAt: expiresAt,
-          freeCourseAllowance: { increment: totalAllowance },
-          loyaltyPoints: bonusLoyalty > 0 ? { increment: bonusLoyalty } : undefined,
-        },
+        data: userUpdateData,
       });
+
     }
 
     // --- C. WALLET TOP UP ---
@@ -503,6 +532,15 @@ export async function fulfillConfirmedPayment(
           notes: `Fulfilled via Payments 5.0 (Confirmed by: ${confirmedBy})`,
           verifiedAt: now,
         },
+      });
+    }
+
+    // 7b. Authoritative Referral Qualification for Paid Subscription (Rule: SUBSCRIPTION_PURCHASE)
+    if (order.purpose === "SUBSCRIPTION_PURCHASE" && subscriptionPeriodId) {
+      await qualifyReferralForSubscriptionPurchase(tx, {
+        referredUserId: order.userId,
+        paymentId: legacyPayment.id,
+        subscriptionPeriodId,
       });
     }
 

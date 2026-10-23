@@ -33,6 +33,7 @@ interface MembershipTier {
   priceINRMinor?: number | null;
   durationDays: number;
   courseAllowance: number;
+  renewalAllowance?: number;
   isUnlimited: boolean;
   benefits: string[];
   displayOrder: number;
@@ -72,6 +73,7 @@ export default function AdminMembershipTiersPage() {
   const [priceINR, setPriceINR] = useState("");
   const [durationDays, setDurationDays] = useState(30);
   const [courseAllowance, setCourseAllowance] = useState(3);
+  const [renewalAllowance, setRenewalAllowance] = useState(1);
   const [isUnlimited, setIsUnlimited] = useState(false);
   const [accessMode, setAccessMode] = useState("SELECTED_COURSE_RULES");
   const [benefitsText, setBenefitsText] = useState("");
@@ -196,6 +198,7 @@ export default function AdminMembershipTiersPage() {
     setPriceINR("");
     setDurationDays(30);
     setCourseAllowance(3);
+    setRenewalAllowance(1);
     setIsUnlimited(false);
     setAccessMode("SELECTED_COURSE_RULES");
     setBenefitsText("Full HD video streaming\nDownloadable project assets\nCourse notes & bookmarks");
@@ -217,6 +220,7 @@ export default function AdminMembershipTiersPage() {
     setPriceINR(tier.priceINRMinor ? (tier.priceINRMinor / 100).toFixed(0) : "");
     setDurationDays(tier.durationDays);
     setCourseAllowance(tier.courseAllowance);
+    setRenewalAllowance(tier.renewalAllowance ?? 1);
     setIsUnlimited(tier.isUnlimited);
     setAccessMode((tier as any).accessMode || "SELECTED_COURSE_RULES");
     setBenefitsText(tier.benefits.join("\n"));
@@ -252,6 +256,8 @@ export default function AdminMembershipTiersPage() {
       payload.priceINRMinor = priceINRMinor;
       payload.durationDays = parseInt(String(durationDays), 10) || 30;
       payload.courseAllowance = isUnlimited ? 0 : parseInt(String(courseAllowance), 10) || 0;
+      const parsedRenewal = parseInt(String(renewalAllowance), 10);
+      payload.renewalAllowance = isUnlimited ? 0 : Number.isNaN(parsedRenewal) ? 1 : Math.max(0, parsedRenewal);
       payload.isUnlimited = isUnlimited;
       payload.accessMode = accessMode;
       payload.benefits = benefits;
@@ -271,6 +277,8 @@ export default function AdminMembershipTiersPage() {
         payload.description = description.trim() || null;
         payload.durationDays = parseInt(String(durationDays), 10) || 30;
         payload.courseAllowance = isUnlimited ? 0 : parseInt(String(courseAllowance), 10) || 0;
+        const parsedRenewalEdit = parseInt(String(renewalAllowance), 10);
+        payload.renewalAllowance = isUnlimited ? 0 : Number.isNaN(parsedRenewalEdit) ? 1 : Math.max(0, parsedRenewalEdit);
         payload.isUnlimited = isUnlimited;
         payload.accessMode = accessMode;
         payload.benefits = benefits;
@@ -455,7 +463,7 @@ export default function AdminMembershipTiersPage() {
                   <div className="flex items-center gap-2 text-stone-800 dark:text-stone-200">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
                     <span>
-                      {tier.isUnlimited ? "Unlimited courses" : `${tier.courseAllowance} Course allowance`}
+                      {tier.isUnlimited ? "Unlimited courses" : `${tier.courseAllowance} Initial / ${tier.renewalAllowance ?? 1} Renewal Credits`}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-stone-500 dark:text-stone-400">
@@ -725,13 +733,25 @@ export default function AdminMembershipTiersPage() {
             </div>
 
             <div>
-              <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Course Allowance</label>
+              <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Initial Allowance (First Buy)</label>
               <input
                 type="number"
                 min="0"
                 disabled={isUnlimited}
                 value={isUnlimited ? 0 : courseAllowance}
                 onChange={(e) => setCourseAllowance(parseInt(e.target.value, 10) || 0)}
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 font-mono text-stone-900 dark:text-stone-100 disabled:opacity-40 focus:border-violet-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">Renewal Allowance (DEC-030)</label>
+              <input
+                type="number"
+                min="0"
+                disabled={isUnlimited}
+                value={isUnlimited ? 0 : renewalAllowance}
+                onChange={(e) => setRenewalAllowance(parseInt(e.target.value, 10) || 0)}
                 className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 font-mono text-stone-900 dark:text-stone-100 disabled:opacity-40 focus:border-violet-500"
               />
             </div>

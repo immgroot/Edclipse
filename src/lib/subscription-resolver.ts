@@ -50,21 +50,31 @@ export async function resolveUserSubscription(
 ): Promise<ResolvedSubscriptionState> {
   const now = new Date();
 
-  // Find latest active subscription
-  const activeSub = await prisma.subscriptionPeriod.findFirst({
+  // Fetch all active subscription periods in a single query (ordered by startedAt desc)
+  const activeSubs = await prisma.subscriptionPeriod.findMany({
     where: {
       userId,
       status: "ACTIVE",
       expiresAt: { gt: now },
     },
-    orderBy: { expiresAt: "desc" },
+    orderBy: { startedAt: "desc" },
     include: {
       tier: true,
       offer: true,
     },
   });
 
+  // Select the latest-started running period (startedAt <= now). Future periods remain inactive until startedAt.
+  const activeSub =
+    activeSubs.find((s) => s.startedAt && s.startedAt <= now) || null;
+
   if (activeSub) {
+    // Determine overall membership expiration across all contiguous/future active periods (in-memory)
+    const overallExpiresAt = activeSubs.reduce(
+      (max, s) => (s.expiresAt > max ? s.expiresAt : max),
+      activeSub.expiresAt
+    );
+
     // Mode 3 (UNLIMITED_ALLOWANCE) is credit-based catalog selection: it spends configured allowance credits!
     // It is NOT infinite credits. Only true isUnlimited or >=999 snapshot is unlimited.
     const isUnlimited =
@@ -103,7 +113,7 @@ export async function resolveUserSubscription(
     return {
       hasActiveMembership: true,
       membershipType: isUnlimited ? "UNLIMITED" : "NORMAL",
-      expiresAt: activeSub.expiresAt,
+      expiresAt: overallExpiresAt,
       startedAt: activeSub.startedAt,
       subscriptionId: activeSub.id,
       tierId: activeSub.tierId,

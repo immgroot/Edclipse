@@ -1478,16 +1478,30 @@ export async function getPaginatedUserCourseEntitlements(
 export async function getUserSubscriptionAndAllowance(userId: string, preloadedUser?: any) {
   let user = preloadedUser;
   let activeSubscription: any = null;
+  let overallExpiryFromSubs: Date | null = null;
 
   if (user && user.id === userId) {
-    activeSubscription = await prisma.subscriptionPeriod.findFirst({
-      where: { userId, status: "ACTIVE" },
-      orderBy: { createdAt: "desc" },
+    const nowDate = new Date();
+    const subs = await prisma.subscriptionPeriod.findMany({
+      where: {
+        userId,
+        status: "ACTIVE",
+        expiresAt: { gt: nowDate },
+      },
+      orderBy: { startedAt: "desc" },
       include: {
         tier: true,
       },
     });
+    const runningSub = subs.find(
+      (s: any) => s.startedAt && new Date(s.startedAt) <= nowDate && new Date(s.expiresAt) > nowDate
+    );
+    activeSubscription = runningSub || null;
+    overallExpiryFromSubs = subs.length > 0
+      ? subs.reduce((max: Date, s: any) => (new Date(s.expiresAt) > new Date(max) ? new Date(s.expiresAt) : max), new Date(subs[0].expiresAt))
+      : null;
   } else {
+    const nowDate = new Date();
     const fetchedUser = await prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -1512,9 +1526,11 @@ export async function getUserSubscriptionAndAllowance(userId: string, preloadedU
         mfaEnabled: true,
         devicePolicy: true,
         subscriptionPeriods: {
-          where: { status: "ACTIVE" },
-          orderBy: { createdAt: "desc" },
-          take: 1,
+          where: {
+            status: "ACTIVE",
+            expiresAt: { gt: nowDate },
+          },
+          orderBy: { startedAt: "desc" },
           include: {
             tier: {
               select: { id: true, name: true, slug: true, isUnlimited: true, accessMode: true },
@@ -1525,7 +1541,15 @@ export async function getUserSubscriptionAndAllowance(userId: string, preloadedU
     });
     if (!fetchedUser) return null;
     user = fetchedUser;
-    activeSubscription = fetchedUser.subscriptionPeriods[0] || null;
+    const subs = fetchedUser.subscriptionPeriods || [];
+    // Prefer period that is currently running (startedAt <= now)
+    const runningSub = subs.find(
+      (s: any) => s.startedAt && new Date(s.startedAt) <= nowDate && new Date(s.expiresAt) > nowDate
+    );
+    activeSubscription = runningSub || null;
+    overallExpiryFromSubs = subs.length > 0
+      ? subs.reduce((max: Date, s: any) => (new Date(s.expiresAt) > new Date(max) ? new Date(s.expiresAt) : max), new Date(subs[0].expiresAt))
+      : null;
   }
 
   if (!user) return null;
@@ -1535,9 +1559,11 @@ export async function getUserSubscriptionAndAllowance(userId: string, preloadedU
   // 1. Authoritative Unlimited Access (Lifetime)
   const isUnlimited = user.membershipType === "UNLIMITED" || Boolean(user.isUnlimitedFreeCourses);
 
-  // 2. Authoritative Subscription Period Record
+  // 2. Authoritative Subscription Period Record (must have started and not yet expired)
   const isSubPeriodActive = Boolean(
-    activeSubscription && new Date(activeSubscription.expiresAt) > now
+    activeSubscription &&
+    new Date(activeSubscription.startedAt) <= now &&
+    new Date(activeSubscription.expiresAt) > now
   );
 
   // 3. Authoritative User Table Expiration Date (Admin overrides / Direct grants)
@@ -1548,12 +1574,18 @@ export async function getUserSubscriptionAndAllowance(userId: string, preloadedU
   // Canonical resolution: active if unlimited, has active subscription period, or has valid future date
   const isMembershipActive = isUnlimited || isSubPeriodActive || isUserDateActive;
 
-  // Authoritative Expiration Date
+  // Authoritative Expiration Date: Select latest applicable expiry so a stale past user date does not override an active period
+  const candidateDates = [
+    user.membershipExpiresAt ? new Date(user.membershipExpiresAt) : null,
+    overallExpiryFromSubs ? new Date(overallExpiryFromSubs) : null,
+    activeSubscription?.expiresAt ? new Date(activeSubscription.expiresAt) : null,
+  ].filter((d): d is Date => d !== null && !isNaN(d.getTime()));
+
   const effectiveExpiresAt = isUnlimited
     ? null
-    : isSubPeriodActive && activeSubscription
-    ? activeSubscription.expiresAt
-    : user.membershipExpiresAt || null;
+    : candidateDates.length > 0
+    ? new Date(Math.max(...candidateDates.map((d) => d.getTime())))
+    : null;
 
   const daysRemaining = isUnlimited
     ? Infinity

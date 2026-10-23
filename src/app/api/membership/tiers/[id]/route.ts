@@ -39,6 +39,7 @@ export async function PUT(
       priceINRMinor,
       durationDays,
       courseAllowance,
+      renewalAllowance,
       isUnlimited,
       benefits,
       displayOrder,
@@ -69,7 +70,7 @@ export async function PUT(
       (description !== undefined && (description?.trim() || null) !== existing.description) ||
       (durationDays !== undefined && durationDays !== existing.durationDays) ||
       (courseAllowance !== undefined && courseAllowance !== existing.courseAllowance) ||
-      (isUnlimited !== undefined && Boolean(isUnlimited) !== existing.isUnlimited) ||
+      (renewalAllowance !== undefined && renewalAllowance !== existing.renewalAllowance) ||      (isUnlimited !== undefined && Boolean(isUnlimited) !== existing.isUnlimited) ||
       (body.accessMode !== undefined && body.accessMode !== existing.accessMode) ||
       (displayOrder !== undefined && displayOrder !== existing.displayOrder) ||
       (isActive !== undefined && Boolean(isActive) !== existing.isActive) ||
@@ -111,6 +112,7 @@ export async function PUT(
     if (currency !== undefined) data.currency = currency || "USD";
     if (durationDays !== undefined) data.durationDays = Math.max(1, parseInt(durationDays, 10) || 30);
     if (courseAllowance !== undefined) data.courseAllowance = Math.max(0, parseInt(courseAllowance, 10) || 0);
+    if (renewalAllowance !== undefined) data.renewalAllowance = Math.max(0, parseInt(renewalAllowance, 10) || 0);
     if (isUnlimited !== undefined) data.isUnlimited = Boolean(isUnlimited);
     if (body.accessMode !== undefined) data.accessMode = body.accessMode;
     if (benefits !== undefined) {

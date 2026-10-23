@@ -1,10 +1,10 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `97b9c91fa35f299c417ebc6981924d0407a4c9b8` (`origin/main`)  
-**Active Working Branch**: `main`  
-**Current Milestone**: Phase 2.10 Merged; Phase 2.11 Architectural Planning & Scope Breakdown  
-**Status**: **`PHASE 2.10 SQUASH-MERGED INTO MAIN (PR #37, COMMIT 97b9c91); POST-MERGE CI RUN #39828738959 100% GREEN (30/30 STEPS); ARCHIVAL REFERENCES PRESERVED; PHASE 2.11 SPECIFICATION PREPARED; RULE 18 RELEASE GATES 100% LOCKED; AWAITING FOUNDER PHASE 2.11 AUTHORIZATION`**
-**Last Synchronized**: 2026-10-22  
+**Current Baseline Commit**: `2d9df4443d56d77f5de5bb45842076252cd9b24c` (`origin/main`)  
+**Active Working Branch**: `feat/paid-membership-allowances-referrals-phase-2-11` (Draft PR #38)  
+**Current Milestone**: Phase 2.11 Paid Membership Lifecycle, Allowances & Referrals Final Founder Hardening  
+**Status**: **`PHASE 2.11 FULLY HARDENED, TESTED (89/89 REAL PG16 BATTERY GREEN, 193/193 DESKTOP VITEST GREEN, 39/39 NEXT.JS ROUTES CLEAN), ALL 6 CODERABBIT REVIEW FINDINGS REMEDIATED (0 REMAINING), AND DRAFT PR #38 PREPARED; ZERO PRODUCTION MUTATIONS (RULE 18 GATES LOCKED); AWAITING FOUNDER MERGE AUTHORIZATION`**
+**Last Synchronized**: 2026-10-23  
 
 ---
 
@@ -138,6 +138,19 @@
     - Gate 3: Production Bunny Storage & Stream CDN — **LOCKED / BLOCKED** (0 mutations).
     - Gate 4: Desktop Standalone Installer Publishing (NSIS/MSI) — **LOCKED / BLOCKED** (0 publications).
     - Dual-Track Isolation: Codex workspace `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+
+16. **Phase 2.11 Final Founder Hardening & Verification Pass (PR #38)**:
+    - **Early Renewal & Non-Stacking Hardening**:
+      * Reconciled early renewal mechanics against DEC-007, DEC-026, DEC-030 and `04_MEMBERSHIP_AND_DURATIONS.md`.
+      * Preserved active period credits: early renewal extends duration from `activeSub.expiresAt`, but does not wipe out or reduce the student's active credits on `User`.
+      * Precluded premature future credit spending: credits granted for future periods cannot be spent before that period starts (`startedAt > now`).
+      * Prevented credit accumulation: repeated early renewals chain chronologically without stacking credits into the active period.
+      * Boundary activation: when clock crosses renewal boundary (`now >= nextPeriod.startedAt`), the renewal allowance cleanly replaces the previous balance.
+    - **PostgreSQL 16 Battery**: 24 scenarios, **89/89 assertions passed 100% GREEN**.
+    - **CodeRabbit Review**: Remediated finding on `fulfillment-service-5-0.ts` (`isSamePlanRenewal` branch guard).
+    - **Desktop Vitest & Next.js Build**: 193/193 desktop tests passing; 39/39 static routes generated cleanly.
+    - **Production Scheduling Runbook**: Complete operational runbook prepared for Contabo VPS (HTTP cron endpoint and systemd service/timer).
+    - **Rule 18 Hold**: Release gates 1–4 remain strictly LOCKED. PR #38 in Draft state awaiting founder authorization.
     - Physical Verification Invariant: Passing browser-based Vitest and Linux container CI does not constitute Windows installer release qualification. Native Windows binary packaging (MSI/NSIS), runtime Tauri IPC, and physical workstation GPU validation (RTX 5080) remain mandatory release gates.
     - Stop condition strictly enforced: Batch 6 squash-merged and verified, post-merge CI green, complete living documentation synchronized, and comprehensive roadmap audit completed. Stopped awaiting explicit founder authorization for the next development phase.
 
@@ -201,3 +214,16 @@
       * Access duration for redeemed courses is strictly 30 days (`Enrollment.expiresAt = now + 30 days`), independent of membership duration.
       * On subscription expiry without renewal: user reverts to Starter tier, active courses remain accessible until their respective 30-day `expiresAt`, after which playback fails with HTTP 403 while preserving notes, progress, and bookmarks.
     - Dual-Track Isolation: Codex workspace `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+
+16. **Phase 2.11 Final Founder Hardening & Verification Pass (PR #38)**:
+    - **Early Renewal & Non-Stacking Hardening**:
+      * Reconciled early renewal mechanics against DEC-007, DEC-026, DEC-030 and `04_MEMBERSHIP_AND_DURATIONS.md`.
+      * Preserved active period credits: early renewal extends duration from `activeSub.expiresAt`, but does not wipe out or reduce the student's active credits on `User`.
+      * Precluded premature future credit spending: credits granted for future periods cannot be spent before that period starts (`startedAt > now`).
+      * Prevented credit accumulation: repeated early renewals chain chronologically without stacking credits into the active period.
+      * Boundary activation: when clock crosses renewal boundary (`now >= nextPeriod.startedAt`), the renewal allowance cleanly replaces the previous balance.
+    - **PostgreSQL 16 Battery**: 24 scenarios, **89/89 assertions passed 100% GREEN**.
+    - **CodeRabbit Review**: Remediated finding on `fulfillment-service-5-0.ts` (`isSamePlanRenewal` branch guard).
+    - **Desktop Vitest & Next.js Build**: 193/193 desktop tests passing; 39/39 static routes generated cleanly.
+    - **Production Scheduling Runbook**: Complete operational runbook prepared for Contabo VPS (HTTP cron endpoint and systemd service/timer).
+    - **Rule 18 Hold**: Release gates 1–4 remain strictly LOCKED. PR #38 in Draft state awaiting founder authorization.

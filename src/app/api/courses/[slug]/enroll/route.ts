@@ -191,16 +191,19 @@ export async function POST(
         // Explicit pessimistic row-level lock on User to prevent concurrent double-redemptions
         await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
 
-        // Check for active paid subscription period
-        const activeSub = await tx.subscriptionPeriod.findFirst({
+        // Check for currently running active paid subscription period (startedAt <= now and expiresAt > now)
+        let activeSub = await tx.subscriptionPeriod.findFirst({
           where: {
             userId: user.id,
             status: "ACTIVE",
+            startedAt: { lte: now },
             expiresAt: { gt: now },
           },
-          orderBy: { expiresAt: "desc" },
+          orderBy: { startedAt: "desc" },
           include: { tier: true, offer: true },
         });
+
+
 
         // Re-verify if already actively enrolled under lock to prevent double redemption on concurrent requests
         const existing = await tx.enrollment.findUnique({
@@ -310,7 +313,6 @@ export async function POST(
             where: { id: user.id },
             data: {
               freeCourseAllowance: newRemaining,
-              membershipExpiresAt: activeSub.expiresAt,
             },
           });
 

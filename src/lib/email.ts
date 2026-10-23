@@ -567,4 +567,83 @@ export async function sendMfaEmailOtp({
   return await sendEmail({ to: email, subject, html, text });
 }
 
+/**
+ * Subscription Pre-Expiry Alert Email (DEC-026: T-3 Days Manual Renewal Alert)
+ */
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
 
+export async function sendSubscriptionExpiryEmail({
+  email,
+  name,
+  tierName,
+  daysRemaining,
+  expiresAt,
+  renewalUrl,
+}: {
+  email: string;
+  name: string;
+  tierName: string;
+  daysRemaining: number;
+  expiresAt: Date;
+  renewalUrl?: string;
+}): Promise<{ success: boolean; error?: string }> {
+  const targetUrl = renewalUrl || `${getAppUrl()}/subscribe`;
+  const dayText = daysRemaining === 1 ? "1 day" : `${daysRemaining} days`;
+  const subject = `Your ${tierName} membership expires in ${dayText} — Edclipse`;
+  const safeName = escapeHtml(name || "there");
+  const safeTier = escapeHtml(tierName);
+  const safeUrl = escapeHtml(targetUrl);
+  const formattedDate = expiresAt.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; background-color: #09090b; color: #f4f4f5; border-radius: 16px; border: 1px solid #27272a;">
+      <div style="text-align: center; margin-bottom: 24px;">
+        <h1 style="color: #ffffff; font-size: 20px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; margin: 0;">EDCLIPSE</h1>
+        <p style="color: #a1a1aa; font-size: 12px; margin-top: 4px;">Premium learning. Within reach.</p>
+      </div>
+
+      <div style="background-color: #18181b; padding: 28px 24px; border-radius: 12px; border: 1px solid #27272a;">
+        <div style="display: inline-block; background-color: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 9999px; padding: 4px 12px; font-size: 12px; font-weight: 600; color: #fbbf24; margin-bottom: 16px;">
+          Expiring Soon (DEC-026 Notice)
+        </div>
+        <h2 style="color: #ffffff; font-size: 18px; font-weight: 700; margin: 0 0 12px 0;">Your Membership Expires in ${dayText}</h2>
+        <p style="color: #d4d4d8; font-size: 14px; line-height: 1.6; margin: 0 0 16px 0;">
+          Hello ${safeName}, your <strong>${safeTier}</strong> membership is scheduled to expire on <strong>${formattedDate}</strong>.
+        </p>
+
+        <p style="color: #a1a1aa; font-size: 13px; line-height: 1.5; margin: 0 0 24px 0;">
+          Edclipse operates strictly on <strong>manual subscription renewals</strong> under DEC-026. We will never automatically debit your payment card, bank account, or wallet. Renew manually anytime to keep your catalog access and benefits uninterrupted.
+        </p>
+
+        <div style="text-align: center; margin: 24px 0;">
+          <a href="${safeUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-block; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);">
+            Renew Membership Manually
+          </a>
+        </div>
+
+        <p style="color: #71717a; font-size: 12px; line-height: 1.5; margin: 0;">
+          Note: Your learning progress, notes, bookmarks, and completed lectures remain 100% preserved even if your membership lapses.
+        </p>
+      </div>
+
+      <p style="color: #52525b; font-size: 11px; text-align: center; margin-top: 20px;">
+        Edclipse Learning Platform • Zero automated surprise billing.
+      </p>
+    </div>
+  `;
+
+  const text = `EDCLIPSE MEMBERSHIP EXPIRATION NOTICE\n\nHello ${name || "there"},\nYour ${tierName} membership expires in ${dayText} on ${formattedDate}.\n\nEdclipse operates strictly on manual renewals (DEC-026). Zero automated recurring card or wallet charges.\n\nRenew manually anytime at: ${targetUrl}\n\nYour notes, bookmarks, and progress remain 100% preserved.`;
+
+  return await sendEmail({ to: email, subject, html, text });
+}
