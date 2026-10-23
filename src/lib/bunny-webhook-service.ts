@@ -22,8 +22,9 @@ import { createAuditLog } from "@/lib/auth-server";
  *    - Enforces X-BunnyStream-Signature-Version === 'v1' and Algorithm === 'hmac-sha256'.
  *    - Uses crypto.timingSafeEqual exclusively.
  *    - Signing secret hierarchy: BUNNY_STREAM_READ_ONLY_API_KEY || BUNNY_STREAM_WEBHOOK_SECRET || BUNNY_STREAM_API_KEY.
- *    - Plaintext credentials (?secret=..., X-Bunny-Secret, Bearer) STRICTLY require explicit
- *      BUNNY_STREAM_WEBHOOK_SECRET. Master API keys are never accepted in plaintext.
+ *    - The plaintext ?secret=... query credential strictly requires explicit BUNNY_STREAM_WEBHOOK_SECRET.
+ *      Unsupported custom headers (X-Bunny-Secret, Authorization: Bearer) are not accepted.
+ *      Master and read-only API keys are strictly rejected as plaintext query parameters.
  *    - Fails closed when unconfigured (HTTP 500) or unauthorized (HTTP 401).
  * 2. Idempotency & Replay Protection:
  *    - Deterministic SHA-256 payload hash deduplication with a 10-minute sliding window.
@@ -75,13 +76,14 @@ export interface ProcessBunnyWebhookResult {
   lecturesUpdated?: number;
   assetsUpdated?: number;
   jobsUpdated?: number;
+  recordedFailureOnReady?: boolean;
   message?: string;
 }
 
 /**
  * Returns the explicitly configured webhook secret from environment variables.
- * Used exclusively for plaintext checks (?secret=..., X-Bunny-Secret, Bearer token).
- * Master API keys are never returned here.
+ * Used exclusively for plaintext query checks (?secret=...).
+ * Master and read-only API keys are never returned here.
  */
 export function getBunnyWebhookExplicitSecret(): string {
   return process.env.BUNNY_STREAM_WEBHOOK_SECRET?.trim() || "";
@@ -126,13 +128,17 @@ function timingSafeEqualSafe(a: Buffer, b: Buffer): boolean {
 /**
  * Authenticates incoming Bunny Stream webhook request.
  *
- * Checks:
- * 1. Official Header-based HMAC-SHA256 signature:
- *    - X-BunnyStream-Signature
- *    - X-BunnyStream-Signature-Version (must be 'v1')
- *    - X-BunnyStream-Signature-Algorithm (must be 'hmac-sha256')
- * 2. Fallback Secret parameter / Authorization header (e.g. ?secret=... or Bearer token)
- *    verified strictly against BUNNY_STREAM_WEBHOOK_SECRET (never raw API keys).
+ * Official Provider Contract:
+ * - X-BunnyStream-Signature: hex-encoded HMAC-SHA256 signature calculated over raw body bytes
+ * - X-BunnyStream-Signature-Version: must be "v1"
+ * - X-BunnyStream-Signature-Algorithm: must be "hmac-sha256"
+ * - Signing Key: Video Library Read-Only API Key (BUNNY_STREAM_READ_ONLY_API_KEY)
+ *
+ * Plaintext Fallback Rule:
+ * - Query secret parameter (?secret=...) strictly requires an explicit BUNNY_STREAM_WEBHOOK_SECRET.
+ * - Master API keys (BUNNY_STREAM_API_KEY, BUNNY_STREAM_READ_ONLY_API_KEY) are strictly prohibited
+ *   from being accepted as plaintext query credentials.
+ * - Unsupported arbitrary headers (X-Bunny-Secret, Authorization: Bearer) are removed/disabled.
  */
 export function verifyBunnyWebhookSignature(
   rawBody: Buffer | string,
@@ -165,8 +171,6 @@ export function verifyBunnyWebhookSignature(
   const signature = getHeader("x-bunnystream-signature");
   const version = getHeader("x-bunnystream-signature-version");
   const algorithm = getHeader("x-bunnystream-signature-algorithm");
-  const fallbackHeaderSecret = getHeader("x-bunny-secret") || getHeader("x-webhook-secret");
-  const authHeader = getHeader("authorization");
 
   // Case 1: Official Bunny Stream Signature Headers present
   if (signature) {
@@ -212,12 +216,31 @@ export function verifyBunnyWebhookSignature(
       };
     }
 
+    // If querySecret is also passed alongside signature, verify it matches explicitSecret
+    if (querySecret) {
+      if (!explicitSecret) {
+        return {
+          valid: false,
+          reason: "Webhook query parameter requires configured BUNNY_STREAM_WEBHOOK_SECRET.",
+          code: "INVALID_SECRET",
+        };
+      }
+      const providedBuf = Buffer.from(querySecret.trim(), "utf8");
+      const secretBuf = Buffer.from(explicitSecret, "utf8");
+      if (!timingSafeEqualSafe(providedBuf, secretBuf)) {
+        return {
+          valid: false,
+          reason: "Webhook query secret does not match configured secret.",
+          code: "INVALID_SECRET",
+        };
+      }
+    }
+
     return { valid: true };
   }
 
-  // Plaintext authentication paths require explicit BUNNY_STREAM_WEBHOOK_SECRET
-  // to prevent leaking full production API keys in URLs or logs.
-  if (querySecret || fallbackHeaderSecret || authHeader) {
+  // Case 2: Query token fallback (?secret=...) without signature header
+  if (querySecret) {
     if (!explicitSecret) {
       return {
         valid: false,
@@ -226,51 +249,35 @@ export function verifyBunnyWebhookSignature(
       };
     }
 
-    // Case 2: Query token fallback (?secret=...)
-    if (querySecret) {
-      const providedBuf = Buffer.from(querySecret.trim(), "utf8");
-      const secretBuf = Buffer.from(explicitSecret, "utf8");
-      if (timingSafeEqualSafe(providedBuf, secretBuf)) {
-        return { valid: true };
-      }
+    // Security Invariant: Master API keys are strictly forbidden as plaintext query secrets
+    const masterApiKey = process.env.BUNNY_STREAM_API_KEY?.trim();
+    const readOnlyKey = process.env.BUNNY_STREAM_READ_ONLY_API_KEY?.trim();
+    const cleanProvided = querySecret.trim();
+
+    if (
+      (masterApiKey && cleanProvided === masterApiKey) ||
+      (readOnlyKey && cleanProvided === readOnlyKey)
+    ) {
       return {
         valid: false,
-        reason: "Webhook query secret does not match configured secret.",
-        code: "INVALID_SECRET",
+        reason: "Master or Read-Only API keys cannot be passed in plaintext query parameters.",
+        code: "PLAINTEXT_MASTER_KEY_REJECTED",
       };
     }
 
-    // Case 3: Custom Header fallback (X-Bunny-Secret)
-    if (fallbackHeaderSecret) {
-      const providedBuf = Buffer.from(fallbackHeaderSecret.trim(), "utf8");
-      const secretBuf = Buffer.from(explicitSecret, "utf8");
-      if (timingSafeEqualSafe(providedBuf, secretBuf)) {
-        return { valid: true };
-      }
-      return {
-        valid: false,
-        reason: "Webhook header secret does not match configured secret.",
-        code: "INVALID_SECRET",
-      };
+    const providedBuf = Buffer.from(cleanProvided, "utf8");
+    const secretBuf = Buffer.from(explicitSecret, "utf8");
+    if (timingSafeEqualSafe(providedBuf, secretBuf)) {
+      return { valid: true };
     }
-
-    // Case 4: Bearer Token
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      const token = authHeader.slice(7).trim();
-      const providedBuf = Buffer.from(token, "utf8");
-      const secretBuf = Buffer.from(explicitSecret, "utf8");
-      if (timingSafeEqualSafe(providedBuf, secretBuf)) {
-        return { valid: true };
-      }
-      return {
-        valid: false,
-        reason: "Authorization bearer token does not match configured secret.",
-        code: "INVALID_BEARER_TOKEN",
-      };
-    }
+    return {
+      valid: false,
+      reason: "Webhook query secret does not match configured secret.",
+      code: "INVALID_SECRET",
+    };
   }
 
-  // Case 5: Zero credentials provided
+  // Case 3: Zero credentials provided
   if (!signingSecret) {
     return {
       valid: false,
@@ -320,7 +327,7 @@ export function parseBunnyWebhookPayload(rawBody: string | Buffer): BunnyWebhook
         ? Number(json.status)
         : NaN;
 
-    if (!guid || Number.isNaN(rawStatus)) {
+    if (!guid || String(libraryId).trim() === "" || Number.isNaN(rawStatus)) {
       return null;
     }
 
@@ -490,6 +497,8 @@ export async function processBunnyWebhook(
   options: {
     overrideSecret?: string;
     skipAuth?: boolean;
+    expectedLibraryId?: string;
+    skipLibraryCheck?: boolean;
     authoritativeOverride?: {
       duration?: number;
       thumbnailUrl?: string;
@@ -543,7 +552,26 @@ export async function processBunnyWebhook(
     };
   }
 
-  // 3. Compute Deterministic Payload Hash for Idempotency with a 10-minute sliding window
+  // Cross-Library Isolation Guard:
+  // Reject webhook events targeting a library other than the configured Bunny Stream library.
+  if (!options.skipLibraryCheck) {
+    const configuredLibraryId = (
+      options.expectedLibraryId !== undefined
+        ? options.expectedLibraryId
+        : process.env.BUNNY_STREAM_LIBRARY_ID?.trim()
+    ) || "";
+
+    if (configuredLibraryId && String(libraryId).trim() !== configuredLibraryId) {
+      return {
+        success: false,
+        httpStatus: 403,
+        error: `Webhook VideoLibraryId "${libraryId}" does not match configured library ID "${configuredLibraryId}".`,
+        code: "LIBRARY_MISMATCH",
+      };
+    }
+  }
+
+  // 3. Fast-path pre-check for duplicate delivery using payload hash
   const payloadHash = crypto.createHash("sha256").update(rawBuffer).digest("hex");
   const deduplicationWindowStart = new Date(Date.now() - 10 * 60 * 1000);
 
@@ -633,14 +661,35 @@ export async function processBunnyWebhook(
     }
   }
 
-  // 6. Pessimistic Row-Locked Transactional Synchronization
+  // 6. Pessimistic Row-Locked & Advisory-Locked Transactional Synchronization
   let lecturesUpdated = 0;
   let assetsUpdated = 0;
   let jobsUpdated = 0;
   let isStaleTransition = false;
+  let recordedFailureOnReady = false;
+  let isDuplicateInTx = false;
 
   await prisma.$transaction(async (tx) => {
-    // 6a. Lock and read lectures inside transaction
+    // 6a. Concurrency Protection: Transaction-level PostgreSQL Advisory Lock
+    // Serializes concurrent webhook deliveries for the exact same videoGuid
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${videoGuid}))`;
+
+    // 6b. In-transaction deduplication check
+    const inTxExistingDelivery = await tx.bunnyWebhookEvent.findFirst({
+      where: {
+        payloadHash,
+        receivedAt: { gte: deduplicationWindowStart },
+        status: { in: ["PROCESSED", "IGNORED"] },
+      },
+      orderBy: { receivedAt: "desc" },
+    });
+
+    if (inTxExistingDelivery) {
+      isDuplicateInTx = true;
+      return;
+    }
+
+    // 6c. Lock and read lectures inside transaction with library constraint
     const lectures = await tx.$queryRaw<
       Array<{
         id: string;
@@ -653,10 +702,11 @@ export async function processBunnyWebhook(
       SELECT "id", "duration", "thumbnailUrl", "bunnyLibraryId", "videoMetadata"
       FROM "Lecture"
       WHERE LOWER("bunnyVideoId") = LOWER(${videoGuid})
+        AND ("bunnyLibraryId" IS NULL OR "bunnyLibraryId" = ${String(libraryId)})
       FOR UPDATE
     `;
 
-    // 6b. Lock and read assets inside transaction
+    // 6d. Lock and read assets inside transaction with library constraint
     const assets = await tx.$queryRaw<
       Array<{
         id: string;
@@ -664,15 +714,18 @@ export async function processBunnyWebhook(
         duration: number;
         thumbnailUrl: string | null;
         metadata: string | null;
+        providerLibraryId: string | null;
       }>
     >`
-      SELECT "id", "status", "duration", "thumbnailUrl", "metadata"
+      SELECT "id", "status", "duration", "thumbnailUrl", "metadata", "providerLibraryId"
       FROM "Asset"
-      WHERE "providerRef" = ${videoGuid} AND "provider" IN ('bunny_stream', 'bunny')
+      WHERE "providerRef" = ${videoGuid}
+        AND "provider" IN ('bunny_stream', 'bunny')
+        AND ("providerLibraryId" IS NULL OR "providerLibraryId" = ${String(libraryId)})
       FOR UPDATE
     `;
 
-    // 6c. Lock and read workspace upload jobs inside transaction
+    // 6e. Lock and read workspace upload jobs inside transaction
     const assetIds = assets.map((a) => a.id);
     const jobs = await tx.workspaceUploadJob.findMany({
       where: {
@@ -683,7 +736,7 @@ export async function processBunnyWebhook(
       },
     });
 
-    // 6d. Synchronize Lectures under lock
+    // 6f. Synchronize Lectures under lock
     for (const lecture of lectures) {
       let currentStatus: VideoProcessingStatus = "PROCESSING";
       let existingMeta: any = {};
@@ -702,9 +755,16 @@ export async function processBunnyWebhook(
 
       // Monotonic Invariant: Never downgrade a READY video to PROCESSING or UPLOADING
       let nextStatus = authoritativeStatus;
+      let lectureFailureOnReady = false;
+
       if (currentRank >= 3 && incomingRank < 3) {
         nextStatus = "READY";
-        isStaleTransition = true;
+        if (statusInfo.isFailed || authoritativeStatus === "FAILED") {
+          lectureFailureOnReady = true;
+          recordedFailureOnReady = true;
+        } else {
+          isStaleTransition = true;
+        }
       }
 
       // Preserve existing captions if present
@@ -723,6 +783,16 @@ export async function processBunnyWebhook(
             ? authoritativeResolutions
             : existingMeta.availableResolutions || [],
         captions,
+        ...(lectureFailureOnReady
+          ? {
+              lastFailureEvent: {
+                rawStatusCode: rawStatus,
+                statusName: statusInfo.statusName,
+                receivedAt: new Date().toISOString(),
+                payloadHash,
+              },
+            }
+          : {}),
         updatedAt: new Date().toISOString(),
       });
 
@@ -748,16 +818,23 @@ export async function processBunnyWebhook(
       lecturesUpdated++;
     }
 
-    // 6e. Synchronize Assets under lock
+    // 6g. Synchronize Assets under lock
     for (const asset of assets) {
       const currentRank = getStatusRank(asset.status);
       const incomingRank = getStatusRank(authoritativeStatus);
 
       // Monotonic Invariant: Never downgrade a READY asset to PROCESSING or UPLOADING
       let nextStatus = authoritativeStatus;
+      let assetFailureOnReady = false;
+
       if (currentRank >= 3 && incomingRank < 3) {
         nextStatus = "READY";
-        isStaleTransition = true;
+        if (statusInfo.isFailed || authoritativeStatus === "FAILED") {
+          assetFailureOnReady = true;
+          recordedFailureOnReady = true;
+        } else {
+          isStaleTransition = true;
+        }
       }
 
       let existingMeta: any = {};
@@ -775,23 +852,38 @@ export async function processBunnyWebhook(
             : existingMeta.availableResolutions || [],
         storageSize: authoritativeStorageSize || existingMeta.storageSize || 0,
         rawStatusCode: rawStatus,
+        ...(assetFailureOnReady
+          ? {
+              lastFailureEvent: {
+                rawStatusCode: rawStatus,
+                statusName: statusInfo.statusName,
+                receivedAt: new Date().toISOString(),
+                payloadHash,
+              },
+            }
+          : {}),
         updatedAt: new Date().toISOString(),
       });
 
+      const assetUpdateData: any = {
+        status: nextStatus,
+        duration: authoritativeDuration > 0 ? Math.round(authoritativeDuration) : asset.duration,
+        thumbnailUrl: authoritativeThumbnailUrl || asset.thumbnailUrl,
+        metadata: updatedMeta,
+      };
+      if (!asset.providerLibraryId && libraryId) {
+        assetUpdateData.providerLibraryId = String(libraryId);
+      }
+
       await tx.asset.update({
         where: { id: asset.id },
-        data: {
-          status: nextStatus,
-          duration: authoritativeDuration > 0 ? Math.round(authoritativeDuration) : asset.duration,
-          thumbnailUrl: authoritativeThumbnailUrl || asset.thumbnailUrl,
-          metadata: updatedMeta,
-        },
+        data: assetUpdateData,
       });
 
       assetsUpdated++;
     }
 
-    // 6f. Synchronize WorkspaceUploadJobs under lock
+    // 6h. Synchronize WorkspaceUploadJobs under lock
     for (const job of jobs) {
       if (statusInfo.isPlayable || authoritativeStatus === "READY") {
         await tx.workspaceUploadJob.update({
@@ -826,7 +918,7 @@ export async function processBunnyWebhook(
       }
     }
 
-    // 6g. Record Webhook Delivery Event
+    // 6i. Record Webhook Delivery Event
     await tx.bunnyWebhookEvent.create({
       data: {
         videoGuid,
@@ -838,6 +930,7 @@ export async function processBunnyWebhook(
         processingResult: JSON.stringify({
           resolvedStatus: authoritativeStatus,
           isStaleTransition,
+          recordedFailureOnReady,
           lecturesUpdated,
           assetsUpdated,
           jobsUpdated,
@@ -848,7 +941,37 @@ export async function processBunnyWebhook(
     });
   });
 
-  // 7. Record Audit Log for Security Traceability
+  // Handle in-transaction deduplication exit
+  if (isDuplicateInTx) {
+    return {
+      success: true,
+      httpStatus: 200,
+      duplicate: true,
+      videoGuid,
+      videoLibraryId: String(libraryId),
+      rawStatusCode: rawStatus,
+      message: "Duplicate webhook delivery acknowledged without side-effects.",
+    };
+  }
+
+  // 7. Record Security Audit Log
+  if (recordedFailureOnReady) {
+    await createAuditLog({
+      action: "BUNNY_STREAM_FAILURE_ON_READY_VIDEO",
+      metadata: {
+        videoGuid,
+        videoLibraryId: String(libraryId),
+        rawStatusCode: rawStatus,
+        statusName: statusInfo.statusName,
+        message:
+          "Late failure webhook received for a video currently in READY status. Preserved READY status for student playback and recorded failure event in metadata.",
+        payloadHash,
+        lecturesUpdated,
+        assetsUpdated,
+      },
+    });
+  }
+
   await createAuditLog({
     action: "BUNNY_WEBHOOK_PROCESSED",
     metadata: {
@@ -858,6 +981,7 @@ export async function processBunnyWebhook(
       statusName: statusInfo.statusName,
       resolvedStatus: authoritativeStatus,
       isStaleTransition,
+      recordedFailureOnReady,
       lecturesUpdated,
       assetsUpdated,
       jobsUpdated,
@@ -875,7 +999,10 @@ export async function processBunnyWebhook(
     lecturesUpdated,
     assetsUpdated,
     jobsUpdated,
-    message: isStaleTransition
+    recordedFailureOnReady,
+    message: recordedFailureOnReady
+      ? "Failure notification received for READY video: recorded in metadata and preserved READY status."
+      : isStaleTransition
       ? "Stale transition ignored to prevent status regression; metadata enriched."
       : "Bunny Stream webhook processed and synchronized successfully.",
   };

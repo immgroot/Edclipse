@@ -228,28 +228,28 @@
     - **Production Scheduling Runbook**: Complete operational runbook prepared for Contabo VPS (HTTP cron endpoint and systemd service/timer).
     - **Rule 18 Hold**: Release gates 1–4 remain strictly LOCKED. PR #38 in Draft state awaiting founder authorization.
 
-17. **Phase 3 Implementation & Verification (Bunny Stream Webhooks, Transcoding Sync & Multilingual Captions)**:
-    - **Feature Branch**: `feat/bunny-stream-webhooks-transcoding-phase-3`
-    - **Webhook Security**:
-      * Cryptographic HMAC-SHA256 signature verification (`X-BunnyStream-Signature`) using `crypto.timingSafeEqual`.
-      * Strict validation of `X-BunnyStream-Signature-Version: v1` and `X-BunnyStream-Signature-Algorithm: hmac-sha256`.
-      * Secret resolution hierarchy: `BUNNY_STREAM_READ_ONLY_API_KEY` (official Bunny Stream webhook signing key) || `BUNNY_STREAM_WEBHOOK_SECRET` || `BUNNY_STREAM_API_KEY`.
-      * Plaintext credentials strictly require explicit `BUNNY_STREAM_WEBHOOK_SECRET` and fail-closed if unconfigured.
-    - **Idempotency & Replay Protection**:
-      * SHA-256 payload hash deduplication against `BunnyWebhookEvent` with a 10-minute sliding window.
-      * Duplicate deliveries detected and acknowledged with HTTP 200 without duplicate mutations.
-    - **Monotonic State Transitions & Anti-Regression**:
-      * Pessimistic row locking (`SELECT ... FOR UPDATE`) inside transactions.
-      * Precedence: `READY` (3) > `PROCESSING` (2) > `UPLOADING`/`QUEUED` (1). Completed videos in `READY`/`PUBLISHED` never regress to `PROCESSING`.
-    - **Authoritative Transcoding Synchronization**:
-      * Synchronizes duration, thumbnail, availableResolutions, and storageSize across `Lecture`, `Asset`, and `WorkspaceUploadJob` entities.
-    - **Student Multilingual Caption Delivery Endpoint**:
-      * `GET /api/lectures/[id]/captions/[srclang]` serves `text/vtt; charset=utf-8` caption streams with session authentication, course entitlement check, and delimited language token matching.
+17. **Phase 3 Final Security & Provider-Compatibility Hardening (Bunny Stream Webhooks, Transcoding Sync & Multilingual Captions)**:
+    - **Feature Branch**: `feat/bunny-stream-webhooks-transcoding-phase-3` (Draft PR #39)
+    - **Webhook Security & Provider Verification**:
+      * Official Bunny Stream contract verified: HMAC-SHA256 signature (`X-BunnyStream-Signature`), Version `v1`, Algorithm `hmac-sha256`, signed with Video Library Read-Only API Key (`BUNNY_STREAM_READ_ONLY_API_KEY`).
+      * Unsupported headers eliminated (`X-Bunny-Secret`, `Authorization: Bearer`). Plaintext master and read-only API keys rejected in query secrets (`PLAINTEXT_MASTER_KEY_REJECTED` 401).
+      * Dedicated 300 req/min rate limit with standard `Retry-After` headers to protect against denial of service during multi-resolution bursts.
+      * Strict 64 KB pre-read and post-read body length validation returning HTTP 413 `PAYLOAD_TOO_LARGE`.
+      * Cross-library isolation: Foreign library events rejected with HTTP 403 `LIBRARY_MISMATCH`. Database queries strictly constrained by library ID.
+    - **Idempotency, Advisory Locking & Anti-Regression**:
+      * Transaction-level PostgreSQL advisory locks (`pg_advisory_xact_lock(hashtext(videoGuid))`) and double-checked in-transaction deduplication, completely eliminating race conditions.
+      * Monotonic state invariant: videos in `READY` status never regress to `PROCESSING` or `UPLOADING`.
+      * Late failure visibility: failures arriving on `READY` videos preserve `READY` playback while recording `lastFailureEvent` in metadata and triggering `BUNNY_STREAM_FAILURE_ON_READY_VIDEO` audit alerts.
+    - **Multilingual Caption Security**:
+      * WebVTT cues validated and sanitized through `parseAndValidateSubtitle` to strip XSS vectors (`<script>`, inline handlers, `<iframe>`).
+      * Direct inline WebVTT streaming (`text/vtt; charset=utf-8`) eliminating HTTP 302 redirects for local attachments.
+      * Non-staff access strictly requires published lecture status.
+      * Outbound attachment fetches restricted to HTTPS on configured Bunny CDN hostnames with 5-second timeouts and size caps.
     - **Verification Battery**:
-      * 35/35 real PostgreSQL 16 assertions passed (`tests/test_real_postgres_phase_3_bunny_webhooks.ts`).
+      * 43/43 real PostgreSQL 16 assertions passed (`tests/test_real_postgres_phase_3_bunny_webhooks.ts`) with test DB safety guards.
       * 89/89 Phase 2.11 regression assertions passed on real PostgreSQL 16.
       * 27/27 Starter concurrency regression assertions passed on real PostgreSQL 16.
       * 193/193 desktop Vitest tests passed.
       * Next.js build: 39/39 routes compiled cleanly; 0 TypeScript errors.
-      * CodeRabbit review: 0 Critical, 0 Major findings. All review feedback addressed and verified.
-    - **Rule 18 Hold**: Release gates 1–4 remain strictly LOCKED. Draft PR prepared for founder review.
+      * CodeRabbit review: 0 Critical, 0 Major, 0 unresolved Minor findings.
+    - **Rule 18 Hold**: Release gates 1–4 remain strictly LOCKED. Draft PR #39 remains in Draft state.

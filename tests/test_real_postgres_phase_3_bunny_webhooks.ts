@@ -46,6 +46,7 @@ import {
   processBunnyWebhook,
 } from "../src/lib/bunny-webhook-service";
 import { resolveSecurePlaybackAuth } from "../src/lib/video-delivery";
+import { parseAndValidateSubtitle } from "../src/lib/subtitles";
 
 const TEST_SECRET = "test_bunny_webhook_secret_for_qa_1234567890abcdef";
 const TEST_LIBRARY_ID = "763761";
@@ -75,6 +76,35 @@ async function runTestSuite() {
   console.log("\n==============================================================================");
   console.log("STARTING PHASE 3 REAL POSTGRESQL BUNNY WEBHOOK & TRANSCODING TEST BATTERY");
   console.log("==============================================================================\n");
+
+  // Safety Guard: Refuse to execute against production or non-test database
+  const dbUrl = process.env.DATABASE_URL || "";
+  let isLocalOrTest = false;
+  try {
+    const u = new URL(dbUrl);
+    const dbName = u.pathname.replace(/^\//, "");
+    isLocalOrTest =
+      ["localhost", "127.0.0.1"].includes(u.hostname) ||
+      /(^|_)(test|local_qa)(_|$)/i.test(dbName);
+  } catch {
+    isLocalOrTest = false;
+  }
+  const isExplicitAllow = process.env.ALLOW_TEST_DB_WRITES === "1";
+  if (!isLocalOrTest && !isExplicitAllow) {
+    let target = "<unparseable>";
+    try {
+      const u = new URL(dbUrl);
+      target = `${u.hostname}${u.pathname}`;
+    } catch {}
+    throw new Error(
+      `[SAFETY GUARD] Refusing to run test battery against non-test database (${target}). Must be localhost or set ALLOW_TEST_DB_WRITES=1.`
+    );
+  }
+  if (/169\.58\.74\.10/i.test(dbUrl)) {
+    throw new Error(
+      "[SAFETY GUARD] CRITICAL: DATABASE_URL points to Contabo VPS production database! Immediate abort."
+    );
+  }
 
   // Ensure test database connection
   await prisma.$connect();
@@ -255,6 +285,32 @@ async function runTestSuite() {
     "6. Invalid query secret is rejected with INVALID_SECRET"
   );
 
+  // Test 6a: Prohibit Master API key as plaintext query secret
+  process.env.BUNNY_STREAM_API_KEY = "dummy_master_api_key_forbidden_in_query";
+  const authMaster = verifyBunnyWebhookSignature(
+    body1,
+    {},
+    "dummy_master_api_key_forbidden_in_query",
+    TEST_SECRET
+  );
+  assert(
+    authMaster.valid === false && authMaster.code === "PLAINTEXT_MASTER_KEY_REJECTED",
+    "6a. Master API key passed in plaintext query is rejected with PLAINTEXT_MASTER_KEY_REJECTED"
+  );
+
+  // Test 6b: Prohibit Read-Only API key as plaintext query secret
+  process.env.BUNNY_STREAM_READ_ONLY_API_KEY = "dummy_readonly_key_forbidden_in_query";
+  const authReadOnly = verifyBunnyWebhookSignature(
+    body1,
+    {},
+    "dummy_readonly_key_forbidden_in_query",
+    TEST_SECRET
+  );
+  assert(
+    authReadOnly.valid === false && authReadOnly.code === "PLAINTEXT_MASTER_KEY_REJECTED",
+    "6b. Read-Only API key passed in plaintext query is rejected with PLAINTEXT_MASTER_KEY_REJECTED"
+  );
+
   // Test 7: Missing authentication credentials
   const auth7 = verifyBunnyWebhookSignature(body1, {}, null, TEST_SECRET);
   assert(
@@ -291,6 +347,18 @@ async function runTestSuite() {
     "11. Malformed non-UUID VideoGuid is rejected with HTTP 400 INVALID_VIDEO_GUID"
   );
 
+  // Test 11a: Foreign / mismatched library ID is rejected
+  const procMismatchLibrary = await processBunnyWebhook(
+    JSON.stringify({ VideoLibraryId: "999999", VideoGuid: testVideoGuid, Status: 3 }),
+    {},
+    null,
+    { skipAuth: true, expectedLibraryId: TEST_LIBRARY_ID }
+  );
+  assert(
+    procMismatchLibrary.success === false && procMismatchLibrary.code === "LIBRARY_MISMATCH",
+    "11a. Foreign VideoLibraryId is rejected with HTTP 403 LIBRARY_MISMATCH"
+  );
+
   console.log("\n--- GROUP 3: MONOTONIC STATE TRANSITIONS & SYNC ---");
 
   // Test 12: Status 0 (Queued)
@@ -310,7 +378,6 @@ async function runTestSuite() {
       },
     }
   );
-  console.log("DEBUG resStatus0:", resStatus0);
   assert(
     resStatus0.success === true && resStatus0.statusName === "Queued",
     "12. Status 0 (Queued) processed successfully"
@@ -552,6 +619,50 @@ async function runTestSuite() {
     "25. Status 5 transitions WorkspaceUploadJob to FAILED"
   );
 
+  // Test 25a: Late failure notification arriving on an already READY video
+  // Monotonic Invariant: status must remain READY to avoid breaking active student playback
+  // Observability Invariant: failure is recorded in lastFailureEvent and triggers audit alert
+  const lateFailureRes = await processBunnyWebhook(
+    JSON.stringify({
+      VideoLibraryId: TEST_LIBRARY_ID,
+      VideoGuid: testVideoGuid,
+      Status: 5,
+      delayedSeq: 99,
+    }),
+    {},
+    null,
+    {
+      skipAuth: true,
+      authoritativeOverride: {
+        status: "FAILED",
+      },
+    }
+  );
+
+  const lectureAfterLateFailure = await prisma.lecture.findUnique({ where: { id: lecture.id } });
+  const metaAfterLateFailure = JSON.parse(lectureAfterLateFailure?.videoMetadata || "{}");
+  assert(
+    metaAfterLateFailure.status === "READY",
+    "25a. Late failure webhook preserves READY status on active lecture"
+  );
+  assert(
+    metaAfterLateFailure.lastFailureEvent !== undefined &&
+      metaAfterLateFailure.lastFailureEvent.rawStatusCode === 5 &&
+      metaAfterLateFailure.lastFailureEvent.statusName === "Failed",
+    "25b. Late failure webhook captures lastFailureEvent in videoMetadata for observability"
+  );
+
+  const failureAuditLog = await prisma.auditLog.findFirst({
+    where: {
+      action: "BUNNY_STREAM_FAILURE_ON_READY_VIDEO",
+      metadata: { contains: testVideoGuid },
+    },
+  });
+  assert(
+    Boolean(failureAuditLog),
+    "25c. BUNNY_STREAM_FAILURE_ON_READY_VIDEO audit alert is triggered"
+  );
+
   console.log("\n--- GROUP 6: IDEMPOTENCY & REPLAY PROTECTION ---");
 
   // Test 26: Duplicate delivery of exact same webhook payload
@@ -670,6 +781,29 @@ async function runTestSuite() {
       captionLangs.includes("bunny_ar") &&
       captionLangs.includes("bunny_es"),
     "33. All multilingual language codes correctly tagged as closed caption tracks"
+  );
+
+  // Test 33a & 33b: Subtitle parser strips malicious XSS vectors and preserves valid cues
+  const maliciousVtt = `WEBVTT
+
+1
+00:00:01.000 --> 00:00:04.000
+<script>alert("xss")</script>Hello <b onmouseover="alert('xss')">World</b>
+
+2
+00:00:05.000 --> 00:00:08.000
+<iframe src="javascript:alert(1)"></iframe>Safe caption text
+`;
+  const sanitized = parseAndValidateSubtitle(maliciousVtt);
+  assert(sanitized.valid === true, "33a. WebVTT parses successfully");
+  assert(
+    sanitized.parsed !== undefined &&
+      !sanitized.parsed.vttContent.includes("<script>") &&
+      !sanitized.parsed.vttContent.includes("onmouseover") &&
+      !sanitized.parsed.vttContent.includes("<iframe") &&
+      sanitized.parsed.vttContent.includes("Hello") &&
+      sanitized.parsed.vttContent.includes("Safe caption text"),
+    "33b. WebVTT sanitization removes <script>, <iframe, and inline event handlers"
   );
 
   console.log("\n--- GROUP 9: CONCURRENCY & RACE CONDITIONS ---");
