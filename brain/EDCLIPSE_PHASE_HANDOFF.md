@@ -232,7 +232,7 @@
     - **Feature Branch**: `feat/bunny-stream-webhooks-transcoding-phase-3` (Draft PR #39)
     - **Webhook Security & Provider Verification**:
       * Official Bunny Stream contract verified: HMAC-SHA256 signature (`X-BunnyStream-Signature`), Version `v1`, Algorithm `hmac-sha256`, signed with Video Library Read-Only API Key (`BUNNY_STREAM_READ_ONLY_API_KEY`).
-      * Unsupported headers eliminated (`X-Bunny-Secret`, `Authorization: Bearer`). Plaintext master and read-only API keys rejected in query secrets (`PLAINTEXT_MASTER_KEY_REJECTED` 401).
+      * Unsupported headers eliminated (`X-Bunny-Secret`, `Authorization: Bearer`) and query secret (`?secret=`) fallback completely removed in strict compliance with official Bunny Stream specification (requiring cryptographic HMAC-SHA256 headers exclusively). Zero plaintext secrets accepted.
       * Dedicated 300 req/min rate limit with standard `Retry-After` headers to protect against denial of service during multi-resolution bursts.
       * Strict 64 KB pre-read and post-read body length validation returning HTTP 413 `PAYLOAD_TOO_LARGE`.
       * Cross-library isolation: Foreign library events rejected with HTTP 403 `LIBRARY_MISMATCH`. Database queries strictly constrained by library ID.

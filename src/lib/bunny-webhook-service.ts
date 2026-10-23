@@ -134,25 +134,28 @@ function timingSafeEqualSafe(a: Buffer, b: Buffer): boolean {
  * - X-BunnyStream-Signature-Algorithm: must be "hmac-sha256"
  * - Signing Key: Video Library Read-Only API Key (BUNNY_STREAM_READ_ONLY_API_KEY)
  *
- * Plaintext Fallback Rule:
- * - Query secret parameter (?secret=...) strictly requires an explicit BUNNY_STREAM_WEBHOOK_SECRET.
- * - Master API keys (BUNNY_STREAM_API_KEY, BUNNY_STREAM_READ_ONLY_API_KEY) are strictly prohibited
- *   from being accepted as plaintext query credentials.
- * - Unsupported arbitrary headers (X-Bunny-Secret, Authorization: Bearer) are removed/disabled.
+ * Zero-Plaintext Security Invariant:
+ * - Plaintext query parameters (?secret=...) and arbitrary custom headers (X-Bunny-Secret,
+ *   Authorization: Bearer) are strictly prohibited and ignored.
+ * - Every request MUST contain valid cryptographic HMAC-SHA256 headers or it fails closed (HTTP 401).
  */
 export function verifyBunnyWebhookSignature(
   rawBody: Buffer | string,
   headers: Headers | Record<string, string | string[] | undefined>,
-  querySecret?: string | null,
-  overrideSecret?: string
+  overrideSecretOrQuerySecret?: string | null,
+  fallbackSecretParam?: string
 ): { valid: boolean; reason?: string; code?: string } {
-  const signingSecret = (
-    overrideSecret !== undefined ? overrideSecret : getBunnyWebhookSigningSecret()
-  ).trim();
+  // Support both 3-param (rawBody, headers, overrideSecret) and legacy 4-param calls (rawBody, headers, null, overrideSecret)
+  let resolvedOverride: string | undefined = undefined;
+  if (typeof overrideSecretOrQuerySecret === "string") {
+    resolvedOverride = overrideSecretOrQuerySecret;
+  } else if (typeof fallbackSecretParam === "string") {
+    resolvedOverride = fallbackSecretParam;
+  }
 
-  const explicitSecret = (
-    overrideSecret !== undefined ? overrideSecret : getBunnyWebhookExplicitSecret()
-  ).trim();
+  const rawSecret =
+    resolvedOverride !== undefined ? resolvedOverride : getBunnyWebhookSigningSecret();
+  const signingSecret = (rawSecret || "").trim();
 
   const rawBuffer = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(rawBody, "utf8");
 
@@ -172,112 +175,6 @@ export function verifyBunnyWebhookSignature(
   const version = getHeader("x-bunnystream-signature-version");
   const algorithm = getHeader("x-bunnystream-signature-algorithm");
 
-  // Case 1: Official Bunny Stream Signature Headers present
-  if (signature) {
-    if (!signingSecret) {
-      return {
-        valid: false,
-        reason: "Bunny Stream webhook signing secret is not configured on this server.",
-        code: "WEBHOOK_NOT_CONFIGURED",
-      };
-    }
-
-    if (!version || version.toLowerCase() !== "v1") {
-      return {
-        valid: false,
-        reason: `Unsupported or missing Bunny Stream signature version: "${version}". Expected "v1".`,
-        code: "UNSUPPORTED_SIGNATURE_VERSION",
-      };
-    }
-
-    if (!algorithm || algorithm.toLowerCase() !== "hmac-sha256") {
-      return {
-        valid: false,
-        reason: `Unsupported or missing Bunny Stream signature algorithm: "${algorithm}". Expected "hmac-sha256".`,
-        code: "UNSUPPORTED_SIGNATURE_ALGORITHM",
-      };
-    }
-
-    const computedSignature = crypto
-      .createHmac("sha256", signingSecret)
-      .update(rawBuffer)
-      .digest("hex")
-      .toLowerCase();
-
-    const signatureClean = signature.toLowerCase().trim();
-    const sigBuf = Buffer.from(signatureClean, "utf8");
-    const computedBuf = Buffer.from(computedSignature, "utf8");
-
-    if (!timingSafeEqualSafe(sigBuf, computedBuf)) {
-      return {
-        valid: false,
-        reason: "Cryptographic signature mismatch.",
-        code: "INVALID_SIGNATURE",
-      };
-    }
-
-    // If querySecret is also passed alongside signature, verify it matches explicitSecret
-    if (querySecret) {
-      if (!explicitSecret) {
-        return {
-          valid: false,
-          reason: "Webhook query parameter requires configured BUNNY_STREAM_WEBHOOK_SECRET.",
-          code: "INVALID_SECRET",
-        };
-      }
-      const providedBuf = Buffer.from(querySecret.trim(), "utf8");
-      const secretBuf = Buffer.from(explicitSecret, "utf8");
-      if (!timingSafeEqualSafe(providedBuf, secretBuf)) {
-        return {
-          valid: false,
-          reason: "Webhook query secret does not match configured secret.",
-          code: "INVALID_SECRET",
-        };
-      }
-    }
-
-    return { valid: true };
-  }
-
-  // Case 2: Query token fallback (?secret=...) without signature header
-  if (querySecret) {
-    if (!explicitSecret) {
-      return {
-        valid: false,
-        reason: "Plaintext webhook authentication requires an explicitly configured BUNNY_STREAM_WEBHOOK_SECRET.",
-        code: "INVALID_SECRET",
-      };
-    }
-
-    // Security Invariant: Master API keys are strictly forbidden as plaintext query secrets
-    const masterApiKey = process.env.BUNNY_STREAM_API_KEY?.trim();
-    const readOnlyKey = process.env.BUNNY_STREAM_READ_ONLY_API_KEY?.trim();
-    const cleanProvided = querySecret.trim();
-
-    if (
-      (masterApiKey && cleanProvided === masterApiKey) ||
-      (readOnlyKey && cleanProvided === readOnlyKey)
-    ) {
-      return {
-        valid: false,
-        reason: "Master or Read-Only API keys cannot be passed in plaintext query parameters.",
-        code: "PLAINTEXT_MASTER_KEY_REJECTED",
-      };
-    }
-
-    const providedBuf = Buffer.from(cleanProvided, "utf8");
-    const secretBuf = Buffer.from(explicitSecret, "utf8");
-    if (timingSafeEqualSafe(providedBuf, secretBuf)) {
-      return { valid: true };
-    }
-    return {
-      valid: false,
-      reason: "Webhook query secret does not match configured secret.",
-      code: "INVALID_SECRET",
-    };
-  }
-
-  // Case 3: Zero credentials provided
   if (!signingSecret) {
     return {
       valid: false,
@@ -286,11 +183,52 @@ export function verifyBunnyWebhookSignature(
     };
   }
 
-  return {
-    valid: false,
-    reason: "Missing webhook signature or authentication credentials.",
-    code: "MISSING_AUTHENTICATION",
-  };
+  // Strict Invariant: Official HMAC-SHA256 signature headers are mandatory.
+  // Plaintext query parameters (?secret=...) and custom fallback headers are strictly rejected.
+  if (!signature) {
+    return {
+      valid: false,
+      reason:
+        "Missing official Bunny Stream webhook signature headers (X-BunnyStream-Signature). Plaintext query secret authentication is disabled.",
+      code: "MISSING_AUTHENTICATION",
+    };
+  }
+
+  if (!version || version.toLowerCase() !== "v1") {
+    return {
+      valid: false,
+      reason: `Unsupported or missing Bunny Stream signature version: "${version}". Expected "v1".`,
+      code: "UNSUPPORTED_SIGNATURE_VERSION",
+    };
+  }
+
+  if (!algorithm || algorithm.toLowerCase() !== "hmac-sha256") {
+    return {
+      valid: false,
+      reason: `Unsupported or missing Bunny Stream signature algorithm: "${algorithm}". Expected "hmac-sha256".`,
+      code: "UNSUPPORTED_SIGNATURE_ALGORITHM",
+    };
+  }
+
+  const computedSignature = crypto
+    .createHmac("sha256", signingSecret)
+    .update(rawBuffer)
+    .digest("hex")
+    .toLowerCase();
+
+  const signatureClean = signature.toLowerCase().trim();
+  const sigBuf = Buffer.from(signatureClean, "utf8");
+  const computedBuf = Buffer.from(computedSignature, "utf8");
+
+  if (!timingSafeEqualSafe(sigBuf, computedBuf)) {
+    return {
+      valid: false,
+      reason: "Cryptographic signature mismatch.",
+      code: "INVALID_SIGNATURE",
+    };
+  }
+
+  return { valid: true };
 }
 
 /**
@@ -487,35 +425,41 @@ function getStatusRank(status: VideoProcessingStatus | string): number {
   }
 }
 
+export interface ProcessBunnyWebhookOptions {
+  overrideSecret?: string;
+  skipAuth?: boolean;
+  expectedLibraryId?: string;
+  skipLibraryCheck?: boolean;
+  authoritativeOverride?: {
+    duration?: number;
+    thumbnailUrl?: string;
+    availableResolutions?: string[];
+    storageSize?: number;
+    status?: VideoProcessingStatus;
+  };
+}
+
 /**
  * Core processor for incoming Bunny Stream webhook notifications.
  */
 export async function processBunnyWebhook(
   rawBody: string | Buffer,
   headers: Headers | Record<string, string | string[] | undefined>,
-  querySecret?: string | null,
-  options: {
-    overrideSecret?: string;
-    skipAuth?: boolean;
-    expectedLibraryId?: string;
-    skipLibraryCheck?: boolean;
-    authoritativeOverride?: {
-      duration?: number;
-      thumbnailUrl?: string;
-      availableResolutions?: string[];
-      storageSize?: number;
-      status?: VideoProcessingStatus;
-    };
-  } = {}
+  optionsOrQuerySecret?: ProcessBunnyWebhookOptions | string | null,
+  legacyOptions?: ProcessBunnyWebhookOptions
 ): Promise<ProcessBunnyWebhookResult> {
+  const options: ProcessBunnyWebhookOptions =
+    typeof optionsOrQuerySecret === "object" && optionsOrQuerySecret !== null
+      ? optionsOrQuerySecret
+      : legacyOptions || {};
+
   const rawBuffer = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(rawBody, "utf8");
 
-  // 1. Signature & Authentication Verification
+  // 1. Signature & Authentication Verification (Strict HMAC-SHA256 only)
   if (!options.skipAuth) {
     const authCheck = verifyBunnyWebhookSignature(
       rawBuffer,
       headers,
-      querySecret,
       options.overrideSecret
     );
     if (!authCheck.valid) {

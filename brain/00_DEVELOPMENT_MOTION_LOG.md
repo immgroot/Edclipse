@@ -1342,8 +1342,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 ### Motion 2026-10-23.04 — Phase 3 Final Security & Provider-Compatibility Hardening
 - **Scope & Objectives**:
   - Researched and validated official Bunny Stream webhook specification: HMAC-SHA256 signature (`X-BunnyStream-Signature`), Version `v1`, Algorithm `hmac-sha256`, signing secret is Video Library Read-Only API Key (`BUNNY_STREAM_READ_ONLY_API_KEY`).
-  - Removed unsupported legacy headers (`X-Bunny-Secret`, `Authorization: Bearer`).
-  - Prohibited plaintext master and read-only API keys from being accepted as query secrets (`PLAINTEXT_MASTER_KEY_REJECTED` 401).
+  - Removed unsupported legacy headers (`X-Bunny-Secret`, `Authorization: Bearer`) and completely eliminated the plaintext query secret (`?secret=`) fallback, enforcing official cryptographic HMAC-SHA256 headers exclusively.
   - Enforced strict 64 KB pre-read and post-read payload bounding returning HTTP 413 `PAYLOAD_TOO_LARGE`.
   - Added dedicated rate limit of 300 requests/minute per IP with `Retry-After: 60` headers.
   - Implemented transaction-level PostgreSQL advisory locking via `pg_advisory_xact_lock(hashtext(videoGuid))` inside `prisma.$transaction` and in-transaction deduplication, completely eliminating concurrent webhook race conditions.

@@ -104,12 +104,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 5. Optional Query Secret Parameter (Never logged or echoed)
-    const { searchParams } = new URL(req.url);
-    const querySecret = searchParams.get("secret");
-
-    // 6. Delegate to Webhook Processor
-    const result = await processBunnyWebhook(rawBody, req.headers, querySecret);
+    // 5. Delegate to Webhook Processor (Strict HMAC-SHA256 authentication only)
+    const result = await processBunnyWebhook(rawBody, req.headers);
 
     return NextResponse.json(
       {

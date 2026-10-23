@@ -8,8 +8,8 @@
  *  1. Cryptographic HMAC-SHA256 signature verification (v1, hmac-sha256)
  *  2. Invalid signature rejection (HTTP 401 INVALID_SIGNATURE)
  *  3. Unsupported version/algorithm rejection (HTTP 401)
- *  4. Fallback query secret authentication (?secret=...)
- *  5. Invalid secret parameter rejection (HTTP 401 INVALID_SECRET)
+ *  4. Strict rejection of missing signature header (HTTP 401 MISSING_AUTHENTICATION)
+ *  5. Strict prohibition & rejection of plaintext query secret parameter bypass
  *  6. Fail-closed on missing authentication (HTTP 401)
  *  7. Fail-closed on unconfigured server secret (HTTP 500)
  *  8. Empty body rejection (HTTP 400)
@@ -274,52 +274,51 @@ async function runTestSuite() {
     "4. Unsupported algorithm (sha1) is rejected"
   );
 
-  // Test 5: Fallback query secret
-  const auth5 = verifyBunnyWebhookSignature(body1, {}, TEST_SECRET, TEST_SECRET);
-  assert(auth5.valid === true, "5. Valid fallback query secret (?secret=...) passes");
-
-  // Test 6: Invalid fallback query secret
-  const auth6 = verifyBunnyWebhookSignature(body1, {}, "wrong_secret", TEST_SECRET);
+  // Test 5: Missing signature header fails closed
+  const auth5 = verifyBunnyWebhookSignature(body1, {}, TEST_SECRET);
   assert(
-    auth6.valid === false && auth6.code === "INVALID_SECRET",
-    "6. Invalid query secret is rejected with INVALID_SECRET"
+    auth5.valid === false && auth5.code === "MISSING_AUTHENTICATION",
+    "5. Missing signature header fails closed with MISSING_AUTHENTICATION"
+  );
+
+  // Test 6: Plaintext query secret bypass is strictly rejected
+  const auth6 = verifyBunnyWebhookSignature(body1, {}, TEST_SECRET);
+  assert(
+    auth6.valid === false && auth6.code === "MISSING_AUTHENTICATION",
+    "6. Plaintext query secret parameter without HMAC headers is strictly rejected"
   );
 
   // Test 6a: Prohibit Master API key as plaintext query secret
+  const origMaster = process.env.BUNNY_STREAM_API_KEY;
+  const origReadOnly = process.env.BUNNY_STREAM_READ_ONLY_API_KEY;
   process.env.BUNNY_STREAM_API_KEY = "dummy_master_api_key_forbidden_in_query";
-  const authMaster = verifyBunnyWebhookSignature(
-    body1,
-    {},
-    "dummy_master_api_key_forbidden_in_query",
-    TEST_SECRET
-  );
+  const authMaster = verifyBunnyWebhookSignature(body1, {}, TEST_SECRET);
   assert(
-    authMaster.valid === false && authMaster.code === "PLAINTEXT_MASTER_KEY_REJECTED",
-    "6a. Master API key passed in plaintext query is rejected with PLAINTEXT_MASTER_KEY_REJECTED"
+    authMaster.valid === false && authMaster.code === "MISSING_AUTHENTICATION",
+    "6a. Master API key passed without HMAC headers is strictly rejected"
   );
 
   // Test 6b: Prohibit Read-Only API key as plaintext query secret
   process.env.BUNNY_STREAM_READ_ONLY_API_KEY = "dummy_readonly_key_forbidden_in_query";
-  const authReadOnly = verifyBunnyWebhookSignature(
-    body1,
-    {},
-    "dummy_readonly_key_forbidden_in_query",
-    TEST_SECRET
-  );
+  const authReadOnly = verifyBunnyWebhookSignature(body1, {}, TEST_SECRET);
   assert(
-    authReadOnly.valid === false && authReadOnly.code === "PLAINTEXT_MASTER_KEY_REJECTED",
-    "6b. Read-Only API key passed in plaintext query is rejected with PLAINTEXT_MASTER_KEY_REJECTED"
+    authReadOnly.valid === false && authReadOnly.code === "MISSING_AUTHENTICATION",
+    "6b. Read-Only API key passed without HMAC headers is strictly rejected"
   );
+  if (origMaster !== undefined) process.env.BUNNY_STREAM_API_KEY = origMaster;
+  else delete process.env.BUNNY_STREAM_API_KEY;
+  if (origReadOnly !== undefined) process.env.BUNNY_STREAM_READ_ONLY_API_KEY = origReadOnly;
+  else delete process.env.BUNNY_STREAM_READ_ONLY_API_KEY;
 
   // Test 7: Missing authentication credentials
-  const auth7 = verifyBunnyWebhookSignature(body1, {}, null, TEST_SECRET);
+  const auth7 = verifyBunnyWebhookSignature(body1, {}, TEST_SECRET);
   assert(
     auth7.valid === false && auth7.code === "MISSING_AUTHENTICATION",
     "7. Missing authentication credentials fail-closed"
   );
 
   // Test 8: Unconfigured server secret
-  const auth8 = verifyBunnyWebhookSignature(body1, headers1, null, "");
+  const auth8 = verifyBunnyWebhookSignature(body1, headers1, "");
   assert(
     auth8.valid === false && auth8.code === "WEBHOOK_NOT_CONFIGURED",
     "8. Unconfigured server secret fails-closed (HTTP 500 WEBHOOK_NOT_CONFIGURED)"

@@ -22,9 +22,8 @@ All notable architectural, security, financial, and performance changes to the *
   - Implemented `verifyBunnyWebhookSignature` with HMAC-SHA256, constant-time `crypto.timingSafeEqual`, version/algorithm validation (`X-BunnyStream-Signature-Version: v1`, `X-BunnyStream-Signature-Algorithm: hmac-sha256`), and fail-closed security.
   - Dedicated rate limiting of 300 requests/minute per IP with `Retry-After` response headers, absorbing provider burst deliveries during multi-resolution transcoding.
   - Strict 64 KB pre-read and post-read payload bounding returning HTTP 413 `PAYLOAD_TOO_LARGE`.
-  - Removed unsupported legacy headers (`X-Bunny-Secret`, `Authorization: Bearer`).
-  - Prohibited plaintext master API keys and read-only API keys from being accepted as plaintext query parameters (`PLAINTEXT_MASTER_KEY_REJECTED` 401).
-  - Sanitized logging: zero echoing of query secrets or sensitive payloads in server console/logs.
+  - Removed unsupported legacy headers (`X-Bunny-Secret`, `Authorization: Bearer`) and completely eliminated the plaintext query secret (`?secret=`) fallback in strict compliance with the official Bunny Stream webhook specification (requiring cryptographic HMAC-SHA256 headers exclusively).
+  - Sanitized logging: zero echoing of query parameters or sensitive payloads in server console/logs.
 - **Idempotency, Concurrency & Replay Protection**:
   - PostgreSQL transaction-level advisory locking via `pg_advisory_xact_lock(hashtext(videoGuid))` inside `prisma.$transaction`, serializing concurrent deliveries for the same video entity.
   - Double-checked in-transaction deduplication against `BunnyWebhookEvent` to guarantee zero duplicate mutations under concurrent bursts.
