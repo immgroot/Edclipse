@@ -454,6 +454,36 @@ export async function POST(
     markConfirmationTokenUsed(clientConfirmationToken);
   }
 
+  // Synchronize Lecture videoMetadata captions array with pessimistic row lock
+  try {
+    await prisma.$transaction(async (tx) => {
+      const linked = await tx.$queryRaw<Array<{ id: string; videoMetadata: string | null }>>`
+        SELECT "id", "videoMetadata" FROM "Lecture"
+        WHERE LOWER("bunnyVideoId") = LOWER(${resolved.bunnyVideoId})
+        FOR UPDATE
+      `;
+      for (const item of linked) {
+        let meta: any = {};
+        try { meta = JSON.parse(item.videoMetadata || "{}"); } catch {}
+        const existingCaptions = Array.isArray(meta.captions) ? meta.captions : [];
+        const updatedCaptions = existingCaptions.filter((c: any) => c.srclang !== srclang);
+        updatedCaptions.push({
+          srclang,
+          label,
+          url: `/api/lectures/${item.id}/captions/${encodeURIComponent(srclang)}`,
+        });
+        meta.captions = updatedCaptions;
+        meta.updatedAt = new Date().toISOString();
+        await tx.lecture.update({
+          where: { id: item.id },
+          data: { videoMetadata: JSON.stringify(meta) },
+        });
+      }
+    });
+  } catch (err) {
+    console.warn("Failed to synchronize lecture videoMetadata captions on upload:", err);
+  }
+
   // 6. Record Audit Log
   await createAuditLog({
     action: "BUNNY_SUBTITLE_UPLOAD",
@@ -597,6 +627,31 @@ export async function DELETE(
 
   if (clientConfirmationToken) {
     markConfirmationTokenUsed(clientConfirmationToken);
+  }
+
+  // Synchronize Lecture videoMetadata captions array on deletion with pessimistic row lock
+  try {
+    await prisma.$transaction(async (tx) => {
+      const linked = await tx.$queryRaw<Array<{ id: string; videoMetadata: string | null }>>`
+        SELECT "id", "videoMetadata" FROM "Lecture"
+        WHERE LOWER("bunnyVideoId") = LOWER(${resolved.bunnyVideoId})
+        FOR UPDATE
+      `;
+      for (const item of linked) {
+        let meta: any = {};
+        try { meta = JSON.parse(item.videoMetadata || "{}"); } catch {}
+        if (Array.isArray(meta.captions)) {
+          meta.captions = meta.captions.filter((c: any) => c.srclang !== srclang);
+          meta.updatedAt = new Date().toISOString();
+          await tx.lecture.update({
+            where: { id: item.id },
+            data: { videoMetadata: JSON.stringify(meta) },
+          });
+        }
+      }
+    });
+  } catch (err) {
+    console.warn("Failed to synchronize lecture videoMetadata captions on delete:", err);
   }
 
   // Record Audit Log

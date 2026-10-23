@@ -192,6 +192,8 @@ export async function getBunnyVideoStatus(videoId: string): Promise<{
   rawStatusCode?: number;
   duration?: number;
   views?: number;
+  availableResolutions?: string[];
+  thumbnailUrl?: string;
   error?: string;
 }> {
   if (!isBunnyConfigured()) {
@@ -233,6 +235,25 @@ export async function getBunnyVideoStatus(videoId: string): Promise<{
       status = "FAILED";
     }
 
+    let availableResolutions: string[] = [];
+    if (data.availableResolutions) {
+      if (Array.isArray(data.availableResolutions)) {
+        availableResolutions = data.availableResolutions.map(String);
+      } else if (typeof data.availableResolutions === "string") {
+        availableResolutions = data.availableResolutions
+          .split(",")
+          .map((s: string) => s.trim())
+          .filter(Boolean);
+      }
+    }
+
+    let thumbnailUrl = "";
+    const cdnHostname = process.env.BUNNY_STREAM_CDN_HOSTNAME?.trim();
+    if (data.thumbnailFileName && cdnHostname) {
+      const host = cdnHostname.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+      thumbnailUrl = `https://${host}/${videoId}/${data.thumbnailFileName}`;
+    }
+
     return {
       success: true,
       httpStatus: 200,
@@ -244,6 +265,8 @@ export async function getBunnyVideoStatus(videoId: string): Promise<{
       rawStatusCode,
       duration: data.length || 0,
       views: data.views || 0,
+      availableResolutions,
+      thumbnailUrl,
     };
   } catch (err: any) {
     return { success: false, httpStatus: 502, code: "BUNNY_API_FAILURE", error: err.message || "Failed to fetch Bunny video status." };

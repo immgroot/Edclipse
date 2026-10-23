@@ -2,6 +2,58 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [1.24.0] — 2026-10-23 (Feature Branch: `feat/bunny-stream-webhooks-transcoding-phase-3`)
+### Phase 3: Secure Bunny Stream Webhook Processing, Transcoding Synchronization & Multilingual Captions
+
+#### Milestone Summary & Verification Evidence
+- **Feature Branch**: `feat/bunny-stream-webhooks-transcoding-phase-3`
+- **Target Baseline**: `main` (commit `a666780e74d0aa6e94cd47872905fce294cbe95b`)
+- **CodeRabbit Review**: 0 Critical, 0 Major findings. All review feedback addressed and verified clean.
+- **Real PostgreSQL 16 Battery**: 43/43 assertions passed (100% GREEN) across 9 test groups (`tests/test_real_postgres_phase_3_bunny_webhooks.ts`).
+- **Phase 2.11 Regression Suite**: 89/89 assertions passed (100% GREEN) on real PostgreSQL 16 (`tests/test_real_postgres_phase_2_11_membership_lifecycle.ts`).
+- **Starter Concurrency Regression Suite**: 27/27 assertions passed (100% GREEN) on real PostgreSQL 16 (`tests/test_real_postgres_starter_concurrency.ts`).
+- **Desktop Vitest Suite**: 193/193 tests passed (100% GREEN) across 17 test files (`apps/edclipse-desktop`).
+- **TypeScript Typecheck**: 0 errors (`tsc --noEmit`).
+- **Next.js Production Build**: 39/39 static & dynamic routes compiled cleanly (`npm run build`).
+- **Rule 18 Physical Gates**: All 4 release gates remain strictly **LOCKED / BLOCKED** (0 Contabo VPS deployments, 0 production DB migrations, 0 Bunny Stream/Storage mutations, 0 desktop installer releases).
+
+#### Architecture, Security & Financial Integrity
+- **Cryptographic Webhook Ingestion & Invariant Hardening (`src/lib/bunny-webhook-service.ts`, `src/app/api/webhooks/bunny/route.ts`)**:
+  - Implemented `verifyBunnyWebhookSignature` with HMAC-SHA256, constant-time `crypto.timingSafeEqual`, version/algorithm validation (`X-BunnyStream-Signature-Version: v1`, `X-BunnyStream-Signature-Algorithm: hmac-sha256`), and fail-closed security.
+  - Dedicated rate limiting of 300 requests/minute per IP with `Retry-After` response headers, absorbing provider burst deliveries during multi-resolution transcoding.
+  - Stream reading with running byte counter actively enforcing the 64 KB boundary on chunked transfer requests and rejecting oversized payloads with HTTP 413 `PAYLOAD_TOO_LARGE` prior to buffering.
+  - Passes raw `Buffer` directly to webhook signature verification, preventing character encoding degradation (e.g. BOM dropping, replacement characters) from corrupting cryptographic HMAC calculations.
+  - Removed unsupported legacy headers (`X-Bunny-Secret`, `Authorization: Bearer`) and completely eliminated the plaintext query secret (`?secret=`) fallback in strict compliance with the official Bunny Stream webhook specification (requiring cryptographic HMAC-SHA256 headers exclusively).
+  - Sanitized logging: zero echoing of query parameters or sensitive payloads in server console/logs.
+- **Idempotency, Concurrency & Multi-Resolution State Protection**:
+  - PostgreSQL transaction-level advisory locking via `pg_advisory_xact_lock(hashtext(videoGuid))` inside `prisma.$transaction`, serializing concurrent deliveries for the same video entity.
+  - Multi-resolution transcoding resilience: Status 4 (`ResolutionFinished`) events are excluded from premature payload-hash deduplication drops, enabling progressive resolution encoding notifications to update stored qualities.
+  - Progressive resolution merging under transaction lock: `mergeResolutions` merges pre-lock snapshots with existing resolutions, preventing concurrent deliveries from overwriting newer resolution sets with older snapshots.
+  - Comprehensive downstream update inspection: before acknowledging a repeated Status 4 event as duplicate, verifies prospective updates across lectures, assets, and workspace upload jobs (including `VERIFYING` to `COMPLETED` transitions, duration, thumbnail, storage size, and authoritative overrides).
+  - Authoritative resolution replacement restricted exclusively to explicit caller overrides (`options.authoritativeOverride.availableResolutions`), ensuring incomplete Status 3 payloads never wipe out previously recorded qualities.
+  - Double-checked in-transaction deduplication against `BunnyWebhookEvent` to guarantee zero duplicate mutations under concurrent bursts.
+  - SHA-256 payload hash deduplication with a 10-minute sliding window acknowledging duplicates with HTTP 200 without mutations.
+- **Monotonic State Transitions & Cross-Library Isolation**:
+  - Strict cross-library isolation: webhooks for foreign libraries are rejected with HTTP 403 `LIBRARY_MISMATCH`. Database queries in `Lecture` and `Asset` strictly constrain updates to matching library IDs (`bunnyLibraryId`, `providerLibraryId`).
+  - Monotonic anti-regression invariant: videos in `READY` or `PUBLISHED` status NEVER regress to `PROCESSING` or `UPLOADING` due to delayed or out-of-order events. Precedence ranking: `READY` (3) > `PROCESSING` (2) > `UPLOADING` (1).
+  - Preserved playback on late failures: if Bunny reports a failure (status 5/8) on an already `READY` video, `READY` playback status is preserved to prevent disrupting active students, while capturing `videoMetadata.lastFailureEvent` and triggering a `BUNNY_STREAM_FAILURE_ON_READY_VIDEO` security audit alert.
+- **Authoritative Transcoding Synchronization**:
+  - Synchronizes duration, thumbnail, availableResolutions, and storageSize across `Lecture`, `Asset`, and `WorkspaceUploadJob` entities.
+  - Status 3 (Finished) and Status 4 (Resolution finished) mark video `READY` for playback.
+  - Status 0 (Queued), 1 (Processing), 2 (Encoding), 7 (Thumbnails) mark video `PROCESSING`. Status 6 marks `UPLOADING`.
+  - Status 5 (Failed) and 8 (Presigned upload failed) mark unready video `FAILED`.
+- **Student Multilingual Caption Delivery Endpoint (`src/app/api/lectures/[id]/captions/[srclang]/route.ts`)**:
+  - Serves direct `text/vtt; charset=utf-8` caption streams for HTML5 `<track>` tags without HTTP 302 redirects.
+  - Enforces user session authentication, course entitlement checks, and published lecture enforcement for non-staff.
+  - Sanitizes all WebVTT cues through `parseAndValidateSubtitle` to strip XSS vectors (`<script>`, inline handlers, `<iframe>`) and enforce WebVTT formatting standards.
+  - Supports direct streaming from Bunny Stream CDN and local attachment fallbacks via `getSafeAttachmentPath`.
+- **Playback & Admin Subtitle Synchronization**:
+  - Updated `src/lib/video-delivery.ts` (`resolveSecurePlaybackAuth`) to enrich playback with student-accessible multilingual caption tracks from `lecture.videoMetadata.captions`.
+  - Updated `src/app/api/admin/curriculum/lectures/[id]/subtitles/route.ts` to synchronize `videoMetadata.captions` across all linked lectures under pessimistic row lock (`SELECT ... FOR UPDATE`).
+- **Database Schema & Migration**:
+  - Added `BunnyWebhookEvent` model with indexes on `(videoGuid, rawStatusCode)`, `payloadHash`, `status`, and `receivedAt`.
+  - Generated migration `prisma/migrations/20261023160000_phase_3_bunny_webhooks/migration.sql`.
+
 ## [1.23.0] — 2026-10-23 (Squash-Merged into `main` — Commit `a666780`)
 ### Phase 2.11: Paid Membership Lifecycle, Allowance Management & Referral Automation (Squash-Merged into `main` — Commit `a666780`)
 

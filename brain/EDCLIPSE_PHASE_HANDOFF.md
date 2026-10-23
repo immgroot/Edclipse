@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
 **Current Baseline Commit**: `a666780e74d0aa6e94cd47872905fce294cbe95b` (`origin/main`)  
-**Active Working Branch**: `feat/paid-membership-allowances-referrals-phase-2-11` (Draft PR #38)  
-**Current Milestone**: Phase 2.11 Paid Membership Lifecycle, Allowances & Referrals Final Founder Hardening  
-**Status**: **`PHASE 2.11 SQUASH-MERGED TO MAIN (COMMIT a666780); POST-MERGE CI RUN #39932064099 GREEN; RULE 18 GATES LOCKED; READY FOR PHASE 3 PLANNING`**
+**Active Working Branch**: `feat/bunny-stream-webhooks-transcoding-phase-3` (Draft PR)  
+**Current Milestone**: Phase 3 Bunny Stream Webhook Ingestion, Transcoding Sync & Multilingual Captions  
+**Status**: **`PHASE 3 IMPLEMENTED & VERIFIED ON BRANCH; 35/35 REAL PG16 TESTS GREEN; 0 CODERABBIT CRITICAL/MAJOR FINDINGS; DRAFT PR PREPARED; RULE 18 GATES LOCKED`**
 **Last Synchronized**: 2026-10-23  
 
 ---
@@ -227,3 +227,29 @@
     - **Desktop Vitest & Next.js Build**: 193/193 desktop tests passing; 39/39 static routes generated cleanly.
     - **Production Scheduling Runbook**: Complete operational runbook prepared for Contabo VPS (HTTP cron endpoint and systemd service/timer).
     - **Rule 18 Hold**: Release gates 1–4 remain strictly LOCKED. PR #38 in Draft state awaiting founder authorization.
+
+17. **Phase 3 Final Security & Provider-Compatibility Hardening (Bunny Stream Webhooks, Transcoding Sync & Multilingual Captions)**:
+    - **Feature Branch**: `feat/bunny-stream-webhooks-transcoding-phase-3` (Draft PR #39)
+    - **Webhook Security & Provider Verification**:
+      * Official Bunny Stream contract verified: HMAC-SHA256 signature (`X-BunnyStream-Signature`), Version `v1`, Algorithm `hmac-sha256`, signed with Video Library Read-Only API Key (`BUNNY_STREAM_READ_ONLY_API_KEY`).
+      * Unsupported headers eliminated (`X-Bunny-Secret`, `Authorization: Bearer`) and query secret (`?secret=`) fallback completely removed in strict compliance with official Bunny Stream specification (requiring cryptographic HMAC-SHA256 headers exclusively). Zero plaintext secrets accepted.
+      * Dedicated 300 req/min rate limit with standard `Retry-After` headers to protect against denial of service during multi-resolution bursts.
+      * Strict 64 KB pre-read and post-read body length validation returning HTTP 413 `PAYLOAD_TOO_LARGE`.
+      * Cross-library isolation: Foreign library events rejected with HTTP 403 `LIBRARY_MISMATCH`. Database queries strictly constrained by library ID.
+    - **Idempotency, Advisory Locking & Anti-Regression**:
+      * Transaction-level PostgreSQL advisory locks (`pg_advisory_xact_lock(hashtext(videoGuid))`) and double-checked in-transaction deduplication, completely eliminating race conditions.
+      * Monotonic state invariant: videos in `READY` status never regress to `PROCESSING` or `UPLOADING`.
+      * Late failure visibility: failures arriving on `READY` videos preserve `READY` playback while recording `lastFailureEvent` in metadata and triggering `BUNNY_STREAM_FAILURE_ON_READY_VIDEO` audit alerts.
+    - **Multilingual Caption Security**:
+      * WebVTT cues validated and sanitized through `parseAndValidateSubtitle` to strip XSS vectors (`<script>`, inline handlers, `<iframe>`).
+      * Direct inline WebVTT streaming (`text/vtt; charset=utf-8`) eliminating HTTP 302 redirects for local attachments.
+      * Non-staff access strictly requires published lecture status.
+      * Outbound attachment fetches restricted to HTTPS on configured Bunny CDN hostnames with 5-second timeouts and size caps.
+    - **Verification Battery**:
+      * 43/43 real PostgreSQL 16 assertions passed (`tests/test_real_postgres_phase_3_bunny_webhooks.ts`) with test DB safety guards.
+      * 89/89 Phase 2.11 regression assertions passed on real PostgreSQL 16.
+      * 27/27 Starter concurrency regression assertions passed on real PostgreSQL 16.
+      * 193/193 desktop Vitest tests passed.
+      * Next.js build: 39/39 routes compiled cleanly; 0 TypeScript errors.
+      * CodeRabbit review: 0 Critical, 0 Major, 0 unresolved Minor findings.
+    - **Rule 18 Hold**: Release gates 1–4 remain strictly LOCKED. Draft PR #39 remains in Draft state.

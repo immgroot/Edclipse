@@ -1309,3 +1309,90 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Real Hardware / Release Gates**: Production VPS deployment strictly locked under Rule 18 (0 VPS deployments, 0 production DB migrations, 0 desktop installer releases).
 - **Status**: **`LOCALLY VERIFIED`**
 
+
+### Motion 2026-10-23.03 — Phase 3 Secure Bunny Stream Webhook Ingestion, Transcoding State Sync & Multilingual Captions
+- **Scope & Objectives**:
+  - Implemented authenticated Bunny Stream webhook ingestion (`POST /api/webhooks/bunny`) with HMAC-SHA256 signature verification (`X-BunnyStream-Signature`, `X-BunnyStream-Signature-Version: v1`, `X-BunnyStream-Signature-Algorithm: hmac-sha256`) using `crypto.timingSafeEqual`.
+  - Enforced secret hierarchy (`BUNNY_STREAM_READ_ONLY_API_KEY || BUNNY_STREAM_WEBHOOK_SECRET || BUNNY_STREAM_API_KEY`) and strict fail-closed security for plaintext credentials (requiring explicit `BUNNY_STREAM_WEBHOOK_SECRET`).
+  - Added `BunnyWebhookEvent` database model with compound indexes and migration `20261023160000_phase_3_bunny_webhooks`.
+  - Implemented 10-minute sliding window replay deduplication via deterministic SHA-256 payload hashes.
+  - Implemented monotonic state transitions and anti-regression guards (`READY` (3) > `PROCESSING` (2) > `UPLOADING`/`QUEUED` (1)) under pessimistic row locks (`SELECT ... FOR UPDATE`), guaranteeing completed videos never regress on delayed/out-of-order events.
+  - Implemented authoritative transcoding synchronization across `Lecture`, `Asset`, and `WorkspaceUploadJob` entities.
+  - Implemented secure student multilingual caption delivery endpoint (`GET /api/lectures/[id]/captions/[srclang]`) serving `text/vtt; charset=utf-8` with session auth, course entitlement verification, and delimited language token matching.
+  - Integrated student caption tracks into `resolveSecurePlaybackAuth` and synchronized captions under row lock in curriculum lecture admin route.
+- **Target Surfaces**: `prisma/schema.prisma`, `prisma/migrations/20261023160000_phase_3_bunny_webhooks/migration.sql`, `src/lib/bunny-webhook-service.ts`, `src/app/api/webhooks/bunny/route.ts`, `src/app/api/lectures/[id]/captions/[srclang]/route.ts`, `src/lib/video-delivery.ts`, `src/app/api/admin/curriculum/lectures/[id]/subtitles/route.ts`, `tests/test_real_postgres_phase_3_bunny_webhooks.ts`.
+- **Git Branch**: `feat/bunny-stream-webhooks-transcoding-phase-3`
+- **Baseline Commit**: `a666780e74d0aa6e94cd47872905fce294cbe95b` (`origin/main`)
+- **Automated Test Battery**:
+  - `tests/test_real_postgres_phase_3_bunny_webhooks.ts`: 9 groups, **35/35 assertions passed 100% GREEN** against live PostgreSQL 16 database.
+  - `tests/test_real_postgres_phase_2_11_membership_lifecycle.ts`: 24 scenarios, **89/89 assertions passed 100% GREEN**.
+  - `tests/test_real_postgres_starter_concurrency.ts`: 7 scenarios, **27/27 assertions passed 100% GREEN**.
+  - Desktop Vitest (`apps/edclipse-desktop`): 193/193 tests passed (17 files).
+  - Next.js Production Build (`npm run build`): 39/39 static routes generated cleanly.
+  - TypeScript (`tsc --noEmit`): 0 errors.
+  - CodeRabbit CLI: Review completed cleanly (0 Critical, 0 Major findings; all feedback addressed and verified).
+- **Rule 18 Physical Gates**:
+  * Gate 1 (Production VPS Deployment): **LOCKED / BLOCKED** (0 deployments to `169.58.74.10`).
+  * Gate 2 (Production Database Migrations): **LOCKED / BLOCKED** (0 live migrations executed).
+  * Gate 3 (Production Storage & CDN): **LOCKED / BLOCKED** (0 mutations).
+  * Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications).
+  * Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+- **Status**: **`LOCALLY VERIFIED & HARDENED (DRAFT PR PREPARED)`**
+
+### Motion 2026-10-23.04 — Phase 3 Final Security & Provider-Compatibility Hardening
+- **Scope & Objectives**:
+  - Researched and validated official Bunny Stream webhook specification: HMAC-SHA256 signature (`X-BunnyStream-Signature`), Version `v1`, Algorithm `hmac-sha256`, signing secret is Video Library Read-Only API Key (`BUNNY_STREAM_READ_ONLY_API_KEY`).
+  - Removed unsupported legacy headers (`X-Bunny-Secret`, `Authorization: Bearer`) and completely eliminated the plaintext query secret (`?secret=`) fallback, enforcing official cryptographic HMAC-SHA256 headers exclusively.
+  - Enforced strict 64 KB pre-read and post-read payload bounding returning HTTP 413 `PAYLOAD_TOO_LARGE`.
+  - Added dedicated rate limit of 300 requests/minute per IP with `Retry-After: 60` headers.
+  - Implemented transaction-level PostgreSQL advisory locking via `pg_advisory_xact_lock(hashtext(videoGuid))` inside `prisma.$transaction` and in-transaction deduplication, completely eliminating concurrent webhook race conditions.
+  - Implemented cross-library isolation rejecting foreign events with HTTP 403 `LIBRARY_MISMATCH` and constraining database queries by library ID.
+  - Hardened late failure visibility on `READY` videos: preserved `READY` playback, recorded failure in `videoMetadata.lastFailureEvent`, and triggered `BUNNY_STREAM_FAILURE_ON_READY_VIDEO` security audit alerts.
+  - Hardened student caption delivery: sanitized all WebVTT cues through `parseAndValidateSubtitle` to strip XSS vectors, eliminated HTTP 302 redirects with direct inline streaming (`text/vtt; charset=utf-8`), enforced published lecture status for non-staff, and restricted outbound attachment fetches to HTTPS on configured Bunny CDN hostnames with timeouts and size caps.
+  - Remediated all 4 CodeRabbit findings (0 critical, 0 major, 0 unresolved minor findings).
+- **Target Surfaces**: `src/lib/bunny-webhook-service.ts`, `src/app/api/webhooks/bunny/route.ts`, `src/app/api/lectures/[id]/captions/[srclang]/route.ts`, `tests/test_real_postgres_phase_3_bunny_webhooks.ts`, `CHANGELOG.md`.
+- **Git Branch**: `feat/bunny-stream-webhooks-transcoding-phase-3` (Draft PR #39)
+- **Baseline Commit**: `a666780e74d0aa6e94cd47872905fce294cbe95b` (`origin/main`)
+- **Automated Test Battery**:
+  - `tests/test_real_postgres_phase_3_bunny_webhooks.ts`: 9 groups, **43/43 assertions passed 100% GREEN** against live PostgreSQL 16 database.
+  - `tests/test_real_postgres_phase_2_11_membership_lifecycle.ts`: 24 scenarios, **89/89 assertions passed 100% GREEN**.
+  - `tests/test_real_postgres_starter_concurrency.ts`: 7 scenarios, **27/27 assertions passed 100% GREEN**.
+  - Desktop Vitest (`apps/edclipse-desktop`): 193/193 tests passed (17 files).
+  - Next.js Production Build (`npm run build`): 39/39 static routes generated cleanly.
+  - TypeScript (`tsc --noEmit`): 0 errors.
+  - CodeRabbit CLI: Review completed cleanly (0 Critical, 0 Major, 0 unresolved Minor findings).
+- **Rule 18 Physical Gates**:
+  * Gate 1 (Production VPS Deployment): **LOCKED / BLOCKED** (0 deployments to `169.58.74.10`).
+  * Gate 2 (Production Database Migrations): **LOCKED / BLOCKED** (0 live migrations executed).
+  * Gate 3 (Production Storage & CDN): **LOCKED / BLOCKED** (0 mutations).
+  * Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications).
+  * Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+- **Status**: **`LOCALLY VERIFIED, HARDENED & AUDITED (READY FOR FOUNDER REVIEW)`**
+
+### Motion 2026-10-23.05 — Phase 3 Final CodeRabbit Refinements & Stream Memory Hardening
+- **Scope & Objectives**:
+  - Remediated CodeRabbit findings across `src/app/api/webhooks/bunny/route.ts`, `src/lib/bunny-webhook-service.ts`, and `src/lib/bunny.ts`.
+  - Stream reader with active byte counter: reads chunks directly from `req.body.getReader()` to bound memory allocations under 64 KB on chunked transfer requests, passing the raw `Buffer` directly to HMAC signature verification.
+  - Multi-resolution Status 4 synchronization: excluded Status 4 (`ResolutionFinished`) events from early payload-hash deduplication, preventing multi-resolution encoding events from being falsely dropped.
+  - Concurrency-safe resolution merging: implemented `mergeResolutions` under PostgreSQL transaction lock to merge pre-lock snapshots with existing records, preventing concurrent deliveries from dropping finished resolutions.
+  - Comprehensive downstream update inspection: before acknowledging Status 4 deliveries as duplicates, validates prospective updates across lectures, assets, and workspace upload jobs (including `VERIFYING` to `COMPLETED` transitions, duration, thumbnail, storage size, and authoritative overrides).
+  - Authoritative resolution replacement restricted exclusively to explicit caller overrides (`options.authoritativeOverride.availableResolutions`), ensuring incomplete Status 3 payloads never wipe out previously recorded qualities.
+  - Thumbnail safety: removed guessed CDN hostnames when `BUNNY_STREAM_CDN_HOSTNAME` is unset, allowing existing fallbacks and payload URLs to remain authoritative.
+  - Achieved **0 Critical, 0 Major, 0 Minor CodeRabbit findings** on full fresh scan (`coderabbit review --uncommitted --fresh --agent`).
+- **Target Surfaces**: `src/app/api/webhooks/bunny/route.ts`, `src/lib/bunny-webhook-service.ts`, `src/lib/bunny.ts`, `CHANGELOG.md`.
+- **Git Branch**: `feat/bunny-stream-webhooks-transcoding-phase-3`
+- **Automated Test Battery**:
+  - `tests/test_real_postgres_phase_3_bunny_webhooks.ts`: **43/43 PASSED (100% GREEN)** on live PostgreSQL 16.
+  - `tests/test_real_postgres_phase_2_11_membership_lifecycle.ts`: **89/89 PASSED (100% GREEN)** on live PostgreSQL 16.
+  - `tests/test_real_postgres_starter_concurrency.ts`: **27/27 PASSED (100% GREEN)** on live PostgreSQL 16.
+  - Desktop Vitest (`apps/edclipse-desktop`): **193/193 PASSED (100% GREEN)**.
+  - Next.js Production Build (`npm run build`): **39/39 routes compiled cleanly**.
+  - TypeScript Typecheck (`tsc --noEmit`): **0 errors**.
+  - CodeRabbit CLI: **0 findings**.
+- **Rule 18 Physical Gates**:
+  * Gate 1 (Production VPS Deployment): **LOCKED / BLOCKED** (0 deployments to `169.58.74.10`).
+  * Gate 2 (Production Database Migrations): **LOCKED / BLOCKED** (0 live migrations executed).
+  * Gate 3 (Production Storage & CDN): **LOCKED / BLOCKED** (0 mutations).
+  * Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications).
+  * Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+- **Status**: **`LOCALLY VERIFIED, HARDENED & AUDITED (ALL CODERABBIT FINDINGS RESOLVED, READY FOR FINAL MERGE GATE)`**

@@ -670,6 +670,25 @@ model PaymentWebhookEvent {
   @@index([createdAt])
 }
 
+
+model BunnyWebhookEvent {
+  id               String    @id @default(cuid())
+  videoGuid        String
+  videoLibraryId   String
+  rawStatusCode    Int
+  statusName       String?
+  payloadHash      String
+  status           String    @default("RECEIVED") // "RECEIVED", "PROCESSED", "IGNORED", "FAILED"
+  processingResult String?   // JSON summary of actions taken
+  error            String?
+  receivedAt       DateTime  @default(now())
+  processedAt      DateTime?
+
+  @@index([videoGuid, rawStatusCode])
+  @@index([payloadHash])
+  @@index([status])
+  @@index([receivedAt])
+}
 model WalletTransaction {
   id               String     @id @default(cuid())
   userId           String
