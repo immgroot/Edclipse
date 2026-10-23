@@ -50,12 +50,11 @@ export async function resolveUserSubscription(
 ): Promise<ResolvedSubscriptionState> {
   const now = new Date();
 
-  // 1. Find currently running active subscription period (where startedAt <= now and expiresAt > now)
-  let activeSub = await prisma.subscriptionPeriod.findFirst({
+  // Fetch all active subscription periods in a single query (ordered by startedAt desc)
+  const activeSubs = await prisma.subscriptionPeriod.findMany({
     where: {
       userId,
       status: "ACTIVE",
-      startedAt: { lte: now },
       expiresAt: { gt: now },
     },
     orderBy: { startedAt: "desc" },
@@ -65,34 +64,16 @@ export async function resolveUserSubscription(
     },
   });
 
-  // Fallback: If no period has startedAt <= now but an active future period exists (e.g. advance activation)
-  if (!activeSub) {
-    activeSub = await prisma.subscriptionPeriod.findFirst({
-      where: {
-        userId,
-        status: "ACTIVE",
-        expiresAt: { gt: now },
-      },
-      orderBy: { startedAt: "asc" },
-      include: {
-        tier: true,
-        offer: true,
-      },
-    });
-  }
+  // Select the latest-started running period (startedAt <= now). Future periods remain inactive until startedAt.
+  const activeSub =
+    activeSubs.find((s) => s.startedAt && s.startedAt <= now) || null;
 
   if (activeSub) {
-    // Determine overall membership expiration across all contiguous/future active periods
-    const latestActiveSub = await prisma.subscriptionPeriod.findFirst({
-      where: {
-        userId,
-        status: "ACTIVE",
-        expiresAt: { gt: now },
-      },
-      orderBy: { expiresAt: "desc" },
-      select: { expiresAt: true },
-    });
-    const overallExpiresAt = latestActiveSub?.expiresAt || activeSub.expiresAt;
+    // Determine overall membership expiration across all contiguous/future active periods (in-memory)
+    const overallExpiresAt = activeSubs.reduce(
+      (max, s) => (s.expiresAt > max ? s.expiresAt : max),
+      activeSub.expiresAt
+    );
 
     // Mode 3 (UNLIMITED_ALLOWANCE) is credit-based catalog selection: it spends configured allowance credits!
     // It is NOT infinite credits. Only true isUnlimited or >=999 snapshot is unlimited.
