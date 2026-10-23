@@ -2,12 +2,15 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
-## [1.24.0] — 2026-10-23 (Feature Branch: `feat/bunny-stream-webhooks-transcoding-phase-3`)
+## [1.24.0] — 2026-10-23 (Merged to `main` via PR #39, Commit `8f60d05`)
 ### Phase 3: Secure Bunny Stream Webhook Processing, Transcoding Synchronization & Multilingual Captions
 
 #### Milestone Summary & Verification Evidence
 - **Feature Branch**: `feat/bunny-stream-webhooks-transcoding-phase-3`
-- **Target Baseline**: `main` (commit `a666780e74d0aa6e94cd47872905fce294cbe95b`)
+- **Merged Commit SHA**: `8f60d0567951d95050ec25ade6b9b51744e830a3` (Squash-merge of PR #39)
+- **Pre-Merge Archive Tag**: `v1.24.0-phase3-bunny-webhooks-transcoding-verified` (`6340c63`)
+- **Pre-Merge Archive Branch**: `archive/antigravity-phase-3-bunny-stream-webhooks-transcoding` (`6340c63`)
+- **Post-Merge CI Run**: Run #39963079971 passed 100% GREEN on PostgreSQL 16 container
 - **CodeRabbit Review**: 0 Critical, 0 Major findings. All review feedback addressed and verified clean.
 - **Real PostgreSQL 16 Battery**: 43/43 assertions passed (100% GREEN) across 9 test groups (`tests/test_real_postgres_phase_3_bunny_webhooks.ts`).
 - **Phase 2.11 Regression Suite**: 89/89 assertions passed (100% GREEN) on real PostgreSQL 16 (`tests/test_real_postgres_phase_2_11_membership_lifecycle.ts`).
