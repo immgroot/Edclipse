@@ -21,11 +21,16 @@ All notable architectural, security, financial, and performance changes to the *
 - **Cryptographic Webhook Ingestion & Invariant Hardening (`src/lib/bunny-webhook-service.ts`, `src/app/api/webhooks/bunny/route.ts`)**:
   - Implemented `verifyBunnyWebhookSignature` with HMAC-SHA256, constant-time `crypto.timingSafeEqual`, version/algorithm validation (`X-BunnyStream-Signature-Version: v1`, `X-BunnyStream-Signature-Algorithm: hmac-sha256`), and fail-closed security.
   - Dedicated rate limiting of 300 requests/minute per IP with `Retry-After` response headers, absorbing provider burst deliveries during multi-resolution transcoding.
-  - Strict 64 KB pre-read and post-read payload bounding returning HTTP 413 `PAYLOAD_TOO_LARGE`.
+  - Stream reading with running byte counter actively enforcing the 64 KB boundary on chunked transfer requests and rejecting oversized payloads with HTTP 413 `PAYLOAD_TOO_LARGE` prior to buffering.
+  - Passes raw `Buffer` directly to webhook signature verification, preventing character encoding degradation (e.g. BOM dropping, replacement characters) from corrupting cryptographic HMAC calculations.
   - Removed unsupported legacy headers (`X-Bunny-Secret`, `Authorization: Bearer`) and completely eliminated the plaintext query secret (`?secret=`) fallback in strict compliance with the official Bunny Stream webhook specification (requiring cryptographic HMAC-SHA256 headers exclusively).
   - Sanitized logging: zero echoing of query parameters or sensitive payloads in server console/logs.
-- **Idempotency, Concurrency & Replay Protection**:
+- **Idempotency, Concurrency & Multi-Resolution State Protection**:
   - PostgreSQL transaction-level advisory locking via `pg_advisory_xact_lock(hashtext(videoGuid))` inside `prisma.$transaction`, serializing concurrent deliveries for the same video entity.
+  - Multi-resolution transcoding resilience: Status 4 (`ResolutionFinished`) events are excluded from premature payload-hash deduplication drops, enabling progressive resolution encoding notifications to update stored qualities.
+  - Progressive resolution merging under transaction lock: `mergeResolutions` merges pre-lock snapshots with existing resolutions, preventing concurrent deliveries from overwriting newer resolution sets with older snapshots.
+  - Comprehensive downstream update inspection: before acknowledging a repeated Status 4 event as duplicate, verifies prospective updates across lectures, assets, and workspace upload jobs (including `VERIFYING` to `COMPLETED` transitions, duration, thumbnail, storage size, and authoritative overrides).
+  - Authoritative resolution replacement restricted exclusively to explicit caller overrides (`options.authoritativeOverride.availableResolutions`), ensuring incomplete Status 3 payloads never wipe out previously recorded qualities.
   - Double-checked in-transaction deduplication against `BunnyWebhookEvent` to guarantee zero duplicate mutations under concurrent bursts.
   - SHA-256 payload hash deduplication with a 10-minute sliding window acknowledging duplicates with HTTP 200 without mutations.
 - **Monotonic State Transitions & Cross-Library Isolation**:

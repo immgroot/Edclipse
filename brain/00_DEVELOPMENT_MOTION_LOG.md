@@ -1368,3 +1368,31 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   * Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications).
   * Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
 - **Status**: **`LOCALLY VERIFIED, HARDENED & AUDITED (READY FOR FOUNDER REVIEW)`**
+
+### Motion 2026-10-23.05 — Phase 3 Final CodeRabbit Refinements & Stream Memory Hardening
+- **Scope & Objectives**:
+  - Remediated CodeRabbit findings across `src/app/api/webhooks/bunny/route.ts`, `src/lib/bunny-webhook-service.ts`, and `src/lib/bunny.ts`.
+  - Stream reader with active byte counter: reads chunks directly from `req.body.getReader()` to bound memory allocations under 64 KB on chunked transfer requests, passing the raw `Buffer` directly to HMAC signature verification.
+  - Multi-resolution Status 4 synchronization: excluded Status 4 (`ResolutionFinished`) events from early payload-hash deduplication, preventing multi-resolution encoding events from being falsely dropped.
+  - Concurrency-safe resolution merging: implemented `mergeResolutions` under PostgreSQL transaction lock to merge pre-lock snapshots with existing records, preventing concurrent deliveries from dropping finished resolutions.
+  - Comprehensive downstream update inspection: before acknowledging Status 4 deliveries as duplicates, validates prospective updates across lectures, assets, and workspace upload jobs (including `VERIFYING` to `COMPLETED` transitions, duration, thumbnail, storage size, and authoritative overrides).
+  - Authoritative resolution replacement restricted exclusively to explicit caller overrides (`options.authoritativeOverride.availableResolutions`), ensuring incomplete Status 3 payloads never wipe out previously recorded qualities.
+  - Thumbnail safety: removed guessed CDN hostnames when `BUNNY_STREAM_CDN_HOSTNAME` is unset, allowing existing fallbacks and payload URLs to remain authoritative.
+  - Achieved **0 Critical, 0 Major, 0 Minor CodeRabbit findings** on full fresh scan (`coderabbit review --uncommitted --fresh --agent`).
+- **Target Surfaces**: `src/app/api/webhooks/bunny/route.ts`, `src/lib/bunny-webhook-service.ts`, `src/lib/bunny.ts`, `CHANGELOG.md`.
+- **Git Branch**: `feat/bunny-stream-webhooks-transcoding-phase-3`
+- **Automated Test Battery**:
+  - `tests/test_real_postgres_phase_3_bunny_webhooks.ts`: **43/43 PASSED (100% GREEN)** on live PostgreSQL 16.
+  - `tests/test_real_postgres_phase_2_11_membership_lifecycle.ts`: **89/89 PASSED (100% GREEN)** on live PostgreSQL 16.
+  - `tests/test_real_postgres_starter_concurrency.ts`: **27/27 PASSED (100% GREEN)** on live PostgreSQL 16.
+  - Desktop Vitest (`apps/edclipse-desktop`): **193/193 PASSED (100% GREEN)**.
+  - Next.js Production Build (`npm run build`): **39/39 routes compiled cleanly**.
+  - TypeScript Typecheck (`tsc --noEmit`): **0 errors**.
+  - CodeRabbit CLI: **0 findings**.
+- **Rule 18 Physical Gates**:
+  * Gate 1 (Production VPS Deployment): **LOCKED / BLOCKED** (0 deployments to `169.58.74.10`).
+  * Gate 2 (Production Database Migrations): **LOCKED / BLOCKED** (0 live migrations executed).
+  * Gate 3 (Production Storage & CDN): **LOCKED / BLOCKED** (0 mutations).
+  * Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications).
+  * Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+- **Status**: **`LOCALLY VERIFIED, HARDENED & AUDITED (ALL CODERABBIT FINDINGS RESOLVED, READY FOR FINAL MERGE GATE)`**
