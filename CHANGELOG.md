@@ -2,8 +2,17 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
-## [1.23.0-dev] — 2026-10-23 (Feature Branch & Draft PR Preparation)
-### Phase 2.11: Paid Membership Lifecycle, Allowance Management & Referral Automation
+## [1.23.0] — 2026-10-23 (Squash-Merged into `main` — Commit `a666780`)
+### Phase 2.11: Paid Membership Lifecycle, Allowance Management & Referral Automation (Squash-Merged into `main` — Commit `a666780`)
+
+#### Milestone Preservation & Merge Evidence
+- **PR #38 Squash-Merge SHA**: `a666780e74d0aa6e94cd47872905fce294cbe95b`
+- **Archival Branch**: `archive/antigravity-phase-2-11-paid-memberships-referrals`
+- **Annotated Tag**: `v1.23.0-phase2-11-memberships-referrals-verified` (referencing exact pre-merge commit `8907ee2c2ace232a1b9a72ec237dad08492b8e4e`)
+- **Pre-Merge CI Run**: Run #39927762323 (100% GREEN)
+- **Post-Merge CI Run**: Run #39932064099 on commit `a666780` (100% GREEN across all steps on PostgreSQL 16 container)
+- **CodeRabbit Review**: All 6 review findings remediated; 0 unresolved findings remain.
+- **Rule 18 Physical Gates**: All 4 physical release gates remain strictly **LOCKED / BLOCKED** (0 Contabo VPS deployments, 0 production DB migrations, 0 Bunny Stream/Storage mutations, 0 desktop installer releases).
 
 #### Architecture, Security & Financial Integrity
 - **Manual Subscription Renewal Engine (DEC-026)**:

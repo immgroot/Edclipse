@@ -1289,7 +1289,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   * Gate 3 (Production Storage & CDN): **LOCKED / BLOCKED** (0 mutations).
   * Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications).
   * Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
-- **Status**: **`PHASE 2.11 FINAL FOUNDER HARDENING COMPLETE; ALL 89 REAL PG16 TESTS GREEN; PR #38 UPDATED IN DRAFT; RULE 18 GATES LOCKED; AWAITING FOUNDER AUTHORIZATION`**
+- **Status**: **`MERGED`** (PR #38 squash-merged into `main` at commit `a666780`; pre-merge archival tag `v1.23.0-phase2-11-memberships-referrals-verified` [`8907ee2`]; post-merge CI Run #39932064099 100% green; Rule 18 gates locked)
 
 ### Motion 2026-10-23.01 — Phase 2.11 Paid Membership Lifecycle, Allowance Management & Referral Automation Implementation & Real PG16 Verification
 - **Scope & Objectives**:

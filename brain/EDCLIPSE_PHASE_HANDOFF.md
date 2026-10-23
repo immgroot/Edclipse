@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `2d9df4443d56d77f5de5bb45842076252cd9b24c` (`origin/main`)  
+**Current Baseline Commit**: `a666780e74d0aa6e94cd47872905fce294cbe95b` (`origin/main`)  
 **Active Working Branch**: `feat/paid-membership-allowances-referrals-phase-2-11` (Draft PR #38)  
 **Current Milestone**: Phase 2.11 Paid Membership Lifecycle, Allowances & Referrals Final Founder Hardening  
-**Status**: **`PHASE 2.11 FULLY HARDENED, TESTED (89/89 REAL PG16 BATTERY GREEN, 193/193 DESKTOP VITEST GREEN, 39/39 NEXT.JS ROUTES CLEAN), ALL 6 CODERABBIT REVIEW FINDINGS REMEDIATED (0 REMAINING), AND DRAFT PR #38 PREPARED; ZERO PRODUCTION MUTATIONS (RULE 18 GATES LOCKED); AWAITING FOUNDER MERGE AUTHORIZATION`**
+**Status**: **`PHASE 2.11 SQUASH-MERGED TO MAIN (COMMIT a666780); POST-MERGE CI RUN #39932064099 GREEN; RULE 18 GATES LOCKED; READY FOR PHASE 3 PLANNING`**
 **Last Synchronized**: 2026-10-23  
 
 ---

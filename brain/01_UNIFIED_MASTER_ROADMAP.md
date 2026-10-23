@@ -344,8 +344,8 @@ flowchart TD
     * CodeRabbit Review: 4/4 minor findings remediated; 0 unresolved threads.
     * Physical Release Gates: Gates 1–4 remain LOCKED under Rule 18.
 
-#### 2.11. Paid Membership Lifecycle, Allowance Management & Referral Automation (Phase 2.11 — IMPLEMENTED & HARDENED ON BRANCH)
-- **Status:** **IMPLEMENTED & HARDENED ON BRANCH (PR #38 DRAFT; AWAITING FOUNDER MERGE AUTHORIZATION)**
+#### 2.11. Paid Membership Lifecycle, Allowance Management & Referral Automation (Phase 2.11 — SQUASH-MERGED TO MAIN)
+- **Status:** **SQUASH-MERGED INTO MAIN (Commit `a666780`, PR #38)**
 - **Scope & Deliverables**:
   - **Manual Subscription Renewal (DEC-026)**: Interactive renewal flow without automated recurring charges. Pre-expiry alerts dispatching 3 days prior to expiration with 24-hour deduplication.
   - **Admin-Configurable Allowances (DEC-007 / DEC-030)**: First-purchase and renewal allowances per tier configurable in Admin Pricing Manager (Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5 baseline).
@@ -353,7 +353,14 @@ flowchart TD
   - **Paid Membership Pause & Resume (DEC-027)**: Comprehensive pause engine integration for Starter credits during paid tier holding with zero backlog accumulation.
   - **Referral Qualification Automation**: Referral points (+50 pts) qualify exclusively upon first verified paid subscription purchase; registration alone never qualifies. Idempotent reward point ledger and refund reversal support.
   - **PostgreSQL 16 Concurrency Testing**: 24 scenarios, **89/89 passed assertions** against live PostgreSQL 16 database.
-  - **Governance Invariant**: Implemented on branch `feat/paid-membership-allowances-referrals-phase-2-11`, PR #38 in Draft state. Merging and production release strictly held under Rule 18 pending founder authorization.
+  - **Milestone Preservation & Merge Evidence**:
+    * PR #38 Squash-Merge SHA: `a666780e74d0aa6e94cd47872905fce294cbe95b`
+    * Archival Branch: `archive/antigravity-phase-2-11-paid-memberships-referrals`
+    * Annotated Tag: `v1.23.0-phase2-11-memberships-referrals-verified` (`8907ee2c2ace232a1b9a72ec237dad08492b8e4e`)
+    * Pre-Merge CI Run: Run #39927762323 (100% GREEN)
+    * Post-Merge CI Run: Run #39932064099 on commit `a666780` (100% GREEN across all steps on PostgreSQL 16 container)
+    * CodeRabbit Review: 6/6 findings remediated; 0 unresolved threads.
+    * Physical Release Gates: Gates 1–4 remain LOCKED under Rule 18.
 
 ---
 
