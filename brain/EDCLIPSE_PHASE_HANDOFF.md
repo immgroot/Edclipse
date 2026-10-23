@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
 **Current Baseline Commit**: `a666780e74d0aa6e94cd47872905fce294cbe95b` (`origin/main`)  
-**Active Working Branch**: `feat/paid-membership-allowances-referrals-phase-2-11` (Draft PR #38)  
-**Current Milestone**: Phase 2.11 Paid Membership Lifecycle, Allowances & Referrals Final Founder Hardening  
-**Status**: **`PHASE 2.11 SQUASH-MERGED TO MAIN (COMMIT a666780); POST-MERGE CI RUN #39932064099 GREEN; RULE 18 GATES LOCKED; READY FOR PHASE 3 PLANNING`**
+**Active Working Branch**: `feat/bunny-stream-webhooks-transcoding-phase-3` (Draft PR)  
+**Current Milestone**: Phase 3 Bunny Stream Webhook Ingestion, Transcoding Sync & Multilingual Captions  
+**Status**: **`PHASE 3 IMPLEMENTED & VERIFIED ON BRANCH; 35/35 REAL PG16 TESTS GREEN; 0 CODERABBIT CRITICAL/MAJOR FINDINGS; DRAFT PR PREPARED; RULE 18 GATES LOCKED`**
 **Last Synchronized**: 2026-10-23  
 
 ---
@@ -227,3 +227,29 @@
     - **Desktop Vitest & Next.js Build**: 193/193 desktop tests passing; 39/39 static routes generated cleanly.
     - **Production Scheduling Runbook**: Complete operational runbook prepared for Contabo VPS (HTTP cron endpoint and systemd service/timer).
     - **Rule 18 Hold**: Release gates 1–4 remain strictly LOCKED. PR #38 in Draft state awaiting founder authorization.
+
+17. **Phase 3 Implementation & Verification (Bunny Stream Webhooks, Transcoding Sync & Multilingual Captions)**:
+    - **Feature Branch**: `feat/bunny-stream-webhooks-transcoding-phase-3`
+    - **Webhook Security**:
+      * Cryptographic HMAC-SHA256 signature verification (`X-BunnyStream-Signature`) using `crypto.timingSafeEqual`.
+      * Strict validation of `X-BunnyStream-Signature-Version: v1` and `X-BunnyStream-Signature-Algorithm: hmac-sha256`.
+      * Secret resolution hierarchy: `BUNNY_STREAM_READ_ONLY_API_KEY` (official Bunny Stream webhook signing key) || `BUNNY_STREAM_WEBHOOK_SECRET` || `BUNNY_STREAM_API_KEY`.
+      * Plaintext credentials strictly require explicit `BUNNY_STREAM_WEBHOOK_SECRET` and fail-closed if unconfigured.
+    - **Idempotency & Replay Protection**:
+      * SHA-256 payload hash deduplication against `BunnyWebhookEvent` with a 10-minute sliding window.
+      * Duplicate deliveries detected and acknowledged with HTTP 200 without duplicate mutations.
+    - **Monotonic State Transitions & Anti-Regression**:
+      * Pessimistic row locking (`SELECT ... FOR UPDATE`) inside transactions.
+      * Precedence: `READY` (3) > `PROCESSING` (2) > `UPLOADING`/`QUEUED` (1). Completed videos in `READY`/`PUBLISHED` never regress to `PROCESSING`.
+    - **Authoritative Transcoding Synchronization**:
+      * Synchronizes duration, thumbnail, availableResolutions, and storageSize across `Lecture`, `Asset`, and `WorkspaceUploadJob` entities.
+    - **Student Multilingual Caption Delivery Endpoint**:
+      * `GET /api/lectures/[id]/captions/[srclang]` serves `text/vtt; charset=utf-8` caption streams with session authentication, course entitlement check, and delimited language token matching.
+    - **Verification Battery**:
+      * 35/35 real PostgreSQL 16 assertions passed (`tests/test_real_postgres_phase_3_bunny_webhooks.ts`).
+      * 89/89 Phase 2.11 regression assertions passed on real PostgreSQL 16.
+      * 27/27 Starter concurrency regression assertions passed on real PostgreSQL 16.
+      * 193/193 desktop Vitest tests passed.
+      * Next.js build: 39/39 routes compiled cleanly; 0 TypeScript errors.
+      * CodeRabbit review: 0 Critical, 0 Major findings. All review feedback addressed and verified.
+    - **Rule 18 Hold**: Release gates 1–4 remain strictly LOCKED. Draft PR prepared for founder review.

@@ -252,6 +252,25 @@ export async function resolveSecurePlaybackAuth(
     fileType: att.fileType,
   }));
 
+  // Enrich with multilingual captions from videoMetadata (Bunny Stream captions)
+  if (lecture.videoMetadata) {
+    try {
+      const meta = JSON.parse(lecture.videoMetadata);
+      if (Array.isArray(meta.captions)) {
+        for (const cap of meta.captions) {
+          if (cap && cap.srclang && !captions.some((c) => c.id === `bunny_${cap.srclang}`)) {
+            captions.push({
+              id: `bunny_${cap.srclang}`,
+              title: cap.label || cap.srclang.toUpperCase(),
+              url: `/api/lectures/${lecture.id}/captions/${encodeURIComponent(cap.srclang)}`,
+              fileType: "vtt",
+            });
+          }
+        }
+      }
+    } catch {}
+  }
+
   // 8. Generate Provider-Specific Playback Delivery Credentials
   if (lecture.videoProvider === "bunny" || (hasBunny && bunnyId)) {
     if (!bunnyId || !isValidBunnyVideoId(bunnyId)) {

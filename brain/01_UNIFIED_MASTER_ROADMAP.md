@@ -471,13 +471,13 @@ flowchart TD
 | **Phase 2.7: Security Audit Log Explorer** | Active Sprint | Med–Large | Phase 2.6 | `MERGED` | No | Yes |
 | **Phase 2.8: Universal Platform UI/UX Refinement & Brand Modernization** | Active Phase | Large | Phase 2.7 | `ALL BATCHES 1-6 SQUASH-MERGED (PR #31-#36); 193/193 DESKTOP TESTS GREEN` | No | Yes |
 | **Milestone: Roadmap & Docs Reconciliation** | Current Turn | Med | All Phases | `IN PROGRESS` | No | No |
-| **System 1: Course Access & 1-Credit Engine** | Next Milestone | Med | Open Decisions | `PLANNED` | No | Yes |
-| **System 2: Starter 30-Day Free Tier (Non-Stacking)** | Next Milestone | Med | System 1 | `PLANNED` | No | Yes |
-| **System 3: Paid Memberships (Core/Plus/Elite 30d)** | Next Milestone | Med | System 1, 2 | `PARTIALLY IMPLEMENTED` | No | Yes |
+| **System 1: Course Access & 1-Credit Engine (Phase 2.10)** | Sprint 2.10 | Med | DEC-002, DEC-028 | `MERGED (PR #37)` | No | Yes |
+| **System 2: Starter 30-Day Free Tier (Phase 2.10)** | Sprint 2.10 | Med | DEC-004, DEC-027 | `MERGED (PR #37)` | No | Yes |
+| **System 3: Paid Memberships & Allowances (Phase 2.11)** | Sprint 2.11 | Med | DEC-007, DEC-026, DEC-030 | `MERGED (PR #38)` | No | Yes |
 | **System 4: Regional Pricing & Settlement** | Mainline | Large | Payments 5.3.2 | `DEPLOYED` | No | Yes |
 | **System 5: Advertising Engine & Placements** | Next Milestone | Med–Large | Player Spike | `PLANNED` | No | Yes |
-| **System 6: Referrals & Points Ledger** | Next Milestone | Small–Med | System 3 | `PARTIALLY IMPLEMENTED` | No | Yes |
+| **System 6: Referrals & Points Ledger (Phase 2.11)** | Sprint 2.11 | Small–Med | System 3 | `MERGED (PR #38)` | No | Yes |
 | **System 13: Student Usernames & Privacy** | Next Milestone | Small–Med | Schema Migration | `PLANNED` | No | Yes |
-| **Phase 3: Media Scaling, Bunny Webhooks & Translation**| Sprint 3 (Month 2) | Med–Large | Phase 1 & 2 | `PLANNED` | Yes | Yes |
+| **Phase 3: Media Scaling, Bunny Webhooks & Translation**| Sprint 3 (Month 2) | Med–Large | Phase 1 & 2 | `VERIFIED ON BRANCH (Draft PR)` | Yes | Yes |
 | **Phase 4: Packaging & Enterprise Reliability** | Sprint 4 (Months 3–4) | Large | Phases 1, 2, 3 | `PLANNED` | Yes | Yes |
 | **Phase 7: End-to-End Security Certification & Launch** | Final Sprint | Large | All Phases | `PLANNED` | Yes | Yes |
