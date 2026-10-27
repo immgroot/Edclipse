@@ -13,11 +13,20 @@ All notable architectural, security, financial, and performance changes to the *
 - **Bunny Stream Video CDN**: 0 failure events in `VideoMetadata`; 1 authentic processed webhook event; zero cross-library leaks.
 - **Formal Gate 5 Acceptance**: Gate 5 is formally accepted as **`COMPLETE / PASS`**.
 
-#### Global Light/Dark Theme & UI/UX Consistency Hardening Merged to main
-- **Authorized Fast-Forward Merge**: Merged feature branch `feat/ui-theme-consistency-hardening` into `main` at commit `7ee0ff2084c8a5a7ad8ba3db56f1a8e10ff4fa31`.
-- **Regression Suite 100% Green**: 116 passed assertions across theme persistence (25/25), UI consistency hardening (43/43), and real-rendered Playwright visual QA (48/48 across 12 routes in light/dark/desktop/mobile).
-- **TypeScript & Build**: Strict TypeScript compilation (`npx tsc --noEmit`) and Next.js production build (`npx next build`) passed with 0 errors (39 routes generated).
-- **Rule 18 Isolation**: Production deployment of candidate `edclipse-web:candidate-7ee0ff2` is staged and locked awaiting separate founder authorization.
+#### Global Light/Dark Theme & UI/UX Consistency Hardening Deployed to Production
+- **Authorized Production Cutover Executed**: Deployed candidate image `edclipse-web:candidate-7ee0ff2` (`sha256:e9210c1cdc70998a81a506873c315c585356a178af7694d62fc3d77fc8cc09b8`, source commit `7ee0ff2` / `7920c15`) to live Contabo Cloud VPS (`169.58.74.10`) under explicit founder authorization.
+- **Deterministic Switchover Performance**: Replaced container `edclipse_web` (`a6a4153848d2` &rarr; `78e14ca53a5b`) with measured switchover downtime of **~5.0 seconds** (10:58:28–10:58:33 UTC). PostgreSQL and Caddy services remained uninterrupted.
+- **Immediate Post-Deployment Smoke Tests (100% Green)**:
+  - Container-native healthcheck (`wget http://127.0.0.1:3000/api/health`): **PASS (HTTP 200, Ready in 648ms)**.
+  - Public HTTPS endpoint (`https://edclipse.com/api/health`): **PASS (HTTP 200, database connected)**.
+  - Public routes (`/`, `/login`, `/courses`, `/terms`, `/privacy`, `/copyright`, `/contact`): **100% PASS (HTTP 200)**.
+  - Protected route guards (`/account`, `/account/security`, `/wallet`, `/rewards`, `/subscribe`, `/admin`): **100% PASS (HTTP 307 redirect to login)**.
+  - Live Theme & Design Tokens: Verified live served CSS `/_next/static/css/b5e191c0a5e1e5fb.css` contains `--surface-raised`, `.preserve-dark-text`, and `[data-theme-container="dark"]`.
+  - AccountNav 5-tab parity verified active across account and security subpages.
+  - Authenticated route security checks (`scripts/smoke_test_authenticated_app.js`): **4/4 PASS**.
+  - Bunny webhook security checks (`scripts/smoke_test_bunny_webhook.js`): **3/3 PASS** (Authentic 200, Tampered 401, Oversize 413).
+- **Zero-Migration & Data Preservation**: 0 database migrations executed. All production records (5 Users, 1 Course, 143 Lectures, 1 Enrollment, 3 MembershipTiers, 8 Orders, 8 Payments, 4 DesktopDevices, 2 BunnyWebhookEvents) preserved 100% intact.
+- **Rollback Baseline Retained**: `edclipse-web:rollback-pre-ui-hardening-8f60d05` (`7ba5e7cad365`) and `edclipse-web:rollback-pre-gate4-phase2-11` (`a7ebaea78b0c`) retained on host disk; zero rollback required.
 
 ## [1.25.0-dev] — 2026-10-24 (Phase 3.1 Gate 3 Production Migration Execution & Gate 4 Cutover Readiness)
 ### Phase 3.1: Gate 3 Production Database Migrations Applied, Prerequisite Remediation & Gate 4 Release Safety Preflight

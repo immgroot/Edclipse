@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `7ee0ff2084c8a5a7ad8ba3db56f1a8e10ff4fa31` (`main`)  
-**Active Working Branch**: `main` (UI Hardening Merged; Phase 3 Gate 5 Soak Accepted)  
-**Current Milestone**: Global Light/Dark Theme Hardening & Phase 3 Gate 5 Soak Acceptance  
-**Status**: **`GATE 5 OPERATIONAL SOAK ACCEPTED (PASS / 81.9h); UI HARDENING MERGED TO MAIN (COMMIT 7ee0ff2); UI PRODUCTION CANDIDATE STAGED; PRODUCTION DEPLOYMENT & GATE 6 RELEASE LOCKED UNDER RULE 18`**
+**Current Baseline Commit**: `7920c15580000ff352e2087d04a7fe82db24b381` (`origin/main`)  
+**Active Working Branch**: `main` (UI Theme Hardening DEPLOYED to Production; Gate 5 Accepted)  
+**Current Milestone**: Global Light/Dark Theme Hardening Release Deployed & Gate 5 Accepted  
+**Status**: **`UI THEME HARDENING RELEASE DEPLOYED TO PRODUCTION (CONTAINER 78e14ca53a5b, 5s DOWNTIME, 100% GREEN SMOKE TESTS); GATE 5 FORMALLY ACCEPTED; GATE 6 RELEASE LOCKED UNDER RULE 18`**
 **Last Synchronized**: 2026-10-28  
 
 ---
@@ -394,4 +394,4 @@
       * All typography, CTA buttons, and status chips meet or exceed WCAG 2.2 AA / AAA contrast standards.
     - **Authorized Merge to main Executed**: Fast-forward merged into `main` at commit `7ee0ff2084c8a5a7ad8ba3db56f1a8e10ff4fa31` under explicit founder authorization.
     - **Full Regression & Visual QA Suite (116/116 Passed)**: 25/25 theme persistence, 43/43 UI consistency, 48/48 real-rendered Playwright visual QA scenarios across 12 routes in light/dark on desktop/mobile. TypeScript and production build 100% clean.
-    - **Release Candidate Staged & Locked**: Production release candidate `edclipse-web:candidate-7ee0ff2` staged; deterministic Compose rollback to `edclipse-web:rollback-pre-ui-hardening-8f60d05` prepared; zero database migrations required. Production deployment remains strictly locked under Rule 18 awaiting separate founder authorization.
+    - **Production UI Cutover Executed (Oct 28, 2026, 20:58 UTC)**: Replaced production web container (`a6a4153848d2` &rarr; `78e14ca53a5b`) with candidate image `edclipse-web:candidate-7ee0ff2` (`sha256:e9210c1cdc70...`, commit `7ee0ff2` / `7920c15`) under explicit founder cutover authorization. Measured switchover downtime: ~5.0 seconds. Zero database migrations executed. 100% post-deployment smoke tests passed (internal/public health 200, public routes 200, protected route guards 307, live theme CSS `--surface-raised` and `.preserve-dark-text` verified, AccountNav 5 tabs active, 100% database entity integrity). Rollback image `edclipse-web:rollback-pre-ui-hardening-8f60d05` retained on host disk; Gate 6 remains strictly locked.

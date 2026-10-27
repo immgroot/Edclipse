@@ -2129,4 +2129,44 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Target Surfaces**: `EDCLIPSE_GATE_5_OPERATIONAL_SOAK_FINAL_ACCEPTANCE_REPORT.md`, `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
 - **Git Branch**: `main`
 - **Baseline Commit**: `7ee0ff2084c8a5a7ad8ba3db56f1a8e10ff4fa31` (`main`)
-- **Status**: **`GATE 5 SOAK 100% ACCEPTED (PASS / 81.9h) — UI HARDENING MERGED TO MAIN (COMMIT 7ee0ff2) — 116/116 VERIFICATION GREEN — PROD RELEASE STAGED — RULE 18 DEPLOYMENT & GATE 6 LOCKS STRICTLY ENFORCED`**
+- **Status**: **`GATE 5 SOAK 100% ACCEPTED (PASS / 81.9h) — UI HARDENING MERGED TO MAIN (COMMIT 7ee0ff2) — 116/116 VERIFICATION GREEN — PROD RELEASE STAGED — RULE 18 DEPLOYMENT AUTHORIZED BY FOUNDER`**
+
+---
+
+### Motion 2026-10-28.02 — Production Deployment: Global Light/Dark Theme & UI/UX Consistency Hardening Cutover Executed
+- **Objective**: Execute authorized production deployment of the Edclipse Classic Global Light/Dark Theme & UI/UX Consistency Hardening release under explicit founder cutover authorization pursuant to Edclipse Master Rule 18. Complete all 9 mandatory preflight checks, build candidate image in an isolated worktree on Contabo VPS (`169.58.74.10`) from approved commit `7ee0ff2` / `7920c15`, retain live image `edclipse-web:candidate-8f60d05` as immutable rollback baseline `edclipse-web:rollback-pre-ui-hardening-8f60d05`, execute deterministic Compose container cutover, verify container-native and public HTTPS health, validate live rendered design tokens, AccountNav 5-tab parity, authenticated route guards, Bunny webhook cryptographic security, and PostgreSQL entity preservation with zero database migrations. Enforce strict Gate 6 lock under Rule 18.
+- **Actions Taken**:
+  - **Mandatory Preflight Verification (100% Passed)**:
+    * Production Containers: `edclipse_web` (healthy, 81.9h+ uptime), `edclipse_postgres` (healthy, 9d uptime), `edclipse_caddy` (healthy, 9d uptime).
+    * Host Resources: 20 GB free disk space on `/dev/sda1` (80% used), 6,800 MB available RAM, load average < 0.20.
+    * Rollback Image Baseline: Tagged active live image `edclipse-web:candidate-8f60d05` (`7ba5e7cad365`) as `edclipse-web:rollback-pre-ui-hardening-8f60d05`. Retained Phase 2.11 image `edclipse-web:rollback-pre-gate4-phase2-11` (`a7ebaea78b0c`).
+    * Database Entity Preservation: Verified 5 Users, 1 Course, 143 Lectures, 1 Enrollment, 3 MembershipTiers, 8 Orders, 8 Payments, 4 DesktopDevices, 1 BunnyWebhookEvent.
+    * Gate 5 Evidence Archive: Verified `/home/edclipse/edclipse-soak-monitoring.log` intact (270 KB).
+    * Zero-Migration Certification: `git diff 8f60d05..HEAD -- prisma/` confirmed 100% empty (zero schema changes, zero DDL).
+    * Compose Syntax Validation: `docker compose -f docker-compose.prod.yml -f docker-compose.candidate-ui.yml config --quiet` exited 0.
+  - **Candidate Image Build in Isolated Worktree**:
+    * Cloned repository to `/home/edclipse/candidate-ui-build` from `origin/main` at commit `7920c15580000ff352e2087d04a7fe82db24b381` (incorporating `7ee0ff27c98490a6d3482485f41f32ba5bb5258f`).
+    * Built candidate image: `edclipse-web:candidate-7ee0ff2` (`sha256:e9210c1cdc70998a81a506873c315c585356a178af7694d62fc3d77fc8cc09b8`, 381 MB).
+    * Verified non-root execution (`nextjs` UID 1001), `CMD ["node", "server.js"]`, and clean Next.js 15.5.26 production compilation (39/39 routes generated).
+  - **Deterministic Compose Cutover Execution**:
+    * Executed `/home/edclipse/Edclipse/scripts/execute_ui_cutover.sh` using `docker compose -f docker-compose.prod.yml -f docker-compose.candidate-ui.yml up -d --no-deps web`.
+    * Old container `a6a4153848d2` safely stopped and removed.
+    * New container `78e14ca53a5b42e9773b82b3a6d546b7f6408c8967c117f3cf2ab18954e467a5` created from image `edclipse-web:candidate-7ee0ff2`.
+    * Measured switchover downtime: **~5.0 seconds** (10:58:28–10:58:33 UTC).
+    * Database (`edclipse_postgres`) and reverse proxy (`edclipse_caddy`) containers remained running with 0 downtime.
+  - **Immediate Post-Deployment Verification (100% Green)**:
+    * Container Health: `docker exec 78e14ca53a5b wget -qO- http://127.0.0.1:3000/api/health` &rarr; HTTP 200 (Ready in 648ms). Status: `healthy`.
+    * Public HTTPS: `https://edclipse.com/api/health` &rarr; `HTTP/1.1 200 OK` (`{"status":"healthy","database":"connected"}`).
+    * Public Storefront Routes: `/`, `/login`, `/courses`, `/terms`, `/privacy`, `/copyright`, `/contact`, `/api/auth/session-status`, `/api/courses` all returned HTTP 200 OK.
+    * Protected Route Guards: `/account`, `/account/security`, `/wallet`, `/rewards`, `/subscribe`, `/admin`, `/admin/payments`, `/admin/support`, `/admin/courses` all strictly returned HTTP 307 redirecting to `/login`.
+    * Live Theme Design Tokens: Live CSS `/_next/static/css/b5e191c0a5e1e5fb.css` verified containing `--surface-raised`, `.preserve-dark-text`, and `[data-theme-container="dark"]`.
+    * AccountNav Parity: Verified shared 5-tab `AccountNav` compiled and active across account routes.
+    * Authenticated Route Security: `scripts/smoke_test_authenticated_app.js` passed 4/4 checks.
+    * Bunny Webhook Security: `scripts/smoke_test_bunny_webhook.js` passed 3/3 checks (authentic 200, tampered 401, oversize 413).
+    * Data & Entity Integrity: 0 migrations executed. 100% preservation across all 9 database models (Users: 5, Courses: 1, Lectures: 143, Enrollments: 1, Tiers: 3, Orders: 8, Payments: 8, Devices: 4, Webhooks: 2).
+  - **Rollback Readiness**: Deterministic rollback runner `scripts/rollback_ui_cutover.sh` verified on standby targeting `edclipse-web:rollback-pre-ui-hardening-8f60d05`. Zero rollback required.
+  - **Rule 18 Enforcement**: UI release is successfully deployed to production. Gate 6 (Desktop Standalone Installer Release) remains **STRICTLY LOCKED**.
+- **Target Surfaces**: Contabo VPS `169.58.74.10`, `edclipse_web`, `scripts/execute_ui_cutover.sh`, `scripts/rollback_ui_cutover.sh`, `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
+- **Git Branch**: `main`
+- **Baseline Commit**: `7920c15580000ff352e2087d04a7fe82db24b381` (`origin/main`)
+- **Status**: **`UI THEME HARDENING RELEASE DEPLOYED TO PRODUCTION (CONTAINER 78e14ca53a5b, 5s DOWNTIME, 100% GREEN SMOKE TESTS) — GATE 5 FORMALLY ACCEPTED — ZERO DATA LOSS — GATE 6 STRICTLY LOCKED UNDER RULE 18`**

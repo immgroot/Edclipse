@@ -1,0 +1,3 @@
+services:
+  web:
+    image: edclipse-web:candidate-7ee0ff2
