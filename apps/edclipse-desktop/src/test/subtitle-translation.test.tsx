@@ -93,6 +93,25 @@ Second subtitle cue line.
       expect(result.cues[0].text).toBe("Testing offline subtitle parsing.");
       expect(result.vttContent).toContain("00:00:02.100 --> 00:00:05.600");
     });
+
+    it("handles alphanumeric cue identifiers and cues containing only numeric text", () => {
+      const sampleVttWithAlphaId = `WEBVTT
+
+cue-intro
+00:00:01.000 --> 00:00:03.000
+2024
+
+cue-body
+00:00:03.500 --> 00:00:06.000
+Welcome to the cybersecurity module.
+`;
+      const result = parseSubtitleFile(sampleVttWithAlphaId);
+      expect(result.cues).toHaveLength(2);
+      expect(result.cues[0].id).toBe("cue-intro");
+      expect(result.cues[0].text).toBe("2024");
+      expect(result.cues[1].id).toBe("cue-body");
+      expect(result.cues[1].text).toBe("Welcome to the cybersecurity module.");
+    });
   });
 
   describe("2. translateCues Service Bridge", () => {

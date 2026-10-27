@@ -157,6 +157,8 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
   // Bunny Stream Published Tracks & Overwrite Protection Modal
   const [existingBunnyTracks, setExistingBunnyTracks] = useState<BunnyCaptionTrackItem[]>([]);
   const [isLoadingBunnyTracks, setIsLoadingBunnyTracks] = useState<boolean>(false);
+  const [bunnyTracksLoadFailed, setBunnyTracksLoadFailed] = useState<boolean>(false);
+  const [translatedLanguage, setTranslatedLanguage] = useState<string>("");
   const [overwriteModal, setOverwriteModal] = useState<{
     isOpen: boolean;
     srclang: string;
@@ -190,6 +192,7 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
   const fetchExistingBunnyTracks = async (lectureId: string) => {
     if (!session || !lectureId) return;
     setIsLoadingBunnyTracks(true);
+    setBunnyTracksLoadFailed(false);
     try {
       const serverUrl = getServerUrl();
       const res = await desktopFetch(`${serverUrl}/api/admin/curriculum/lectures/${encodeURIComponent(lectureId)}/subtitles`, {
@@ -197,9 +200,12 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
       });
       if (res.ok && res.data?.captions) {
         setExistingBunnyTracks(res.data.captions);
+        setBunnyTracksLoadFailed(false);
+      } else {
+        setBunnyTracksLoadFailed(true);
       }
     } catch {
-      // Non-blocking fetch
+      setBunnyTracksLoadFailed(true);
     } finally {
       setIsLoadingBunnyTracks(false);
     }
@@ -236,6 +242,7 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
         setDetectedLanguage("en");
         setDetectedProb(1.0);
         setTranslatedCues([]);
+        setTranslatedLanguage("");
         setStatusMessage({
           type: "success",
           text: `Imported "${file.name}" successfully! Loaded ${parsed.cues.length} subtitle cues. Ready for editing or multilingual translation.`,
@@ -265,6 +272,7 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
       });
       setCues([]);
       setTranslatedCues([]);
+      setTranslatedLanguage("");
       setStatusMessage({
         type: "info",
         text: `Loaded verified test sample: ${samplePath}`,
@@ -288,6 +296,7 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
     setSelectedFile(lecture);
     setCues([]);
     setTranslatedCues([]);
+    setTranslatedLanguage("");
     setStatusMessage({
       type: "info",
       text: "Loaded authorized 7.34m lecture: 001 Teaser - Hacking Windows 11 & Accessing the Webcam.mp4",
@@ -443,6 +452,7 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
 
       if (res.status === "COMPLETED" && res.cues) {
         setTranslatedCues(res.cues);
+        setTranslatedLanguage(targetLanguage);
         setTranslatedVttContent(res.vtt_content || "");
         setTranslatedSrtContent(res.srt_content || "");
         setActiveViewMode("dual");
@@ -607,11 +617,12 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
 
   const handleExportTranslatedVtt = async () => {
     if (!translatedVttContent) return;
+    const effectiveLang = translatedLanguage || targetLanguage;
     try {
-      const targetName = selectedFile ? `${selectedFile.name.replace(/\.[^/.]+$/, "")}_${targetLanguage}.vtt` : `subtitles_${targetLanguage}.vtt`;
+      const targetName = selectedFile ? `${selectedFile.name.replace(/\.[^/.]+$/, "")}_${effectiveLang}.vtt` : `subtitles_${effectiveLang}.vtt`;
       const savedPath = await exportSubtitles(targetName, translatedVttContent, "vtt");
       setExportedPath(savedPath);
-      setStatusMessage({ type: "success", text: `Exported Translated (${targetLanguage.toUpperCase()}) WebVTT to: ${savedPath}` });
+      setStatusMessage({ type: "success", text: `Exported Translated (${effectiveLang.toUpperCase()}) WebVTT to: ${savedPath}` });
     } catch (err: any) {
       if (err.message?.includes("cancelled")) return;
       setStatusMessage({ type: "error", text: err.message || "Failed to export translated WebVTT." });
@@ -620,11 +631,12 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
 
   const handleExportTranslatedSrt = async () => {
     if (!translatedSrtContent) return;
+    const effectiveLang = translatedLanguage || targetLanguage;
     try {
-      const targetName = selectedFile ? `${selectedFile.name.replace(/\.[^/.]+$/, "")}_${targetLanguage}.srt` : `subtitles_${targetLanguage}.srt`;
+      const targetName = selectedFile ? `${selectedFile.name.replace(/\.[^/.]+$/, "")}_${effectiveLang}.srt` : `subtitles_${effectiveLang}.srt`;
       const savedPath = await exportSubtitles(targetName, translatedSrtContent, "srt");
       setExportedPath(savedPath);
-      setStatusMessage({ type: "success", text: `Exported Translated (${targetLanguage.toUpperCase()}) SubRip SRT to: ${savedPath}` });
+      setStatusMessage({ type: "success", text: `Exported Translated (${effectiveLang.toUpperCase()}) SubRip SRT to: ${savedPath}` });
     } catch (err: any) {
       if (err.message?.includes("cancelled")) return;
       setStatusMessage({ type: "error", text: err.message || "Failed to export translated SRT." });
@@ -636,14 +648,22 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
     const lectureId = workspaceVideo?.lectureId;
     if (!lectureId || !session) return;
 
+    if (isLoadingBunnyTracks || bunnyTracksLoadFailed) {
+      setStatusMessage({
+        type: "error",
+        text: "Cannot verify existing CDN tracks because background discovery failed or is in progress. Please refresh and retry.",
+      });
+      return;
+    }
+
     let srclang = "en";
     let label = "English";
     let vttToUpload = vttContent;
 
     if (trackType === "translated") {
-      srclang = targetLanguage;
-      const match = TARGET_LANGUAGES.find((t) => t.value === targetLanguage);
-      label = match ? match.label.split(" ")[0] : targetLanguage.toUpperCase();
+      srclang = translatedLanguage || targetLanguage;
+      const match = TARGET_LANGUAGES.find((t) => t.value === srclang);
+      label = match ? match.label.split(" ")[0] : srclang.toUpperCase();
       vttToUpload = translatedVttContent;
     } else {
       srclang = detectedLanguage || "en";
@@ -1346,8 +1366,11 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
 
           {/* Side-by-side Dual Cue Editor / Single Editor View */}
           <div className="max-h-[500px] overflow-y-auto rounded-xl border border-border-base divide-y divide-border-subtle bg-surface-elevated/20">
-            {filteredCues.map((cue, index) => {
-              const transCue = translatedCues[index];
+            {filteredCues.map((cue) => {
+              const masterIndex = cues.findIndex((c) => c.id === cue.id);
+              const transCue = masterIndex >= 0 ? translatedCues[masterIndex] : undefined;
+              const effectiveTargetLang = (translatedLanguage || targetLanguage).toUpperCase();
+
               return (
                 <div key={cue.id} className="p-3.5 flex items-start gap-3 hover:bg-surface-elevated/40 transition-colors">
                   <span className="w-7 h-7 rounded-lg bg-surface-elevated border border-border-base text-content-secondary font-mono text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
@@ -1380,7 +1403,7 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
                           <textarea
                             rows={2}
                             value={cue.text}
-                            onChange={(e) => handleUpdateCueText(index, e.target.value)}
+                            onChange={(e) => masterIndex >= 0 && handleUpdateCueText(masterIndex, e.target.value)}
                             className="w-full bg-surface border border-border-base rounded-lg p-2 text-xs text-content-primary focus:border-brand focus:ring-2 focus:ring-brand resize-none font-sans"
                           />
                         </div>
@@ -1388,12 +1411,12 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
                         {/* Translated Cue Textarea */}
                         <div className="space-y-1">
                           <div className="text-[10px] font-semibold text-amber-500 uppercase tracking-wider">
-                            Translated ({targetLanguage.toUpperCase()})
+                            Translated ({effectiveTargetLang})
                           </div>
                           <textarea
                             rows={2}
                             value={transCue?.text || ""}
-                            onChange={(e) => handleUpdateTranslatedCueText(index, e.target.value)}
+                            onChange={(e) => masterIndex >= 0 && handleUpdateTranslatedCueText(masterIndex, e.target.value)}
                             className="w-full bg-surface border border-amber-500/40 rounded-lg p-2 text-xs text-content-primary focus:border-amber-500 focus:ring-2 focus:ring-amber-500 resize-none font-sans"
                             placeholder="Translation will appear here..."
                           />
@@ -1402,12 +1425,12 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
                     ) : activeViewMode === "translated" && translatedCues.length > 0 ? (
                       <div className="space-y-1">
                         <div className="text-[10px] font-semibold text-amber-500 uppercase tracking-wider">
-                          Translated ({targetLanguage.toUpperCase()})
+                          Translated ({effectiveTargetLang})
                         </div>
                         <textarea
                           rows={2}
                           value={transCue?.text || ""}
-                          onChange={(e) => handleUpdateTranslatedCueText(index, e.target.value)}
+                          onChange={(e) => masterIndex >= 0 && handleUpdateTranslatedCueText(masterIndex, e.target.value)}
                           className="w-full bg-surface border border-amber-500/40 rounded-lg p-2 text-xs text-content-primary focus:border-amber-500 focus:ring-2 focus:ring-amber-500 resize-none font-sans"
                         />
                       </div>
@@ -1415,14 +1438,14 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
                       <textarea
                         rows={2}
                         value={cue.text}
-                        onChange={(e) => handleUpdateCueText(index, e.target.value)}
+                        onChange={(e) => masterIndex >= 0 && handleUpdateCueText(masterIndex, e.target.value)}
                         className="w-full bg-surface border border-border-base rounded-lg p-2 text-xs text-content-primary focus:border-brand focus:ring-2 focus:ring-brand resize-none font-sans"
                       />
                     )}
                   </div>
 
                   <button
-                    onClick={() => handleDeleteCue(index)}
+                    onClick={() => masterIndex >= 0 && handleDeleteCue(masterIndex)}
                     className="p-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 transition-colors shrink-0 cursor-pointer mt-0.5"
                     title="Delete cue"
                   >

@@ -464,19 +464,14 @@ def translate_text_lexicon(text: str, source_lang: str, target_lang: str) -> str
 
     # If translating into English from Urdu/Arabic/Spanish etc.
     elif target_lang == "en" and source_lang in OFFLINE_TECHNICAL_TERMS:
-        reverse_dict = {v: k for k, v in OFFLINE_TECHNICAL_TERMS[source_lang].items()}
-        for native_term, en_term in reverse_dict.items():
+        reverse_dict = {v: k for k, v in OFFLINE_TECHNICAL_TERMS[source_lang].items() if v}
+        for native_term, en_term in sorted(reverse_dict.items(), key=lambda x: len(x[0]), reverse=True):
             if native_term in masked_text:
                 masked_text = masked_text.replace(native_term, en_term)
 
     # 4. Restore markup tags
     for i, tag in enumerate(tags):
         masked_text = masked_text.replace(f"__TAG_{i}__", tag, 1)
-
-    # If no replacements were possible, prepend language indicator for clear review
-    if masked_text == text and source_lang != target_lang:
-        lang_label = SUPPORTED_LANGUAGES.get(target_lang, target_lang.upper())
-        return f"[{lang_label}] {text}"
 
     return masked_text
 
@@ -495,6 +490,18 @@ def translate_cues(
     """
     s_lang = normalize_lang_code(source_lang)
     t_lang = normalize_lang_code(target_lang)
+
+    # Guard: Reject unsupported language pairs to prevent publishing placeholder untranslated captions
+    if s_lang != t_lang:
+        pair_supported = (
+            (s_lang == "en" and (t_lang in OFFLINE_TECHNICAL_TERMS or (s_lang, t_lang) in PHRASE_TRANSLATIONS))
+            or (t_lang == "en" and (s_lang in OFFLINE_TECHNICAL_TERMS or (s_lang, t_lang) in PHRASE_TRANSLATIONS))
+            or ((s_lang, t_lang) in PHRASE_TRANSLATIONS)
+        )
+        if not pair_supported:
+            raise ValueError(
+                f"Translation from '{s_lang}' to '{t_lang}' is not supported by the offline engine."
+            )
 
     total_cues = len(cues)
     translated_cues = []

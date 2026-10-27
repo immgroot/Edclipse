@@ -422,8 +422,14 @@ export function parseSubtitleFile(rawContent: string): { cues: SubtitleCue[]; vt
       const startTime = parseTime(match[1], match[2], match[3], match[4]);
       const endTime = parseTime(match[5], match[6], match[7], match[8]);
 
+      // Look back for optional cue identifier line (supports both numeric and alphanumeric IDs)
+      let cueId = String(cueCounter++);
+      if (i > 0 && lines[i - 1].trim() !== "" && !timeRegex.test(lines[i - 1].trim()) && !lines[i - 1].trim().startsWith("WEBVTT")) {
+        cueId = lines[i - 1].trim();
+      }
+
       currentCue = {
-        id: String(cueCounter++),
+        id: cueId,
         startTime,
         endTime,
         startTimeStr: formatVttTimestamp(startTime),
@@ -437,7 +443,8 @@ export function parseSubtitleFile(rawContent: string): { cues: SubtitleCue[]; vt
           currentCue = null;
           textLines = [];
         }
-      } else if (!/^\d+$/.test(line) || textLines.length > 0) {
+      } else {
+        // Any non-empty line after the timestamp line is part of the cue text
         textLines.push(line);
       }
     }

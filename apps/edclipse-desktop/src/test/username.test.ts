@@ -64,7 +64,7 @@ describe("Phase 3.1: Student Unique Username & Watermark Strategy (OPEN-DEC-06)"
 
     it("generates privacy-preserving base slugs without leaking email domain or legal name", () => {
       expect(generateBaseSlug("Omar Mukhtar")).toBe("omar");
-      expect(generateBaseSlug("A. B. Student")).toBe("a_student");
+      expect(generateBaseSlug("Al Smith")).toBe("learner"); // Privacy invariant: never expose full legal name
       expect(generateBaseSlug(null, "student.learning@gmail.com")).toBe("student_learning");
       expect(generateBaseSlug(null, null)).toBe("learner");
     });

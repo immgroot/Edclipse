@@ -56,7 +56,7 @@ async function runTests() {
   assert.strictEqual(sanitizeUsername("Élève Français"), "eleve_francais");
 
   assert.strictEqual(generateBaseSlug("Omar Mukhtar"), "omar");
-  assert.strictEqual(generateBaseSlug("A. B. Student"), "a_student");
+  assert.strictEqual(generateBaseSlug("Al Smith"), "learner"); // Privacy invariant: never expose full legal name
   assert.strictEqual(generateBaseSlug(null, "student.learning@gmail.com"), "student_learning");
   assert.strictEqual(generateBaseSlug(null, null), "learner");
   console.log("✔ 2. sanitizeUsername & Privacy Base Slug tests passed.");

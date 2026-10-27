@@ -167,11 +167,9 @@ export function generateBaseSlug(name?: string | null, email?: string | null): s
     if (firstWord.length >= MIN_USERNAME_LENGTH) {
       return sanitizeUsername(firstWord);
     }
-    // If first name is short (e.g. "Al"), try combining first and last initial
-    if (tokens.length > 1) {
-      const combined = `${tokens[0]}_${tokens[tokens.length - 1]}`.toLowerCase();
-      return sanitizeUsername(combined);
-    }
+    // If first name is short (e.g. "Al"), avoid exposing full legal name.
+    // Instead of combining with last name, return neutral candidate:
+    return "learner";
   }
 
   // 2. Try prefix before '@' from email if name is unavailable
@@ -184,6 +182,16 @@ export function generateBaseSlug(name?: string | null, email?: string | null): s
   }
 
   return "learner";
+}
+
+/**
+ * Safely appends a collision suffix without exceeding MAX_USERNAME_LENGTH.
+ * Reserves exact room for suffix and separator so suffix is never truncated.
+ */
+function withSuffix(base: string, suffix: string): string {
+  const maxBaseLen = MAX_USERNAME_LENGTH - suffix.length - 1;
+  const trimmedBase = base.slice(0, Math.max(1, maxBaseLen)).replace(/[-_]+$/, "");
+  return `${trimmedBase}_${suffix}`;
 }
 
 export interface GenerateUniqueUsernameOptions {
@@ -210,7 +218,7 @@ export async function generateUniqueUsername(
   // 2. Derive deterministic 3-character suffix from userId if provided
   if (options.userId) {
     const hash = crypto.createHash("sha256").update(options.userId).digest("hex").slice(0, 3);
-    const candidate = sanitizeUsername(`${baseSlug}_${hash}`);
+    const candidate = sanitizeUsername(withSuffix(baseSlug, hash));
     if (isValidUsername(candidate).valid && !(await options.isTaken(candidate))) {
       return candidate;
     }
@@ -219,7 +227,7 @@ export async function generateUniqueUsername(
   // 3. Incrementing numeric collision resolution loop
   for (let attempt = 1; attempt <= 20; attempt++) {
     const suffix = attempt < 10 ? `0${attempt}` : String(attempt);
-    const candidate = sanitizeUsername(`${baseSlug}_${suffix}`);
+    const candidate = sanitizeUsername(withSuffix(baseSlug, suffix));
     if (isValidUsername(candidate).valid && !(await options.isTaken(candidate))) {
       return candidate;
     }
@@ -227,7 +235,7 @@ export async function generateUniqueUsername(
 
   // 4. Random entropy fallback (guaranteed collision resistance)
   const randomHex = crypto.randomBytes(3).toString("hex");
-  return sanitizeUsername(`${baseSlug}_${randomHex}`);
+  return sanitizeUsername(withSuffix(baseSlug, randomHex));
 }
 
 /**
