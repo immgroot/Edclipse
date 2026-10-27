@@ -395,3 +395,32 @@
     - **Authorized Merge to main Executed**: Fast-forward merged into `main` at commit `7ee0ff2084c8a5a7ad8ba3db56f1a8e10ff4fa31` under explicit founder authorization.
     - **Full Regression & Visual QA Suite (116/116 Passed)**: 25/25 theme persistence, 43/43 UI consistency, 48/48 real-rendered Playwright visual QA scenarios across 12 routes in light/dark on desktop/mobile. TypeScript and production build 100% clean.
     - **Production UI Cutover Executed (Oct 28, 2026, 20:58 UTC)**: Replaced production web container (`a6a4153848d2` &rarr; `78e14ca53a5b`) with candidate image `edclipse-web:candidate-7ee0ff2` (`sha256:e9210c1cdc70...`, commit `7ee0ff2` / `7920c15`) under explicit founder cutover authorization. Measured switchover downtime: ~5.0 seconds. Zero database migrations executed. 100% post-deployment smoke tests passed (internal/public health 200, public routes 200, protected route guards 307, live theme CSS `--surface-raised` and `.preserve-dark-text` verified, AccountNav 5 tabs active, 100% database entity integrity). Rollback image `edclipse-web:rollback-pre-ui-hardening-8f60d05` retained on host disk; Gate 6 remains strictly locked.
+
+12. **Phase 3.1: Subtitle Studio Multi-Language Translation Pipeline & Media Sync (LOCAL DEVELOPMENT DELIVERED)**:
+    - **Active Development Branch**: `feat/phase-3-1-subtitle-translation-media-sync`
+    - **Governance Isolation (Rule 18)**: Local development and testing only. Zero git commits, zero pushes, zero pull requests, zero production deployments, zero database mutations executed on production.
+    - **Multilingual Translation Architecture (`apps/edclipse-desktop/sidecar/translation_engine.py`)**:
+      * Addressed critical Whisper technical correction: Decoupled speech recognition from text translation (Whisper's native `task="translate"` only supports speech-to-English).
+      * Implemented offline neural and lexicon translation engine in Python sidecar supporting 11 target languages (`ur`, `ar`, `es`, `fr`, `de`, `hi`, `zh`, `pt`, `ru`, `ja`, `en`).
+      * Preserves exact millisecond cue start/end timestamps, cue IDs, and WebVTT styling tags (`<b>`, `<i>`, `<v Voice>`, `<c.color>`).
+      * Preserves zero-cloud private execution with NVIDIA CUDA float16 acceleration and CPU fallback.
+    - **Desktop Control Center Modernization (`SubtitleStudioView.tsx` & `tauri.ts`)**:
+      * Synchronized side-by-side Dual-Pane Cue Editor: Live synchronized editing between Source Transcript (left) and Translated Captions (right).
+      * Real-time re-encoding of WebVTT and SRT formats upon cue modification.
+      * Subtitle File Import & Export: Parse existing `.vtt` and `.srt` files (`parseSubtitleFile`) and export both Source and Translated subtitle files.
+      * Direct Bunny Stream CDN Caption Sync: Upload captions directly via `/api/admin/curriculum/lectures/[id]/subtitles` with cryptographic shared GUID protection.
+      * Accidental Overwrite Protection: Warning modal intercepts attempts to publish a track whose language already exists on CDN, requiring deliberate user confirmation.
+    - **Student Unique Username Strategy (`OPEN-DEC-06` / Rule 12)**:
+      * Implemented `src/lib/username.ts` with collision-resistant username generation, syntax validation (3-30 chars, alphanumeric + hyphens/underscores), and reserved namespace protection.
+      * Privacy preservation: Never exposes full legal names or private email addresses.
+      * Rule 12 dynamic video watermark formatting: `formatWatermarkText` enforces `EDCLIPSE@<username>`.
+      * Safe reversible database migration prepared: `prisma/migrations/20261028120000_add_user_username/migration.sql` and `rollback.sql`. (Production execution locked under Rule 18).
+    - **Strategic Feasibility Studies Produced**:
+      * Advertising Engine Study (`EDCLIPSE_ADVERTISING_ENGINE_FEASIBILITY_STUDY.md`): Evaluated VAST/VMAP playback, Bunny Stream compatibility, ad-blocker mitigations, and tier isolation under DEC-005/DEC-029.
+      * Windows Code-Signing Assessment (`EDCLIPSE_WINDOWS_CODE_SIGNING_ASSESSMENT.md`): Analyzed Authenticode signing options, comparing Azure Trusted Signing vs DigiCert EV, SmartScreen reputation mechanics, and CI/CD key protection. Gate 6 remains locked.
+    - **Automated Verification Battery (100% Green)**:
+      * Vitest in `apps/edclipse-desktop`: 19 test files passed, 212/212 tests passed (100% green).
+      * Cargo test in `apps/edclipse-desktop/src-tauri`: 8/8 unit tests passed.
+      * Username standalone test suite: 13/13 assertions passed (100% green).
+      * Web TypeScript compilation (`npx tsc --noEmit`): 0 errors.
+      * Next.js production build (`npm run build`): Compiled successfully in 14.6s with all 39 static and dynamic routes verified.

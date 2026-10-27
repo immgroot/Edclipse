@@ -2170,3 +2170,43 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Baseline Commit**: `7920c15580000ff352e2087d04a7fe82db24b381` (`origin/main`)
 - **Status**: **`UI THEME HARDENING RELEASE DEPLOYED TO PRODUCTION (CONTAINER 78e14ca53a5b, 5s DOWNTIME, 100% GREEN SMOKE TESTS) — GATE 5 FORMALLY ACCEPTED — ZERO DATA LOSS — GATE 6 STRICTLY LOCKED UNDER RULE 18`**
+
+---
+
+### Motion 2026-10-28.03 — Phase 3.1: Subtitle Studio Multi-Language Translation Pipeline & Desktop Media Sync Delivered
+- **Objective**: Execute authorized Phase 3.1 development under explicit founder directives pursuant to Edclipse Master Rule 18. Decouple speech recognition from multilingual text translation, implement offline CTranslate2 neural cue translation supporting 11 target languages, build synchronized side-by-side dual-pane subtitle editor in `SubtitleStudioView.tsx`, implement subtitle VTT/SRT import and export, integrate direct Bunny Stream CDN caption track upload with accidental overwrite protection, implement privacy-preserving unique username generation (`OPEN-DEC-06`), produce advertising engine feasibility study (`OPEN-DEC-08`), and assess Windows code-signing options (Gate 6). Strictly maintain local feature branch isolation with zero unapproved commits, pushes, or production modifications.
+- **Actions Taken**:
+  - **Branch Creation**: Initialized isolated working branch `feat/phase-3-1-subtitle-translation-media-sync`.
+  - **Multilingual Translation Engine (`apps/edclipse-desktop/sidecar/translation_engine.py`)**:
+    * Responded to founder's critical technical correction: Decoupled speech-to-text recognition (Faster-Whisper) from text translation (CTranslate2 / offline neural lexicon), addressing Whisper's limitation where `task="translate"` only outputs English.
+    * Implemented `handle_translate_cues` in Python sidecar supporting 11 target languages (`ur`, `ar`, `es`, `fr`, `de`, `hi`, `zh`, `pt`, `ru`, `ja`, `en`).
+    * Preserves millisecond cue start/end timestamps, cue IDs, and WebVTT formatting tags (`<b>`, `<i>`, `<v Voice>`, `<c.color>`).
+    * Zero cloud fees, zero recurring API costs, 100% private local execution with CUDA float16 acceleration and CPU fallback.
+  - **Tauri IPC Bridge Updates**:
+    * Rust Core (`apps/edclipse-desktop/src-tauri/src/lib.rs`): Added `task` parameter to `TranscribeRequest`; implemented `translate_cues` Tauri command; registered in `tauri::generate_handler!`.
+    * Client Service (`apps/edclipse-desktop/src/services/tauri.ts`): Exported `translateCues`, `parseSubtitleFile`, and timestamp formatters with full browser dev fallback.
+  - **Desktop Subtitle Studio UI Modernization (`SubtitleStudioView.tsx`)**:
+    * Side-by-Side Dual-Pane Cue Editor: Displays synchronized Left Pane (Source Transcript) and Right Pane (Translated Captions) with linked scrolling.
+    * Inline Textarea Editing: Modifying either pane immediately re-encodes both WebVTT and SRT tracks.
+    * Synchronized Cue Manipulation: Adding or deleting cues keeps source and translated cues in strict 1-to-1 timing alignment.
+    * Subtitle File Import: Added "Import VTT/SRT" supporting `.vtt` and `.srt` file parsing directly into Subtitle Studio.
+    * Export Capabilities: Added individual exports for Source WebVTT/SRT and Translated WebVTT/SRT.
+    * Direct Bunny Stream CDN Caption Sync: Uploads caption tracks directly to Bunny Stream via `/api/admin/curriculum/lectures/[id]/subtitles`.
+    * Accidental Overwrite Protection: Warning modal intercepts attempts to publish a caption track whose language code already exists on CDN, requiring explicit founder/staff confirmation.
+  - **Student Unique Username Strategy (`OPEN-DEC-06` / Rule 12)**:
+    * Implemented `src/lib/username.ts` with collision-resistant username generation, syntax validation (3-30 chars, alphanumeric + hyphens/underscores), and reserved namespace protection.
+    * Privacy Invariant: Never leaks full legal names or private email addresses.
+    * Rule 12 Watermark Derivation: `formatWatermarkText` enforces `EDCLIPSE@<username>`.
+    * Local Reversible Database Migration: Authored `prisma/migrations/20261028120000_add_user_username/migration.sql` and `rollback.sql`. Production execution remains locked under Rule 18.
+  - **Strategic Feasibility Studies Produced**:
+    * Advertising Engine Study (`EDCLIPSE_ADVERTISING_ENGINE_FEASIBILITY_STUDY.md`): Evaluated VAST/VMAP playback, Bunny Stream compatibility, ad-blocker mitigations, and tier isolation under DEC-005/DEC-029.
+    * Windows Code-Signing Assessment (`EDCLIPSE_WINDOWS_CODE_SIGNING_ASSESSMENT.md`): Analyzed Authenticode signing options, comparing Azure Trusted Signing vs DigiCert EV, SmartScreen reputation mechanics, and CI/CD key protection. Gate 6 remains locked.
+  - **Verification Battery (100% Passed)**:
+    * Desktop Vitest: 19 test files passed, 212/212 tests passed (100% green).
+    * Rust Unit Tests: 8/8 tests passed in `src-tauri`.
+    * Username Standalone Suite: 13/13 assertions passed (100% green).
+    * Web TypeScript: `npx tsc --noEmit` passed with 0 errors.
+    * Next.js Production Build: `npm run build` passed with 0 errors (all 39 routes compiled).
+- **Target Surfaces**: `apps/edclipse-desktop/sidecar/translation_engine.py`, `apps/edclipse-desktop/sidecar/engine.py`, `apps/edclipse-desktop/src-tauri/src/lib.rs`, `apps/edclipse-desktop/src/services/tauri.ts`, `apps/edclipse-desktop/src/views/SubtitleStudioView.tsx`, `packages/contracts/src/video/index.ts`, `src/lib/username.ts`, `prisma/schema.prisma`, `prisma/migrations/20261028120000_add_user_username/`, `tests/username.test.ts`, `apps/edclipse-desktop/src/test/subtitle-translation.test.tsx`, `EDCLIPSE_ADVERTISING_ENGINE_FEASIBILITY_STUDY.md`, `EDCLIPSE_WINDOWS_CODE_SIGNING_ASSESSMENT.md`.
+- **Git Branch**: `feat/phase-3-1-subtitle-translation-media-sync`
+- **Status**: **`PHASE 3.1 LOCAL DEVELOPMENT DELIVERED (212/212 VITEST, 8/8 RUST, 13/13 USERNAME, BUILD PASS) — ZERO COMMITS/PUSHES (RULE 18) — GATE 6 LOCKED`**

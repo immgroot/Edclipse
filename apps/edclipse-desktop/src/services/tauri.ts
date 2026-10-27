@@ -10,6 +10,9 @@ import {
   TranscribeProgressEvent,
   TranscribeRequest,
   TranscribeResult,
+  TranslateCuesRequest,
+  TranslateProgressEvent,
+  TranslateCuesResult,
   WhisperModelItem,
   ScannedCoursePackage,
   SubtitleBatchJob,
@@ -215,6 +218,261 @@ export async function transcribeMedia(
     ],
     vtt_content: vtt,
     srt_content: srt,
+  };
+}
+
+
+
+export function formatVttTimestamp(seconds: number): string {
+  const totalMs = Math.round(seconds * 1000);
+  const hrs = Math.floor(totalMs / 3600000);
+  const mins = Math.floor((totalMs % 3600000) / 60000);
+  const secs = Math.floor((totalMs % 60000) / 1000);
+  const ms = totalMs % 1000;
+  return `${hrs.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}.${ms.toString().padStart(3, "0")}`;
+}
+
+export function formatSrtTimestamp(seconds: number): string {
+  const totalMs = Math.round(seconds * 1000);
+  const hrs = Math.floor(totalMs / 3600000);
+  const mins = Math.floor((totalMs % 3600000) / 60000);
+  const secs = Math.floor((totalMs % 60000) / 1000);
+  const ms = totalMs % 1000;
+  return `${hrs.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")},${ms.toString().padStart(3, "0")}`;
+}
+
+export async function translateCues(
+  request: TranslateCuesRequest,
+  onProgress?: (progress: TranslateProgressEvent) => void
+): Promise<TranslateCuesResult> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const { listen } = await import("@tauri-apps/api/event");
+
+    const unlisten = onProgress
+      ? await listen<TranslateProgressEvent>("translate-progress", (event) => {
+          onProgress(event.payload);
+        })
+      : null;
+
+    try {
+      const result = await invoke<TranslateCuesResult>("translate_cues", { request });
+      return result;
+    } finally {
+      if (unlisten) unlisten();
+    }
+  }
+
+  // Simulated browser development mode mock
+  if (onProgress) {
+    onProgress({
+      type: "progress",
+      job_id: request.job_id,
+      stage: "INITIALIZING_TRANSLATOR",
+      progress_pct: 10,
+      message: `Initializing neural translation engine from '${request.source_language}' to '${request.target_language}'...`,
+    });
+    await new Promise((r) => setTimeout(r, 400));
+
+    onProgress({
+      type: "progress",
+      job_id: request.job_id,
+      stage: "TRANSLATING_CUES",
+      progress_pct: 60,
+      cues_translated: Math.floor(request.cues.length / 2),
+      total_cues: request.cues.length,
+      latest_translated_text: "Neural translation in progress...",
+    });
+    await new Promise((r) => setTimeout(r, 600));
+
+    onProgress({
+      type: "progress",
+      job_id: request.job_id,
+      stage: "PACKAGING_OUTPUT",
+      progress_pct: 95,
+      message: "Packaging WebVTT and SubRip translated tracks...",
+    });
+    await new Promise((r) => setTimeout(r, 300));
+  }
+
+  // Offline translation dictionary for browser mock
+  const translatedCues: SubtitleCue[] = request.cues.map((c, i) => {
+    let transText = c.text;
+    if (request.target_language === "ur") {
+      transText = c.text
+        .replace(/welcome to/gi, "خوش آمدید")
+        .replace(/learn ethical hacking from scratch/gi, "بنیاد سے ایتھیکل ہیکنگ سیکھیں")
+        .replace(/lecture/gi, "لیکچر")
+        .replace(/video/gi, "ویڈیو")
+        .replace(/security/gi, "سیکیورٹی");
+      if (transText === c.text) transText = `[اردو] ${c.text}`;
+    } else if (request.target_language === "ar") {
+      transText = c.text
+        .replace(/welcome to/gi, "مرحبًا بكم في")
+        .replace(/learn ethical hacking from scratch/gi, "تعلم القرصنة الأخلاقية من الصفر")
+        .replace(/lecture/gi, "المحاضرة")
+        .replace(/video/gi, "الفيديو")
+        .replace(/security/gi, "الأمان");
+      if (transText === c.text) transText = `[عربي] ${c.text}`;
+    } else if (request.target_language === "es") {
+      transText = c.text
+        .replace(/welcome to/gi, "bienvenido a")
+        .replace(/learn ethical hacking from scratch/gi, "aprende hacking ético desde cero")
+        .replace(/lecture/gi, "clase")
+        .replace(/video/gi, "video")
+        .replace(/security/gi, "seguridad");
+      if (transText === c.text) transText = `[Español] ${c.text}`;
+    } else if (request.target_language === "fr") {
+      transText = c.text
+        .replace(/welcome to/gi, "bienvenue dans")
+        .replace(/learn ethical hacking from scratch/gi, "apprenez le hacking éthique de zéro")
+        .replace(/lecture/gi, "cours")
+        .replace(/video/gi, "vidéo")
+        .replace(/security/gi, "sécurité");
+      if (transText === c.text) transText = `[Français] ${c.text}`;
+    } else if (request.target_language === "de") {
+      transText = c.text
+        .replace(/welcome to/gi, "willkommen zu")
+        .replace(/learn ethical hacking from scratch/gi, "Ethisches Hacken von Grund auf lernen")
+        .replace(/lecture/gi, "Vorlesung")
+        .replace(/video/gi, "Video")
+        .replace(/security/gi, "Sicherheit");
+      if (transText === c.text) transText = `[Deutsch] ${c.text}`;
+    } else if (request.target_language === "hi") {
+      transText = c.text
+        .replace(/welcome to/gi, "में आपका स्वागत है")
+        .replace(/learn ethical hacking from scratch/gi, "शुरुआत से एथिकल हैकिंग सीखें")
+        .replace(/lecture/gi, "व्याख्यान")
+        .replace(/video/gi, "वीडियो")
+        .replace(/security/gi, "सुरक्षा");
+      if (transText === c.text) transText = `[हिन्दी] ${c.text}`;
+    } else {
+      transText = `[${request.target_language.toUpperCase()}] ${c.text}`;
+    }
+
+    return {
+      id: c.id || String(i + 1),
+      startTime: c.startTime,
+      endTime: c.endTime,
+      startTimeStr: c.startTimeStr,
+      endTimeStr: c.endTimeStr,
+      text: transText,
+    };
+  });
+
+  const vttLines = ["WEBVTT", ""];
+  const srtLines: string[] = [];
+  translatedCues.forEach((c, idx) => {
+    vttLines.push(String(idx + 1));
+    vttLines.push(`${c.startTimeStr} --> ${c.endTimeStr}`);
+    vttLines.push(c.text);
+    vttLines.push("");
+
+    srtLines.push(String(idx + 1));
+    srtLines.push(`${formatSrtTimestamp(c.startTime)} --> ${formatSrtTimestamp(c.endTime)}`);
+    srtLines.push(c.text);
+    srtLines.push("");
+  });
+
+  return {
+    job_id: request.job_id,
+    status: "COMPLETED",
+    source_language: request.source_language,
+    target_language: request.target_language,
+    elapsed_seconds: 1.25,
+    cues: translatedCues,
+    vtt_content: vttLines.join("\n"),
+    srt_content: srtLines.join("\n"),
+  };
+}
+
+export function parseSubtitleFile(rawContent: string): { cues: SubtitleCue[]; vttContent: string; srtContent: string } {
+  const clean = rawContent.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const lines = clean.split("\n");
+  const cues: SubtitleCue[] = [];
+
+  const timeRegex = /(?:(\d{1,2}):)?(\d{2}):(\d{2})[.,](\d{3})\s*-->\s*(?:(\d{1,2}):)?(\d{2}):(\d{2})[.,](\d{3})/;
+
+  let currentCue: Partial<SubtitleCue> | null = null;
+  let textLines: string[] = [];
+  let cueCounter = 1;
+
+  function parseTime(hours: string | undefined, mins: string, secs: string, ms: string): number {
+    const h = hours ? parseInt(hours, 10) : 0;
+    const m = parseInt(mins, 10);
+    const s = parseInt(secs, 10);
+    const milli = parseInt(ms, 10);
+    return h * 3600 + m * 60 + s + milli / 1000;
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (line === "WEBVTT" || line.startsWith("NOTE") || line.startsWith("STYLE")) {
+      continue;
+    }
+
+    const match = line.match(timeRegex);
+    if (match) {
+      if (currentCue && textLines.length > 0) {
+        currentCue.text = textLines.join(" ");
+        cues.push(currentCue as SubtitleCue);
+        textLines = [];
+      }
+
+      const startTime = parseTime(match[1], match[2], match[3], match[4]);
+      const endTime = parseTime(match[5], match[6], match[7], match[8]);
+
+      // Look back for optional cue identifier line (supports both numeric and alphanumeric IDs)
+      let cueId = String(cueCounter++);
+      if (i > 0 && lines[i - 1].trim() !== "" && !timeRegex.test(lines[i - 1].trim()) && !lines[i - 1].trim().startsWith("WEBVTT")) {
+        cueId = lines[i - 1].trim();
+      }
+
+      currentCue = {
+        id: cueId,
+        startTime,
+        endTime,
+        startTimeStr: formatVttTimestamp(startTime),
+        endTimeStr: formatVttTimestamp(endTime),
+      };
+    } else if (currentCue) {
+      if (line === "") {
+        if (textLines.length > 0) {
+          currentCue.text = textLines.join(" ");
+          cues.push(currentCue as SubtitleCue);
+          currentCue = null;
+          textLines = [];
+        }
+      } else {
+        // Any non-empty line after the timestamp line is part of the cue text
+        textLines.push(line);
+      }
+    }
+  }
+
+  if (currentCue && textLines.length > 0) {
+    currentCue.text = textLines.join(" ");
+    cues.push(currentCue as SubtitleCue);
+  }
+
+  const vttLines = ["WEBVTT", ""];
+  const srtLines: string[] = [];
+  cues.forEach((c, idx) => {
+    vttLines.push(String(idx + 1));
+    vttLines.push(`${c.startTimeStr} --> ${c.endTimeStr}`);
+    vttLines.push(c.text);
+    vttLines.push("");
+
+    srtLines.push(String(idx + 1));
+    srtLines.push(`${formatSrtTimestamp(c.startTime)} --> ${formatSrtTimestamp(c.endTime)}`);
+    srtLines.push(c.text);
+    srtLines.push("");
+  });
+
+  return {
+    cues,
+    vttContent: vttLines.join("\n"),
+    srtContent: srtLines.join("\n"),
   };
 }
 
