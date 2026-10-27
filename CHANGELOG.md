@@ -2,8 +2,8 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
-## [1.26.0-dev] — 2026-10-28 (Phase 3.1 Subtitle Studio Multilingual Translation Pipeline & Media Sync Delivered)
-### Phase 3.1: Subtitle Studio Multi-Language Translation Pipeline & Desktop Media Sync (Local Development)
+## [1.26.0] — 2026-10-28 (Phase 3.1 Subtitle Studio Multilingual Translation Pipeline & Media Sync SQUASH-MERGED to main)
+### Phase 3.1: Subtitle Studio Multi-Language Translation Pipeline & Desktop Media Sync (PR #40 Merged, Commit 0c41e56)
 
 #### Multilingual Translation Engine & Whisper Decoupling
 - **Decoupled Architecture**: Strictly decoupled speech-to-text recognition (Faster-Whisper) from text translation (CTranslate2 / offline neural lexicon), addressing the limitation where Whisper's `task="translate"` only outputs English.

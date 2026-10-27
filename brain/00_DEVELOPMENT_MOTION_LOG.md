@@ -2210,3 +2210,36 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Target Surfaces**: `apps/edclipse-desktop/sidecar/translation_engine.py`, `apps/edclipse-desktop/sidecar/engine.py`, `apps/edclipse-desktop/src-tauri/src/lib.rs`, `apps/edclipse-desktop/src/services/tauri.ts`, `apps/edclipse-desktop/src/views/SubtitleStudioView.tsx`, `packages/contracts/src/video/index.ts`, `src/lib/username.ts`, `prisma/schema.prisma`, `prisma/migrations/20261028120000_add_user_username/`, `tests/username.test.ts`, `apps/edclipse-desktop/src/test/subtitle-translation.test.tsx`, `EDCLIPSE_ADVERTISING_ENGINE_FEASIBILITY_STUDY.md`, `EDCLIPSE_WINDOWS_CODE_SIGNING_ASSESSMENT.md`.
 - **Git Branch**: `feat/phase-3-1-subtitle-translation-media-sync`
 - **Status**: **`PHASE 3.1 LOCAL DEVELOPMENT DELIVERED (212/212 VITEST, 8/8 RUST, 13/13 USERNAME, BUILD PASS) — ZERO COMMITS/PUSHES (RULE 18) — GATE 6 LOCKED`**
+
+---
+
+### Motion 2026-10-28.04 — Phase 3.1 CodeRabbit Refinements, PR #40 Squash-Merge to main & Production Isolation Lock
+- **Objective**: Implement all 5 CodeRabbit review refinements on PR #40, execute staging verification of database migration `20261028120000_add_user_username`, conduct forensic investigation into local PostgreSQL test logs, execute founder-authorized squash merge of PR #40 into `main`, verify post-merge CI on `main`, confirm zero production mutations, and prepare comprehensive production migration runbook pursuant to Edclipse Master Rules 17 and 18.
+- **Actions Taken**:
+  - **CodeRabbit Refinements Implemented (Commit `0edfb01`)**:
+    * Refinement 1 (`SubtitleStudioView.tsx`): Added locked `translatedLanguage` state at translation completion time. Bound file exports, publishing payloads, and UI badges to `translatedLanguage` rather than live select dropdown.
+    * Refinement 2 (`SubtitleStudioView.tsx`): Resolved real `masterIndex` via `cues.findIndex(c => c.id === cue.id)` in filtered cue searches, eliminating index corruption on cue edit and deletion.
+    * Refinement 3 (`translation_engine.py`): Filtered `if v` when constructing `reverse_dict` and sorted reverse keys by length descending to prevent empty string replacements.
+    * Refinement 4 (`translation_engine.py`): Raised explicit `ValueError` on unsupported language pairs, causing job to fail closed instead of producing placeholder tokens.
+    * Refinement 5 (`SubtitleStudioView.tsx`): Added `bunnyTracksLoadFailed` boolean state, guarding publishing when remote caption discovery fails.
+    * Suffix Reservation (`src/lib/username.ts`): Added `withSuffix()` helper ensuring collision suffixes do not push total slug length past 30 characters.
+    * Privacy Invariant (`src/lib/username.ts`): Returned neutral `'learner'` fallback for short names (< 3 chars) to strictly protect student privacy.
+    * WebVTT Alphanumeric IDs (`tauri.ts`): Updated `parseSubtitleFile` to recognize alphanumeric cue IDs and preserve numeric cue text lines without truncation.
+  - **Forensic Investigation of PostgreSQL Error `column "username" does not exist`**:
+    * Confirmed target database was strictly local disposable QA database (`postgresql://postgres:****@localhost:5432/edclipse_local_qa`). Zero queries sent to production VPS.
+    * Confirmed error occurred *before* migration during Phase A test setup when simulating pre-migration drop of column while Prisma Client was expecting it, and during post-test rollback check.
+    * Confirmed staging migration completed with 100% success (17/17 assertions passed).
+  - **PR #40 Squash-Merge to `main`**:
+    * PR #40 squash-merged into `main` at commit `0c41e56453279a140a3980fdd9058d48db8af87f` on October 28, 2026.
+    * Commit message: `feat(phase-3.1): multilingual subtitle translation, CDN sync and username foundation`.
+    * Post-merge GitHub Actions CI Run #40597283332 passed 100% GREEN.
+  - **Production Isolation Verification**:
+    * SSH check to Contabo VPS (`169.58.74.10`) verified container `edclipse_web` running `candidate-7ee0ff2` (healthy), PostgreSQL 16 running (healthy), Caddy running (healthy).
+    * Verified column `username` in production table `"User"` is count 0 (does not exist).
+    * Public HTTPS health check `https://edclipse.com/api/health` returned HTTP 200.
+  - **Production Migration Runbook Prepared**:
+    * Authored `EDCLIPSE_USERNAME_PRODUCTION_MIGRATION_RUNBOOK.md` covering preflight checks, full pg_dump backup with SHA-256 checksum, locking analysis (<15ms lock), zero-downtime expand-contract compatibility, step-by-step transaction-wrapped execution, post-migration forensic audit, and rollback procedures.
+- **Target Surfaces**: `apps/edclipse-desktop/sidecar/translation_engine.py`, `apps/edclipse-desktop/src/views/SubtitleStudioView.tsx`, `apps/edclipse-desktop/src/services/tauri.ts`, `src/lib/username.ts`, `EDCLIPSE_USERNAME_PRODUCTION_MIGRATION_RUNBOOK.md`, `EDCLIPSE_PHASE_3_1_MERGE_COMPLETION_REPORT.md`, `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
+- **Git Branch**: `main`
+- **Commit SHA**: `0c41e56453279a140a3980fdd9058d48db8af87f` (`origin/main`)
+- **Status**: **`PHASE 3.1 PR #40 SQUASH-MERGED TO MAIN (COMMIT 0c41e56) — POST-MERGE CI RUN #40597283332 PASSED 100% GREEN — PRODUCTION ISOLATION CONFIRMED — PRODUCTION MIGRATION & DEPLOYMENT LOCKED (RULE 18)`**

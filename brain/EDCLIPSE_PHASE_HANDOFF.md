@@ -1,8 +1,8 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `7920c15580000ff352e2087d04a7fe82db24b381` (`origin/main`)  
-**Active Working Branch**: `main` (UI Theme Hardening DEPLOYED to Production; Gate 5 Accepted)  
-**Current Milestone**: Global Light/Dark Theme Hardening Release Deployed & Gate 5 Accepted  
+**Current Baseline Commit**: `0c41e56453279a140a3980fdd9058d48db8af87f` (`origin/main`)  
+**Active Working Branch**: `main` (Phase 3.1 PR #40 Merged to main; Production Cutover & Migration Locked)  
+**Current Milestone**: Phase 3.1 Subtitle Studio Multilingual Translation Pipeline & Media Sync SQUASH-MERGED  
 **Status**: **`UI THEME HARDENING RELEASE DEPLOYED TO PRODUCTION (CONTAINER 78e14ca53a5b, 5s DOWNTIME, 100% GREEN SMOKE TESTS); GATE 5 FORMALLY ACCEPTED; GATE 6 RELEASE LOCKED UNDER RULE 18`**
 **Last Synchronized**: 2026-10-28  
 
@@ -424,3 +424,34 @@
       * Username standalone test suite: 13/13 assertions passed (100% green).
       * Web TypeScript compilation (`npx tsc --noEmit`): 0 errors.
       * Next.js production build (`npm run build`): Compiled successfully in 14.6s with all 39 static and dynamic routes verified.
+
+
+---
+
+## 12. Phase 3.1 Subtitle Studio Multilingual Translation Pipeline & Media Sync SQUASH-MERGED (PR #40, Commit `0c41e56`)
+
+1. **Authorization & Execution History**:
+   - Authorized under explicit founder directive pursuant to Edclipse Master Rules 17 and 18.
+   - PR #40 was squash-merged into `main` at commit `0c41e56453279a140a3980fdd9058d48db8af87f` on October 28, 2026.
+   - Commit message: `feat(phase-3.1): multilingual subtitle translation, CDN sync and username foundation`.
+   - Post-merge GitHub Actions CI Run #40597283332 passed 100% GREEN (PostgreSQL 16 container, TypeScript, migrations, Next.js build).
+
+2. **Core Capabilities Delivered**:
+   - **Whisper Decoupling & Multilingual Cue Translation**: Decoupled Faster-Whisper speech-to-text recognition from text translation (`translation_engine.py`). Added offline neural cue translation across 11 target languages (`ur`, `ar`, `es`, `fr`, `de`, `hi`, `zh`, `pt`, `ru`, `ja`, `en`) with millisecond timestamp preservation and WebVTT styling tag preservation. 100% private, on-device execution with CUDA acceleration and CPU fallback.
+   - **Synchronized Dual-Pane Subtitle Studio UI**: Interactive dual-pane editor in `SubtitleStudioView.tsx` displaying synchronized source and translated captions. Supports direct text editing, 1-to-1 cue additions/deletions, WebVTT/SRT file import/export with alphanumeric cue ID preservation.
+   - **Direct Bunny Stream CDN Sync & Overwrite Guard**: Enables direct caption track publishing to Bunny Stream API with active discovery error resiliency and modal confirmation guarding against accidental overwriting of remote tracks.
+   - **CodeRabbit Review Refinements (5/5 Verified)**:
+     * `translatedLanguage` state locking eliminating dropdown race conditions.
+     * `masterIndex` resolution via `cues.findIndex(c => c.id === cue.id)` preventing wrong cue mutations during searches.
+     * Reverse dictionary empty-value filter (`if v`) with length-descending substitution order.
+     * Unsupported language pair error guard raising `ValueError` and failing closed.
+     * Bunny CDN caption discovery error tracking (`bunnyTracksLoadFailed`) blocking blind publishes.
+   - **Student Unique Username Strategy & Staging Verification**:
+     * Implemented collision-resistant, privacy-preserving username generator in `src/lib/username.ts` with suffix reservation (`withSuffix`) on long slugs (>= 27 chars) and neutral fallback (`'learner'`) for short first names.
+     * Reversible database migration `20261028120000_add_user_username` verified across 17/17 automated staging test battery assertions on authentic PostgreSQL.
+     * Comprehensive production migration runbook and safety specification completed in `EDCLIPSE_USERNAME_PRODUCTION_MIGRATION_RUNBOOK.md`.
+
+3. **Production State & Strict Release Gate Locks**:
+   - **Production Isolation**: The live Contabo VPS (`169.58.74.10`) remains completely untouched, running candidate container `candidate-7ee0ff2` (healthy, HTTP 200). The `username` column count in production PostgreSQL `User` table is verified **0**.
+   - **Production Migration Lock**: Migration `20261028120000_add_user_username` remains strictly locked against production execution pending explicit founder authorization.
+   - **Phase 3.1 Deployment Lock**: Zero production container deployments, zero live Bunny CDN caption uploads, zero Windows installer releases. Gate 6 remains strictly locked under Rule 18.

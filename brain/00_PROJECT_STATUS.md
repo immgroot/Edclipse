@@ -1,6 +1,7 @@
 # Authoritative Master Project Status — EDCLIPSE
 
 **Production Commit SHA:** `7920c15580000ff352e2087d04a7fe82db24b381` (UI Release candidate-7ee0ff2 DEPLOYED to Production; Gate 5 Accepted)  
+**Latest main Commit SHA:** `0c41e56453279a140a3980fdd9058d48db8af87f` (Phase 3.1 PR #40 Squash-Merged; Production Deployment & Migration Locked)
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)  
 
@@ -30,8 +31,8 @@ This document establishes the authoritative status for every platform component 
 | **Shared Contract Layer (@edclipse/contracts)** | ✅ | ✅ | ✅ | ✅ | ❌ | Merged to `main` (PR #23, commit `b52695f`). Implemented in `packages/contracts`; 19/19 contract tests pass across 8 gates; SSO parity enforced; 0 errors in Next.js & Vite builds; CodeRabbit 0 findings; non-destructive re-exports. |
 | **Smart Course Importer** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Recursive directory scan, natural numeric sorting, DOS 8.3 matching, Bunny deduplication. |
 | **Subtitle Studio & Batch Queue** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Interactive cue editor, WebVTT/SRT generation, multi-file batch transcription queue. |
-| **Subtitle Studio Multilingual Translation & Media Sync (Phase 3.1)** | ✅ | ✅ | ⚠️ (feat branch) | ❌ | ❌ (Client/Local) | Implemented offline multilingual translation engine supporting 11 target languages, Faster-Whisper decoupling, dual-pane cue editor, VTT/SRT import/export, and direct Bunny Stream CDN caption sync with overwrite protection. 212/212 Vitest tests passing. |
-| **Student Unique Username Strategy (OPEN-DEC-06)** | ✅ | ✅ | ⚠️ (feat branch) | ❌ | ❌ | Implemented privacy-preserving collision-resistant username generation, Rule 12 watermark derivation (EDCLIPSE@<username>), 13/13 unit tests passing, reversible database migration prepared. Production migration locked under Rule 18. |
+| **Subtitle Studio Multilingual Translation & Media Sync (Phase 3.1)** | ✅ | ✅ | ✅ | ✅ (PR #40 Merged) | ❌ (Client/Local) | Squash-merged to main via PR #40 (Commit `0c41e56`). Post-merge CI Run #40597283332 passed 100% GREEN. Decoupled Faster-Whisper transcription from multilingual translation engine (11 target languages); synchronized dual-pane cue editor; non-destructive cue timing preservation; VTT/SRT import/export with alphanumeric ID preservation; direct Bunny Stream CDN caption sync with overwrite protection and discovery resiliency; 213/213 Vitest tests pass; 8/8 Rust tests pass. Installer packaging and client release remain locked under Rule 18. |
+| **Student Unique Username Strategy (OPEN-DEC-06)** | ✅ | ✅ | ✅ | ✅ (PR #40 Merged) | 🔒 (Migration Locked) | Squash-merged to main via PR #40 (Commit `0c41e56`). Privacy-preserving collision-resistant username generation, Rule 12 dynamic watermark derivation (EDCLIPSE@<username>), 13/13 root tests pass. Reversible database migration (20261028120000_add_user_username) verified 17/17 on authentic staging PostgreSQL. Production migration strictly locked under Rule 18; comprehensive production migration runbook and safety specification staged. |
 | **Payments 5.0 Core & State Machine** | ✅ | ✅ | ✅ | ✅ | ✅ | Canonical order states, row locks (`SELECT FOR UPDATE`), multi-currency PKR/INR/USD. |
 | **Bank Wire Transfer Adapter** | ✅ | ✅ | ✅ | ✅ | ✅ | Platform bank accounts, wire transfer submission, administrative approval/rejection. |
 | **Safepay & NOWPayments Webhooks** | ✅ | ✅ | ✅ | ✅ | ✅ | HMAC signature checks, idempotent fulfillment, non-negative wallet balance constraint. |
