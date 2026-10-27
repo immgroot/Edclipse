@@ -2,7 +2,7 @@
 
 **Current Baseline Commit**: `0c41e56453279a140a3980fdd9058d48db8af87f` (`origin/main`)  
 **Active Working Branch**: `main` (Phase 3.1 PR #40 Merged to main; Production Cutover & Migration Locked)  
-**Current Milestone**: Phase 3.1 Subtitle Studio Multilingual Translation Pipeline & Media Sync SQUASH-MERGED  
+**Current Milestone**: v1.26.0 Production Release Preparation Completed (Release Gates Locked under Rule 18)  
 **Status**: **`UI THEME HARDENING RELEASE DEPLOYED TO PRODUCTION (CONTAINER 78e14ca53a5b, 5s DOWNTIME, 100% GREEN SMOKE TESTS); GATE 5 FORMALLY ACCEPTED; GATE 6 RELEASE LOCKED UNDER RULE 18`**
 **Last Synchronized**: 2026-10-28  
 
@@ -455,3 +455,29 @@
    - **Production Isolation**: The live Contabo VPS (`169.58.74.10`) remains completely untouched, running candidate container `candidate-7ee0ff2` (healthy, HTTP 200). The `username` column count in production PostgreSQL `User` table is verified **0**.
    - **Production Migration Lock**: Migration `20261028120000_add_user_username` remains strictly locked against production execution pending explicit founder authorization.
    - **Phase 3.1 Deployment Lock**: Zero production container deployments, zero live Bunny CDN caption uploads, zero Windows installer releases. Gate 6 remains strictly locked under Rule 18.
+
+
+---
+
+## 13. v1.26.0 Production Release Preparation & Schema Expansion Readiness
+
+1. **Release Source Baseline & Candidate Image**:
+   - Source Commit: `0f18ae01accfec5a37418d8a8d8976c6e8de6127` on `main`.
+   - Planned Candidate Image Tag: `edclipse-web:candidate-v1.26.0-0f18ae0`.
+   - Rollback Target Image: `edclipse-web:candidate-7ee0ff2` (v1.25.0, ID: `sha256:e9210c1cdc70...`).
+
+2. **Username Migration Analysis (20261028120000_add_user_username)**:
+   - 5 production accounts verified (4 students, 1 founder).
+   - Zero corruption to authentication, balances, or core user attributes.
+   - Deterministic collision handling and reserved namespace protection verified.
+   - Expand-contract zero-downtime hygiene: v1.25.0 ignores `username`, whereas v1.26.0 requires `username` column before container startup.
+   - Session safety lock bounds: `SET LOCAL lock_timeout = '3s';` and `SET LOCAL statement_timeout = '5s';` to prevent lock queue starvation.
+
+3. **Release Recovery Spectrum**:
+   - Application Rollback (Scenario A, Preferred): Switch container back to v1.25.0 in ~5s via `scripts/rollback_v1_26_cutover.sh`, **RETAINING** the database column with zero data loss.
+   - Database Reversal (Scenario B): `rollback.sql` drops `username` column.
+   - Full Restore (Scenario C): `pg_restore` from pre-migration dump (catastrophic recovery only; rolls back all intervening transactions).
+
+4. **Production Governance Status**:
+   - Production VPS (`169.58.74.10`) remains completely untouched, running `candidate-7ee0ff2` (healthy, HTTP 200).
+   - All 4 approval gates strictly locked pending founder review.

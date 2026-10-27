@@ -2243,3 +2243,27 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Commit SHA**: `0c41e56453279a140a3980fdd9058d48db8af87f` (`origin/main`)
 - **Status**: **`PHASE 3.1 PR #40 SQUASH-MERGED TO MAIN (COMMIT 0c41e56) — POST-MERGE CI RUN #40597283332 PASSED 100% GREEN — PRODUCTION ISOLATION CONFIRMED — PRODUCTION MIGRATION & DEPLOYMENT LOCKED (RULE 18)`**
+
+---
+
+### Motion 2026-10-28.05 — v1.26.0 Production Release Preparation & Schema Expansion Readiness Audit
+- **Objective**: Prepare Edclipse Classic v1.26.0 for controlled production release incorporating Phase 3.1 website enhancements and username schema expansion. Verify release content, audit 5 production accounts, establish DDL lock timeout controls, define application rollback vs database migration reversal boundaries, specify 10-step cutover sequence, prepare automated smoke test plan, enforce media and desktop client boundaries, and produce comprehensive release readiness report pursuant to Edclipse Master Rules 17 and 18.
+- **Actions Taken**:
+  - **Release Baseline Verification**: Compared production baseline `7ee0ff2` against current `main` commit `0f18ae01accfec5a37418d8a8d8976c6e8de6127`. Confirmed web deployable scope (`prisma/schema.prisma`, `src/lib/username.ts`, `packages/contracts/src/video/index.ts`, and migration `20261028120000_add_user_username`). Verified desktop sidecar and client code are excluded from web runtime.
+  - **Live Production Database Audit**: Audited 5 production accounts on `edclipse_prod` (4 students, 1 founder). Verified entity safety, deterministic collision resolution, reserved namespace safeguards, and student privacy preservation.
+  - **DDL Lock Analysis & Contention Bounds**: Calibrated realistic non-zero lock contention expectations. Bounded migration transaction with `SET LOCAL lock_timeout = '3s';` and `SET LOCAL statement_timeout = '5s';` to fail fast and prevent web request queue starvation.
+  - **Expand-Contract Architecture Established**: Confirmed v1.25.0 running container ignores `User.username` (100% backward-compatible on expanded schema), while v1.26.0 requires `username` column prior to startup.
+  - **Rollback Architecture Established**:
+    * Scenario A (Application Rollback, Preferred): Reverts web container to `candidate-7ee0ff2` in ~5s via `scripts/rollback_v1_26_cutover.sh`, retaining `User.username` in PostgreSQL with zero data loss.
+    * Scenario B (Database Reversal): `rollback.sql` drops `username` column.
+    * Scenario C (Full Restore): `pg_restore` from pre-migration dump (catastrophic recovery only; rolls back all intervening transactions).
+  - **Deployment Runners Staged**:
+    * Created `docker-compose.candidate-v1.26.yml` referencing planned image `edclipse-web:candidate-v1.26.0-0f18ae0`.
+    * Created `scripts/execute_v1_26_cutover.sh` with preflight checks, database expansion validation, 12-attempt health probes, and auto-reversion.
+    * Created `scripts/rollback_v1_26_cutover.sh` enabling instant 5s fallback to v1.25.0 retaining schema.
+  - **Media & Desktop Invariants Enforced**: Confirmed zero automated caption uploads to live Bunny library `763761`, zero Windows installer distribution, and Gate 6 strictly locked.
+  - **Authoritative Report Created**: Authored `EDCLIPSE_V1_26_PRODUCTION_RELEASE_READINESS_REPORT.md` covering all release dimensions and the 4 founder approval gates.
+- **Target Surfaces**: `docker-compose.candidate-v1.26.yml`, `scripts/execute_v1_26_cutover.sh`, `scripts/rollback_v1_26_cutover.sh`, `EDCLIPSE_V1_26_PRODUCTION_RELEASE_READINESS_REPORT.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
+- **Git Branch**: `main`
+- **Baseline Commit**: `0f18ae01accfec5a37418d8a8d8976c6e8de6127` (`origin/main`)
+- **Status**: **`v1.26.0 PRODUCTION RELEASE PREPARATION COMPLETED — RUNBOOKS & COMPOSE OVERRIDES STAGED — ZERO PRODUCTION MUTATIONS (RULE 18) — AWAITING FOUNDER CUTOVER AUTHORIZATION`**
