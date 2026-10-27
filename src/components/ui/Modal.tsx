@@ -50,33 +50,34 @@ export function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in"
       style={{ margin: 0 }}
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidth} bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] my-auto`}
+        className={`w-full ${maxWidth} dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] my-auto text-stone-900 dark:text-zinc-100 transition-colors`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-800/80 bg-zinc-900/50">
+        <div className="flex items-center justify-between px-6 py-4 border-b dark:border-[#272732] border-stone-200 dark:bg-[#181824]/50 bg-stone-50/50">
           <div>
-            {title && <h3 className="text-lg font-semibold text-zinc-100">{title}</h3>}
+            {title && <h3 className="text-lg font-semibold text-stone-900 dark:text-zinc-100">{title}</h3>}
             {description && (
-              <p className="text-sm text-zinc-400 mt-0.5">{description}</p>
+              <p className="text-sm text-stone-500 dark:text-zinc-400 mt-0.5">{description}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-zinc-400 hover:text-zinc-100 p-1.5 rounded-lg hover:bg-zinc-800 transition-colors"
+            className="text-stone-400 hover:text-stone-700 dark:text-zinc-400 dark:hover:text-zinc-100 p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+            aria-label="Close modal"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto">{children}</div>
+        <div className="p-6 overflow-y-auto text-stone-900 dark:text-zinc-100">{children}</div>
       </div>
     </div>,
     document.body

@@ -123,7 +123,7 @@ export default function AdminTrialReviewsPage() {
         <button
           onClick={loadQueue}
           disabled={isLoading}
-          className="p-2.5 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 rounded-xl border dark:border-[#272732] border-stone-200 transition-colors cursor-pointer self-start sm:self-auto"
+          className="p-2.5 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-stone-700 dark:text-stone-300 rounded-xl border dark:border-[#272732] border-stone-200 transition-colors cursor-pointer self-start sm:self-auto"
           title="Refresh Queue"
         >
           <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
@@ -159,7 +159,7 @@ export default function AdminTrialReviewsPage() {
             return (
               <div
                 key={u.id}
-                className="p-5 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300 transition-all flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-xl"
+                className="p-5 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] hover:border-stone-300 transition-all flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-xl"
               >
                 {/* User & Risk Info */}
                 <div className="space-y-3 min-w-0 flex-1">

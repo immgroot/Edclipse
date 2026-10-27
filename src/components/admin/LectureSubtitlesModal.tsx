@@ -459,7 +459,7 @@ export function LectureSubtitlesModal({
                     type="button"
                     onClick={fetchTracks}
                     disabled={isLoading}
-                    className="p-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200 transition-colors"
+                    className="p-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200 transition-colors"
                     title="Refresh track list"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
@@ -515,7 +515,7 @@ export function LectureSubtitlesModal({
                   {tracks.map((track) => (
                     <div
                       key={track.srclang}
-                      className="p-3.5 flex items-center justify-between gap-4 hover:dark:bg-[#12121a] bg-white transition-colors"
+                      className="p-3.5 flex items-center justify-between gap-4 hover:dark:bg-[#12121a] hover:bg-white transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span className="w-9 h-9 rounded-lg bg-violet-950/60 border border-violet-800/50 text-violet-300 font-mono font-bold text-xs flex items-center justify-center shrink-0 uppercase">
@@ -540,7 +540,7 @@ export function LectureSubtitlesModal({
                         <button
                           type="button"
                           onClick={() => handleOpenEditor(track)}
-                          className="px-2.5 py-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 hover:text-white border dark:border-[#272732] border-stone-200 text-xs font-medium flex items-center gap-1.5 transition-colors"
+                          className="px-2.5 py-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-stone-700 dark:text-stone-300 hover:text-white border dark:border-[#272732] border-stone-200 text-xs font-medium flex items-center gap-1.5 transition-colors"
                           title="Edit subtitle cues"
                         >
                           <Edit className="w-3 h-3 text-amber-400" />
@@ -784,7 +784,7 @@ export function LectureSubtitlesModal({
                     };
                     setCues([...cues, newCue]);
                   }}
-                  className="px-2.5 py-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200 text-xs font-medium flex items-center gap-1.5"
+                  className="px-2.5 py-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200 text-xs font-medium flex items-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5 text-amber-400" />
                   <span>Add Cue</span>

@@ -5,6 +5,8 @@
 .env.development
 .env.test
 .env.production
+.env.staging
+.env.staging*
 
 # Local SQLite databases and temp database files
 dev.db
@@ -14,6 +16,10 @@ dev.db-wal
 *.db
 *.sqlite
 *.sqlite3
+*.dump
+*.dump.*
+*.enc
+*.key
 
 # Dependencies
 node_modules/

@@ -218,7 +218,7 @@ export default function AdminAuditPage() {
             title={canExport ? "Export Audit Log CSV" : "Export capability restricted"}
             className={`px-3 py-1.5 rounded-xl text-xs font-medium border flex items-center gap-1.5 transition-colors ${
               canExport
-                ? "dark:bg-[#12121a] bg-stone-50 dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 hover:dark:bg-[#181824] bg-stone-100 hover:text-white cursor-pointer"
+                ? "dark:bg-[#12121a] bg-stone-50 dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 hover:dark:bg-[#181824] hover:bg-stone-100 hover:text-white cursor-pointer"
                 : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 text-zinc-600 cursor-not-allowed"
             }`}
           >
@@ -229,7 +229,7 @@ export default function AdminAuditPage() {
             type="button"
             onClick={() => fetchAuditLogs()}
             disabled={loading}
-            className="px-3 py-1.5 rounded-xl text-xs font-medium dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 hover:dark:bg-[#181824] bg-stone-100 transition-colors flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-xl text-xs font-medium dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 hover:dark:bg-[#181824] hover:bg-stone-100 transition-colors flex items-center gap-1.5"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
@@ -260,7 +260,7 @@ export default function AdminAuditPage() {
                 className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
                   isActive
                     ? "bg-violet-600 text-white shadow-lg shadow-violet-600/20"
-                    : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100"
+                    : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] hover:bg-stone-100"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -292,7 +292,7 @@ export default function AdminAuditPage() {
                   setActiveCategory(cat.id);
                   setPage(1);
                 }}
-                className="p-3.5 rounded-2xl dark:bg-[#12121a] bg-white hover:dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300 text-left transition-all group"
+                className="p-3.5 rounded-2xl dark:bg-[#12121a] bg-white hover:dark:bg-[#181824] hover:bg-stone-50/80 border dark:border-[#272732] border-stone-200 hover:border-violet-500/50 dark:hover:border-violet-500/50 text-left transition-all group cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <div className="p-2 rounded-xl dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 group-hover:text-violet-400 group-hover:bg-violet-500/10 transition-colors">
@@ -300,7 +300,7 @@ export default function AdminAuditPage() {
                   </div>
                   <span className="font-mono text-lg font-bold text-stone-900 dark:text-stone-100">{count}</span>
                 </div>
-                <div className="mt-2 text-xs font-semibold text-stone-800 dark:text-stone-200 group-hover:text-white flex items-center justify-between">
+                <div className="mt-2 text-xs font-semibold text-stone-800 dark:text-stone-200 group-hover:text-violet-700 dark:group-hover:text-white flex items-center justify-between">
                   <span>{cat.label}</span>
                   <ArrowRight className="w-3 h-3 text-zinc-600 group-hover:text-violet-400 group-hover:translate-x-0.5 transition-all" />
                 </div>
@@ -614,7 +614,7 @@ export default function AdminAuditPage() {
               type="button"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1}
-              className="p-2 text-xs rounded-xl dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 hover:dark:bg-[#181824] bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="p-2 text-xs rounded-xl dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 hover:dark:bg-[#181824] hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -622,7 +622,7 @@ export default function AdminAuditPage() {
               type="button"
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages}
-              className="p-2 text-xs rounded-xl dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 hover:dark:bg-[#181824] bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="p-2 text-xs rounded-xl dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 hover:dark:bg-[#181824] hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               <ChevronRight className="w-4 h-4" />
             </button>

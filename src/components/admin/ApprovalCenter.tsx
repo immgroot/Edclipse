@@ -267,7 +267,7 @@ export function ApprovalCenter({
                 className={`flex items-center space-x-2 px-3 py-1.5 rounded-lg transition ${
                   isActive
                     ? "bg-purple-600/20 text-purple-300 border border-purple-500/30 font-semibold"
-                    : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-stone-50 border border-transparent"
+                    : "text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-[#181824] border border-transparent"
                 }`}
               >
                 <Icon className={`w-3.5 h-3.5 ${isActive ? "text-purple-400" : "text-stone-400 dark:text-stone-500"}`} />

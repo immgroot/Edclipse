@@ -489,7 +489,7 @@ export default function AdminRewardsPage() {
           className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${
             activeTab === "catalog"
               ? "bg-amber-500/10 text-amber-300 border border-amber-500/30"
-              : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-stone-50"
+              : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] hover:bg-stone-200/60"
           }`}
         >
           <Gift className="w-4 h-4" />
@@ -507,7 +507,7 @@ export default function AdminRewardsPage() {
           className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${
             activeTab === "redemptions"
               ? "bg-amber-500/10 text-amber-300 border border-amber-500/30"
-              : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-stone-50"
+              : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] hover:bg-stone-200/60"
           }`}
         >
           <Clock className="w-4 h-4" />
@@ -527,7 +527,7 @@ export default function AdminRewardsPage() {
           className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${
             activeTab === "settings"
               ? "bg-amber-500/10 text-amber-300 border border-amber-500/30"
-              : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-stone-50"
+              : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] hover:bg-stone-200/60"
           }`}
         >
           <Settings className="w-4 h-4" />
@@ -548,7 +548,7 @@ export default function AdminRewardsPage() {
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                     catalogFilter === st
                       ? "dark:bg-[#181824] bg-stone-100 text-stone-900 dark:text-stone-100 border dark:border-[#272732] border-stone-300"
-                      : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-white"
+                      : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] hover:bg-stone-200/60"
                   }`}
                 >
                   {st === "ALL" ? "All Rewards" : st.charAt(0) + st.slice(1).toLowerCase()}
@@ -589,7 +589,7 @@ export default function AdminRewardsPage() {
                 return (
                   <div
                     key={reward.id}
-                    className="p-5 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300 transition-all flex flex-col justify-between space-y-4 shadow-xl"
+                    className="p-5 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] hover:border-stone-300 transition-all flex flex-col justify-between space-y-4 shadow-xl"
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-start justify-between gap-3">
@@ -671,7 +671,7 @@ export default function AdminRewardsPage() {
                           type="button"
                           disabled={!canEditCatalog}
                           onClick={() => handleReorder(reward, "up")}
-                          className="p-1 text-stone-400 dark:text-stone-500 hover:text-stone-800 dark:text-stone-200 rounded hover:dark:bg-[#181824] bg-stone-100 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                          className="p-1 text-stone-400 dark:text-stone-500 hover:text-stone-800 dark:text-stone-200 rounded hover:dark:bg-[#181824] hover:bg-stone-100 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                           title={!canEditCatalog ? "Reordering restricted (commerce.loyalty.catalog.edit required)" : "Move up"}
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
@@ -680,7 +680,7 @@ export default function AdminRewardsPage() {
                           type="button"
                           disabled={!canEditCatalog}
                           onClick={() => handleReorder(reward, "down")}
-                          className="p-1 text-stone-400 dark:text-stone-500 hover:text-stone-800 dark:text-stone-200 rounded hover:dark:bg-[#181824] bg-stone-100 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                          className="p-1 text-stone-400 dark:text-stone-500 hover:text-stone-800 dark:text-stone-200 rounded hover:dark:bg-[#181824] hover:bg-stone-100 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                           title={!canEditCatalog ? "Reordering restricted (commerce.loyalty.catalog.edit required)" : "Move down"}
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
@@ -697,7 +697,7 @@ export default function AdminRewardsPage() {
                             disabled={!canEditCatalog}
                             onClick={() => handleTogglePause(reward)}
                             title={!canEditCatalog ? "Status change restricted (commerce.loyalty.catalog.edit required)" : undefined}
-                            className="px-2.5 py-1 text-xs font-medium rounded-lg border dark:border-[#272732] border-stone-300 text-stone-700 dark:text-stone-300 hover:dark:bg-[#181824] bg-stone-100 transition-colors flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="px-2.5 py-1 text-xs font-medium rounded-lg border dark:border-[#272732] border-stone-300 text-stone-700 dark:text-stone-300 hover:dark:bg-[#181824] hover:bg-stone-100 transition-colors flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             {reward.status === "ACTIVE" ? (
                               <>
@@ -765,7 +765,7 @@ export default function AdminRewardsPage() {
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                   redemptionFilter === f.id
                     ? "dark:bg-[#181824] bg-stone-100 text-stone-900 dark:text-stone-100 border dark:border-[#272732] border-stone-300"
-                    : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-white"
+                    : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] hover:bg-stone-200/60"
                 }`}
               >
                 {f.label}
@@ -796,7 +796,7 @@ export default function AdminRewardsPage() {
                 return (
                   <div
                     key={redemption.id}
-                    className="p-4 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:dark:border-[#272732] border-stone-300 transition-colors"
+                    className="p-4 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:dark:border-[#272732] hover:border-stone-300 transition-colors"
                   >
                     <div className="space-y-1.5">
                       <div className="flex items-center gap-2 flex-wrap">

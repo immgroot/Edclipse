@@ -28,6 +28,7 @@ import {
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { AccountNav } from "@/components/account/AccountNav";
 
 interface EnrolledCourse {
   id: string;
@@ -321,35 +322,7 @@ export default function AccountOverviewPage() {
             </div>
 
             {/* Subpage Links */}
-            <div className="flex items-center gap-1.5 bg-stone-200/80 dark:bg-stone-900/80 p-1 rounded-xl border border-stone-300 dark:border-stone-800 text-xs font-medium max-w-full overflow-x-auto no-scrollbar">
-              <span className="px-3 py-1.5 rounded-lg bg-white dark:bg-stone-800 text-violet-600 dark:text-violet-400 font-semibold shadow-xs whitespace-nowrap">
-                Overview
-              </span>
-              <Link
-                href="/account/security"
-                className="px-3 py-1.5 rounded-lg text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200 hover:bg-stone-300/40 dark:hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
-              >
-                Security &amp; Sessions
-              </Link>
-              <Link
-                href="/wallet"
-                className="px-3 py-1.5 rounded-lg text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200 hover:bg-stone-300/40 dark:hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
-              >
-                Digital Wallet
-              </Link>
-              <Link
-                href="/rewards"
-                className="px-3 py-1.5 rounded-lg text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200 hover:bg-stone-300/40 dark:hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
-              >
-                Rewards Hub
-              </Link>
-              <Link
-                href="/subscribe"
-                className="px-3 py-1.5 rounded-lg text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-950/40 transition-colors whitespace-nowrap"
-              >
-                Memberships
-              </Link>
-            </div>
+            <AccountNav activeTab="overview" />
           </div>
 
           {/* Top Profile Header Hero */}

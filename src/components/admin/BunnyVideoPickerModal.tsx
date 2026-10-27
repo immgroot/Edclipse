@@ -307,7 +307,7 @@ export function BunnyVideoPickerModal({
                     "px-3 py-1.5 rounded-lg font-medium transition-colors whitespace-nowrap",
                     activeTab === tab.id
                       ? "bg-violet-600 text-white font-bold shadow-sm"
-                      : "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100"
+                      : "dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] hover:bg-stone-100"
                   )}
                 >
                   {tab.label}
@@ -564,7 +564,7 @@ export function BunnyVideoPickerModal({
                       <button
                         type="button"
                         onClick={(e) => handleOpenPreview(video, e)}
-                        className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:text-stone-100 hover:dark:bg-[#181824] bg-stone-100 rounded-lg transition-colors text-xs flex items-center gap-1"
+                        className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:text-stone-100 hover:dark:bg-[#181824] hover:bg-stone-100 rounded-lg transition-colors text-xs flex items-center gap-1"
                         title="Staff Preview"
                       >
                         <Eye className="w-3.5 h-3.5" />

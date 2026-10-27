@@ -26,6 +26,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { AccountNav } from "@/components/account/AccountNav";
 import { formatMoney } from "@/lib/payments/regional";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
@@ -409,6 +410,18 @@ export default function SubscribePage() {
       <Navbar user={user as any} />
 
       <main className="flex-1 max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-10 sm:py-16 space-y-16">
+        {user && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-stone-200 dark:border-[#272732]">
+            <div className="flex items-center gap-2 text-xs font-mono text-stone-500 dark:text-zinc-400">
+              <Link href="/account" className="hover:text-violet-600 dark:hover:text-violet-400 transition-colors">
+                Account
+              </Link>
+              <span>/</span>
+              <span className="text-violet-600 dark:text-violet-400 font-medium">Memberships</span>
+            </div>
+            <AccountNav activeTab="memberships" />
+          </div>
+        )}
         {/* Hero Section */}
         <div className="text-center space-y-4 max-w-3xl mx-auto animate-fade-in">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-violet-100 dark:bg-violet-950/60 border border-violet-200 dark:border-violet-700/50 text-xs font-mono font-medium text-violet-800 dark:text-violet-300 shadow-sm">

@@ -19,6 +19,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import { AccountNav } from "@/components/account/AccountNav";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
 
@@ -214,35 +215,7 @@ export default function RewardsPage() {
           </div>
 
           {/* Quick Subpage Navigation */}
-          <div className="flex items-center gap-1.5 bg-stone-200/80 dark:bg-stone-900/80 p-1 rounded-xl border border-stone-300 dark:border-stone-800 text-xs font-medium max-w-full overflow-x-auto no-scrollbar">
-            <Link
-              href="/account"
-              className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
-            >
-              Overview
-            </Link>
-            <Link
-              href="/account/security"
-              className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
-            >
-              Security &amp; Sessions
-            </Link>
-            <Link
-              href="/wallet"
-              className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
-            >
-              Wallet &amp; Payments
-            </Link>
-            <span className="px-3 py-1.5 rounded-lg bg-white dark:bg-stone-800 text-amber-600 dark:text-amber-400 font-semibold shadow-xs whitespace-nowrap">
-              Rewards &amp; Referrals
-            </span>
-            <Link
-              href="/subscribe"
-              className="px-3 py-1.5 rounded-lg text-violet-400 hover:text-violet-300 hover:bg-violet-950/40 transition-colors whitespace-nowrap"
-            >
-              Subscribe Store
-            </Link>
-          </div>
+          <AccountNav activeTab="rewards" />
         </div>
 
         {/* Action Notice */}

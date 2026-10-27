@@ -314,7 +314,7 @@ export default function AdminOffersPage() {
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
                 statusFilter === tab
                   ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                  : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100"
+                  : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] hover:bg-stone-100"
               }`}
             >
               {tab}
@@ -370,7 +370,7 @@ export default function AdminOffersPage() {
                   return (
                     <tr
                       key={item.id}
-                      className="hover:dark:bg-[#181824] bg-stone-100/30 transition-colors"
+                      className="hover:dark:bg-[#181824] hover:bg-stone-100/30 transition-colors"
                     >
                       <td className="py-3.5 px-4">
                         <div className="space-y-0.5">

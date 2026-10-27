@@ -331,7 +331,7 @@ export default function AccessMatrixPage() {
           <button
             onClick={loadData}
             disabled={isLoading || isSaving}
-            className="p-2.5 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 rounded-xl border dark:border-[#272732] border-stone-200 transition-colors cursor-pointer"
+            className="p-2.5 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-stone-700 dark:text-stone-300 rounded-xl border dark:border-[#272732] border-stone-200 transition-colors cursor-pointer"
             title="Reload Matrix"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />

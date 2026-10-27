@@ -196,7 +196,7 @@ export function CustomRoleBuilderModal({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] bg-stone-100 transition"
+            className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] hover:bg-stone-100 transition"
           >
             <X className="w-5 h-5" />
           </button>
@@ -246,7 +246,7 @@ export function CustomRoleBuilderModal({
                   key={preset.id}
                   type="button"
                   onClick={() => handleApplyPreset(preset)}
-                  className="p-2.5 rounded-lg dark:bg-[#12121a] bg-white hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-left transition group"
+                  className="p-2.5 rounded-lg dark:bg-[#12121a] bg-white hover:dark:bg-[#181824] hover:bg-stone-100 border dark:border-[#272732] border-stone-200 text-left transition group"
                 >
                   <div className="font-semibold text-stone-800 dark:text-stone-200 text-xs group-hover:text-purple-300">
                     {preset.name}
@@ -388,7 +388,7 @@ export function CustomRoleBuilderModal({
                       className={`p-3 flex items-center justify-between transition ${
                         isDisabled
                           ? "opacity-40 cursor-not-allowed dark:bg-[#181824] bg-stone-50/40"
-                          : "hover:dark:bg-[#181824] bg-stone-100/30 cursor-pointer"
+                          : "hover:dark:bg-[#181824] hover:bg-stone-100/30 cursor-pointer"
                       }`}
                     >
                       <div className="flex items-center space-x-3">

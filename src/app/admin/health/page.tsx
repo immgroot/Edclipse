@@ -508,7 +508,7 @@ export default function PlatformHealthPage() {
                       })
                     }
                     className={`px-3.5 py-2 rounded-xl text-xs font-semibold text-stone-700 dark:text-stone-300 bg-zinc-850 border dark:border-[#272732] border-stone-300 transition-colors flex items-center gap-1.5 shrink-0 ${
-                      canRunDiagnostics && !isRemediating ? "hover:dark:bg-[#181824] bg-stone-100 cursor-pointer" : "opacity-50 cursor-not-allowed"
+                      canRunDiagnostics && !isRemediating ? "hover:dark:bg-[#181824] hover:bg-stone-100 cursor-pointer" : "opacity-50 cursor-not-allowed"
                     }`}
                   >
                     <Clock className="w-3.5 h-3.5" />

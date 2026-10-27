@@ -26,6 +26,7 @@ import {
   KeyRound,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import { AccountNav } from "@/components/account/AccountNav";
 
 interface SessionItem {
   id: string;
@@ -866,17 +867,7 @@ export default function SecurityPage() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-stone-200/80 dark:bg-stone-900/80 p-1 rounded-xl border border-stone-300 dark:border-stone-800 text-xs font-medium">
-            <Link
-              href="/account"
-              className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
-            >
-              Overview
-            </Link>
-            <span className="px-3 py-1.5 rounded-lg bg-white dark:bg-stone-800 text-violet-600 dark:text-violet-400 font-semibold shadow-xs whitespace-nowrap">
-              Security &amp; Sessions
-            </span>
-          </div>
+          <AccountNav activeTab="security" />
         </div>
 
         {/* Global Notice */}

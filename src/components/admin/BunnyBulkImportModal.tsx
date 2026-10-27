@@ -455,7 +455,7 @@ export function BunnyBulkImportModal({
           <button
             type="button"
             onClick={handleModalClose}
-            className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 transition-colors"
+            className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] hover:bg-stone-100 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -510,7 +510,7 @@ export function BunnyBulkImportModal({
                       "px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap",
                       activeTab === tab.id
                         ? "bg-violet-600 text-white font-bold shadow-sm"
-                        : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100"
+                        : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] hover:bg-stone-100"
                     )}
                   >
                     {tab.label}
@@ -523,7 +523,7 @@ export function BunnyBulkImportModal({
                 type="button"
                 onClick={handleSelectAllOnPage}
                 disabled={videos.length === 0}
-                className="px-3 py-1.5 rounded-lg border dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-xs font-semibold text-stone-700 dark:text-stone-300 transition-colors disabled:opacity-40"
+                className="px-3 py-1.5 rounded-lg border dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-xs font-semibold text-stone-700 dark:text-stone-300 transition-colors disabled:opacity-40"
               >
                 {isAllCurrentPageSelected ? "Deselect Page" : "Select All on Page"}
               </button>
@@ -543,7 +543,7 @@ export function BunnyBulkImportModal({
                   <button
                     type="button"
                     onClick={fetchLibrary}
-                    className="px-3 py-1.5 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg text-xs text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100"
+                    className="px-3 py-1.5 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg text-xs text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] hover:bg-stone-100"
                   >
                     Try Again
                   </button>
@@ -574,7 +574,7 @@ export function BunnyBulkImportModal({
                           "relative rounded-xl border p-3 cursor-pointer transition-all flex flex-col justify-between group",
                           isSelected
                             ? "border-amber-500 bg-amber-500/5 ring-1 ring-amber-500/40"
-                            : "dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white hover:dark:border-[#272732] border-stone-300 hover:dark:bg-[#12121a] bg-white"
+                            : "dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white hover:dark:border-[#272732] hover:border-stone-300 hover:dark:bg-[#181824] hover:bg-stone-50"
                         )}
                       >
                         {/* Checkbox badge */}
@@ -838,7 +838,7 @@ export function BunnyBulkImportModal({
                           type="button"
                           onClick={() => handleMoveItem(index, "UP")}
                           disabled={index === 0}
-                          className="p-1 rounded text-stone-400 dark:text-stone-500 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 disabled:opacity-20"
+                          className="p-1 rounded text-stone-400 dark:text-stone-500 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] hover:bg-stone-100 disabled:opacity-20"
                           title="Move up"
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
@@ -850,7 +850,7 @@ export function BunnyBulkImportModal({
                           type="button"
                           onClick={() => handleMoveItem(index, "DOWN")}
                           disabled={index === configuredItems.length - 1}
-                          className="p-1 rounded text-stone-400 dark:text-stone-500 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 disabled:opacity-20"
+                          className="p-1 rounded text-stone-400 dark:text-stone-500 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] hover:bg-stone-100 disabled:opacity-20"
                           title="Move down"
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
@@ -912,7 +912,7 @@ export function BunnyBulkImportModal({
                       <button
                         type="button"
                         onClick={() => handleRemoveConfiguredItem(index)}
-                        className="p-2 text-stone-400 dark:text-stone-500 hover:text-red-400 hover:dark:bg-[#181824] bg-stone-100 rounded-lg transition-colors"
+                        className="p-2 text-stone-400 dark:text-stone-500 hover:text-red-400 hover:dark:bg-[#181824] hover:bg-stone-100 rounded-lg transition-colors"
                         title="Remove from import"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -929,7 +929,7 @@ export function BunnyBulkImportModal({
                 type="button"
                 onClick={() => setStep(1)}
                 disabled={isSubmitting}
-                className="px-4 py-2 rounded-lg border dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-xs font-semibold text-stone-700 dark:text-stone-300 flex items-center gap-1.5 transition-colors disabled:opacity-40"
+                className="px-4 py-2 rounded-lg border dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-xs font-semibold text-stone-700 dark:text-stone-300 flex items-center gap-1.5 transition-colors disabled:opacity-40"
               >
                 <ChevronLeft className="w-4 h-4" />
                 Back to Selection
@@ -977,7 +977,7 @@ export function BunnyBulkImportModal({
                 type="button"
                 data-testid="bulk-preview-close"
                 onClick={handleClosePreview}
-                className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 transition-colors"
+                className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] hover:bg-stone-100 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>

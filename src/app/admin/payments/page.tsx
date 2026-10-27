@@ -1452,7 +1452,7 @@ export default function AdminPaymentsPage() {
           className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${
             activePanel === "active"
               ? "dark:bg-[#181824] bg-stone-100 border-emerald-500/50 shadow-lg shadow-emerald-950/20"
-              : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300"
+              : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] hover:border-stone-300"
           }`}
         >
           <span className="text-[11px] font-medium text-emerald-400 uppercase tracking-wider block">
@@ -1469,7 +1469,7 @@ export default function AdminPaymentsPage() {
           className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${
             activePanel === "bank_transfers"
               ? "dark:bg-[#181824] bg-stone-100 border-purple-500/50 shadow-lg shadow-purple-950/20"
-              : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300"
+              : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] hover:border-stone-300"
           }`}
         >
           <span className="text-[11px] font-medium text-purple-400 uppercase tracking-wider block">
@@ -1486,7 +1486,7 @@ export default function AdminPaymentsPage() {
           className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${
             activePanel === "canceled"
               ? "dark:bg-[#181824] bg-stone-100 border-amber-500/50 shadow-lg shadow-amber-950/20"
-              : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300"
+              : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] hover:border-stone-300"
           }`}
         >
           <span className="text-[11px] font-medium text-amber-400 uppercase tracking-wider block">
@@ -1503,7 +1503,7 @@ export default function AdminPaymentsPage() {
           className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${
             activePanel === "voided"
               ? "dark:bg-[#181824] bg-stone-100 border-rose-500/50 shadow-lg shadow-rose-950/20"
-              : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300"
+              : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] hover:border-stone-300"
           }`}
         >
           <span className="text-[11px] font-medium text-rose-400 uppercase tracking-wider block">
@@ -1520,7 +1520,7 @@ export default function AdminPaymentsPage() {
           className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${
             activePanel === "bin"
               ? "dark:bg-[#181824] bg-stone-100 border-zinc-500 shadow-lg"
-              : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300"
+              : "dark:bg-[#12121a] bg-white dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] hover:border-stone-300"
           }`}
         >
           <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400 uppercase tracking-wider block">
@@ -1549,7 +1549,7 @@ export default function AdminPaymentsPage() {
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activePanel === tab.id
                   ? "dark:bg-[#181824] bg-stone-100 text-stone-900 dark:text-stone-100 border dark:border-[#272732] border-stone-300 shadow-sm"
-                  : "dark:bg-[#181824] bg-stone-100 hover:dark:bg-[#12121a] bg-stone-50 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200"
+                  : "dark:bg-[#181824] bg-stone-100 hover:dark:bg-[#12121a] hover:bg-stone-200/60 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 border dark:border-[#272732] border-stone-200"
               }`}
             >
               <span>{tab.label}</span>
@@ -1582,7 +1582,7 @@ export default function AdminPaymentsPage() {
                   type="button"
                   onClick={loadRailConfig}
                   disabled={isLoadingRails}
-                  className="px-3 py-1.5 rounded-xl border dark:border-[#272732] border-stone-200 dark:bg-[#181824] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-xl border dark:border-[#272732] border-stone-200 dark:bg-[#181824] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-stone-700 dark:text-stone-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isLoadingRails ? "animate-spin text-amber-400" : ""}`} />
                   <span>Refresh Status</span>
@@ -1727,7 +1727,7 @@ export default function AdminPaymentsPage() {
                     <button
                       type="button"
                       onClick={() => setEditingAvailabilityKey(null)}
-                      className="px-2.5 py-1 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 text-xs font-semibold cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 text-xs font-semibold cursor-pointer"
                     >
                       Close
                     </button>
@@ -1802,7 +1802,7 @@ export default function AdminPaymentsPage() {
                         setAvailFormEndsAt("");
                         setAvailFormMessage("");
                       }}
-                      className="px-3 py-1.5 rounded-xl dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 text-[11px] font-semibold cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-stone-500 dark:text-stone-400 text-[11px] font-semibold cursor-pointer"
                     >
                       Clear Schedule &amp; Message
                     </button>
@@ -1912,7 +1912,7 @@ export default function AdminPaymentsPage() {
                           <button
                             type="button"
                             onClick={() => openAvailabilityEditor(m)}
-                            className="px-2.5 py-1 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-300 text-stone-700 dark:text-stone-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 border dark:border-[#272732] border-stone-300 text-stone-700 dark:text-stone-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
                           >
                             <Edit2 className="w-3 h-3" />
                             <span>Schedule / Message</span>
@@ -1999,7 +1999,7 @@ export default function AdminPaymentsPage() {
                     <button
                       type="button"
                       onClick={closeBankAccountInlineEditor}
-                      className="px-3 py-1.5 rounded-xl dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto"
+                      className="px-3 py-1.5 rounded-xl dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto"
                     >
                       <X className="w-3.5 h-3.5" />
                       <span>Cancel</span>
@@ -2146,7 +2146,7 @@ export default function AdminPaymentsPage() {
                                   setBankAccInstitution(preset);
                                 }
                               }}
-                              className="px-2 py-0.5 rounded dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-[10px] text-stone-700 dark:text-stone-300 cursor-pointer"
+                              className="px-2 py-0.5 rounded dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 border dark:border-[#272732] border-stone-200 text-[10px] text-stone-700 dark:text-stone-300 cursor-pointer"
                             >
                               {preset}
                             </button>
@@ -2157,7 +2157,7 @@ export default function AdminPaymentsPage() {
                               key={preset}
                               type="button"
                               onClick={() => setBankAccLocalMethod(preset)}
-                              className="px-2 py-0.5 rounded dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-[10px] text-stone-700 dark:text-stone-300 cursor-pointer"
+                              className="px-2 py-0.5 rounded dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 border dark:border-[#272732] border-stone-200 text-[10px] text-stone-700 dark:text-stone-300 cursor-pointer"
                             >
                               {preset}
                             </button>
@@ -2168,7 +2168,7 @@ export default function AdminPaymentsPage() {
                               key={preset}
                               type="button"
                               onClick={() => setBankAccLocalMethod(preset)}
-                              className="px-2 py-0.5 rounded dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-[10px] text-stone-700 dark:text-stone-300 cursor-pointer"
+                              className="px-2 py-0.5 rounded dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 border dark:border-[#272732] border-stone-200 text-[10px] text-stone-700 dark:text-stone-300 cursor-pointer"
                             >
                               {preset}
                             </button>
@@ -2221,7 +2221,7 @@ export default function AdminPaymentsPage() {
 
                   {/* Verification, Default & Activation Controls */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t dark:border-[#272732] border-stone-200 text-xs">
-                    <label className="flex items-start gap-3 p-3.5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 cursor-pointer hover:dark:border-[#272732] border-stone-300 transition-colors">
+                    <label className="flex items-start gap-3 p-3.5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 cursor-pointer hover:dark:border-[#272732] hover:border-stone-300 transition-colors">
                       <input
                         type="checkbox"
                         checked={bankAccCurrencyVerified}
@@ -2238,7 +2238,7 @@ export default function AdminPaymentsPage() {
                       </div>
                     </label>
 
-                    <label className="flex items-start gap-3 p-3.5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 cursor-pointer hover:dark:border-[#272732] border-stone-300 transition-colors">
+                    <label className="flex items-start gap-3 p-3.5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 cursor-pointer hover:dark:border-[#272732] hover:border-stone-300 transition-colors">
                       <input
                         type="checkbox"
                         checked={bankAccIsDefault}
@@ -2257,7 +2257,7 @@ export default function AdminPaymentsPage() {
                     </label>
 
                     {editingBankAccount && !editingBankAccount.isArchived ? (
-                      <label className="flex items-start gap-3 p-3.5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 cursor-pointer hover:dark:border-[#272732] border-stone-300 transition-colors">
+                      <label className="flex items-start gap-3 p-3.5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 cursor-pointer hover:dark:border-[#272732] hover:border-stone-300 transition-colors">
                         <input
                           type="checkbox"
                           checked={bankAccIsEnabled}
@@ -2339,7 +2339,7 @@ export default function AdminPaymentsPage() {
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
                           active
                             ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                            : "dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-200"
+                            : "dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-200"
                         }`}
                       >
                         <span>{curr === "ALL" ? "All Currencies" : curr}</span>
@@ -2380,7 +2380,7 @@ export default function AdminPaymentsPage() {
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
                           active
                             ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/40"
-                            : "dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-200"
+                            : "dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-stone-500 dark:text-stone-400 dark:border-[#272732] border-stone-200"
                         }`}
                       >
                         <span>{st.label}</span>
@@ -2648,7 +2648,7 @@ export default function AdminPaymentsPage() {
                                       type="button"
                                       disabled={isBusy}
                                       onClick={() => openEditBankAccountInline(acct)}
-                                      className="px-2.5 py-1 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-300 font-semibold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                                      className="px-2.5 py-1 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-300 font-semibold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
                                     >
                                       <Edit2 className="w-3 h-3" />
                                       <span>Edit</span>
@@ -2662,7 +2662,7 @@ export default function AdminPaymentsPage() {
                                         onClick={() => handleToggleBankAccountEnabled(acct)}
                                         className={`px-2.5 py-1 rounded-lg font-semibold border transition-colors cursor-pointer disabled:opacity-50 ${
                                           acct.isEnabled
-                                            ? "dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 dark:border-[#272732] border-stone-300"
+                                            ? "dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-stone-700 dark:text-stone-300 dark:border-[#272732] border-stone-300"
                                             : "bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border-emerald-500/40"
                                         }`}
                                       >
@@ -2676,7 +2676,7 @@ export default function AdminPaymentsPage() {
                                         type="button"
                                         disabled={isBusy}
                                         onClick={() => handleSetDefaultBankAccount(acct)}
-                                        className="px-2.5 py-1 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-amber-300 border border-amber-500/30 font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                                        className="px-2.5 py-1 rounded-lg dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-amber-300 border border-amber-500/30 font-semibold transition-colors cursor-pointer disabled:opacity-50"
                                       >
                                         Set Default ({acct.currency})
                                       </button>
@@ -3141,7 +3141,7 @@ export default function AdminPaymentsPage() {
                     <div className="overflow-x-auto rounded-xl border dark:border-[#272732] border-stone-200">
                       <table className="w-full text-left text-stone-700 dark:text-stone-300 border-collapse">
                         <thead>
-                          <tr className="border-b dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white text-[10px] font-bold text-stone-500 dark:text-stone-400 uppercase">
+                          <tr className="border-b dark:border-[#272732] border-stone-200 dark:bg-[#181824] bg-stone-100 text-[10px] font-bold text-stone-700 dark:text-stone-300 uppercase">
                             <th className="py-2 px-3">Date &amp; Time</th>
                             <th className="py-2 px-3">Pair</th>
                             <th className="py-2 px-3">Effective Rate</th>
@@ -3152,7 +3152,7 @@ export default function AdminPaymentsPage() {
                         </thead>
                         <tbody className="divide-y dark:divide-[#272732] divide-stone-200 font-mono text-[11px]">
                           {fxRateHistory.slice(0, 10).map((h) => (
-                            <tr key={h.id} className="hover:dark:bg-[#12121a] bg-white">
+                            <tr key={h.id} className="dark:bg-[#12121a] bg-white hover:dark:bg-[#181824] hover:bg-stone-50/80 transition-colors">
                               <td className="py-2 px-3 text-stone-500 dark:text-stone-400">
                                 {new Date(h.createdAt).toLocaleDateString()} {new Date(h.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                               </td>
@@ -3268,7 +3268,7 @@ export default function AdminPaymentsPage() {
               title={canExport ? "Export Ledger CSV" : "Export capability restricted"}
               className={`px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors ${
                 canExport
-                  ? "dark:bg-[#181824] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 hover:text-white cursor-pointer"
+                  ? "dark:bg-[#181824] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 hover:text-white cursor-pointer"
                   : "dark:bg-[#181824] bg-stone-50/40 dark:border-[#272732] border-stone-200 text-zinc-600 cursor-not-allowed"
               }`}
             >
@@ -3278,7 +3278,7 @@ export default function AdminPaymentsPage() {
             <button
               onClick={() => loadData(activePanel)}
               title="Refresh payments"
-              className="p-2 dark:bg-[#181824] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 transition-colors cursor-pointer"
+              className="p-2 dark:bg-[#181824] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 transition-colors cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
@@ -3289,7 +3289,7 @@ export default function AdminPaymentsPage() {
       <div className="rounded-2xl border dark:border-[#272732] border-stone-200 dark:bg-[#12121a] bg-white overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="dark:bg-[#12121a] bg-white border-b dark:border-[#272732] border-stone-200 text-stone-500 dark:text-stone-400 uppercase font-mono text-[10px] tracking-wider">
+            <thead className="dark:bg-[#181824] bg-stone-100 border-b dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 uppercase font-mono text-[10px] tracking-wider font-bold">
               <tr>
                 <th className="py-2.5 px-4 font-bold">Student</th>
                 <th className="py-2.5 px-4 font-bold">Purpose</th>
@@ -3360,7 +3360,7 @@ export default function AdminPaymentsPage() {
                     const isFailed = bo.status === "FAILED" || latest?.status === "FAILED";
 
                     return (
-                      <tr key={bo.id} className="hover:dark:bg-[#12121a] bg-white transition-colors">
+                      <tr key={bo.id} className="dark:bg-[#12121a] bg-white hover:dark:bg-[#181824] hover:bg-stone-50/80 transition-colors">
                         {/* Student */}
                         <td className="py-2 px-4">
                           <div>
@@ -3369,7 +3369,7 @@ export default function AdminPaymentsPage() {
                                 {bo.user?.name || "Anonymized / Deleted"}
                               </span>
                               {bo.orderNumber && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-500/10 text-purple-300 border border-purple-500/30">
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-300 border border-purple-300 dark:border-purple-500/30">
                                   {bo.orderNumber}
                                 </span>
                               )}
@@ -3383,19 +3383,19 @@ export default function AdminPaymentsPage() {
                         {/* Purpose */}
                         <td className="py-2 px-4">
                           {bo.purpose === "COURSE_PURCHASE" && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-violet-500/10 text-violet-300 border border-violet-500/30">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-violet-100 text-violet-800 dark:bg-violet-500/20 dark:text-violet-300 border border-violet-300 dark:border-violet-500/30">
                               <BookOpen className="w-3 h-3" />
                               <span>Course Buy</span>
                             </span>
                           )}
                           {bo.purpose === "SUBSCRIPTION_PURCHASE" && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30">
                               <Calendar className="w-3 h-3" />
                               <span>Subscription</span>
                             </span>
                           )}
                           {bo.purpose === "WALLET_CREDIT" && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-amber-500/10 text-amber-300 border border-amber-500/30">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
                               <Wallet className="w-3 h-3" />
                               <span>Wallet Credit</span>
                             </span>
@@ -3546,7 +3546,7 @@ export default function AdminPaymentsPage() {
                   return (
                     <tr
                       key={p.id}
-                      className={`hover:dark:bg-[#12121a] bg-white transition-colors ${
+                      className={`dark:bg-[#12121a] bg-white hover:dark:bg-[#181824] hover:bg-stone-50/80 transition-colors ${
                         isVoided ? "opacity-75 bg-rose-950/10" : ""
                       }`}
                     >

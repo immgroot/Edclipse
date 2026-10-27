@@ -743,7 +743,7 @@ export default function AdminSupportPage() {
                   type="button"
                   onClick={() => setQueueCollapsed(false)}
                   title="Expand Ticket Queue"
-                  className="p-2 text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] bg-stone-100 rounded-lg cursor-pointer"
+                  className="p-2 text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] hover:bg-stone-100 rounded-lg cursor-pointer"
                 >
                   <ChevronRight className="w-5 h-5 text-purple-400" />
                 </button>
@@ -755,7 +755,7 @@ export default function AdminSupportPage() {
                 type="button"
                 onClick={fetchTickets}
                 title="Refresh Queue"
-                className="p-2 text-stone-400 dark:text-stone-500 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 rounded-lg cursor-pointer"
+                className="p-2 text-stone-400 dark:text-stone-500 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] hover:bg-stone-100 rounded-lg cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" />
               </button>
@@ -775,7 +775,7 @@ export default function AdminSupportPage() {
                     </span>
                     <button
                       onClick={fetchTickets}
-                      className="p-1 text-stone-500 dark:text-stone-400 hover:text-white rounded hover:dark:bg-[#181824] bg-stone-100 transition-colors"
+                      className="p-1 text-stone-500 dark:text-stone-400 hover:text-white rounded hover:dark:bg-[#181824] hover:bg-stone-100 transition-colors"
                       title="Refresh"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
@@ -783,7 +783,7 @@ export default function AdminSupportPage() {
                     <button
                       type="button"
                       onClick={() => setQueueCollapsed(true)}
-                      className="hidden md:flex p-1 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:text-stone-300 rounded hover:dark:bg-[#181824] bg-stone-100 transition-colors"
+                      className="hidden md:flex p-1 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:text-stone-300 rounded hover:dark:bg-[#181824] hover:bg-stone-100 transition-colors"
                       title="Collapse Queue"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
@@ -824,7 +824,7 @@ export default function AdminSupportPage() {
                     className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
                       isActive
                         ? "bg-purple-600 text-white shadow-xs font-semibold"
-                        : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100"
+                        : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] hover:bg-stone-100"
                     }`}
                   >
                     <span>{v.label}</span>
@@ -924,7 +924,7 @@ export default function AdminSupportPage() {
                     className={`p-3.5 cursor-pointer transition-colors ${
                       isSelected
                         ? "bg-purple-950/40 border-l-4 border-l-purple-500"
-                        : "hover:dark:bg-[#12121a] bg-white"
+                        : "hover:dark:bg-[#12121a] hover:bg-white"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -1033,7 +1033,7 @@ export default function AdminSupportPage() {
                 <button
                   type="button"
                   onClick={fetchTickets}
-                  className="px-3 py-1.5 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 rounded-xl text-xs font-medium text-stone-700 dark:text-stone-300 flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-3 py-1.5 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 border dark:border-[#272732] border-stone-200 rounded-xl text-xs font-medium text-stone-700 dark:text-stone-300 flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Refresh Queue</span>
@@ -1400,7 +1400,7 @@ export default function AdminSupportPage() {
                       return (
                         <div
                           key={m.id}
-                          className="my-3 p-3.5 rounded-xl bg-amber-950/25 border-2 border-amber-600/50 text-xs shadow-md"
+                          className="my-3 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-600/50 text-xs shadow-md"
                         >
                           <div className="flex items-center justify-between gap-2 border-b border-amber-800/40 pb-2 mb-2">
                             <div className="flex items-center gap-1.5 font-bold text-amber-300">
@@ -1412,7 +1412,7 @@ export default function AdminSupportPage() {
                               {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                             </span>
                           </div>
-                          <p className="whitespace-pre-wrap text-amber-100 font-sans leading-relaxed">
+                          <p className="whitespace-pre-wrap text-amber-950 dark:text-amber-100 font-sans leading-relaxed">
                             {m.content}
                           </p>
                         </div>
@@ -1613,7 +1613,7 @@ export default function AdminSupportPage() {
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploadingAttachment}
-                    className="p-2.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                    className="p-2.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 dark:bg-[#181824] bg-stone-100 hover:dark:bg-[#12121a] hover:bg-stone-200 border dark:border-[#272732] border-stone-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
                     title="Attach Image (Max 5 MB - JPG, PNG, WEBP)"
                   >
                     {uploadingAttachment ? (
@@ -1892,7 +1892,7 @@ export default function AdminSupportPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       onClick={() => setTransferModalOpen(true)}
-                      className="py-2 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-200 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="py-2 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-200 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <ArrowRight className="w-3.5 h-3.5 text-purple-400" />
                       <span>Transfer</span>
@@ -1901,7 +1901,7 @@ export default function AdminSupportPage() {
                     {hasPermission("support.ticket.escalate") && (
                       <button
                         onClick={openEscalateModal}
-                        className="py-2 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-rose-300 border dark:border-[#272732] border-stone-200 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="py-2 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-rose-300 border dark:border-[#272732] border-stone-200 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
                         <span>Escalate</span>
@@ -2172,7 +2172,7 @@ export default function AdminSupportPage() {
                       className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                         isSelected
                           ? "bg-purple-950/60 border-purple-500 text-white shadow-md shadow-purple-950/30 ring-1 ring-purple-500/40"
-                          : "dark:bg-[#181824] bg-stone-50 dark:border-[#272732] border-stone-200 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:border-[#272732] border-stone-300"
+                          : "dark:bg-[#181824] bg-stone-50 dark:border-[#272732] border-stone-200 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:border-[#272732] hover:border-stone-300"
                       }`}
                     >
                       <div className="font-semibold text-xs text-stone-900 dark:text-stone-100 flex items-center justify-between">
@@ -2313,7 +2313,7 @@ export default function AdminSupportPage() {
               </div>
               <button
                 onClick={() => setStudent360Open(false)}
-                className="p-1 text-stone-500 dark:text-stone-400 hover:text-white rounded-lg hover:dark:bg-[#181824] bg-stone-100 cursor-pointer"
+                className="p-1 text-stone-500 dark:text-stone-400 hover:text-white rounded-lg hover:dark:bg-[#181824] hover:bg-stone-100 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2506,7 +2506,7 @@ export default function AdminSupportPage() {
               <span className="text-xs font-mono text-stone-700 dark:text-stone-300 truncate">{enlargedImage.title}</span>
               <button
                 onClick={() => setEnlargedImage(null)}
-                className="p-1 text-stone-500 dark:text-stone-400 hover:text-white rounded-lg hover:dark:bg-[#181824] bg-stone-100 transition-colors"
+                className="p-1 text-stone-500 dark:text-stone-400 hover:text-white rounded-lg hover:dark:bg-[#181824] hover:bg-stone-100 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>

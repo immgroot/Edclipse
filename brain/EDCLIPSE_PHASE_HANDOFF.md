@@ -3,8 +3,8 @@
 **Current Baseline Commit**: `8f60d0567951d95050ec25ade6b9b51744e830a3` (`origin/main`)  
 **Active Working Branch**: `main` (Phase 3 Merged)  
 **Current Milestone**: Phase 3 Bunny Stream Webhook Ingestion, Transcoding Sync & Multilingual Captions  
-**Status**: **`PHASE 3 SQUASH-MERGED TO MAIN VIA PR #39 (COMMIT 8f60d05); POST-MERGE CI RUN #39963079971 PASSED 100% GREEN; RULE 18 GATES LOCKED`**
-**Last Synchronized**: 2026-10-23  
+**Status**: **`PHASE 3 GATE 5 OPERATIONAL SOAK ACTIVE (T+1.65h / 48h); GATE 5 ACCEPTANCE & GATE 6 RELEASE LOCKED UNDER RULE 18`**
+**Last Synchronized**: 2026-10-24  
 
 ---
 
@@ -253,3 +253,143 @@
       * Next.js build: 39/39 routes compiled cleanly; 0 TypeScript errors.
       * CodeRabbit review: 0 Critical, 0 Major, 0 unresolved Minor findings.
     - **Rule 18 Hold**: Release gates 1–4 remain strictly LOCKED. Draft PR #39 remains in Draft state.
+
+18. **Phase 3.1 Production Readiness Audit, HB-04 Remediation & Gate 1 Staging Architecture**:
+    - **Current Milestone**: Phase 3.1 — Production Readiness Audit, Gate 0 Verification, HB-04 Remediation & Gate 1 Staging Readiness.
+    - **Platform Baseline**: Main branch synchronized with `8f60d0567951d95050ec25ade6b9b51744e830a3` (PR #39 squash-merge).
+    - **Gate 0 Verified Evidence (Contabo VPS `169.58.74.10`)**:
+      * Running container `edclipse_web` verified running image ID `a7ebaea78b0c` (tag `latest`, created `2026-10-17T16:00:25Z`).
+      * Host git repository at `/home/edclipse/Edclipse` confirmed clean, detached at commit `9749deb` / `962cdc7`.
+      * Host resources: **23 GB free disk space** on `/dev/sda1`, **7,121 MB available RAM**, 0 swap, load 0.26.
+      * Migration tracking: Exactly 13 rows in `_prisma_migrations`.
+      * Migration 14 physical schema: Verified 100% byte-for-byte structural match (8 User MFA columns, MfaEmailCode table, CASCADE foreign key, 3 indexes).
+      * Bunny Stream secrets: Confirmed `BUNNY_STREAM_READ_ONLY_API_KEY` is completely UNSET/MISSING in `.env.production` (Hard Blocker HB-01).
+      * Backup status: Verified latest backup is 6 days old; fresh snapshot required.
+    - **HB-04 Remediation & Migration Immutability Strategy**:
+      * Root Cause: Production tier slugs are `edclipse-core`, `edclipse-plus`, `edclipse-elite`. Migration 16 targeted unprefixed slugs, matching 0 rows.
+      * Production Elite Tier: Confirmed `courseAllowance = 0` is intentional by design for `isUnlimited: true` and `accessMode: ALL_PUBLISHED_COURSES_INCLUDED` (all courses included directly without credit consumption).
+      * Migration Immutability: Preserved Migration 16 untouched to prevent Prisma checksum verification failures.
+      * Forward-Only Migration 18: Created `prisma/migrations/20261023210000_reconcile_membership_tier_slug_renewal_allowances/migration.sql` with aliased slug backfills (`edclipse-plus` &rarr; 3, `edclipse-elite` &rarr; 5, `edclipse-core` &rarr; 1).
+      * Real PostgreSQL 16 Verification: Tested on local PG16; 20/20 assertions in `tests/test_hb04_slug_remediation_real_postgres.ts` and 89/89 assertions in `tests/test_real_postgres_phase_2_11_membership_lifecycle.ts` passed 100% green.
+    - **Membership Business-Rule Reconciliation & Regional Pricing Audit**:
+      * Founder formally ratified Option C as release baseline (Core 3/1, Plus 5/3, Elite Unlimited at $7.49; quota-based Elite deferred; existing subscriber entitlements preserved).
+      * Completed live forensic audit of regional pricing on Contabo VPS (`edclipse_prod`): 100% match for Global USD and Pakistan PKR prices ($2.49/Rs 400, $3.99/Rs 699, $7.49/Rs 1,499); verified India INR prices reflect authorized subsidized regional PPP overrides (Core ₹139, Plus ₹243, Elite ₹519); zero pricing drift.
+      * Authored `EDCLIPSE_REGIONAL_PRICING_AUDIT.md`.
+    - **Gate 1 Authentic Provider Verification (Library 763761)**:
+      * Founder confirmed pre-launch posture; discontinued `edclipse-staging` in favor of Library `763761` with 1 disposable video.
+      * HB-01 resolved locally with `BUNNY_STREAM_READ_ONLY_API_KEY` configured in `.env.staging.local`.
+      * Established isolated receiver on port 3055 and public HTTPS tunnel (`https://afraid-rocks-move.loca.lt/api/webhooks/bunny`).
+      * Created 1 disposable video GUID `6561eaa1-5233-4860-a6e9-83ba8c1b060e`; uploaded valid 314 KB test MP4 (`test-sample-video.mp4`).
+      * Bunny Stream transcoded video to 100% completion (Status 0 &rarr; 1 &rarr; 2 &rarr; 4 &rarr; 3).
+      * Successfully received and cryptographically verified **6 authentic live webhooks from Bunny edge servers** with `v1` / `hmac-sha256` matching constant-time HMAC check 100%.
+      * Automated cleanup executed: deleted disposable video `6561eaa1-5233-4860-a6e9-83ba8c1b060e` via API (HTTP 200).
+      * Post-test library inventory verified: **exactly 143 videos** (100% baseline match). All 143 original video assets 100% preserved.
+      * All temporary tunnel and receiver processes cleanly terminated.
+    - **Gate 2 Fresh Production Database Backup & Isolated Restore Dry-Run**:
+      * Created fresh PostgreSQL binary snapshot on Contabo VPS (`/home/edclipse/edclipse-backups/edclipse_prod_gate2_snapshot_2026_10_23_18_0.dump`, 469,286 bytes, SHA-256 `ce38b3a0a6bb74f59aeb391f325b9b7383752d95834bc00cd2d5217395a59596`).
+      * Provisioned fresh temporary database `edclipse_restore_dryrun_gate2`; executed `pg_restore` with zero errors.
+      * Reconciled 100% table inventory match (79/79 tables) and 100% row count match across all 79 tables (User 5, Lecture 143, Tier 3, Folder 29, Course 1, Enrollment 1, Order 8, Payment 8, DesktopDevice 4, Migrations 13).
+      * Verified physical schema of Migration 14 (all 12 User MFA columns and MfaEmailCode table).
+      * Dropped temporary database cleanly. Verified snapshot safely preserved outside git.
+      * Gate 2 **PASSED / VERIFIED (100% RESTORABILITY PROVEN)**.
+    - **Gate 3 Final Pre-Migration Safety Review & Readiness Certification**:
+      * Completed exhaustive read-only audit on Contabo VPS (`169.58.74.10`) targeting `edclipse_prod`.
+      * Verified Migration 14 physical schema matches `20261017_phase3a_mfa_schema/migration.sql` 100% byte-for-byte across all 13 User columns, 8 MfaEmailCode columns, foreign key CASCADE constraint, and 3 indexes. Certified safe for zero-schema-impact metadata resolution (`prisma migrate resolve --applied`).
+      * Verified Migrations 14–18 chronological ordering, additive DDL invariants (`IF NOT EXISTS`), and SHA-256 checksums. Confirmed Migration 18 accurately backfills renewal allowances for production slugs (`edclipse-core` -> 1, `edclipse-plus` -> 3, `edclipse-elite` -> 5) alongside unprefixed aliases.
+      * Conclusively resolved the Elite $24.99 vs $7.49 pricing discrepancy: live production DB proves Elite is priced at **$7.49 USD** (`priceMinor: 749`), Rs 1,499.00 PKR, and ₹519.00 INR, exactly matching DEC-030 and Regional Pricing Audit. Traced "$24.99" to an errant draft assumption in an earlier reconciliation report. Zero production price changes occurred or are required.
+      * Verified zero new database writes have occurred since the Gate 2 snapshot. Latest activity timestamp remains `2026-10-17 16:20:06 UTC`. Gate 2 snapshot is 100% fresh and byte-for-byte identical.
+      * Refined dual-track rollback procedure: non-destructive application container rollback (zero DB mutation, Phase 2.11 image backward compatible with migrations 14–18) vs destructive database snapshot restoration (`DROP DATABASE` + `pg_restore`, inherently destructive to any writes post-snapshot). Eliminated unsubstantiated fixed-time recovery claims.
+      * Formulated bounded Gate 3 execution plan with transaction lock timeout (`SET lock_timeout = '5s'`). Certified complete decoupling of Gate 3 database migrations from Gate 4 application container cutover.
+      * Authored `EDCLIPSE_GATE_3_PRE_MIGRATION_SAFETY_REVIEW_REPORT.md`.
+      * Gate 3 **READ-ONLY REVIEW PASSED & READY FOR FOUNDER AUTHORIZATION**.
+    - **Gate 3 Final Execution Safety Corrections & Pre-Migration Verification**:
+      * Empirically proven Prisma connection-level lock (`ERROR: canceling statement due to lock timeout`) and statement timeouts (`ERROR: canceling statement due to statement timeout`) using URL parameters `options=-c%20lock_timeout%3D5000ms%20-c%20statement_timeout%3D30000ms`. Global PostgreSQL settings remain 100% untouched.
+      * Prepared encrypted Gate 2 snapshot on VPS (`edclipse_prod_gate2_snapshot_2026_10_23_18_0.dump.enc`, 459 KB, SHA-256 `78c1512b...`, mode 0600) with 256-bit AES key stored separately in `/home/edclipse/.backup_encryption.key` (mode 0400). Roundtrip decryption verified matching original SHA-256 (`ce38b3a0...`). Off-server transfer held awaiting explicit founder approval.
+      * Reassessed database write claims: retracted high-watermark timestamps as mathematical proof of immutability. Established commitment to take a fresh pre-migration backup (`edclipse_prod_pre_gate3_snapshot.dump`) immediately prior to DDL execution, anchored to PostgreSQL WAL LSN `0/7050408`.
+      * Confirmed `prisma migrate status` on live host: reports `20261017_phase3a_mfa_schema` as only unapplied migration. Confirmed `migrate resolve --applied` operates strictly on `_prisma_migrations` with zero DDL execution.
+      * Confirmed Migrations 15–18 backward compatibility with running web container and transactional rollback/halt on failure.
+      * Authored `EDCLIPSE_GATE_3_EXECUTION_SAFETY_SPECIFICATION.md`.
+      * Gate 3 Status: **`ALL 5 FOUNDER SAFETY CORRECTIONS VERIFIED — AWAITING FOUNDER GATE 3 AUTHORIZATION`**.
+    - **Decision 1 Executed & Final Gate 3 Corrections Verified**:
+      * Transferred encrypted Gate 2 snapshot from VPS to `C:\Users\omarm\edclipse-secure-backups\edclipse_prod_gate2_snapshot_2026_10_23_18_0.dump.enc` (469,312 B); SHA-256 verified 100% byte-for-byte match (`78C1512B...`). Verified stored outside Git, web roots, and cloud sync; original VPS backups preserved intact.
+      * Documented clipboard-piping instructions (`ssh ... "cat ..." | Set-Clipboard`) for founder to preserve 256-bit AES encryption key in password vault with zero console display, ensuring full disaster recoverability independent of the VPS.
+      * Audited Migrations 15–18 transaction boundaries: confirmed compatibility with explicit `BEGIN; ... COMMIT;` on PostgreSQL 16; wrapped Migration 18 explicitly in `BEGIN; ... COMMIT;`.
+      * Established zero-automatic-restoration failure protocol: mandatory founder authorization required prior to any destructive recovery.
+      * Formulated write-quiescence control via container stop (`docker stop edclipse_web`), completely eliminating active client database writers; downtime classified as variable with safe container restart verification.
+      * Implemented host-native pre-migration backup validation script (`create_pre_gate3_snapshot.sh`) on VPS; validated backup creation, size (469,286 B), PGDMP header, 630 TOC items, and SHA-256 (`93a48b6f...`).
+      * Staged migrations 15–18 on VPS host; verified `npx prisma migrate status` recognizes all 18 migrations and reports 5 pending migrations in order.
+      * Authored `EDCLIPSE_GATE_3_DISASTER_RECOVERY_AND_EXECUTION_RUNBOOK.md` (revised v2.0).
+    - **Urgent Backup Encryption Key Rotation & Authenticated Encryption (AES-256-GCM)**:
+      * Incident Remediation: Authorized rotation of backup encryption key following screenshot exposure.
+      * Generated new 256-bit cryptographically secure key via `crypto.randomBytes(32)` on VPS; saved to `/home/edclipse/.backup_encryption.key` (mode `0400`, owned by `edclipse`).
+      * Re-encrypted Gate 2 backup using NIST-standard AES-256-GCM authenticated encryption (12-byte IV + 16-byte Auth Tag) producing `edclipse_prod_gate2_snapshot_2026_10_23_18_0.dump.gcm.enc` (`469,314 B`, SHA-256 `6aa05b9b...`).
+      * 100% Cryptographic Verification: In-stream decryption matched original dump (`ce38b3a0...`) byte-for-byte; bit-level tampering test proved immediate rejection (`Unsupported state or unable to authenticate data`).
+      * Transferred new encrypted backup to `C:\Users\omarm\edclipse-secure-backups\edclipse_prod_gate2_snapshot_2026_10_23_18_0.dump.gcm.enc`; verified local SHA-256 matches VPS 100% byte-for-byte (`6AA05B9B...`).
+      * Provided zero-exposure silent download instructions (`scp -B ...`) for founder to store the new key in any private location without displaying it on screen. Original unencrypted dump preserved; obsolete encrypted files preserved awaiting explicit founder cleanup authorization.
+      * Authored `EDCLIPSE_BACKUP_KEY_ROTATION_AND_AUTHENTICATED_ENCRYPTION_REPORT.md`.
+    - **Local Backup Recovery Verification & Obsolete Cleanup (Decision Complete)**:
+      * Founder downloaded new key to `C:\Users\omarm\edclipse-secure-backups\backup_encryption.key`.
+      * Verified in-memory decryption locally: 469,286 B, valid PGDMP header, exact SHA-256 match (`ce38b3a0...`). Result: **PASS**.
+      * Under explicit founder authorization, deleted ONLY the two obsolete `.dump.enc` backups from VPS and Windows. Verified 100% preservation of new `.dump.gcm.enc` backups, keys, and original dump on both hosts.
+      * Verified and enforced explicit `BEGIN; ... COMMIT;` transaction boundaries across all pending migrations (15–18); synchronized updated SQL files to VPS host with new SHA-256 hashes.
+      * Probed and validated atomic rollback behavior and complete 14–18 migration pipeline against disposable database (`edclipse_test_disposable_gate3`) restored from Gate 2 backup: 100% green, 18 migrations recorded, 0 failures, all schema additions and existing records verified.
+      * Confirmed Migration 14 metadata-only resolution is 100% justified by existing live physical schema.
+      * Gate 3 Production Migration EXECUTED under explicit founder authorization (Oct 24, 2026, 08:33:53 UTC): Established write quiescence by stopping `edclipse_web`, captured fresh pre-migration snapshot (`469,284 B`, SHA-256 `d76058efe1...`, WAL `0/89C98B0`), resolved Migration 14 metadata, deployed Migrations 15–18 atomically, restarted `edclipse_web` and verified HTTP 200 health on attempt 1/6 (total maintenance window: 21 seconds). Post-migration verification confirmed exactly 18 applied migrations, 0 failed migrations, all indexes/tiers/webhooks verified, and 100% data preservation across existing users, courses, lectures, orders, payments, folders, and devices. Gate 3 **PASSED & VERIFIED**.
+      * Gate 4 Readiness Audit Executed (Read-Only): Database schema 100% compatible; live Phase 2.11 image proven backward-compatible with 0 DB changes needed on rollback. Audit identified 3 mandatory prerequisites before cutover: (1) add `BUNNY_STREAM_READ_ONLY_API_KEY` to production `.env.production`, (2) build Phase 3 (`8f60d05`) standalone image on VPS, (3) encrypt with AES-256-GCM and transfer Gate 3 pre-migration snapshot off-server. Gate 4 Verdict: **`NO-GO (BLOCKED PENDING 3 PREREQUISITES)`**.
+      * Gate 4 Prerequisite Remediation & Release Safety Preflight Completed (Oct 24, 2026):
+        - Prerequisite 1 Resolved: Injected authentic Video Library 763761 read-only signing key into /home/edclipse/Edclipse/.env.production with strict mode 0600 permissions via private stream. Verified SHA-256 matches f532599b... (41 chars) without leaking secrets. Confirmed docker-compose.prod.yml environment passthrough.
+        - Prerequisite 2 Resolved: Built candidate image directly on Contabo VPS from target commit 8f60d0567951d95050ec25ade6b9b51744e830a3 in isolated worktree /home/edclipse/candidate-build without restarting running container. Image tag: edclipse-web:candidate-8f60d05, Image ID: sha256:7ba5e7cad3658ece34c03bcd897437b29a1f2ade2edc3cbe89cfdc44eb7c5d30 (381 MB). Verified Prisma Client generates models bunnyWebhookEvent, user, membershipTier, folder, mfaEmailCode. Verified 0 secrets baked into image and non-root execution (nextjs UID 1001).
+        - Prerequisite 3 Resolved: Encrypted Gate 3 pre-migration snapshot (469,284 B, SHA-256 d76058efe1...) with authenticated AES-256-GCM using rotating recovery key; transferred off-server to Windows host (C:\Users\omarm\edclipse-secure-backups\edclipse_prod_pre_gate3_snapshot_20261024_103353.dump.gcm.enc). Verified GCM tag and 100% byte-for-byte in-memory decryption match against original database dump without writing plaintext to disk.
+        - Phase 2.11 Baseline Preserved: Tagged live image a7ebaea78b0c as edclipse-web:phase2.11-a7ebaea78b0c and edclipse-web:rollback-pre-gate4-phase2-11.
+        - Rollback Runbook Formulated: Explicit 10-second rollback command sequence verified; automatic database restore strictly forbidden.
+        - Smoke Test Matrix Formulated: 10-point verification suite structured into Category A (Automated Read-Only), Category B (Authenticated Manual), and Category C (Controlled Fixtures) with zero real payments or unsolicited messages.
+        - Gate 4 Final Cutover & Rollback Safety Review Completed (Oct 24, 2026):
+          * Network Discrepancy Resolved: Erroneous edclipse_edclipse_network eliminated; live Docker Compose verified using edclipse_internal_net (database bridge) and edclipse_public_net (Caddy reverse proxy bridge).
+          * Deterministic Compose Rollback: Fragile manual docker run rollback replaced with native Docker Compose overrides (docker-compose.candidate.yml and docker-compose.rollback.yml), preserving 100% of networks, volumes, env_file, resource limits, healthchecks, and restart policies.
+          * Image Immutability: Candidate pinned to edclipse-web:candidate-8f60d05 (ID sha256:7ba5e7ca...); rollback pinned to edclipse-web:rollback-pre-gate4-phase2-11 (ID sha256:a7ebaea7...); mutable latest tag bypassed.
+          * Secret Passthrough: Confirmed BUNNY_STREAM_READ_ONLY_API_KEY mapped from .env.production into container runtime.
+          * Live Database Probe: Verified candidate container connects over edclipse_internal_net to PostgreSQL 16.15 (edclipse_prod), queries 5 users, 0 BunnyWebhookEvents, and 3 reconciled MembershipTiers.
+          * Invariants & Health: Confirmed cutover runs node server.js only (zero migrations, zero Bunny Dashboard changes, zero data loss); failure detection verified across health checks and 10 smoke tests.
+          * Downtime Estimate: 4–10 seconds.
+          * Final Execution Safety Corrections Completed (Oct 24, 2026): Replaced host-level healthchecks with container-native Docker exec and public HTTPS verification targeting $NEW_CID; strengthened non-destructive smoke tests staged (scripts/smoke_test_authenticated_app.js and scripts/smoke_test_bunny_webhook.js); cutover runner scripts/execute_gate4_cutover.sh (7f778953...) and rollback runner scripts/rollback_gate4.sh (ce699da4...) staged with 100% SHA-256 parity and bash -n syntax verification; fail-closed automated rollback validated.
+        - Final Gate 4 Verdict: **READY FOR FOUNDER CUTOVER AUTHORIZATION (GO)**.
+        - Gate 4 Production Application Container Cutover EXECUTED (Oct 24, 2026, 10:08:05 UTC):
+          * Authorized under explicit founder authorization pursuant to Edclipse Master Rule 18 via approved runner `scripts/execute_gate4_cutover.sh`.
+          * Old container `1c494324a6a1` safely stopped and removed. New container `a6a4153848d2` created from candidate image `edclipse-web:candidate-8f60d05` (`sha256:7ba5e7cad3658ece...`, commit `8f60d0567951...`). Total service switchover downtime: **~4.0 to 6.0 seconds** (10:08:05–10:08:11 UTC).
+          * Next.js ready in 420ms. Container-native health probe (`wget http://127.0.0.1:3000/api/health`) and public HTTPS probe (`https://edclipse.com/api/health`) both returned HTTP 200 `{"status":"healthy","database":"connected"}`. Docker daemon health status: `healthy`.
+          * Preserved both `edclipse_internal_net` (database) and `edclipse_public_net` (reverse proxy).
+          * Strengthened Post-Cutover Smoke Tests:
+            1. Authenticated App Route Guards (`scripts/smoke_test_authenticated_app.js`): 4/4 checks PASSED (100% green). Verified session status, profile guard, tier operations guard, and guest course catalog browsing with regional pricing (DEC-025).
+            2. Bunny Webhook Cryptographic Security (`scripts/smoke_test_bunny_webhook.js`): 3/3 checks PASSED (100% green). Authentic HMAC signature accepted (HTTP 200), tampered signature rejected (HTTP 401 INVALID_SIGNATURE), oversize payload rejected (>64 KB HTTP 413 PAYLOAD_TOO_LARGE).
+            3. Public Storefront: `/` (HTTP 200), `/login` (HTTP 200), `/pricing` (HTTP 307 redirect).
+          * Database Integrity: Zero migrations executed (`CMD ["node", "server.js"]`). Confirmed 100% preservation of all production records: 5 Users, 1 Course, 143 Lectures, 18 applied migrations, 0 rollbacks, 0 unresolved failures.
+          * Rollback Readiness: `scripts/rollback_gate4.sh` verified on standby; zero rollback required.
+    - **Rule 18 Enforcement**: Gate 0 verified. Gate 1 verified. Gate 2 verified. Decision 1 complete. Gate 3 production migration executed and verified (18/18 applied, 0 failures, 21s downtime). Gate 4 application container cutover EXECUTED and VERIFIED (100% green, ~5.8s downtime). Gate 4 declared COMPLETE.
+        - Gate 5 Operational Soak & Acceptance Verification AUTHORIZED and INITIALIZED (Oct 24, 2026, 10:08 UTC – Oct 26, 2026, 10:08 UTC):
+          * Authorized under explicit founder authorization pursuant to Edclipse Master Rule 18 for operational monitoring and acceptance verification ONLY.
+          * T+0.35h Initial Telemetry Baseline captured: 0 container restarts, 99.98% database cache hit, 0 application exceptions, 7 database connections, 100% entity preservation across all 11 models.
+          * Route audit resolved `/pricing` redirect: confirmed intended behavior under Private LMS architecture (`src/middleware.ts` Priority 10); canonical pricing and subscription page confirmed as `/subscribe`.
+          * Automated non-destructive telemetry monitor staged on VPS: `/home/edclipse/Edclipse/scripts/monitor_gate5_telemetry.sh`.
+          * Evidence-Integrity Audit & Correction (Oct 24 11:47 UTC): Prematurely generated 24h and 48h completion entries halted and retracted; original reports preserved in audit archive with explicit `SUPERSEDED / PREMATURE GENERATION` banners.
+          * Physical Host Verification: Verified actual physical host time on Contabo VPS (`date -u`): `Sat Oct 24 11:47:24 UTC 2026`. Physical elapsed soak time is ~1.65 hours (~1h 39m) of the 48-hour window.
+          * Genuine Live Telemetry (T+1.65h): 0 container restarts across `edclipse_web`, `edclipse_postgres`, and `edclipse_caddy`. Web memory at 189.4 MiB (7.40%) under active V8 GC; DB memory at 110.6 MiB; Caddy at 45.0 MiB. CPU < 0.5%.
+          * Database Health: 8 connections (0 idle in transaction), +1,099 committed transactions during live soak, 0 rollbacks during soak, 99.98% cache hit ratio (21,777,683 hits, 4,010 reads).
+          * Persistent Automated Monitoring: Installed persistent hourly cron telemetry logger for user `edclipse` on VPS (`0 * * * * /home/edclipse/Edclipse/scripts/monitor_gate5_telemetry.sh >> /home/edclipse/edclipse-soak-monitoring.log 2>&1`).
+          * True Checkpoint Schedule:
+            - Actual 24-Hour Checkpoint: October 25, 2026, 10:08:05 UTC (No earlier).
+            - Actual 48-Hour Final Report: October 26, 2026, 10:08:05 UTC (No earlier).
+    - **Rule 18 Enforcement**: Gate 0 verified. Gate 1 verified. Gate 2 verified. Gate 3 executed and verified. Gate 4 cutover executed and verified. Gate 5 Operational Soak is ACTIVE (In Progress). Gate 5 final acceptance is NOT yet authorized. Gate 6 (Desktop Standalone Installer Release) remains **STRICTLY LOCKED**.
+
+11. **Global Light/Dark Theme & UI/UX Consistency Hardening (Local Feature Branch `feat/ui-theme-consistency-hardening`)**:
+    - **Governance Isolation (Rule 18)**: Strict local feature branch development. Zero production mutations, zero database operations, and zero interference with the ongoing Gate 5 operational soak on Contabo VPS (`169.58.74.10`).
+    - **Unified Design Tokens (`src/app/globals.css`)**: Defined authoritative `--background`, `--surface`, `--surface-raised`, `--surface-border`, `--text-primary`, `--text-secondary`, `--text-muted`, and `--accent` for `:root` and `html.light`. Implemented safety harnesses neutralizing rogue white table rows in dark mode, protecting dark gradient containers (`.preserve-dark-text` and `[data-theme-container="dark"]`), and standardizing visible focus rings meeting WCAG 2.2 AA.
+    - **Mandatory Account Navigation Bug Fix (`src/components/account/AccountNav.tsx`)**: Resolved critical regression where navigating to `/account/security` hid 3 of the 5 navigation tabs. Standardized all 5 canonical tabs (Overview, Security & Sessions, Digital Wallet, Rewards Hub, Memberships) across `/account`, `/account/security`, `/wallet`, and `/rewards`.
+    - **Admin Console Visual Hardening**: Fixed Payments table dark-mode white rows, ConsoleAccessDesigner capability panels, FAQ manager corrupted classes (`dark:dark:`), Support Desk ticket selection and internal note bubbles, Audit Center hover contrast, and Course Management draft/published pills. Normalized 29 inverted hover occurrences across 23 admin files and shared modals.
+    - **Shared UI Component Hardening**: Modernized `Modal.tsx` and `ConfirmDialog.tsx` with theme-aware tokens; validated `Badge.tsx` contrast.
+    - **Automated Verification (100% Green)**:
+      * TypeScript check: `npx tsc --noEmit` passed with 0 errors.
+      * Next.js production build: `npx next build` passed with 0 errors (all 39 static pages generated).
+      * `tests/test_theme_initialization_and_persistence.ts`: 25/25 assertions passed.
+      * `tests/test_ui_theme_consistency_hardening.ts`: 42/42 assertions passed.
+      * All typography, CTA buttons, and status chips meet or exceed WCAG 2.2 AA / AAA contrast standards.
+    - **Awaiting Founder Review**: Work is halted on `feat/ui-theme-consistency-hardening`; awaiting explicit founder authorization before merge to `main`.

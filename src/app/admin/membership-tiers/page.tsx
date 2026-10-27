@@ -369,7 +369,7 @@ export default function AdminMembershipTiersPage() {
           {canViewAccessMatrix && (
             <Link
               href="/admin/access-matrix"
-              className="px-3.5 py-2.5 rounded-xl dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-violet-400 border border-violet-500/30 text-xs font-semibold transition-colors flex items-center gap-2"
+              className="px-3.5 py-2.5 rounded-xl dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-violet-400 border border-violet-500/30 text-xs font-semibold transition-colors flex items-center gap-2"
             >
               <Layers className="w-4 h-4 text-violet-400" />
               <span>Access Matrix</span>
@@ -379,7 +379,7 @@ export default function AdminMembershipTiersPage() {
           <button
             type="button"
             onClick={loadTiers}
-            className="p-2.5 rounded-xl dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-200 text-xs transition-colors cursor-pointer"
+            className="p-2.5 rounded-xl dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-200 text-xs transition-colors cursor-pointer"
             title="Refresh Tiers"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin text-violet-400" : ""}`} />
@@ -430,7 +430,7 @@ export default function AdminMembershipTiersPage() {
               className={`p-6 rounded-2xl dark:bg-[#12121a] bg-white border transition-all flex flex-col justify-between space-y-5 ${
                 tier.isFeatured
                   ? "border-violet-500/80 shadow-lg shadow-violet-950/30"
-                  : "dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300"
+                  : "dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] hover:border-stone-300"
               }`}
             >
               <div className="space-y-4">
@@ -581,7 +581,7 @@ export default function AdminMembershipTiersPage() {
             </thead>
             <tbody className="divide-y dark:divide-[#272732] divide-stone-200 font-sans">
               {customComparisonRows.map((row, idx) => (
-                <tr key={row.id || idx} className="hover:dark:bg-[#181824] bg-stone-100/10 transition-colors">
+                <tr key={row.id || idx} className="hover:dark:bg-[#181824] hover:bg-stone-100/10 transition-colors">
                   <td className="py-2 px-3">
                     <input
                       type="text"
@@ -786,7 +786,7 @@ export default function AdminMembershipTiersPage() {
                   className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
                     accessMode === opt.value
                       ? "bg-violet-950/40 border-violet-500 shadow-md shadow-violet-950/20"
-                      : "dark:bg-[#181824] bg-stone-100 dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300"
+                      : "dark:bg-[#181824] bg-stone-100 dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] hover:border-stone-300"
                   }`}
                 >
                   <input

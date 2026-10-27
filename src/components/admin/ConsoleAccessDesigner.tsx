@@ -1002,7 +1002,7 @@ export function ConsoleAccessDesigner({
                       return (
                         <div
                           key={action.permissionId}
-                          className="p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4 hover:dark:bg-[#12121a] bg-white transition"
+                          className="p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4 dark:bg-[#12121a] bg-white hover:dark:bg-[#181824] hover:bg-stone-50/80 transition-colors"
                         >
                           {/* Left Details */}
                           <div className="space-y-1.5 min-w-0 flex-1 max-w-2xl">

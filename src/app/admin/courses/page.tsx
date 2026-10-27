@@ -423,7 +423,7 @@ export default function AdminCoursesPage() {
           {canViewMatrix && (
             <Link
               href="/admin/access-matrix"
-              className="inline-flex items-center gap-2 px-3.5 py-2 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-violet-400 border border-violet-500/30 font-semibold text-xs rounded-xl shadow-md transition-all active:scale-95"
+              className="inline-flex items-center gap-2 px-3.5 py-2 dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-violet-400 border border-violet-500/30 font-semibold text-xs rounded-xl shadow-md transition-all active:scale-95"
             >
               <Layers className="w-4 h-4 text-violet-400" />
               <span>Access Matrix</span>
@@ -457,7 +457,7 @@ export default function AdminCoursesPage() {
           {canCreate && (
             <button
               onClick={openCreateModal}
-              className="px-4 py-2 text-xs font-semibold text-zinc-950 bg-amber-500 hover:bg-amber-400 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-white bg-violet-700 hover:bg-violet-800 dark:bg-violet-600 dark:hover:bg-violet-500 rounded-xl shadow-md cursor-pointer transition-colors"
             >
               Create your first course
             </button>
@@ -468,7 +468,7 @@ export default function AdminCoursesPage() {
           {courses.map((course) => (
             <div
               key={course.id}
-              className="p-5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+              className="p-5 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] hover:border-stone-300 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
             >
               {/* Left Info */}
               <div className="flex items-start gap-4 min-w-0 flex-1">
@@ -512,7 +512,7 @@ export default function AdminCoursesPage() {
                       {course.courseTags.map((tag) => (
                         <span
                           key={tag.id}
-                          className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-violet-950/60 border border-violet-800/40 text-violet-300"
+                          className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-violet-100 text-violet-800 border-violet-300 dark:bg-violet-950/60 dark:border-violet-800/40 dark:text-violet-300"
                         >
                           #{tag.name}
                         </span>
@@ -581,7 +581,7 @@ export default function AdminCoursesPage() {
                 <Link
                   href={`/courses/${course.slug}`}
                   target="_blank"
-                  className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 rounded-lg transition-colors"
+                  className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] hover:bg-stone-100 rounded-lg transition-colors"
                   title="Preview Course"
                 >
                   <Eye className="w-4 h-4" />
@@ -590,7 +590,7 @@ export default function AdminCoursesPage() {
                 {(canEditMeta || canEditPricing) && (
                   <button
                     onClick={() => openEditModal(course)}
-                    className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 rounded-lg transition-colors cursor-pointer"
+                    className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] hover:bg-stone-100 rounded-lg transition-colors cursor-pointer"
                     title="Edit Course Settings"
                   >
                     <Edit className="w-4 h-4" />
@@ -600,7 +600,7 @@ export default function AdminCoursesPage() {
                 {canArchive && (
                   <button
                     onClick={() => handleToggleArchive(course)}
-                    className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 rounded-lg transition-colors cursor-pointer"
+                    className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] hover:bg-stone-100 rounded-lg transition-colors cursor-pointer"
                     title={course.status === "ARCHIVED" ? "Restore from Archive" : "Archive Course"}
                   >
                     {course.status === "ARCHIVED" ? (
@@ -614,7 +614,7 @@ export default function AdminCoursesPage() {
                 {canDelete && (
                   <button
                     onClick={() => setDeleteTarget(course)}
-                    className="p-1.5 text-stone-400 dark:text-stone-500 hover:text-rose-400 hover:dark:bg-[#181824] bg-stone-100 rounded-lg transition-colors cursor-pointer"
+                    className="p-1.5 text-stone-400 dark:text-stone-500 hover:text-rose-400 hover:dark:bg-[#181824] hover:bg-stone-100 rounded-lg transition-colors cursor-pointer"
                     title="Delete Course"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -1402,7 +1402,7 @@ export default function AdminCoursesPage() {
                     const idx = tabs.indexOf(builderTab);
                     if (idx > 0) setBuilderTab(tabs[idx - 1]);
                   }}
-                  className="px-3.5 py-2 text-xs font-semibold text-stone-700 dark:text-stone-300 hover:text-white dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 text-xs font-semibold text-stone-700 dark:text-stone-300 hover:text-white dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Previous Step</span>

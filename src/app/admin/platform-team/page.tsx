@@ -526,7 +526,7 @@ export default function PlatformTeamPage() {
           <button
             onClick={() => fetchAllData()}
             disabled={loading}
-            className="p-2 rounded-xl dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-500 dark:text-stone-400 hover:text-white hover:dark:border-[#272732] border-stone-300 transition cursor-pointer"
+            className="p-2 rounded-xl dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-500 dark:text-stone-400 hover:text-white hover:dark:border-[#272732] hover:border-stone-300 transition cursor-pointer"
             title="Refresh All Data"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
@@ -634,7 +634,7 @@ export default function PlatformTeamPage() {
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition cursor-pointer ${
               activeTab === "staff"
                 ? "bg-violet-600/20 text-violet-300 font-semibold border border-violet-500/30"
-                : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-white"
+                : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 dark:bg-[#12121a] bg-white hover:dark:bg-[#181824] hover:bg-stone-50/80"
             }`}
           >
             <Users className="w-4 h-4" />
@@ -649,7 +649,7 @@ export default function PlatformTeamPage() {
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition cursor-pointer ${
               activeTab === "roles"
                 ? "bg-violet-600/20 text-violet-300 font-semibold border border-violet-500/30"
-                : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-white"
+                : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 dark:bg-[#12121a] bg-white hover:dark:bg-[#181824] hover:bg-stone-50/80"
             }`}
           >
             <Shield className="w-4 h-4" />
@@ -667,7 +667,7 @@ export default function PlatformTeamPage() {
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition cursor-pointer ${
               activeTab === "invitations"
                 ? "bg-violet-600/20 text-violet-300 font-semibold border border-violet-500/30"
-                : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-white"
+                : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 dark:bg-[#12121a] bg-white hover:dark:bg-[#181824] hover:bg-stone-50/80"
             }`}
           >
             <Mail className="w-4 h-4" />
@@ -688,7 +688,7 @@ export default function PlatformTeamPage() {
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition cursor-pointer ${
                 activeTab === "advanced_security"
                   ? "bg-rose-600/20 text-rose-300 font-semibold border border-rose-500/30"
-                  : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-white"
+                  : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 dark:bg-[#12121a] bg-white hover:dark:bg-[#181824] hover:bg-stone-50/80"
               }`}
             >
               <ShieldAlert className="w-4 h-4 text-rose-400" />
@@ -934,7 +934,7 @@ export default function PlatformTeamPage() {
                   return (
                     <div
                       key={roleCode}
-                      className="p-5 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] border-stone-300 transition flex flex-col justify-between space-y-4"
+                      className="p-5 rounded-2xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 hover:dark:border-[#272732] hover:border-stone-300 transition flex flex-col justify-between space-y-4"
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
@@ -1065,7 +1065,7 @@ export default function PlatformTeamPage() {
                     </tr>
                   ) : (
                     pendingInvitations.map((inv) => (
-                      <tr key={inv.id} className="hover:dark:bg-[#181824] bg-stone-100/30">
+                      <tr key={inv.id} className="hover:dark:bg-[#181824] hover:bg-stone-100/30">
                         <td className="py-3 px-4 font-medium text-white">{inv.email}</td>
                         <td className="py-3 px-4">
                           <span className="px-2 py-0.5 rounded bg-violet-950 text-violet-300 border border-violet-800/40 font-mono text-[10px]">
@@ -1135,7 +1135,7 @@ export default function PlatformTeamPage() {
                     </tr>
                   ) : (
                     historyInvitations.map((inv) => (
-                      <tr key={inv.id} className="hover:dark:bg-[#181824] bg-stone-100/30">
+                      <tr key={inv.id} className="hover:dark:bg-[#181824] hover:bg-stone-100/30">
                         <td className="py-3 px-4 text-stone-700 dark:text-stone-300">{inv.email}</td>
                         <td className="py-3 px-4">
                           <span className="px-2 py-0.5 rounded dark:bg-[#181824] bg-stone-100 text-stone-700 dark:text-stone-300 border dark:border-[#272732] border-stone-300 font-mono text-[10px]">

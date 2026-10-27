@@ -663,7 +663,7 @@ export function Staff360Drawer({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] bg-stone-100 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] hover:bg-stone-100 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -1423,7 +1423,7 @@ export function Staff360Drawer({
                             return (
                               <div
                                 key={evt.id}
-                                className="p-3.5 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl space-y-2 hover:dark:border-[#272732] border-stone-300 transition-colors"
+                                className="p-3.5 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl space-y-2 hover:dark:border-[#272732] hover:border-stone-300 transition-colors"
                               >
                                 <div className="flex items-start justify-between gap-3">
                                   <div className="flex items-center gap-2">
@@ -1550,7 +1550,7 @@ export function Staff360Drawer({
                   type="button"
                   onClick={() => setIsRemoveModalOpen(false)}
                   disabled={isRemoving}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#12121a] bg-stone-50 transition-colors"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-[#181824] transition-colors"
                 >
                   Cancel
                 </button>
@@ -1618,7 +1618,7 @@ export function Staff360Drawer({
                 <button
                   type="button"
                   onClick={() => setDependencyModal(null)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] bg-stone-100 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] hover:bg-stone-100 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1767,7 +1767,7 @@ export function Staff360Drawer({
                   type="button"
                   onClick={() => setRoleChangeModal(null)}
                   disabled={isChangingRole}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] bg-stone-100 transition cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] hover:bg-stone-100 transition cursor-pointer"
                 >
                   Cancel
                 </button>

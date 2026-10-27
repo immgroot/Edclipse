@@ -430,7 +430,7 @@ export function DiscoveryStorefront({
         return (
           <section
             key="membership_banner"
-            className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-violet-900 via-indigo-950 to-zinc-950 border border-violet-800/40 p-6 sm:p-10 shadow-2xl text-white"
+            data-theme-container="dark" className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-violet-900 via-indigo-950 to-zinc-950 border border-violet-800/40 p-6 sm:p-10 shadow-2xl text-white preserve-dark-text"
           >
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div className="space-y-3 max-w-2xl">

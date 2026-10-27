@@ -222,7 +222,7 @@ export function BranchCeilingModal({
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-stone-500 dark:text-stone-400 hover:text-white rounded-lg hover:dark:bg-[#181824] bg-stone-100 transition-colors"
+            className="p-2 text-stone-500 dark:text-stone-400 hover:text-white rounded-lg hover:dark:bg-[#181824] hover:bg-stone-100 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -269,14 +269,14 @@ export function BranchCeilingModal({
             <button
               type="button"
               onClick={expandAll}
-              className="px-2.5 py-1 text-[11px] font-medium text-stone-500 dark:text-stone-400 hover:text-white dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 rounded-md border dark:border-[#272732] border-stone-200 transition-colors"
+              className="px-2.5 py-1 text-[11px] font-medium text-stone-500 dark:text-stone-400 hover:text-white dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 rounded-md border dark:border-[#272732] border-stone-200 transition-colors"
             >
               Expand All
             </button>
             <button
               type="button"
               onClick={collapseAll}
-              className="px-2.5 py-1 text-[11px] font-medium text-stone-500 dark:text-stone-400 hover:text-white dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 rounded-md border dark:border-[#272732] border-stone-200 transition-colors"
+              className="px-2.5 py-1 text-[11px] font-medium text-stone-500 dark:text-stone-400 hover:text-white dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 rounded-md border dark:border-[#272732] border-stone-200 transition-colors"
             >
               Collapse All
             </button>
@@ -303,7 +303,7 @@ export function BranchCeilingModal({
             return (
               <div key={cat.id} className="pt-4 first:pt-0 space-y-2">
                 {/* Category Header */}
-                <div className="flex items-center justify-between p-3 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200/70 hover:dark:border-[#272732] border-stone-300 transition-all">
+                <div className="flex items-center justify-between p-3 rounded-xl dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200/70 hover:dark:border-[#272732] hover:border-stone-300 transition-all">
                   <button
                     type="button"
                     onClick={() => toggleCategoryCollapse(cat.id)}
@@ -471,7 +471,7 @@ export function BranchCeilingModal({
                   type="button"
                   onClick={() => setShowRemovalWarning(false)}
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#12121a] bg-stone-50 transition-colors"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-[#181824] transition-colors"
                 >
                   Cancel & Review
                 </button>
@@ -509,7 +509,7 @@ export function BranchCeilingModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] bg-stone-100 transition-colors"
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-white hover:dark:bg-[#181824] hover:bg-stone-100 transition-colors"
             >
               Cancel
             </button>

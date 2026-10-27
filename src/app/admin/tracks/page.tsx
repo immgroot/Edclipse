@@ -7,7 +7,7 @@ import { ArrowLeft, Compass } from "lucide-react";
 export default function AdminTracksPage() {
   return (
     <div className="max-w-4xl mx-auto py-12 px-4 space-y-6 animate-fade-in">
-      <div className="p-8 rounded-3xl bg-white dark:dark:bg-[#12121a] bg-stone-50 border border-stone-200 dark:dark:border-[#272732] border-stone-200 shadow-xs space-y-6 text-center">
+      <div className="p-8 rounded-3xl bg-white dark:bg-[#12121a] bg-stone-50 border border-stone-200 dark:border-[#272732] border-stone-200 shadow-xs space-y-6 text-center">
         <div className="w-16 h-16 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex items-center justify-center mx-auto text-amber-600 dark:text-amber-400">
           <Compass className="w-8 h-8" />
         </div>

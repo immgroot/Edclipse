@@ -344,7 +344,7 @@ export default function FeaturesAdminPage() {
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               activeTab === "ALL"
                 ? "bg-violet-600 text-white shadow-md shadow-violet-600/30"
-                : "dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200"
+                : "dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200"
             }`}
           >
             All Categories ({features.length})
@@ -362,7 +362,7 @@ export default function FeaturesAdminPage() {
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   isActive
                     ? "bg-violet-600 text-white shadow-md shadow-violet-600/30"
-                    : "dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] bg-stone-100 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200"
+                    : "dark:bg-[#12121a] bg-stone-50 hover:dark:bg-[#181824] hover:bg-stone-100 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -418,7 +418,7 @@ export default function FeaturesAdminPage() {
                 className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   statusFilter === st.id
                     ? "dark:bg-[#181824] bg-stone-100 text-stone-900 dark:text-stone-100 border dark:border-[#272732] border-stone-300 font-semibold"
-                    : "dark:bg-[#181824] bg-stone-100 hover:dark:bg-[#12121a] bg-stone-50 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200"
+                    : "dark:bg-[#181824] bg-stone-100 hover:dark:bg-[#12121a] hover:bg-stone-200/60 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 border dark:border-[#272732] border-stone-200"
                 }`}
               >
                 <span className={statusFilter === st.id && st.color ? st.color : ""}>{st.label}</span>
@@ -436,7 +436,7 @@ export default function FeaturesAdminPage() {
           <span>Loading feature definitions...</span>
         </div>
       ) : filteredFeatures.length === 0 ? (
-        <div className="py-16 text-center text-xs text-stone-400 dark:text-stone-500 bg-white dark:dark:bg-[#12121a] bg-white rounded-2xl border border-stone-200 dark:dark:border-[#272732] border-stone-200">
+        <div className="py-16 text-center text-xs text-stone-400 dark:text-stone-500 bg-white dark:bg-[#12121a] bg-white rounded-2xl border border-stone-200 dark:border-[#272732] border-stone-200">
           No features matched your search criteria or category filter.
         </div>
       ) : (
