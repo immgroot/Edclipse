@@ -2267,3 +2267,34 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Baseline Commit**: `0f18ae01accfec5a37418d8a8d8976c6e8de6127` (`origin/main`)
 - **Status**: **`v1.26.0 PRODUCTION RELEASE PREPARATION COMPLETED — RUNBOOKS & COMPOSE OVERRIDES STAGED — ZERO PRODUCTION MUTATIONS (RULE 18) — AWAITING FOUNDER CUTOVER AUTHORIZATION`**
+
+---
+
+### Motion 2026-10-28.06 — v1.26.0 Gate A Non-Disruptive Release Preparation Executed (Backup, Image Build & Preflight Audit)
+- **Objective**: Execute authorized Gate A release preparation on production Contabo VPS (`169.58.74.10`) pursuant to founder directive and Edclipse Master Rule 18. Generate transaction-consistent PostgreSQL custom-format backup of `edclipse_prod`, compute SHA-256 hash, conduct isolated restore test in ephemeral database, build candidate Docker image from pinned commit `98a151d`, perform read-only preflight database audit, preserve live production containers and rollback images, and produce comprehensive Gate A execution report.
+- **Actions Taken**:
+  - **Production Backup Executed & Verified**:
+    * Created `/home/edclipse/backups/edclipse_prod_pre_v1_26_0_gate_a_20261027_231512.dump` (464 KB, `chmod 600`).
+    * Computed SHA-256: `64d83eb0a74c22e8e436416c2713ea3c5d033f702af316ba88facfa1e28d1019`.
+    * Archive TOC validated via `pg_restore --list` (655 entries, PostgreSQL 16.15 custom format).
+    * Executed isolated restore test in ephemeral database `edclipse_restore_test_gate_a_20261027_231512`: verified 80 tables, 5 users (100%), 1 course (100%), 143 lectures (100%), and 3 tiers (100%). Ephemeral database cleanly dropped.
+    * Post-backup VPS disk capacity verified: 22 GB free (79% used).
+  - **Candidate Image Built & Inspected**:
+    * Pinned VPS working tree to commit `98a151d7d0ff086cb29dd1151c8951b00fd3a4b2`.
+    * Built `edclipse-web:candidate-v1.26.0-0f18ae0` and `edclipse-web:candidate-v1.26.0-98a151d` (ID: `sha256:7ba5a4442284c5b32ce6fdff90f675bdebf8b997827e8a73383bf7622ebf5827`).
+    * Verified all 39 static and dynamic routes compiled cleanly.
+    * Verified Prisma Client inside candidate image defines `username String? @unique` at line 13.
+    * Live container `edclipse_web` (`candidate-7ee0ff2`) untouched (0 restarts, healthy).
+    * Rollback image `candidate-7ee0ff2` preserved on host disk.
+  - **Read-Only Preflight Database Audit**:
+    * Verified clean pre-migration baseline: column `User.username` count is 0.
+    * Verified 18 migrations recorded in `_prisma_migrations`, all finished, zero rolled back.
+    * Verified 5 active users (1 FOUNDER, 4 STUDENT).
+    * Verified active transactions: 0 lock holders, 0 idle in transaction, 0 queries >5s.
+    * Verified database capacity: 13/60 connections, 99.983% buffer cache hit ratio, public health HTTP 200.
+  - **Authoritative Report Created**: Produced `EDCLIPSE_V1_26_GATE_A_EXECUTION_REPORT.md`.
+  - **Gate B Recommendation**: GO (READY FOR AUTHORIZATION).
+- **Target Surfaces**: `EDCLIPSE_V1_26_GATE_A_EXECUTION_REPORT.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
+- **Git Branch**: `main`
+- **Baseline Commit**: `98a151d7d0ff086cb29dd1151c8951b00fd3a4b2` (`origin/main`)
+- **Status**: **`v1.26.0 GATE A EXECUTED (100% PASS: BACKUP VERIFIED, RESTORE TEST PASSED, IMAGE BUILT, PREFLIGHT CLEAN) — GATES B, C & D LOCKED UNDER RULE 18 — AWAITING FOUNDER AUTHORIZATION FOR GATE B`**

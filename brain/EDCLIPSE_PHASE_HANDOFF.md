@@ -2,7 +2,7 @@
 
 **Current Baseline Commit**: `0c41e56453279a140a3980fdd9058d48db8af87f` (`origin/main`)  
 **Active Working Branch**: `main` (Phase 3.1 PR #40 Merged to main; Production Cutover & Migration Locked)  
-**Current Milestone**: v1.26.0 Production Release Preparation Completed (Release Gates Locked under Rule 18)  
+**Current Milestone**: v1.26.0 Gate A Production Preparation COMPLETED (Gate B Locked under Rule 18)  
 **Status**: **`UI THEME HARDENING RELEASE DEPLOYED TO PRODUCTION (CONTAINER 78e14ca53a5b, 5s DOWNTIME, 100% GREEN SMOKE TESTS); GATE 5 FORMALLY ACCEPTED; GATE 6 RELEASE LOCKED UNDER RULE 18`**
 **Last Synchronized**: 2026-10-28  
 
@@ -481,3 +481,16 @@
 4. **Production Governance Status**:
    - Production VPS (`169.58.74.10`) remains completely untouched, running `candidate-7ee0ff2` (healthy, HTTP 200).
    - All 4 approval gates strictly locked pending founder review.
+
+
+---
+
+## 14. v1.26.0 Gate A Production Preparation COMPLETED
+
+1. **Gate A Authoritative Evidence (October 28, 2026)**:
+   - **Consistent Production Backup**: Created `/home/edclipse/backups/edclipse_prod_pre_v1_26_0_gate_a_20261027_231512.dump` (464 KB, `chmod 600`, SHA-256: `64d83eb0a74c22e8e436416c2713ea3c5d033f702af316ba88facfa1e28d1019`). Archive TOC verified readable with 655 entries.
+   - **Isolated Restore Test**: Ephemeral database `edclipse_restore_test_gate_a_20261027_231512` restored from dump file. Verified 100% entity match across 80 tables, 5 users, 1 course, 143 lectures, and 3 tiers. Ephemeral database cleanly dropped.
+   - **Candidate Image Build**: Built `edclipse-web:candidate-v1.26.0-0f18ae0` (ID: `sha256:7ba5a4442284c5b32ce6fdff90f675bdebf8b997827e8a73383bf7622ebf5827`) pinned to commit `98a151d`. All 39 routes compiled successfully. Confirmed Prisma Client schema defines `username String? @unique`.
+   - **Live Production Container Untouched**: `edclipse_web` running `candidate-7ee0ff2` (healthy, 0 restarts, HTTP 200). PostgreSQL and Caddy untouched.
+   - **Read-Only Preflight Audit**: Confirmed clean pre-migration baseline (`User.username` count = 0), 18 migrations recorded in `_prisma_migrations`, 5 active users, zero lock holders / active transactions, 13/60 connections, and 99.983% buffer cache hit ratio.
+   - **Recommendation**: **GO for Gate B**.
