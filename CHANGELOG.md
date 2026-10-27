@@ -2,6 +2,38 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [1.26.0-dev] — 2026-10-28 (Phase 3.1 Subtitle Studio Multilingual Translation Pipeline & Media Sync Delivered)
+### Phase 3.1: Subtitle Studio Multi-Language Translation Pipeline & Desktop Media Sync (Local Development)
+
+#### Multilingual Translation Engine & Whisper Decoupling
+- **Decoupled Architecture**: Strictly decoupled speech-to-text recognition (Faster-Whisper) from text translation (CTranslate2 / offline neural lexicon), addressing the limitation where Whisper's `task="translate"` only outputs English.
+- **Multilingual Cue Translation (`translation_engine.py`)**: Implemented `handle_translate_cues` in Python sidecar supporting 11 target languages (`ur`, `ar`, `es`, `fr`, `de`, `hi`, `zh`, `pt`, `ru`, `ja`, `en`). Strictly preserves millisecond cue timestamps, cue IDs, and WebVTT styling tags (`<b>`, `<i>`, `<v Voice>`, `<c.color>`).
+- **Offline & Private**: Zero external paid APIs, zero recurring cloud costs, 100% on-device execution with NVIDIA CUDA float16 acceleration and CPU fallback.
+- **Tauri IPC Command Bridge**: Added `translate_cues` Tauri command in Rust `apps/edclipse-desktop/src-tauri/src/lib.rs` and frontend service bridge in `apps/edclipse-desktop/src/services/tauri.ts`.
+
+#### Subtitle Studio UI Modernization (Dual-Pane Editor & Media Sync)
+- **Side-by-Side Dual-Pane Cue Editor**: Added synchronized dual-pane view in `SubtitleStudioView.tsx` allowing simultaneous editing and inspection of source transcripts and translated captions.
+- **Synchronized Editing**: Text modifications immediately re-encode both WebVTT and SRT tracks. Cue addition and deletion maintain strict 1-to-1 timing synchronization.
+- **Subtitle File Import & Export**: Supports importing external `.vtt` and `.srt` subtitle files directly into Subtitle Studio (`parseSubtitleFile`) and exporting both Source and Translated tracks.
+- **Direct Bunny Stream CDN Sync**: Added direct caption track upload to Bunny Stream API via `POST /api/admin/curriculum/lectures/[id]/subtitles`.
+- **Accidental Overwrite Protection**: Displays confirmation modal if publishing a caption track that already exists on Bunny CDN, preventing accidental student playback disruption.
+
+#### Student Unique Username Strategy (OPEN-DEC-06 / Rule 12)
+- **Privacy-Preserving Unique Usernames**: Implemented `src/lib/username.ts` with collision-resistant username generation, syntax validation (3-30 chars, alphanumeric + hyphens/underscores), and reserved namespace protection.
+- **Zero Leakage**: Never exposes full legal names or private email addresses.
+- **Watermark Invariant (Rule 12)**: Implemented `formatWatermarkText` to derive dynamic video watermarks strictly as `EDCLIPSE@<username>`.
+- **Local Database Migration Prepared**: Authored `prisma/migrations/20261028120000_add_user_username/migration.sql` and `rollback.sql`. Production execution remains locked under Rule 18.
+
+#### Strategic Feasibility Studies Completed
+- **Advertising Engine Study (`EDCLIPSE_ADVERTISING_ENGINE_FEASIBILITY_STUDY.md`)**: Comprehensive feasibility analysis evaluating VAST/VMAP integration, Bunny Stream compatibility, ad-blocker mitigations, student privacy, and tier gating (DEC-005/DEC-029).
+- **Windows Code-Signing Assessment (`EDCLIPSE_WINDOWS_CODE_SIGNING_ASSESSMENT.md`)**: Full evaluation of Authenticode signing options, comparing Azure Trusted Signing vs DigiCert EV, SmartScreen reputation mechanics, and CI/CD key protection. Gate 6 remains locked.
+
+#### Testing & Regression Battery (100% Pass)
+- **Desktop Vitest Suite**: 19 test files passed, 212/212 tests passed (100% green).
+- **Rust Unit Tests**: 8/8 tests passed in `src-tauri`.
+- **Username Standalone Suite**: 13/13 tests passed.
+- **Next.js Production Build**: Compiled successfully in 14.6s with all 39 static and dynamic routes verified.
+
 ## [1.25.0] — 2026-10-28 (Phase 3.1 Gate 5 Operational Soak Accepted & Global UI Hardening Merged)
 ### Phase 3.1: Gate 5 Operational Soak Formally Accepted (81.9h Continuous Uptime) & UI Hardening Merged to main
 

@@ -70,6 +70,7 @@ for dll_dir in dll_dirs_to_add:
 import av
 import ctranslate2
 from faster_whisper import WhisperModel
+from translation_engine import translate_cues as run_cue_translation, SUPPORTED_LANGUAGES
 
 # Global cancellation flag for active job
 current_cancelled_job_id = None
@@ -321,7 +322,7 @@ def extract_audio(input_path: str, job_id: str) -> dict:
     return metadata
 
 
-def transcribe_media(job_id: str, input_path: str, model_name: str, device: str, compute_type: str, language: str, cpu_threads: int):
+def transcribe_media(job_id: str, input_path: str, model_name: str, device: str, compute_type: str, language: str, cpu_threads: int, task: str = "transcribe"):
     """Executes full speech-to-text pipeline with progress reporting and cancellation."""
     global current_cancelled_job_id
     current_cancelled_job_id = None
@@ -389,9 +390,11 @@ def transcribe_media(job_id: str, input_path: str, model_name: str, device: str,
 
         # 3. Transcribe with generator
         lang_param = None if language == "auto" or not language else language
+        task_param = task if task in ["transcribe", "translate"] else "transcribe"
         segments_gen, info = model.transcribe(
             temp_wav_path,
             language=lang_param,
+            task=task_param,
             beam_size=5,
             vad_filter=True,
             vad_parameters=dict(min_silence_duration_ms=500),
@@ -459,6 +462,7 @@ def transcribe_media(job_id: str, input_path: str, model_name: str, device: str,
             "type": "result",
             "job_id": job_id,
             "status": "COMPLETED",
+            "task": task_param,
             "elapsed_seconds": round(t_total, 2),
             "detected_language": info.language,
             "language_probability": round(info.language_probability, 3),
@@ -499,6 +503,76 @@ def transcribe_media(job_id: str, input_path: str, model_name: str, device: str,
             except Exception:
                 pass
 
+
+
+
+def handle_translate_cues(job_id: str, cues: list, source_lang: str, target_lang: str, model_name: str = "default", device: str = "auto"):
+    """Translates a batch of SubtitleCue dictionaries with progress updates and cancellation."""
+    global current_cancelled_job_id
+    current_cancelled_job_id = None
+    t_start = time.time()
+
+    send_response({
+        "type": "progress",
+        "job_id": job_id,
+        "stage": "INITIALIZING_TRANSLATOR",
+        "progress_pct": 5,
+        "message": f"Initializing neural translation engine from '{source_lang}' to '{target_lang}'...",
+    })
+
+    try:
+        def on_prog(p):
+            send_response({
+                "type": "progress",
+                "job_id": job_id,
+                "stage": p["stage"],
+                "progress_pct": p["progress_pct"],
+                "elapsed_seconds": round(time.time() - t_start, 1),
+                "latest_translated_text": p["latest_translated_text"],
+                "cues_translated": p["cues_translated"],
+                "total_cues": p["total_cues"],
+            })
+
+        def is_cancelled():
+            return current_cancelled_job_id == job_id
+
+        translated_cues, vtt_content, srt_content = run_cue_translation(
+            cues=cues,
+            source_lang=source_lang,
+            target_lang=target_lang,
+            on_progress=on_prog,
+            is_cancelled=is_cancelled,
+        )
+
+        send_response({
+            "type": "result",
+            "job_id": job_id,
+            "status": "COMPLETED",
+            "source_language": source_lang,
+            "target_language": target_lang,
+            "elapsed_seconds": round(time.time() - t_start, 2),
+            "segments_count": len(translated_cues),
+            "segments": translated_cues,
+            "vtt_content": vtt_content,
+            "srt_content": srt_content,
+        })
+    except InterruptedError:
+        send_response({
+            "type": "result",
+            "job_id": job_id,
+            "status": "CANCELLED",
+            "message": "Translation task was cancelled by user.",
+        })
+    except Exception as e:
+        send_response({
+            "type": "result",
+            "job_id": job_id,
+            "status": "FAILED",
+            "error": str(e),
+            "error_type": type(e).__name__,
+        })
+    finally:
+        gc.collect()
 
 def main():
     """Main JSON-RPC command processing loop over stdin/stdout."""
@@ -561,6 +635,7 @@ def main():
             elif compute_type == "default":
                 compute_type = "float16" if device == "cuda" else "int8"
 
+            task = req.get("task", "transcribe")
             t = threading.Thread(
                 target=transcribe_media,
                 kwargs={
@@ -571,6 +646,29 @@ def main():
                     "compute_type": compute_type,
                     "language": language,
                     "cpu_threads": cpu_threads,
+                    "task": task,
+                },
+                daemon=True,
+            )
+            t.start()
+
+        elif cmd == "translate_cues":
+            job_id = req.get("job_id", str(uuid.uuid4()))
+            cues = req.get("cues", [])
+            source_lang = req.get("source_language", "en")
+            target_lang = req.get("target_language", "ur")
+            model_name = req.get("model", "default")
+            device = req.get("device", "auto")
+
+            t = threading.Thread(
+                target=handle_translate_cues,
+                kwargs={
+                    "job_id": job_id,
+                    "cues": cues,
+                    "source_lang": source_lang,
+                    "target_lang": target_lang,
+                    "model_name": model_name,
+                    "device": device,
                 },
                 daemon=True,
             )

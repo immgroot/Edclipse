@@ -189,3 +189,113 @@ export interface ImporterQueueState {
   updatedAt: string;
   items: ImporterQueueItem[];
 }
+
+// ---------------------------------------------------------------------------
+// Phase 3.1: Subtitle Studio Multi-Language Translation & Caption Sync DTOs
+// ---------------------------------------------------------------------------
+
+export interface SubtitleCueDTO {
+  id: string;
+  startTime: number;
+  endTime: number;
+  startTimeStr: string;
+  endTimeStr: string;
+  text: string;
+}
+
+export interface TranslateCuesRequest {
+  job_id: string;
+  cues: SubtitleCueDTO[];
+  source_language: string;
+  target_language: string;
+  model?: string;
+  device?: "auto" | "cuda" | "cpu";
+}
+
+export type TranslateStage =
+  | "READY"
+  | "INITIALIZING_TRANSLATOR"
+  | "TRANSLATING_CUES"
+  | "PACKAGING_OUTPUT"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "FAILED";
+
+export interface TranslateProgressEvent {
+  type: "progress";
+  job_id: string;
+  stage: TranslateStage;
+  progress_pct: number;
+  elapsed_seconds?: number;
+  message?: string;
+  latest_translated_text?: string;
+  cues_translated?: number;
+  total_cues?: number;
+}
+
+export interface TranslateCuesResult {
+  job_id: string;
+  status: "COMPLETED" | "CANCELLED" | "FAILED";
+  source_language: string;
+  target_language: string;
+  cues?: SubtitleCueDTO[];
+  vtt_content?: string;
+  srt_content?: string;
+  elapsed_seconds?: number;
+  error?: string;
+  message?: string;
+}
+
+export interface BunnyCaptionTrack {
+  srclang: string;
+  label: string;
+  captionsFile?: string;
+}
+
+export interface CaptionUploadRequest {
+  lectureId: string;
+  bunnyVideoId?: string;
+  srclang: string;
+  label: string;
+  vttContent: string;
+  confirmShared?: boolean;
+  confirmationToken?: string;
+}
+
+export interface CaptionUploadResponse {
+  success: boolean;
+  message?: string;
+  error?: string;
+  code?: string;
+  track?: BunnyCaptionTrack;
+  isShared?: boolean;
+  sharedCount?: number;
+  affectedLectures?: Array<{
+    lectureId: string;
+    lectureTitle: string;
+    sectionTitle: string;
+    courseTitle: string;
+    isCurrentLecture: boolean;
+  }>;
+  confirmationToken?: string;
+}
+
+export interface CaptionListResponse {
+  success: boolean;
+  lectureId?: string;
+  lectureTitle?: string;
+  bunnyVideoId?: string;
+  isShared?: boolean;
+  sharedCount?: number;
+  affectedLectures?: Array<{
+    lectureId: string;
+    lectureTitle: string;
+    sectionTitle: string;
+    courseTitle: string;
+    isCurrentLecture: boolean;
+  }>;
+  confirmationToken?: string;
+  captions?: BunnyCaptionTrack[];
+  error?: string;
+  code?: string;
+}

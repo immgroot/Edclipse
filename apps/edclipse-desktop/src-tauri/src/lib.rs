@@ -53,6 +53,33 @@ pub struct TranscribeRequest {
     pub compute_type: String,
     pub language: String,
     pub cpu_threads: u32,
+    #[serde(default)]
+    pub task: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+#[allow(non_snake_case)]
+pub struct TranslateCuesRequest {
+    pub job_id: String,
+    pub cues: Vec<SubtitleCue>,
+    pub source_language: String,
+    pub target_language: String,
+    pub model: Option<String>,
+    pub device: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct TranslateCuesResult {
+    pub job_id: String,
+    pub status: String,
+    pub source_language: Option<String>,
+    pub target_language: Option<String>,
+    pub elapsed_seconds: Option<f64>,
+    pub segments_count: Option<usize>,
+    pub segments: Option<Vec<SubtitleCue>>,
+    pub vtt_content: Option<String>,
+    pub srt_content: Option<String>,
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -804,6 +831,7 @@ async fn transcribe_media<R: tauri::Runtime>(
         "compute_type": request.compute_type,
         "language": request.language,
         "cpu_threads": request.cpu_threads,
+        "task": request.task.unwrap_or_else(|| "transcribe".to_string()),
     });
 
     writeln!(stdin, "{}", cmd.to_string()).map_err(|e| e.to_string())?;
@@ -855,6 +883,98 @@ async fn transcribe_media<R: tauri::Runtime>(
     *state.active_job_id.lock().unwrap() = None;
 
     final_result.ok_or_else(|| "Transcription process exited without returning a result".to_string())
+}
+
+
+#[tauri::command]
+async fn translate_cues<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    state: State<'_, AppState>,
+    request: TranslateCuesRequest,
+) -> Result<TranslateCuesResult, String> {
+    check_command_auth(&state).await?;
+    let python = get_sidecar_python_path();
+    let script = get_sidecar_script_path();
+
+    *state.active_job_id.lock().unwrap() = Some(request.job_id.clone());
+
+    let mut py_cmd = Command::new(&python);
+    #[cfg(target_os = "windows")]
+    py_cmd.creation_flags(CREATE_NO_WINDOW);
+
+    let mut child = py_cmd
+        .arg(&script)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Failed to launch sidecar: {}. Python: {:?}", e, python))?;
+
+    let mut stdin = child.stdin.take().ok_or("Failed to open sidecar stdin")?;
+    let stdout = child.stdout.take().ok_or("Failed to open sidecar stdout")?;
+    let mut reader = BufReader::new(stdout);
+
+    let mut line = String::new();
+    if let Err(e) = reader.read_line(&mut line) {
+        let mut err_str = String::new();
+        if let Some(mut err_pipe) = child.stderr.take() {
+            let _ = std::io::Read::read_to_string(&mut err_pipe, &mut err_str);
+        }
+        return Err(format!("Sidecar handshake failed: {}. Details: {}", e, err_str));
+    }
+
+    let cmd = serde_json::json!({
+        "command": "translate_cues",
+        "job_id": request.job_id,
+        "cues": request.cues,
+        "source_language": request.source_language,
+        "target_language": request.target_language,
+        "model": request.model.unwrap_or_else(|| "default".to_string()),
+        "device": request.device.unwrap_or_else(|| "auto".to_string()),
+    });
+
+    writeln!(stdin, "{}", cmd.to_string()).map_err(|e| e.to_string())?;
+    stdin.flush().map_err(|e| e.to_string())?;
+
+    let mut final_result = None;
+
+    loop {
+        line.clear();
+        let bytes = match reader.read_line(&mut line) {
+            Ok(b) => b,
+            Err(e) => {
+                let mut err_str = String::new();
+                if let Some(mut err_pipe) = child.stderr.take() {
+                    let _ = std::io::Read::read_to_string(&mut err_pipe, &mut err_str);
+                }
+                return Err(format!("IPC pipe read error: {}. Stderr: {}", e, err_str));
+            }
+        };
+
+        if bytes == 0 {
+            break;
+        }
+
+        let val: serde_json::Value = match serde_json::from_str(&line) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+
+        let msg_type = val["type"].as_str().unwrap_or("");
+        if msg_type == "progress" {
+            let _ = app.emit("translate-progress", val.clone());
+        } else if msg_type == "result" {
+            let res: TranslateCuesResult = serde_json::from_value(val)
+                .map_err(|e| format!("Failed to parse translate result: {}", e))?;
+            final_result = Some(res);
+            break;
+        }
+    }
+
+    let _ = child.kill();
+    *state.active_job_id.lock().unwrap() = None;
+
+    final_result.ok_or_else(|| "Translation process exited without returning a result".to_string())
 }
 
 #[tauri::command]
@@ -2722,6 +2842,7 @@ pub fn run() {
             list_models,
             transcribe_media,
             cancel_transcription,
+            translate_cues,
             export_subtitles,
             load_settings,
             save_settings,

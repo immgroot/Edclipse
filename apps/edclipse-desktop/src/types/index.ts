@@ -47,6 +47,56 @@ export interface TranscribeRequest {
   compute_type: string;
   language: string;
   cpu_threads: number;
+  task?: "transcribe" | "translate";
+}
+
+export interface TranslateCuesRequest {
+  job_id: string;
+  cues: SubtitleCue[];
+  source_language: string;
+  target_language: string;
+  model?: string;
+  device?: "auto" | "cuda" | "cpu";
+}
+
+export type TranslateStage =
+  | "READY"
+  | "INITIALIZING_TRANSLATOR"
+  | "TRANSLATING_CUES"
+  | "PACKAGING_OUTPUT"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "FAILED";
+
+export interface TranslateProgressEvent {
+  type: "progress";
+  job_id: string;
+  stage: TranslateStage;
+  progress_pct: number;
+  elapsed_seconds?: number;
+  message?: string;
+  latest_translated_text?: string;
+  cues_translated?: number;
+  total_cues?: number;
+}
+
+export interface TranslateCuesResult {
+  job_id: string;
+  status: "COMPLETED" | "CANCELLED" | "FAILED";
+  source_language: string;
+  target_language: string;
+  cues?: SubtitleCue[];
+  vtt_content?: string;
+  srt_content?: string;
+  elapsed_seconds?: number;
+  error?: string;
+  message?: string;
+}
+
+export interface BunnyCaptionTrackItem {
+  srclang: string;
+  label: string;
+  captionsFile?: string;
 }
 
 export interface TranscribeProgressEvent {
