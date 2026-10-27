@@ -1,10 +1,10 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `8f60d0567951d95050ec25ade6b9b51744e830a3` (`origin/main`)  
-**Active Working Branch**: `main` (Phase 3 Merged)  
-**Current Milestone**: Phase 3 Bunny Stream Webhook Ingestion, Transcoding Sync & Multilingual Captions  
-**Status**: **`PHASE 3 GATE 5 OPERATIONAL SOAK ACTIVE (T+1.65h / 48h); GATE 5 ACCEPTANCE & GATE 6 RELEASE LOCKED UNDER RULE 18`**
-**Last Synchronized**: 2026-10-24  
+**Current Baseline Commit**: `7ee0ff2084c8a5a7ad8ba3db56f1a8e10ff4fa31` (`main`)  
+**Active Working Branch**: `main` (UI Hardening Merged; Phase 3 Gate 5 Soak Accepted)  
+**Current Milestone**: Global Light/Dark Theme Hardening & Phase 3 Gate 5 Soak Acceptance  
+**Status**: **`GATE 5 OPERATIONAL SOAK ACCEPTED (PASS / 81.9h); UI HARDENING MERGED TO MAIN (COMMIT 7ee0ff2); UI PRODUCTION CANDIDATE STAGED; PRODUCTION DEPLOYMENT & GATE 6 RELEASE LOCKED UNDER RULE 18`**
+**Last Synchronized**: 2026-10-28  
 
 ---
 
@@ -378,9 +378,9 @@
           * True Checkpoint Schedule:
             - Actual 24-Hour Checkpoint: October 25, 2026, 10:08:05 UTC (No earlier).
             - Actual 48-Hour Final Report: October 26, 2026, 10:08:05 UTC (No earlier).
-    - **Rule 18 Enforcement**: Gate 0 verified. Gate 1 verified. Gate 2 verified. Gate 3 executed and verified. Gate 4 cutover executed and verified. Gate 5 Operational Soak is ACTIVE (In Progress). Gate 5 final acceptance is NOT yet authorized. Gate 6 (Desktop Standalone Installer Release) remains **STRICTLY LOCKED**.
+    - **Rule 18 Enforcement**: Gate 0 verified. Gate 1 verified. Gate 2 verified. Gate 3 executed and verified. Gate 4 cutover executed and verified. Gate 5 Operational Soak completed with 81.92 hours of continuous verified uptime and is formally accepted (**PASS**). Gate 6 (Desktop Standalone Installer Release) remains **STRICTLY LOCKED**.
 
-11. **Global Light/Dark Theme & UI/UX Consistency Hardening (Local Feature Branch `feat/ui-theme-consistency-hardening`)**:
+11. **Global Light/Dark Theme & UI/UX Consistency Hardening (MERGED TO MAIN — Commit `7ee0ff2`)**:
     - **Governance Isolation (Rule 18)**: Strict local feature branch development. Zero production mutations, zero database operations, and zero interference with the ongoing Gate 5 operational soak on Contabo VPS (`169.58.74.10`).
     - **Unified Design Tokens (`src/app/globals.css`)**: Defined authoritative `--background`, `--surface`, `--surface-raised`, `--surface-border`, `--text-primary`, `--text-secondary`, `--text-muted`, and `--accent` for `:root` and `html.light`. Implemented safety harnesses neutralizing rogue white table rows in dark mode, protecting dark gradient containers (`.preserve-dark-text` and `[data-theme-container="dark"]`), and standardizing visible focus rings meeting WCAG 2.2 AA.
     - **Mandatory Account Navigation Bug Fix (`src/components/account/AccountNav.tsx`)**: Resolved critical regression where navigating to `/account/security` hid 3 of the 5 navigation tabs. Standardized all 5 canonical tabs (Overview, Security & Sessions, Digital Wallet, Rewards Hub, Memberships) across `/account`, `/account/security`, `/wallet`, and `/rewards`.
@@ -392,4 +392,6 @@
       * `tests/test_theme_initialization_and_persistence.ts`: 25/25 assertions passed.
       * `tests/test_ui_theme_consistency_hardening.ts`: 42/42 assertions passed.
       * All typography, CTA buttons, and status chips meet or exceed WCAG 2.2 AA / AAA contrast standards.
-    - **Awaiting Founder Review**: Work is halted on `feat/ui-theme-consistency-hardening`; awaiting explicit founder authorization before merge to `main`.
+    - **Authorized Merge to main Executed**: Fast-forward merged into `main` at commit `7ee0ff2084c8a5a7ad8ba3db56f1a8e10ff4fa31` under explicit founder authorization.
+    - **Full Regression & Visual QA Suite (116/116 Passed)**: 25/25 theme persistence, 43/43 UI consistency, 48/48 real-rendered Playwright visual QA scenarios across 12 routes in light/dark on desktop/mobile. TypeScript and production build 100% clean.
+    - **Release Candidate Staged & Locked**: Production release candidate `edclipse-web:candidate-7ee0ff2` staged; deterministic Compose rollback to `edclipse-web:rollback-pre-ui-hardening-8f60d05` prepared; zero database migrations required. Production deployment remains strictly locked under Rule 18 awaiting separate founder authorization.

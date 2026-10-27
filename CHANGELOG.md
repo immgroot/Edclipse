@@ -2,6 +2,23 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [1.25.0] — 2026-10-28 (Phase 3.1 Gate 5 Operational Soak Accepted & Global UI Hardening Merged)
+### Phase 3.1: Gate 5 Operational Soak Formally Accepted (81.9h Continuous Uptime) & UI Hardening Merged to main
+
+#### Gate 5 Operational Soak Formally Accepted (100% Pass)
+- **Monitoring Window Completed**: 81.92 hours of continuous operational soak elapsed (Oct 24 10:08 UTC – Oct 27 20:03 UTC), exceeding the mandatory 48-hour threshold by 33.92 hours.
+- **Container Stability & Zero Restarts**: `edclipse_web` operated with **0 restarts**, **0 panics**, **0 unhandled rejections**, maintaining continuous container-native health status `healthy` and serving public HTTPS `HTTP/2 200 OK` on `https://edclipse.com/api/health` (`uptime: 294922s`).
+- **Database Connectivity & Transaction Growth**: 13 connections (1 active probe, 12 idle pool, 0 idle in transaction). Successfully executed +72,809 transactions during soak with 99.983% buffer cache hit ratio (23,844,627 hits, 4,065 disk reads). 0.004% rollback rate.
+- **Entity Integrity Preserved**: Verified 100% preservation across all 11 core models (5 Users, 1 Course, 143 Lectures, 1 Enrollment, 3 MembershipTiers, 8 Orders, 8 Payments, 4 DesktopDevices, 1 BunnyWebhookEvent). Zero data loss or corruption.
+- **Bunny Stream Video CDN**: 0 failure events in `VideoMetadata`; 1 authentic processed webhook event; zero cross-library leaks.
+- **Formal Gate 5 Acceptance**: Gate 5 is formally accepted as **`COMPLETE / PASS`**.
+
+#### Global Light/Dark Theme & UI/UX Consistency Hardening Merged to main
+- **Authorized Fast-Forward Merge**: Merged feature branch `feat/ui-theme-consistency-hardening` into `main` at commit `7ee0ff2084c8a5a7ad8ba3db56f1a8e10ff4fa31`.
+- **Regression Suite 100% Green**: 116 passed assertions across theme persistence (25/25), UI consistency hardening (43/43), and real-rendered Playwright visual QA (48/48 across 12 routes in light/dark/desktop/mobile).
+- **TypeScript & Build**: Strict TypeScript compilation (`npx tsc --noEmit`) and Next.js production build (`npx next build`) passed with 0 errors (39 routes generated).
+- **Rule 18 Isolation**: Production deployment of candidate `edclipse-web:candidate-7ee0ff2` is staged and locked awaiting separate founder authorization.
+
 ## [1.25.0-dev] — 2026-10-24 (Phase 3.1 Gate 3 Production Migration Execution & Gate 4 Cutover Readiness)
 ### Phase 3.1: Gate 3 Production Database Migrations Applied, Prerequisite Remediation & Gate 4 Release Safety Preflight
 

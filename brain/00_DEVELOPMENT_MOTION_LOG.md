@@ -2088,4 +2088,45 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Target Surfaces**: `src/app/globals.css`, `src/components/account/AccountNav.tsx`, `src/app/account/*`, `src/app/wallet/page.tsx`, `src/app/rewards/page.tsx`, `src/app/admin/*`, `src/components/admin/*`, `src/components/ui/*`, `tests/test_ui_theme_consistency_hardening.ts`, `EDCLIPSE_GLOBAL_THEME_AND_UI_HARDENING_REPORT.md`, `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
 - **Git Branch**: `feat/ui-theme-consistency-hardening`
 - **Baseline Commit**: `8f60d0567951d95050ec25ade6b9b51744e830a3` (`origin/main`)
-- **Status**: **`LOCALLY IMPLEMENTED & 100% VERIFIED (67/67 TESTS PASS, NEXT.JS BUILD GREEN) — RULE 18 ISOLATION PRESERVED — GATE 5 PRODUCTION SOAK UNAFFECTED — AWAITING FOUNDER AUTHORIZATION BEFORE MERGE`**
+- **Status**: **`LOCALLY IMPLEMENTED & 100% VERIFIED (67/67 TESTS PASS, NEXT.JS BUILD GREEN) — RULE 18 ISOLATION PRESERVED — GATE 5 PRODUCTION SOAK UNAFFECTED — AUTHORIZED BY FOUNDER FOR MERGE`**
+
+---
+
+### Motion 2026-10-28.01 — Phase 3.1: Gate 5 Operational Soak Formally Accepted (81.9h Continuous Uptime) & UI Hardening Merged to main
+- **Objective**: Execute founder-authorized merge of feature branch `feat/ui-theme-consistency-hardening` into `main` after verifying zero merge conflicts and 100% CI pass rate. Perform comprehensive Gate 5 48-hour operational soak acceptance audit on Contabo Cloud VPS (`169.58.74.10`), verifying actual physical host time, container uptime, database connections, transaction deltas, buffer cache hit ratio, error logs, and provider integrity. Formulate production release candidate `edclipse-web:candidate-7ee0ff2` and deterministic rollback specification, confirming zero database migrations. Enforce strict Rule 18 lock preventing any production deployment without separate explicit founder authorization.
+- **Actions Taken**:
+  - **Authorized Merge to main**:
+    * Verified `feat/ui-theme-consistency-hardening` was up to date with `main` tip `5595708948abdc76c6874f0397b5fd14a300c8fb`.
+    * Committed all UI changes, `AccountNav.tsx`, test suites, and visual QA audit scripts as commit `7ee0ff2084c8a5a7ad8ba3db56f1a8e10ff4fa31`.
+    * Switched to `main` and executed clean fast-forward merge (zero conflicts). Merged commit SHA on `main`: `7ee0ff2084c8a5a7ad8ba3db56f1a8e10ff4fa31`.
+    * Verified final diff: 41 files changed, 2,310 insertions(+), 423 deletions(-). Zero schema changes, zero database migrations, zero auth/session modifications, zero payment logic changes.
+  - **Verification on main (100% Green across 116 assertions)**:
+    * `npx tsc --noEmit` &rarr; 0 errors.
+    * `tests/test_theme_initialization_and_persistence.ts` &rarr; 25/25 passed.
+    * `tests/test_ui_theme_consistency_hardening.ts` &rarr; 43/43 passed.
+    * `scripts/run_visual_qa_audit.cjs` &rarr; 48/48 real-rendered Playwright visual QA scenarios passed across 12 core routes in light and dark mode on desktop and mobile viewports.
+    * Next.js production build (`npx next build`) &rarr; 0 errors (all 39 static routes generated cleanly).
+  - **Gate 5 Live Soak Verification (Contabo VPS `169.58.74.10`)**:
+    * Host timestamp: `Tue Oct 27 20:01:59 UTC 2026` (host uptime: 9 days, 4:18).
+    * Gate 4 Cutover timestamp: `2026-10-24 10:08:05 UTC`.
+    * Physical elapsed soak: **81.92 hours** (mandatory requirement: 48.0 hours). Exceeded by 33.92 hours.
+    * Continuous container uptime: **81 hours 54 minutes**, status: `healthy`, **0 restarts**, **0 panics**, **0 unhandled rejections**.
+    * Database health: 1 active query, 12 idle pool connections, 0 idle in transaction.
+    * Transaction growth: **+72,809 successful commits** during soak (`1,072,596` &rarr; `1,145,405`).
+    * Rollbacks: increased by only 3 over 72,809 transactions (**0.004% rollback rate**).
+    * Buffer cache hit ratio: **99.983%** (23,844,627 hits, 4,065 disk reads).
+    * Entity integrity: 5 Users, 1 Course, 143 Lectures, 1 Enrollment, 3 MembershipTiers, 8 Orders, 8 Payments, 4 DesktopDevices, 1 processed BunnyWebhookEvent. 100% preserved.
+    * Bunny Stream Video CDN: 0 failure events in `VideoMetadata`.
+    * Public HTTPS: `https://edclipse.com/api/health` returned `HTTP/1.1 200 OK` (`uptime: 294922s`).
+    * Gate 5 Operational Soak Verdict: **`PASS (100% OPERATIONAL ACCEPTANCE VERIFIED)`**.
+  - **Production Release Staged & Rule 18 Enforced**:
+    * Candidate image: `edclipse-web:candidate-7ee0ff2` (commit `7ee0ff2`).
+    * Rollback baseline: `edclipse-web:rollback-pre-ui-hardening-8f60d05` (currently running image `sha256:7ba5e7cad3658ece...`).
+    * Database migrations: **ZERO** required.
+    * Prepared deterministic cutover and rollback scripts.
+    * Authored artifact `EDCLIPSE_GATE_5_OPERATIONAL_SOAK_FINAL_ACCEPTANCE_REPORT.md`.
+    * Strict Rule 18 boundary: Work halted; awaiting explicit founder authorization prior to any production deployment.
+- **Target Surfaces**: `EDCLIPSE_GATE_5_OPERATIONAL_SOAK_FINAL_ACCEPTANCE_REPORT.md`, `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
+- **Git Branch**: `main`
+- **Baseline Commit**: `7ee0ff2084c8a5a7ad8ba3db56f1a8e10ff4fa31` (`main`)
+- **Status**: **`GATE 5 SOAK 100% ACCEPTED (PASS / 81.9h) — UI HARDENING MERGED TO MAIN (COMMIT 7ee0ff2) — 116/116 VERIFICATION GREEN — PROD RELEASE STAGED — RULE 18 DEPLOYMENT & GATE 6 LOCKS STRICTLY ENFORCED`**
