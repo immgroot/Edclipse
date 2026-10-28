@@ -1,8 +1,8 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `0c41e56453279a140a3980fdd9058d48db8af87f` (`origin/main`)  
+**Current Baseline Commit**: `9e1c03a9266b0ee9854eed26930a3ad4227e2dcf` (`origin/main`)  
 **Active Working Branch**: `main` (Phase 3.1 PR #40 Merged to main; Production Cutover & Migration Locked)  
-**Current Milestone**: v1.26.0 Gate A Production Preparation COMPLETED (Gate B Locked under Rule 18)  
+**Current Milestone**: v1.26.0 Gate B Pre-Migration Safety Corrections Merged (Candidate Image candidate-v1.26.0-9e1c03a Built; Gate B Migration Locked)
 **Status**: **`UI THEME HARDENING RELEASE DEPLOYED TO PRODUCTION (CONTAINER 78e14ca53a5b, 5s DOWNTIME, 100% GREEN SMOKE TESTS); GATE 5 FORMALLY ACCEPTED; GATE 6 RELEASE LOCKED UNDER RULE 18`**
 **Last Synchronized**: 2026-10-28  
 
@@ -494,3 +494,33 @@
    - **Live Production Container Untouched**: `edclipse_web` running `candidate-7ee0ff2` (healthy, 0 restarts, HTTP 200). PostgreSQL and Caddy untouched.
    - **Read-Only Preflight Audit**: Confirmed clean pre-migration baseline (`User.username` count = 0), 18 migrations recorded in `_prisma_migrations`, 5 active users, zero lock holders / active transactions, 13/60 connections, and 99.983% buffer cache hit ratio.
    - **Recommendation**: **GO for Gate B**.
+
+---
+
+## 15. v1.26.0 Gate B Pre-Migration Safety Corrections & Corrected Candidate Build COMPLETED
+
+1. **Gate B Safety Fixes Integrated & Verified (Commit 9e1c03a)**:
+   - **Zero Email Exposure Invariant**: Removed all email inspection and derivation logic from `src/lib/username.ts` and `migration.sql`. Fallback for missing/short/symbols names is strictly neutral: `'learner_' || substring(md5("id") from 1 for 6)` in SQL and `learner_<suffix>` in TypeScript.
+   - **Format & Length Bounding**: Base slugs capped at at most 24 characters; suffix addition reserves explicit character headroom (`MAX_USERNAME_LENGTH - suffix.length - 1`), strictly guaranteeing length <= 30. Pre-index PL/pgSQL validation block asserts regex `^[a-z0-9](?:[a-z0-9]|[-_](?=[a-z0-9])){1,28}[a-z0-9]$`.
+   - **Pure DDL Rollback**: Removed raw `DELETE FROM "_prisma_migrations"` from `rollback.sql`, replacing with pure DDL (`DROP INDEX IF EXISTS "User_username_key"; ALTER TABLE "User" DROP COLUMN IF EXISTS "username";`).
+   - **4-Tier Recovery Architecture**: Runbook formally structures recovery into Tier 1 (Application rollback retaining schema), Tier 2 (Database schema reversal DDL), Tier 3 (Prisma migration-history reconciliation), and Tier 4 (Full point-in-time database restoration).
+   - **Staging Verification**: 23/23 assertions passed (100% green) across 13 synthetic account profiles. Desktop Vitest passed 214/214 tests; TypeScript clean.
+
+2. **GitHub PR #41 Merged & CI Verified**:
+   - Branch: `fix/gate-b-username-privacy-and-migration-tracking`.
+   - PR URL: https://github.com/immgroot/Edclipse/pull/41.
+   - Feature commit SHA: `b74c479773cce19152e50a17304d31fd22e7475f`.
+   - CI Run #40607819448: SUCCESS (all 29 steps passed).
+   - CodeRabbit review: Clean, 0 blocking findings.
+   - Squash-merged into `main` as commit `9e1c03a9266b0ee9854eed26930a3ad4227e2dcf`.
+   - Post-merge CI Run #40608585954: SUCCESS.
+
+3. **Corrected Candidate Container Image Built on Production VPS**:
+   - Host: Contabo Cloud VPS (`169.58.74.10`).
+   - Candidate Image Tag: `edclipse-web:candidate-v1.26.0-9e1c03a` (also tagged `candidate-v1.26.0`).
+   - Image ID: `sha256:38af5438f57c0d4f93d26701e26b08f700087fdd3fa40bd1a1fb05473cff3662` (Size: 381 MB).
+   - Image Migration SHA-256: `399d1b8f7e0fe3480ca8dc67f3b22fc1bca5efca89dae1468b59b992779b1dc8` (verified identical to git commit).
+   - Container Prisma Client: Verified `username String? @unique` present.
+   - Live Production Container: `edclipse_web` running `candidate-7ee0ff2` (v1.25.0) remains untouched (healthy, 0 restarts, HTTP 200).
+   - Gate A Backup Archive: `/home/edclipse/backups/edclipse_prod_pre_v1_26_0_gate_a_20261027_231512.dump` (464 KB, SHA-256 `64d83eb0...`) verified intact and readable (655 TOC items).
+   - Production Locks: Zero production migrations executed, zero web container cutovers, zero caption uploads, zero Windows installer releases. Strict Rule 18 stop enforced.

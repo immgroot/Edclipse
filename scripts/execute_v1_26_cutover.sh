@@ -1,7 +1,7 @@
 #!/bin/bash
 # ==============================================================================
 # EDCLIPSE CLASSIC — v1.26.0 PRODUCTION CUTOVER RUNNER
-# Target Candidate Image: edclipse-web:candidate-v1.26.0-0f18ae0
+# Target Candidate Image: edclipse-web:candidate-v1.26.0-9e1c03a
 # Rollback Image: edclipse-web:candidate-7ee0ff2 (v1.25.0, ID: e9210c1cdc70)
 # Governance: Mandatory Invariant Rule 18 (Founder Release Gate)
 # ==============================================================================

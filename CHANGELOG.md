@@ -2,7 +2,26 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
-## [1.26.0] — 2026-10-28 (Phase 3.1 Subtitle Studio Multilingual Translation Pipeline & Media Sync SQUASH-MERGED to main)
+## [1.26.0] — 2026-10-28 (Phase 3.1 & Gate B Pre-Migration Safety Corrections Merged to main, Candidate Image Built)
+### Gate B Pre-Migration Safety Corrections & Corrected Candidate Build (PR #41 Merged, Commit 9e1c03a)
+
+#### Student Username Privacy Hardening & Neutral Fallback Invariant
+- **Eliminated Email Inspection**: Fully eliminated email local-part parsing and inspection from `src/lib/username.ts` and `prisma/migrations/20261028120000_add_user_username/migration.sql`. Usernames never leak email handles or legal surnames under any circumstances.
+- **Privacy-Neutral Fallback Generation**: Names shorter than 3 characters, missing names, or symbols-only names fall back deterministically to `'learner_' || substring(md5("id") from 1 for 6)` in PostgreSQL migration and `learner_<nano/random>` in TypeScript.
+- **Strict Format & Length Bounding**: Base slugs are capped at at most 24 characters (`slice(0, 24)`), guaranteeing that collisions with numeric suffixes (`MAX_USERNAME_LENGTH - suffix.length - 1`) remain <= 30 characters. Enforced deterministic regex `^[a-z0-9](?:[a-z0-9]|[-_](?=[a-z0-9])){1,28}[a-z0-9]# Changelog — EDCLIPSE
+
+All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
+
+ via pre-index PL/pgSQL validation block.
+- **Pure DDL Rollback**: Replaced raw `DELETE FROM "_prisma_migrations"` in `rollback.sql` with pure DDL (`DROP INDEX IF EXISTS "User_username_key"; ALTER TABLE "User" DROP COLUMN IF EXISTS "username";`), preventing migration history corruption.
+- **4-Tier Recovery Runbook (`EDCLIPSE_USERNAME_PRODUCTION_MIGRATION_RUNBOOK.md`)**: Formally structured recovery into 4 discrete operational tiers: Tier 1 (Application rollback retaining schema, 5s zero-downtime), Tier 2 (Database schema reversal DDL), Tier 3 (Prisma migration-history reconciliation), and Tier 4 (Full point-in-time database restoration).
+- **Staging Battery Passed (23/23 Assertions Green)**: Validated against 13 synthetic account profiles including anonymous students, duplicate names, reserved words, short names, accented characters, and collision edge cases.
+
+#### Corrected Candidate Container Image Built on Production VPS
+- **Image Built from Verified Commit**: Packaged `edclipse-web:candidate-v1.26.0-9e1c03a` (`sha256:38af5438f57c0d4f93d26701e26b08f700087fdd3fa40bd1a1fb05473cff3662`, 381 MB) on Contabo VPS (`169.58.74.10`).
+- **Image Internals Verified**: Verified container `/app/prisma/migrations/20261028120000_add_user_username/migration.sql` SHA-256 matches verified hash `399d1b8f7e0fe3480ca8dc67f3b22fc1bca5efca89dae1468b59b992779b1dc8`. Verified Prisma client schema defines `username String? @unique`.
+- **Live Production Protected**: Live container `edclipse_web` (`candidate-7ee0ff2`, v1.25.0) remains untouched (Up 4+ hours, healthy). Gate A backup dump (`64d83eb0...`, 464 KB) verified intact. Zero production database migrations executed (Rule 18 lock).
+
 ### Phase 3.1: Subtitle Studio Multi-Language Translation Pipeline & Desktop Media Sync (PR #40 Merged, Commit 0c41e56)
 
 #### Multilingual Translation Engine & Whisper Decoupling

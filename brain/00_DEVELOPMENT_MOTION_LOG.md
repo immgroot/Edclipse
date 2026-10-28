@@ -2298,3 +2298,37 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Baseline Commit**: `98a151d7d0ff086cb29dd1151c8951b00fd3a4b2` (`origin/main`)
 - **Status**: **`v1.26.0 GATE A EXECUTED (100% PASS: BACKUP VERIFIED, RESTORE TEST PASSED, IMAGE BUILT, PREFLIGHT CLEAN) — GATES B, C & D LOCKED UNDER RULE 18 — AWAITING FOUNDER AUTHORIZATION FOR GATE B`**
+
+---
+
+### Motion 2026-10-28.07 — Gate B Safety Corrections Integrated, PR #41 Merged & Corrected Candidate Image Built
+- **Objective**: Implement founder directives for Gate B pre-migration safety corrections, verify zero email-derived username leakage, ensure format and length bounding consistency between SQL and TypeScript, replace raw migration table deletion with pure DDL rollback and 4-tier recovery taxonomy, pass comprehensive 23-assertion staging battery on authentic PostgreSQL, submit and merge PR #41 into `main`, build and inspect corrected candidate Docker image on production VPS (`169.58.74.10`), confirm Gate A backup integrity, and maintain strict Rule 18 production locks.
+- **Actions Taken**:
+  - **Privacy Hardening & Validation Parity**:
+    * `src/lib/username.ts`: Fully removed email inspection from `generateBaseSlug`. Token length < 3 or non-alphanumeric fall back strictly to neutral `'learner'`. Base slugs truncated to <= 24 characters; suffix addition reserves headroom to guarantee length <= 30.
+    * `prisma/migrations/20261028120000_add_user_username/migration.sql`: Removed `WHEN "email" IS NOT NULL ...`. Missing/short names fall back to `'learner_' || substring(md5("id") from 1 for 6)`. Collision counters formatted as `lpad(row_num::text, 2, '0')` on <= 26-char base. Added pre-index PL/pgSQL validation block enforcing format regex `^[a-z0-9](?:[a-z0-9]|[-_](?=[a-z0-9])){1,28}[a-z0-9]$` and length between 3 and 30 characters.
+    * `prisma/migrations/20261028120000_add_user_username/rollback.sql`: Converted to pure DDL (`DROP INDEX IF EXISTS "User_username_key"; ALTER TABLE "User" DROP COLUMN IF EXISTS "username";`), removing raw `DELETE FROM "_prisma_migrations"`.
+    * `EDCLIPSE_USERNAME_PRODUCTION_MIGRATION_RUNBOOK.md`: Updated to 4-tier recovery taxonomy (Tier 1: Application rollback retaining schema; Tier 2: Database schema reversal DDL; Tier 3: Prisma migration-history reconciliation; Tier 4: Full point-in-time database restoration).
+  - **Comprehensive Automated Staging Battery**:
+    * `scripts/test_staging_username_migration.ts`: Tested 13 synthetic account profiles on authentic local PostgreSQL (admin, standard student, duplicate names, short name "Al", reserved name "Billing Manager", anonymous with sensitive email, anonymous without email, accented Unicode, symbols-only, 40-char long name, colliding long name, punctuation name). All 23/23 assertions passed (100% green), verifying zero email leakage, regex compliance, idempotency, rollback DDL, and Prisma CLI deploy parity.
+    * Desktop Vitest suite passed 214/214 tests across 19 files. Unit tests 4/4 suites green. Whole-repo TypeScript: 0 errors.
+  - **GitHub PR #41 & CI Verification**:
+    * Branch `fix/gate-b-username-privacy-and-migration-tracking` committed (`b74c479`) and pushed to GitHub.
+    * PR #41 opened: https://github.com/immgroot/Edclipse/pull/41.
+    * GitHub Actions CI run `40607819448` ("Payments CI & PostgreSQL 16 Integration") PASSED across all 29 jobs.
+    * CodeRabbit review completed with 0 blocking findings.
+    * Authorized squash-merge executed into `main` as commit `9e1c03a9266b0ee9854eed26930a3ad4227e2dcf`.
+    * Post-merge CI run `40608585954` on `main` PASSED.
+  - **Corrected Candidate Image Built & Verified on Production VPS**:
+    * Pinned VPS working directory `/home/edclipse/Edclipse` to commit `9e1c03a`.
+    * Built `edclipse-web:candidate-v1.26.0-9e1c03a` (ID: `sha256:38af5438f57c0d4f93d26701e26b08f700087fdd3fa40bd1a1fb05473cff3662`, 381 MB).
+    * Inspected container internals: verified `migration.sql` SHA-256 matches `399d1b8f7e0fe3480ca8dc67f3b22fc1bca5efca89dae1468b59b992779b1dc8`; verified Prisma client schema defines `username String? @unique`; verified `rollback.sql` contains pure DDL with 4-tier recovery note.
+    * Verified production health: container `edclipse_web` running `candidate-7ee0ff2` (v1.25.0) untouched (Up 4+ hours, healthy, HTTP 200). Gate A backup dump (`64d83eb0...`, 464 KB) verified intact and readable via `pg_restore --list` (655 entries).
+    * Updated Compose override `docker-compose.candidate-v1.26.yml` and `scripts/execute_v1_26_cutover.sh` to reference `candidate-v1.26.0-9e1c03a`.
+  - **Production Locks & Recommendation**:
+    * Zero production database migrations executed, zero web container cutovers, zero caption uploads, zero Windows installer releases.
+    * Recommendation: **GO for Gate B Production Migration Authorization**.
+- **Target Surfaces**: `src/lib/username.ts`, `prisma/migrations/20261028120000_add_user_username/`, `scripts/test_staging_username_migration.ts`, `EDCLIPSE_USERNAME_PRODUCTION_MIGRATION_RUNBOOK.md`, `docker-compose.candidate-v1.26.yml`, `scripts/execute_v1_26_cutover.sh`, `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
+- **Git Branch**: `main`
+- **Baseline Commit**: `9e1c03a9266b0ee9854eed26930a3ad4227e2dcf` (`origin/main`)
+- **Status**: **`GATE B SAFETY FIXES INTEGRATED (PR #41 MERGED, COMMIT 9e1c03a); CORRECTED CANDIDATE IMAGE sha256:38af5438 BUILT & VERIFIED ON VPS; GATE A BACKUP INTACT; PRODUCTION MIGRATION & CUTOVER STRICTLY LOCKED UNDER RULE 18 — AWAITING FOUNDER AUTHORIZATION FOR GATE B`**
