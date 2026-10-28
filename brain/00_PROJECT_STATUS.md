@@ -1,7 +1,7 @@
 # Authoritative Master Project Status — EDCLIPSE
 
-**Production Commit SHA:** `7920c15580000ff352e2087d04a7fe82db24b381` (UI Release candidate-7ee0ff2 DEPLOYED to Production; Gate 5 Accepted)  
-**Latest main Commit SHA:** `5a26db67293e353b1d1bd9342be9c85148a2e6a0` (Gate B Production Migration EXECUTED; 19 Migrations Active; Gate C Web Cutover Locked)
+**Production Commit SHA:** `9e1c03a9266b0ee9854eed26930a3ad4227e2dcf` (v1.26.0 Web Cutover DEPLOYED to Production; Candidate Image sha256:38af5438 Active; 48h Soak Monitoring In Progress)  
+**Latest main Commit SHA:** `60a1ce1ba1b5c4adad535e61bfd1fba50201202e` (v1.26.0 Gate C Production Cutover & Gate D Initial Verification Complete; Soak Active)
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)  
 
@@ -18,7 +18,7 @@ This document establishes the authoritative status for every platform component 
 
 | Subsystem Component | Local Impl | Tested | Committed | Merged to `main` | Deployed Prod | Operational Status & Notes |
 |---|:---:|:---:|:---:|:---:|:---:|---|
-| **Next.js Full-Stack Web App** | ✅ | ✅ | ✅ | ✅ | ✅ | Running candidate image `edclipse-web:candidate-7ee0ff2` (commit `7ee0ff2` / `7920c15`) in container `78e14ca53a5b`. |
+| **Next.js Full-Stack Web App** | ✅ | ✅ | ✅ | ✅ | ✅ | Running v1.26.0 candidate image `edclipse-web:candidate-v1.26.0-9e1c03a` (commit `9e1c03a`, ID `sha256:38af5438f57c...`) in container `b7b3cefa4fc2`. Ready in 1089ms; public HTTPS HTTP 200 OK; 48h soak active. |
 | **Dual-Method MFA (TOTP + Email)** | ✅ | ✅ | ✅ | ✅ | ✅ | 110/110 tests pass; TOTP QR scannable; Email OTP explicit dispatch; Step-Up active. |
 | **Session Concurrency Limits** | ✅ | ✅ | ✅ | ✅ | ✅ | Staff capped at 5 sessions; students 1 or 2 sessions; FIFO eviction active. |
 | **Sign Out Everywhere** | ✅ | ✅ | ✅ | ✅ | ✅ | Revokes all web sessions and all desktop devices; preserves current session. |

@@ -2,8 +2,8 @@
 
 **Current Baseline Commit**: `9e1c03a9266b0ee9854eed26930a3ad4227e2dcf` (`origin/main`)  
 **Active Working Branch**: `main` (Phase 3.1 PR #40 Merged to main; Production Cutover & Migration Locked)  
-**Current Milestone**: v1.26.0 Gate B Production Migration EXECUTED & VERIFIED (Gate C Web Cutover Locked under Rule 18)
-**Status**: **`UI THEME HARDENING RELEASE DEPLOYED TO PRODUCTION (CONTAINER 78e14ca53a5b, 5s DOWNTIME, 100% GREEN SMOKE TESTS); GATE 5 FORMALLY ACCEPTED; GATE 6 RELEASE LOCKED UNDER RULE 18`**
+**Current Milestone**: v1.26.0 Gate C Production Web Cutover EXECUTED & Gate D Initial Verification PASSED (48-Hour Soak Active)
+**Status**: **`v1.26.0 WEB CUTOVER EXECUTED (CONTAINER b7b3cefa4fc2, ~3s DOWNTIME, 23/23 SMOKE TESTS GREEN); 48-HOUR SOAK OBSERVATION IN PROGRESS; GATE 6 CLIENT RELEASE LOCKED UNDER RULE 18`**
 **Last Synchronized**: 2026-10-28  
 
 ---
@@ -550,3 +550,27 @@
    - Gate C web container cutover remains strictly locked under Rule 18.
    - Candidate image `edclipse-web:candidate-v1.26.0-9e1c03a` is unpacked and ready on VPS host.
    - Recommendation: **GO for Gate C Web Container Cutover Authorization**.
+
+---
+
+## 17. v1.26.0 Gate C Web Cutover & Gate D Initial Smoke Tests COMPLETED
+
+1. **Gate C Cutover Execution (October 28, 2026, 12:24:02 UTC)**:
+   - Target Image: `edclipse-web:candidate-v1.26.0-9e1c03a` (`sha256:38af5438f57c0d4f93d26701e26b08f700087fdd3fa40bd1a1fb05473cff3662`).
+   - Old Container: `78e14ca53a5b` (v1.25.0) &rarr; New Container: `b7b3cefa4fc2` (v1.26.0).
+   - Measured Switchover Downtime: **~3.0 seconds** (12:23:45–12:24:02 UTC). Zero downtime or restarts for PostgreSQL or Caddy.
+   - Startup Readiness: Next.js initialized in **1089ms** (`Ready in 1089ms`). Container health status: `healthy`.
+   - Public HTTPS Healthcheck: `https://edclipse.com/api/health` returned `HTTP/2 200 OK` (`database: connected`, `uptime: 259s`).
+
+2. **Gate D Immediate Verification Results (100% Green)**:
+   - Route Probing Battery: 20/20 public and protected route checks passed across Storefront, Course Catalog, Course Detail, Auth portals, Legal repositories, and protected student/admin guards (307 redirect).
+   - Application Security Battery (`smoke_test_authenticated_app.js`): 4/4 checks passed (session-status baseline, me 401, tiers 401, courses 200).
+   - Bunny Webhook Security Battery (`smoke_test_bunny_webhook.js`): 3/3 checks passed (authentic 200, tampered 401, oversize 413).
+   - Video API Guards: 3/3 checks passed (`/api/video/[id]` 401, `/api/admin/curriculum/lectures/[id]/subtitles` 401, `/api/lectures/[id]/captions/en` 401).
+   - Entity & Financial Preservation: 100% preservation across 5 Users, 1 Course, 143 Lectures, 1 Enrollment, 3 MembershipTiers, 8 Orders, 8 Payments, 4 DesktopDevices, 3 BunnyWebhookEvents.
+   - Rollback Retention: `candidate-7ee0ff2` (v1.25.0) and `docker-compose.candidate-ui.yml` preserved for instant ~5s fallback.
+
+3. **48-Hour Soak Observation Window**:
+   - Window: `2026-10-28 12:24:02 UTC` to `2026-10-30 12:24:02 UTC`.
+   - Hour 0 Telemetry: 221.7 MiB web RAM (8.66%), 99.983% buffer cache hit ratio, 0 restarts across all containers.
+   - Governance Rule: In strict adherence to Rule 18, final soak acceptance will NOT be declared until the 48-hour monitoring period has fully elapsed.

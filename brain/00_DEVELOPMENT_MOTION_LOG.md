@@ -2366,3 +2366,34 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Baseline Commit**: `5a26db67293e353b1d1bd9342be9c85148a2e6a0`
 - **Status**: **`GATE B PRODUCTION USERNAME MIGRATION EXECUTED (100% PASS: 19 MIGRATIONS ACTIVE, ALL 5 ACCOUNTS POPULATED & UNIQUE, PRIVACY INVARIANTS SATISFIED, 100% ENTITY PRESERVATION, v1.25.0 APP HEALTHY) — GATE C WEB CUTOVER LOCKED UNDER RULE 18 — AWAITING FOUNDER AUTHORIZATION FOR GATE C`**
+
+---
+
+### Motion 2026-10-28.09 — Gate C Production Web Cutover Executed & Gate D Initial Verification Passed (v1.26.0 Live, 48h Soak Active)
+- **Objective**: Execute authorized Gate C production web application cutover from v1.25.0 to v1.26.0 on Contabo VPS (`169.58.74.10`) pursuant to founder directive and Edclipse Master Rule 18. Replace container `edclipse_web` with candidate image `edclipse-web:candidate-v1.26.0-9e1c03a` (manifest digest `sha256:38af5438...`), measure downtime, conduct immediate health verification, execute non-destructive Gate D smoke-test battery, initiate 48-hour post-deployment observation period, update living documentation, and produce authoritative Gate C/D report.
+- **Actions Taken**:
+  - **Mandatory Preflight Checks**: Confirmed active image v1.25.0 (`candidate-7ee0ff2`), verified candidate image ID `sha256:38af5438...` and source commit `9e1c03a`, verified `docker compose config` resolution, confirmed 19 Prisma migrations active, verified `User.username` column and index, confirmed PostgreSQL/Caddy health, verified rollback image availability.
+  - **Controlled Cutover Executed**:
+    * Executed `/home/edclipse/Edclipse/scripts/execute_v1_26_cutover.sh`.
+    * Replaced container `edclipse_web` (`78e14ca53a5b` &rarr; `b7b3cefa4fc2`).
+    * Measured switchover downtime: **~3.0 seconds** (12:23:45–12:24:02 UTC). Zero downtime or restarts for PostgreSQL or Caddy.
+    * Startup readiness: Next.js initialized in **1089ms** (`Ready in 1089ms`). Container health status: `healthy`.
+    * Public HTTPS health probe: `https://edclipse.com/api/health` returned `HTTP/2 200 OK` (`database: connected`, `uptime: 259s`).
+  - **Gate D Immediate Smoke-Test Battery (100% Pass)**:
+    * Public & Protected Routes: 20/20 routes passing across Storefront, Course Catalog, Course Detail, Auth portals, Legal repositories, and protected student/admin guards (307 redirect).
+    * Application Security Battery (`smoke_test_authenticated_app.js`): 4/4 checks passed (session-status baseline, me 401, tiers 401, courses 200).
+    * Bunny Webhook Security Battery (`smoke_test_bunny_webhook.js`): 3/3 checks passed (authentic 200, tampered 401, oversize 413).
+    * Video API Guards: 3/3 checks passed (`/api/video/[id]` 401, `/api/admin/curriculum/lectures/[id]/subtitles` 401, `/api/lectures/[id]/captions/en` 401).
+    * Entity Preservation: 100% preservation across 5 Users, 1 Course, 143 Lectures, 1 Enrollment, 3 MembershipTiers, 8 Orders, 8 Payments, 4 DesktopDevices, 3 BunnyWebhookEvents.
+    * Rollback Retention: `candidate-7ee0ff2` (v1.25.0) and `docker-compose.candidate-ui.yml` preserved for instant ~5s fallback.
+  - **48-Hour Soak Observation Window Initiated**:
+    * Window: `2026-10-28 12:24:02 UTC` to `2026-10-30 12:24:02 UTC`.
+    * Hour 0 Baseline Telemetry (`scripts/monitor_v1_26_telemetry.sh`): 221.7 MiB web RAM (8.66%), 99.983% buffer cache hit ratio, 0 restarts across all containers.
+  - **Authoritative Report Created**: Produced `EDCLIPSE_V1_26_GATE_C_CUTOVER_AND_GATE_D_INITIAL_VERIFICATION_REPORT.md`.
+  - **Release Gate Locks Maintained**:
+    * Gate 6 Windows desktop installer packaging & release remains strictly locked under Rule 18.
+    * Final soak acceptance withheld until the 48-hour observation window has elapsed.
+- **Target Surfaces**: `docker-compose.candidate-v1.26.yml`, `scripts/execute_v1_26_cutover.sh`, `scripts/rollback_v1_26_cutover.sh`, `scripts/monitor_v1_26_telemetry.sh`, `EDCLIPSE_V1_26_GATE_C_CUTOVER_AND_GATE_D_INITIAL_VERIFICATION_REPORT.md`, `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
+- **Git Branch**: `main`
+- **Baseline Commit**: `60a1ce1ba1b5c4adad535e61bfd1fba50201202e`
+- **Status**: **`v1.26.0 PRODUCTION WEB CUTOVER EXECUTED (CONTAINER b7b3cefa4fc2, ~3s DOWNTIME, 23/23 SMOKE TESTS GREEN); 48-HOUR SOAK OBSERVATION IN PROGRESS; GATE 6 CLIENT RELEASE LOCKED UNDER RULE 18`**

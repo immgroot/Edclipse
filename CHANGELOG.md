@@ -2,7 +2,21 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
-## [1.26.0] — 2026-10-28 (Phase 3.1 & Gate B Production Migration EXECUTED, Candidate Image Verified)
+## [1.26.0] — 2026-10-28 (Gate C Production Web Cutover EXECUTED, Gate D Initial Verification 100% Green, 48h Soak Active)
+### Gate C Production Web Cutover & Gate D Initial Smoke Tests (v1.26.0 Live)
+
+#### Production Web Application Cutover (Image sha256:38af5438...)
+- **Authorized Cutover Executed**: Switched live production web container `edclipse_web` from v1.25.0 (`candidate-7ee0ff2`, ID `78e14ca53a5b`) to v1.26.0 (`candidate-v1.26.0-9e1c03a`, ID `b7b3cefa4fc2`, manifest digest `sha256:38af5438f57c0d4f93d26701e26b08f700087fdd3fa40bd1a1fb05473cff3662`).
+- **Minimal Switchover Downtime**: Measured switchover duration: **~3.0 seconds** (12:23:45–12:24:02 UTC). PostgreSQL 16 and Caddy containers experienced zero restarts and zero downtime.
+- **Immediate Health & Startup Performance**: Container initialized in **1089ms** (`Ready in 1089ms`). Container-native healthcheck passed on Attempt 2. Public HTTPS endpoint returned `HTTP/2 200 OK` (`database: connected`, `uptime: 259s`).
+- **Gate D Smoke Test Battery (100% Pass)**:
+  * Public & Protected Routes: 20/20 routes passing across Storefront, LMS Course Catalog, Course Detail, Auth portals, Legal policies, and protected student/admin route guards (307 redirect to login).
+  * App Security Guards: 4/4 assertions passed in `smoke_test_authenticated_app.js`.
+  * Bunny Stream Webhooks: 3/3 checks passed in `smoke_test_bunny_webhook.js` (authentic 200, tampered 401, oversize 413).
+  * Video & Caption Guards: 3/3 API probes passed (`/api/video/[id]` 401, `/api/admin/curriculum/lectures/[id]/subtitles` 401, `/api/lectures/[id]/captions/en` 401).
+- **Entity & Financial Preservation**: 100% preservation across all 11 core models (5 Users, 1 Course, 143 Lectures, 1 Enrollment, 3 MembershipTiers, 8 Orders, 8 Payments, 4 DesktopDevices, 3 BunnyWebhookEvents).
+- **48-Hour Soak Observation Initiated**: Soak period commenced at `2026-10-28 12:24:02 UTC` (`2026-10-28` to `2026-10-30`). Telemetry collector `scripts/monitor_v1_26_telemetry.sh` active. Hour 0 telemetry: 221.7 MiB web RAM (8.66%), 99.983% buffer cache hit ratio, 0 restarts. Final soak acceptance will not be claimed until the window has elapsed.
+
 ### Gate B Production Username Migration Executed & Verified (19 Migrations Active)
 
 #### Production Database Schema Expansion (20261028120000_add_user_username)
