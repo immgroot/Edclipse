@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 export function Footer() {
   const { settings, isLoading } = useSiteSettings();
@@ -179,7 +178,6 @@ export function Footer() {
         <div className="mt-12 pt-8 border-t border-zinc-800/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
           <p>{copyright}</p>
           <div className="flex items-center gap-4 text-zinc-400">
-            <ThemeToggle size="sm" />
             <span className="flex items-center gap-1 font-mono text-[11px]">
               <ShieldCheck className="w-3.5 h-3.5 text-violet-400" />
               <span>TLS 1.3 Certified</span>

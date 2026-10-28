@@ -2,143 +2,73 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 
-export type Theme = "dark" | "light" | "system";
-export type ResolvedTheme = "dark" | "light";
+export type Theme = "dark";
+export type ResolvedTheme = "dark";
 
 interface ThemeContextValue {
   theme: Theme;
   resolvedTheme: ResolvedTheme;
-  setTheme: (theme: Theme) => void;
+  setTheme: (theme: string) => void;
 }
 
 /**
  * Canonical theme parser.
- * Strict parser ensuring only approved theme strings are accepted.
- * Missing, undefined, null, empty, or invalid stored values safely default to "system".
+ * Edclipse Classic is permanently Dark-Only. All inputs resolve strictly to "dark".
  */
-export function parseTheme(val: unknown): Theme {
-  if (val === "dark" || val === "light" || val === "system") {
-    return val;
-  }
-  return "system";
+export function parseTheme(_val?: unknown): Theme {
+  return "dark";
 }
 
 /**
- * Resolves the effective visible theme ("dark" or "light") given the active
- * theme preference and the host operating system's color scheme.
+ * Resolves the effective visible theme.
+ * Always returns "dark".
  */
-export function resolveEffectiveTheme(theme: Theme, osIsDark: boolean): ResolvedTheme {
-  if (theme === "dark") return "dark";
-  if (theme === "light") return "light";
-  return osIsDark ? "dark" : "light";
+export function resolveEffectiveTheme(_theme?: unknown, _osIsDark?: boolean): ResolvedTheme {
+  return "dark";
 }
 
 /**
- * Applies dark/light class and color-scheme style to documentElement.
+ * Applies dark class and color-scheme style to documentElement.
  */
-export function applyThemeToDOM(isDark: boolean): void {
+export function applyThemeToDOM(_isDark: boolean = true): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  if (isDark) {
-    root.classList.add("dark");
-    root.classList.remove("light");
-    root.style.colorScheme = "dark";
-  } else {
-    root.classList.remove("dark");
-    root.classList.add("light");
-    root.style.colorScheme = "light";
-  }
+  root.classList.add("dark");
+  root.classList.remove("light");
+  root.style.colorScheme = "dark";
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: "system",
+  theme: "dark",
   resolvedTheme: "dark",
   setTheme: () => {},
 });
 
+/**
+ * Permanent Dark-Only Theme Provider for Edclipse Classic.
+ * Light Mode and System theme switching are permanently deprecated.
+ * Cleans up legacy localStorage keys on mount and guarantees dark rendering.
+ */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  // Initialize state with server defaults to guarantee 100% hydration fidelity.
-  // The inline pre-paint script in layout.tsx already set the correct DOM classes before first paint.
-  const [theme, setThemeState] = useState<Theme>("system");
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("dark");
-  const [hydrated, setHydrated] = useState(false);
+  const [theme] = useState<Theme>("dark");
+  const [resolvedTheme] = useState<ResolvedTheme>("dark");
 
-  // Synchronize with stored preference and OS scheme on client mount
   useEffect(() => {
-    let stored: Theme = "system";
+    // Purge any legacy theme preferences from storage
     try {
-      stored = parseTheme(localStorage.getItem("edclipse_theme"));
+      localStorage.removeItem("edclipse_theme");
     } catch {
-      // Graceful fallback if localStorage is disabled or throws (sandbox/private mode)
+      // Graceful fallback if localStorage is disabled or throws in private browsing
     }
-    const osIsDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    setThemeState(stored);
-    setResolvedTheme(resolveEffectiveTheme(stored, osIsDark));
-    setHydrated(true);
+    applyThemeToDOM(true);
   }, []);
 
-  // Synchronize DOM with resolvedTheme once hydrated.
-  // Guarded by `hydrated` to never overwrite the inline pre-paint script's accurate class on initial tick.
-  useEffect(() => {
-    if (hydrated) {
-      applyThemeToDOM(resolvedTheme === "dark");
-    }
-  }, [resolvedTheme, hydrated]);
-
-  // Live listener for OS theme changes:
-  // Strictly active ONLY when appearance theme is explicitly set to "system" and component is hydrated.
-  // Will NOT attach or override when an explicit "dark" or "light" preference is saved.
-  useEffect(() => {
-    if (typeof window === "undefined" || !hydrated || theme !== "system") return;
-
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleOSChange = (e: MediaQueryListEvent) => {
-      const isDark = e.matches;
-      const nextResolved: ResolvedTheme = isDark ? "dark" : "light";
-      setResolvedTheme(nextResolved);
-      applyThemeToDOM(isDark);
-    };
-
-    mediaQuery.addEventListener("change", handleOSChange);
-    return () => mediaQuery.removeEventListener("change", handleOSChange);
-  }, [theme, hydrated]);
-
-  // Cross-tab theme synchronization via storage event
-  // Handles explicit values, cleared storage (removeItem), or corrupted/invalid values consistently.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === "edclipse_theme") {
-        const nextTheme = parseTheme(e.newValue);
-        setThemeState(nextTheme);
-
-        const osIsDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        const nextResolved = resolveEffectiveTheme(nextTheme, osIsDark);
-        setResolvedTheme(nextResolved);
-        applyThemeToDOM(nextResolved === "dark");
-      }
-    };
-
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, []);
-
-  const setTheme = (newTheme: Theme) => {
-    const validTheme = parseTheme(newTheme);
-    setThemeState(validTheme);
+  const setTheme = (_newTheme: string) => {
+    // No-op: Edclipse Classic is permanently Dark-Only.
     try {
-      localStorage.setItem("edclipse_theme", validTheme);
-    } catch {
-      // Graceful degradation when localStorage is unavailable
-    }
-
-    const osIsDark =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const nextResolved = resolveEffectiveTheme(validTheme, osIsDark);
-    setResolvedTheme(nextResolved);
-    applyThemeToDOM(nextResolved === "dark");
+      localStorage.removeItem("edclipse_theme");
+    } catch {}
+    applyThemeToDOM(true);
   };
 
   return (

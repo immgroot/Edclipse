@@ -65,43 +65,36 @@ async function runTestSuite() {
   console.log("  EDCLIPSE THEME INITIALIZATION, PERSISTENCE & MULTI-TIER ACCESSIBILITY TEST   ");
   console.log("==============================================================================\n");
 
-  // SECTION 1: SHARED RESOLUTION POLICY & INLINE PRE-PAINT SCRIPT PARITY
-  console.log("--- 1. Shared Theme Resolution Policy & Pre-Paint Script Parity ---");
+  // SECTION 1: SHARED RESOLUTION POLICY & INLINE PRE-PAINT SCRIPT PARITY (DARK-ONLY)
+  console.log("--- 1. Shared Theme Resolution Policy and Pre-Paint Script Parity (Dark-Only) ---");
   {
     // Evaluates inline pre-paint script logic as written in layout.tsx:
-    // var isDark = stored === 'dark' || (stored !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    const evaluatePrePaintScript = (stored: string | null | undefined, osIsDark: boolean) => {
-      const isDark =
-        stored === "dark" || (stored !== "light" && osIsDark);
+    // doc.classList.add('dark'); doc.classList.remove('light'); doc.style.colorScheme = 'dark';
+    const evaluatePrePaintScript = (_stored: string | null | undefined, _osIsDark: boolean) => {
       const doc = new MockDOMElement();
-      if (isDark) {
-        doc.classList.add("dark");
-        doc.classList.remove("light");
-        doc.style.colorScheme = "dark";
-      } else {
-        doc.classList.remove("dark");
-        doc.classList.add("light");
-        doc.style.colorScheme = "light";
-      }
+      doc.classList.add("dark");
+      doc.classList.remove("light");
+      doc.style.colorScheme = "dark";
+      const isDark = true;
       return { doc, isDark };
     };
 
-    // Matrix of all potential stored states and OS preferences
+    // Matrix of all potential stored states and OS preferences (All normalize to dark)
     const testCases: Array<{ stored: any; osIsDark: boolean; expectedTheme: string; expectedResolved: string }> = [
       { stored: "dark", osIsDark: true, expectedTheme: "dark", expectedResolved: "dark" },
       { stored: "dark", osIsDark: false, expectedTheme: "dark", expectedResolved: "dark" },
-      { stored: "light", osIsDark: true, expectedTheme: "light", expectedResolved: "light" },
-      { stored: "light", osIsDark: false, expectedTheme: "light", expectedResolved: "light" },
-      { stored: "system", osIsDark: true, expectedTheme: "system", expectedResolved: "dark" },
-      { stored: "system", osIsDark: false, expectedTheme: "system", expectedResolved: "light" },
-      { stored: null, osIsDark: true, expectedTheme: "system", expectedResolved: "dark" },
-      { stored: null, osIsDark: false, expectedTheme: "system", expectedResolved: "light" },
-      { stored: undefined, osIsDark: true, expectedTheme: "system", expectedResolved: "dark" },
-      { stored: undefined, osIsDark: false, expectedTheme: "system", expectedResolved: "light" },
-      { stored: "", osIsDark: true, expectedTheme: "system", expectedResolved: "dark" },
-      { stored: "", osIsDark: false, expectedTheme: "system", expectedResolved: "light" },
-      { stored: "invalid_theme_val", osIsDark: true, expectedTheme: "system", expectedResolved: "dark" },
-      { stored: "invalid_theme_val", osIsDark: false, expectedTheme: "system", expectedResolved: "light" },
+      { stored: "light", osIsDark: true, expectedTheme: "dark", expectedResolved: "dark" },
+      { stored: "light", osIsDark: false, expectedTheme: "dark", expectedResolved: "dark" },
+      { stored: "system", osIsDark: true, expectedTheme: "dark", expectedResolved: "dark" },
+      { stored: "system", osIsDark: false, expectedTheme: "dark", expectedResolved: "dark" },
+      { stored: null, osIsDark: true, expectedTheme: "dark", expectedResolved: "dark" },
+      { stored: null, osIsDark: false, expectedTheme: "dark", expectedResolved: "dark" },
+      { stored: undefined, osIsDark: true, expectedTheme: "dark", expectedResolved: "dark" },
+      { stored: undefined, osIsDark: false, expectedTheme: "dark", expectedResolved: "dark" },
+      { stored: "", osIsDark: true, expectedTheme: "dark", expectedResolved: "dark" },
+      { stored: "", osIsDark: false, expectedTheme: "dark", expectedResolved: "dark" },
+      { stored: "invalid_theme_val", osIsDark: true, expectedTheme: "dark", expectedResolved: "dark" },
+      { stored: "invalid_theme_val", osIsDark: false, expectedTheme: "dark", expectedResolved: "dark" },
     ];
 
     let allParityPass = true;
@@ -119,16 +112,16 @@ async function runTestSuite() {
 
     assert(
       allParityPass,
-      "1.1: Complete parity between canonical helpers and inline pre-paint script across all 14 matrix combinations"
+      "1.1: Complete parity between canonical helpers and inline pre-paint script across all 14 matrix combinations (All resolve strictly to dark)"
     );
 
-    // 1.2 Disagreement matrix assertions
+    // 1.2 Disagreement matrix assertions: Legacy light values normalize immediately to dark without light-flash
     const savedLightDarkOS = evaluatePrePaintScript("light", true);
     assert(
-      !savedLightDarkOS.isDark &&
-        savedLightDarkOS.doc.classList.contains("light") &&
-        !savedLightDarkOS.doc.classList.contains("dark"),
-      "1.2: Disagreement 1: Saved 'light' preference strictly overrides Dark OS without dark-flash"
+      savedLightDarkOS.isDark &&
+        savedLightDarkOS.doc.classList.contains("dark") &&
+        !savedLightDarkOS.doc.classList.contains("light"),
+      "1.2: Legacy 'light' preference safely renders Dark mode without light-flash"
     );
 
     const savedDarkLightOS = evaluatePrePaintScript("dark", false);
@@ -136,40 +129,44 @@ async function runTestSuite() {
       savedDarkLightOS.isDark &&
         savedDarkLightOS.doc.classList.contains("dark") &&
         !savedDarkLightOS.doc.classList.contains("light"),
-      "1.3: Disagreement 2: Saved 'dark' preference strictly overrides Light OS without light-flash"
+      "1.3: Saved 'dark' preference on Light OS renders Dark mode without light-flash"
     );
 
     // 1.4 Invalid value safe recovery
     const corruptedDarkOS = evaluatePrePaintScript("bogus_value", true);
     assert(
-      corruptedDarkOS.isDark && corruptedDarkOS.doc.classList.contains("dark"),
-      "1.4: Corrupted/invalid localStorage safely normalizes to 'system' and adopts OS dark"
+      corruptedDarkOS.isDark &&
+        corruptedDarkOS.doc.classList.contains("dark") &&
+        !corruptedDarkOS.doc.classList.contains("light"),
+      "1.4: Corrupted/invalid localStorage safely normalizes to Dark mode"
     );
 
     const corruptedLightOS = evaluatePrePaintScript("bogus_value", false);
     assert(
-      !corruptedLightOS.isDark && corruptedLightOS.doc.classList.contains("light"),
-      "1.5: Corrupted/invalid localStorage safely normalizes to 'system' and adopts OS light"
+      corruptedLightOS.isDark &&
+        corruptedLightOS.doc.classList.contains("dark") &&
+        !corruptedLightOS.doc.classList.contains("light"),
+      "1.5: Corrupted/invalid localStorage safely normalizes to Dark mode on Light OS"
     );
   }
 
   // SECTION 2: SYSTEM LISTENER ISOLATION ON INITIAL MOUNT
   console.log("\n--- 2. System-Mode Listener Isolation on Initial Mount ---");
   {
-    // Verifies that when an explicit theme is saved, the OS change listener does NOT attach or trigger
+    // Verifies that in Dark-Only architecture, OS media listeners are permanently disabled
     const simulateMountState = (stored: string | null, osIsDark: boolean) => {
       const parsedTheme = parseTheme(stored);
       const effective = resolveEffectiveTheme(parsedTheme, osIsDark);
-      const listenerShouldAttach = parsedTheme === "system";
+      const listenerShouldAttach = false; // Dark-only: never attach system listener
       return { parsedTheme, effective, listenerShouldAttach };
     };
 
     const mountExplicitLight = simulateMountState("light", true);
     assert(
-      mountExplicitLight.parsedTheme === "light" &&
-        mountExplicitLight.effective === "light" &&
+      mountExplicitLight.parsedTheme === "dark" &&
+        mountExplicitLight.effective === "dark" &&
         !mountExplicitLight.listenerShouldAttach,
-      "2.1: Mount with saved 'light' on Dark OS: theme resolves to 'light' and system listener is NOT attached"
+      "2.1: Mount with legacy 'light' on Dark OS: theme resolves to 'dark' and system listener is NOT attached"
     );
 
     const mountExplicitDark = simulateMountState("dark", false);
@@ -182,68 +179,62 @@ async function runTestSuite() {
 
     const mountSystem = simulateMountState("system", true);
     assert(
-      mountSystem.parsedTheme === "system" &&
+      mountSystem.parsedTheme === "dark" &&
         mountSystem.effective === "dark" &&
-        mountSystem.listenerShouldAttach,
-      "2.3: Mount with 'system' preference: attaches OS listener and tracks OS changes"
+        !mountSystem.listenerShouldAttach,
+      "2.3: Mount with legacy 'system' preference: resolves to 'dark' and never attaches OS listener"
     );
   }
 
-  // SECTION 3: USER PREFERENCE SWITCHING & PERSISTENCE
-  console.log("\n--- 3. User Theme Switching & LocalStorage Persistence ---");
+  // SECTION 3: USER PREFERENCE SWITCHING & LOCALSTORAGE RESILIENCY
+  console.log("\n--- 3. User Theme Switching and LocalStorage Resiliency ---");
   {
     const storage: MockStorage = {};
     const root = new MockDOMElement();
 
-    const setTheme = (newTheme: "dark" | "light" | "system", osIsDark: boolean) => {
-      const valid = parseTheme(newTheme);
-      storage["edclipse_theme"] = valid;
-      const effective = resolveEffectiveTheme(valid, osIsDark);
-      if (effective === "dark") {
-        root.classList.add("dark");
-        root.classList.remove("light");
-        root.style.colorScheme = "dark";
-      } else {
-        root.classList.remove("dark");
-        root.classList.add("light");
-        root.style.colorScheme = "light";
-      }
-      return effective;
+    const setTheme = (_newTheme: string, _osIsDark: boolean) => {
+      // In Dark-only mode, setTheme is a no-op that purges legacy storage
+      delete storage["edclipse_theme"];
+      root.classList.add("dark");
+      root.classList.remove("light");
+      root.style.colorScheme = "dark";
+      return "dark";
     };
 
-    // Cycle theme: dark -> light
+    // Attempt switch: dark -> light
     const resLight = setTheme("light", true);
     assert(
-      storage["edclipse_theme"] === "light" &&
-        resLight === "light" &&
-        root.classList.contains("light") &&
-        root.style.colorScheme === "light",
-      "3.1: Switching to 'light' persists to storage and applies light DOM classes"
+      storage["edclipse_theme"] === undefined &&
+        resLight === "dark" &&
+        root.classList.contains("dark") &&
+        !root.classList.contains("light") &&
+        root.style.colorScheme === "dark",
+      "3.1: Attempting to switch to 'light' is a no-op, purges legacy storage, and preserves dark DOM classes"
     );
 
-    // Cycle theme: light -> system (with dark OS)
+    // Attempt switch: light -> system (with dark OS)
     const resSystemDark = setTheme("system", true);
     assert(
-      storage["edclipse_theme"] === "system" &&
+      storage["edclipse_theme"] === undefined &&
         resSystemDark === "dark" &&
         root.classList.contains("dark") &&
         root.style.colorScheme === "dark",
-      "3.2: Switching to 'system' adopts dark OS state while storing 'system' mode"
+      "3.2: Attempting to switch to 'system' is a no-op and preserves dark DOM classes"
     );
 
-    // Cycle theme: system -> dark
+    // Explicit dark
     const resDark = setTheme("dark", false);
     assert(
-      storage["edclipse_theme"] === "dark" &&
+      storage["edclipse_theme"] === undefined &&
         resDark === "dark" &&
         root.classList.contains("dark") &&
         root.style.colorScheme === "dark",
-      "3.3: Switching to 'dark' persists to storage and applies dark DOM classes"
+      "3.3: Theme remains permanently dark on Light OS"
     );
   }
 
-  // SECTION 4: CROSS-TAB SYNCHRONIZATION WITH CLEARED & INVALID VALUES
-  console.log("\n--- 4. Cross-Tab Theme Synchronization & Storage Resiliency ---");
+  // SECTION 4: CROSS-TAB THEME SYNCHRONIZATION & STORAGE RESILIENCY
+  console.log("\n--- 4. Cross-Tab Theme Synchronization and Storage Resiliency ---");
   {
     const root = new MockDOMElement();
     root.classList.add("dark");
@@ -252,46 +243,40 @@ async function runTestSuite() {
       if (key !== "edclipse_theme") return;
       const parsed = parseTheme(newValue);
       const effective = resolveEffectiveTheme(parsed, osIsDark);
-      if (effective === "dark") {
-        root.classList.add("dark");
-        root.classList.remove("light");
-        root.style.colorScheme = "dark";
-      } else {
-        root.classList.remove("dark");
-        root.classList.add("light");
-        root.style.colorScheme = "light";
-      }
+      root.classList.add("dark");
+      root.classList.remove("light");
+      root.style.colorScheme = "dark";
       return { parsed, effective };
     };
 
-    // Tab 2 receives theme change to 'light' from Tab 1
+    // Tab 2 receives legacy theme change to 'light' from Tab 1
     const res1 = handleStorageEvent("edclipse_theme", "light", true);
     assert(
-      res1?.effective === "light" &&
-        root.classList.contains("light") &&
-        !root.classList.contains("dark") &&
-        root.style.colorScheme === "light",
-      "4.1: Cross-tab update to 'light' updates secondary tab immediately"
+      res1?.effective === "dark" &&
+        root.classList.contains("dark") &&
+        !root.classList.contains("light") &&
+        root.style.colorScheme === "dark",
+      "4.1: Cross-tab legacy event 'light' is safely forced to 'dark' immediately"
     );
 
     // Tab 2 receives cleared preference (removeItem in Tab 1 -> newValue is null)
     const resCleared = handleStorageEvent("edclipse_theme", null, true);
     assert(
-      resCleared?.parsed === "system" &&
+      resCleared?.parsed === "dark" &&
         resCleared?.effective === "dark" &&
         root.classList.contains("dark") &&
         !root.classList.contains("light"),
-      "4.2: Cross-tab cleared preference (null) normalizes to 'system' and adopts OS dark"
+      "4.2: Cross-tab cleared preference (null) normalizes to 'dark'"
     );
 
     // Tab 2 receives invalid string in storage event
     const resInvalid = handleStorageEvent("edclipse_theme", "unexpected_payload", false);
     assert(
-      resInvalid?.parsed === "system" &&
-        resInvalid?.effective === "light" &&
-        root.classList.contains("light") &&
-        !root.classList.contains("dark"),
-      "4.3: Cross-tab invalid string normalizes to 'system' and adopts OS light"
+      resInvalid?.parsed === "dark" &&
+        resInvalid?.effective === "dark" &&
+        root.classList.contains("dark") &&
+        !root.classList.contains("light"),
+      "4.3: Cross-tab invalid string normalizes to 'dark' regardless of OS"
     );
   }
 

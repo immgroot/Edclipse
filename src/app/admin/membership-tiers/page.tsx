@@ -28,6 +28,8 @@ interface MembershipTier {
   slug: string;
   description: string | null;
   priceMinor: number;
+  basePriceMinor?: number;
+  priceUSDMinor?: number | null;
   currency: string;
   pricePKRMinor?: number | null;
   priceINRMinor?: number | null;
@@ -215,9 +217,10 @@ export default function AdminMembershipTiersPage() {
     setName(tier.name);
     setSlug(tier.slug);
     setDescription(tier.description || "");
-    setPriceDollars((tier.priceMinor / 100).toFixed(2));
-    setPricePKR(tier.pricePKRMinor ? (tier.pricePKRMinor / 100).toFixed(0) : "");
-    setPriceINR(tier.priceINRMinor ? (tier.priceINRMinor / 100).toFixed(0) : "");
+    const usdCents = tier.basePriceMinor ?? tier.priceUSDMinor ?? tier.priceMinor;
+    setPriceDollars((usdCents / 100).toFixed(2));
+    setPricePKR(tier.pricePKRMinor && tier.pricePKRMinor > 0 ? (tier.pricePKRMinor / 100).toFixed(0) : "");
+    setPriceINR(tier.priceINRMinor && tier.priceINRMinor > 0 ? (tier.priceINRMinor / 100).toFixed(0) : "");
     setDurationDays(tier.durationDays);
     setCourseAllowance(tier.courseAllowance);
     setRenewalAllowance(tier.renewalAllowance ?? 1);
@@ -446,13 +449,51 @@ export default function AdminMembershipTiersPage() {
                   )}
                 </div>
 
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-black font-mono text-stone-900 dark:text-stone-100">
-                    ${(tier.priceMinor / 100).toFixed(2)}
-                  </span>
-                  <span className="text-xs text-stone-500 dark:text-stone-400 font-mono">
-                    / {tier.durationDays} Days
-                  </span>
+                {/* Regional Pricing Matrix */}
+                <div className="space-y-1.5 py-2.5 px-3 rounded-lg bg-stone-100 dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] font-mono text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-stone-500 dark:text-stone-400 font-sans font-medium flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-violet-400 shrink-0" />
+                      USD (Global):
+                    </span>
+                    <span className="font-bold text-stone-900 dark:text-stone-100">
+                      ${((tier.basePriceMinor ?? tier.priceUSDMinor ?? tier.priceMinor) / 100).toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-stone-500 dark:text-stone-400 font-sans font-medium flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                      PKR (Pakistan):
+                    </span>
+                    {tier.pricePKRMinor && tier.pricePKRMinor > 0 ? (
+                      <span className="font-bold text-emerald-400">
+                        Rs {(tier.pricePKRMinor / 100).toLocaleString()}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-amber-500 font-normal italic">
+                        Unconfigured
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-stone-500 dark:text-stone-400 font-sans font-medium flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+                      INR (India):
+                    </span>
+                    {tier.priceINRMinor && tier.priceINRMinor > 0 ? (
+                      <span className="font-bold text-amber-400">
+                        ₹{(tier.priceINRMinor / 100).toLocaleString()}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-amber-500 font-normal italic">
+                        Unconfigured
+                      </span>
+                    )}
+                  </div>
+                  <div className="pt-1.5 border-t border-stone-200 dark:border-[#272732] text-[10px] text-stone-400 flex justify-between font-sans">
+                    <span>Duration:</span>
+                    <span className="font-mono text-stone-300 font-semibold">{tier.durationDays} Days</span>
+                  </div>
                 </div>
 
                 <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed min-h-[32px]">

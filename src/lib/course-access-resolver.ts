@@ -326,12 +326,10 @@ export async function resolveCourseAccess(
   let userPricingRegion = "GLOBAL";
   const userRecord: any = preloadedUserRecord;
 
-  if (userRecord) {
-    if (userRecord.pricingRegion && userRecord.pricingRegion !== "GLOBAL") {
-      userPricingRegion = userRecord.pricingRegion;
-    } else if (userRecord.detectedRegistrationCountry) {
-      userPricingRegion = normalizePricingRegion(userRecord.detectedRegistrationCountry);
-    }
+  if (userRecord?.pricingRegion) {
+    userPricingRegion = normalizePricingRegion(userRecord.pricingRegion);
+  } else if (userRecord?.detectedRegistrationCountry) {
+    userPricingRegion = normalizePricingRegion(userRecord.detectedRegistrationCountry);
   }
 
   if (selectedCurrency) {

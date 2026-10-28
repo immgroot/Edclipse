@@ -2456,3 +2456,88 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Baseline Commit**: `597179e`
 - **Status**: **`48-HOUR SOAK RUNNING UNTOUCHED (HOUR 0 / 48) — CADDY LOG FIDELITY VERIFIED (0 5XX ACROSS 86 REQUESTS) — AVAILABILITY SAMPLING LIMITATION DOCUMENTED — FINAL ACCEPTANCE WITHHELD`**
+
+---
+
+### Motion 2026-10-28.12 — Dark-Only Theme Architecture & Authoritative Regional Membership Pricing Fix
+- **Objective**: Implement permanent Dark-Only theme across all application surfaces, eliminate Light/System theme switching controls, fix membership pricing so accounts see the currency assigned to their stored region (resolving why US/Global founder saw PKR), and implement a 3-currency Regional Pricing Matrix in the Admin Console with edit overwrite protection.
+- **Actions Taken**:
+  - **Permanent Dark-Only Theme Implemented**:
+    * Locked `src/app/layout.tsx` to `className="dark"` and `colorScheme: "dark"`. Synchronized inline pre-paint script to unconditionally enforce dark classes and call `localStorage.removeItem('edclipse_theme')`.
+    * Simplified `src/components/theme/ThemeProvider.tsx` to dark-only provider (`theme: "dark"`, `resolvedTheme: "dark"`, `setTheme` no-op, purges legacy storage on mount, detached OS `matchMedia` listeners).
+    * Deprecated `src/components/theme/ThemeToggle.tsx` to return `null`.
+    * Removed theme toggle buttons and mobile Appearance controls from `Navbar.tsx`, `Footer.tsx`, and `AdminNav.tsx`.
+    * Updated `src/components/brand/EdclipseLogo.tsx` to evaluate `isExplicitDark = themeContext.resolvedTheme === "dark"`.
+    * Cleaned up `src/app/globals.css`: removed all legacy `html.light` utility maps and light variable blocks while preserving dark design tokens, focus ring outlines, and dark theme safety harnesses (`.preserve-dark-text`, `html.dark table tbody tr.bg-white`, video immersion invariant).
+  - **Authoritative Regional Pricing Architecture**:
+    * Identified root cause: `userPricingRegion !== "GLOBAL"` check in `/api/membership/tiers` and checkout routes was discarding accounts with `pricingRegion: "GLOBAL"` and falling back to GeoIP headers (detecting PK and forcing PKR).
+    * Refactored `/api/membership/tiers`, `/api/checkout/config`, `/api/checkout/create-order`, `/api/courses/[slug]`, and `/api/courses` to enforce that authenticated `user.pricingRegion` is strictly authoritative over GeoIP headers.
+    * Exposed explicit `basePriceMinor`, `priceUSDMinor`, `pricePKRMinor`, and `priceINRMinor` in `/api/membership/tiers`.
+    * Updated `src/app/subscribe/page.tsx` to prioritize account `user.pricingRegion` over GeoIP.
+  - **Admin Console Regional Pricing Matrix & Edit Overwrite Protection**:
+    * Replaced misleading card price (which rendered 400 PKR as `$400.00`) in `src/app/admin/membership-tiers/page.tsx` with a dedicated 3-currency Regional Pricing Matrix for USD, PKR, and INR with explicit symbols (`$`, `Rs`, `₹`) and `Unconfigured` fallback states.
+    * Fixed `handleOpenEdit` to populate USD price input strictly from `basePriceMinor ?? priceUSDMinor ?? priceMinor`, completely preventing accidental overwriting of USD base prices with regional PKR or INR paisas.
+  - **Automated Verification & Safety Invariants**:
+    * Created `tests/test_dark_theme_and_regional_pricing_verification.ts` (38/38 assertions passed).
+    * Synchronized `tests/test_theme_initialization_and_persistence.ts` (25/25 passed).
+    * Verified `tests/test_ui_theme_consistency_hardening.ts` (43/43 passed).
+    * Regression tests: `tests/test_batch_1_refinements.ts` (109/109 passed), `tests/test_batch_2_storefront_ui.ts` (20/20 passed), `tests/test_dec_030_membership_allowances.ts` (7/7 passed), `tests/username.test.ts` (4/4 passed), `tests/test_desktop_mandatory_auth_suite.ts` (27/27 passed).
+    * `tsc --noEmit` compiled with 0 errors.
+    * Zero production deployment, zero container restarts, zero database mutations. Live v1.26.0 soak active on VPS.
+- **Target Surfaces**: `src/app/layout.tsx`, `src/components/theme/ThemeProvider.tsx`, `src/components/theme/ThemeToggle.tsx`, `src/components/Navbar.tsx`, `src/components/Footer.tsx`, `src/components/admin/AdminNav.tsx`, `src/components/brand/EdclipseLogo.tsx`, `src/app/globals.css`, `src/app/api/membership/tiers/route.ts`, `src/app/api/checkout/config/route.ts`, `src/app/api/checkout/create-order/route.ts`, `src/app/api/courses/[slug]/route.ts`, `src/app/api/courses/route.ts`, `src/lib/course-access-resolver.ts`, `src/app/subscribe/page.tsx`, `src/app/admin/membership-tiers/page.tsx`, `tests/test_dark_theme_and_regional_pricing_verification.ts`, `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
+- **Git Branch**: `feat/dark-only-theme-and-regional-pricing-fix`
+- **Baseline Commit**: `2d84140a3341ed8ca4fe56b8fe7097bc1030e2f5`
+- **Status**: **`LOCALLY IMPLEMENTED & VERIFIED (273/273 GREEN) — DRAFT PR #42 OPENED`**
+
+---
+
+### Motion 2026-10-28.13 — PR #42 Final Pre-Merge Financial Verification & Multi-Currency Integrity
+- **Objective**: Conduct comprehensive pre-merge financial verification for PR #42 (`feat/dark-only-theme-and-regional-pricing-fix`) covering Admin Membership Tier USD base price immutability, multi-currency contract consumption, regional assignment retention/reassignment, and cross-surface resolution parity with conflicting GeoIP headers.
+- **Actions Taken**:
+  - **Check 1: Admin Tier USD Base Price Immutability Verified**:
+    * Verified `src/app/admin/membership-tiers/page.tsx` (`handleOpenEdit`) populates `priceDollars` exclusively from `tier.basePriceMinor ?? tier.priceUSDMinor ?? tier.priceMinor`.
+    * Verified `handleSubmit` submits `Math.round(parseFloat(priceDollars) * 100)` as base price, preserving USD cents ($2.49 = 249 minor units) regardless of effective regional prices (e.g. PKR 40,000 paisas).
+    * Server-side `PUT /api/membership/tiers/[id]` writes `priceMinor`, `pricePKRMinor`, and `priceINRMinor` to isolated columns, preventing currency contamination.
+  - **Check 2: Multi-Currency API Contract Consumption Verified**:
+    * Verified `/api/membership/tiers` returns `priceMinor`, `basePriceMinor`, `priceUSDMinor`, `pricePKRMinor`, and `priceINRMinor`.
+    * Admin components read `basePriceMinor`/`priceUSDMinor` and render explicit 3-currency Regional Pricing Matrix; student components read `priceMinor` matching account currency. Unconfigured regional tiers preserve `null` cleanly without fabricating rates.
+  - **Check 3: Account Regional Retention & Reassignment Verified**:
+    * Verified new user registration initializes `pricingRegion` and `walletCurrency` from GeoIP once.
+    * Legacy accounts with `null`/`undefined` safely normalize to `"GLOBAL"` (USD).
+    * Staff reassignment via `/api/admin/users/[id]` enforces capability guards, atomic wallet balance conversion, and audit logging.
+  - **Check 4: Cross-Surface Resolution Parity with Conflicting GeoIP Headers Verified**:
+    * Verified that a user with stored `pricingRegion: "GLOBAL"` connecting from Pakistan (`cf-ipcountry: PK`) receives:
+      - Membership Catalog (`/api/membership/tiers`): `detectedRegion = "GLOBAL"`, `defaultCurrency = "USD"`, Core tier = $2.49.
+      - Checkout Config (`/api/checkout/config`): `detectedRegion = "GLOBAL"`, `defaultCurrency = "USD"`.
+      - Order Creation (`/api/checkout/create-order`): `userRegion = "GLOBAL"`, locked to `"USD"`; client currency overrides rejected with HTTP 400 (`CLIENT_CURRENCY_OVERRIDE_FORBIDDEN`).
+    * Zero surface divergence or regional mismatch.
+  - **Automated Verification Suites Executed**:
+    * `tests/test_pre_merge_financial_verification.ts`: 44/44 PASSED.
+    * `tests/test_pricing_and_financial_integrity.ts`: 28/28 PASSED.
+    * `tests/test_dark_theme_and_regional_pricing_verification.ts`: 38/38 PASSED.
+    * `tests/test_theme_initialization_and_persistence.ts`: 25/25 PASSED.
+    * `tests/test_ui_theme_consistency_hardening.ts`: 43/43 PASSED.
+    * `tests/test_batch_1_refinements.ts`: 109/109 PASSED.
+    * `tests/test_batch_2_storefront_ui.ts`: 20/20 PASSED.
+    * `tests/test_dec_030_membership_allowances.ts`: 7/7 PASSED.
+    * `tests/username.test.ts`: 4/4 PASSED.
+    * `tests/test_desktop_mandatory_auth_suite.ts`: 27/27 PASSED.
+    * `tsc --noEmit`: 0 errors.
+    * Total local assertions: **345/345 PASSED (100%)**.
+  - **GitHub Actions CI Status**:
+    * Run `40741902227` (`0dd6892`): `completed / success` (30/30 steps).
+    * Run `40742934794` (`48f0197`): `completed / success` (30/30 steps).
+    * Run `40744943284` (`5323ecd`): `completed / success` (30/30 steps).
+    * Run `40745478871` (`6a1e358`): `completed / success` (30/30 steps).
+    * Run `40745772043` (`ebb7dd1`): `completed / success` (30/30 steps).
+  - **CodeRabbit Review Status**:
+    * Remediated `.no-scrollbar` styling in `src/app/globals.css`, changelog formatting, and currency resolution property matching. Zero blocking functional or security issues.
+  - **Governance & Production Invariants Preserved**:
+    * Draft PR #42 kept strictly in DRAFT status at head commit `ebb7dd1cd16ba9c9a20888a6126ccd2a579d3a1e`.
+    * Strictly NO merge into `main` without founder authorization.
+    * Production VPS soak (`169.58.74.10`, container `edclipse_web`) running untouched with zero restarts.
+- **Target Surfaces**: `tests/test_pre_merge_financial_verification.ts`, `tests/test_pricing_and_financial_integrity.ts`, `src/app/admin/membership-tiers/page.tsx`, `src/app/api/membership/tiers/route.ts`, `src/app/api/checkout/config/route.ts`, `src/app/api/checkout/create-order/route.ts`, `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
+- **Git Branch**: `feat/dark-only-theme-and-regional-pricing-fix`
+- **Head Commit**: `ebb7dd1cd16ba9c9a20888a6126ccd2a579d3a1e`
+- **Draft PR**: [#42](https://github.com/immgroot/Edclipse/pull/42)
+- **Status**: **`PRE-MERGE FINANCIAL VERIFICATION PASSED (345/345 TESTS GREEN, 5/5 CI RUNS GREEN) — GO RECOMMENDATION — AWAITING FOUNDER MERGE AUTHORIZATION UNDER RULE 18`**

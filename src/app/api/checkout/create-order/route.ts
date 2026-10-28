@@ -12,6 +12,7 @@ import {
   isValidCheckoutCurrency,
   normalizeCheckoutCurrency,
   normalizePricingRegion,
+  PricingRegion,
   regionToDefaultCurrency,
   resolveAuthoritativeItemPrice,
   SupportedCurrency,
@@ -61,13 +62,10 @@ export async function POST(req: Request) {
       select: { pricingRegion: true, walletCurrency: true, detectedRegistrationCountry: true },
     });
     const headerGeo = detectPricingRegionFromHeaders(req);
-    const userRegion =
-      userProfile?.pricingRegion && userProfile.pricingRegion !== "GLOBAL"
+    // Authoritative account pricing region always takes precedence over GeoIP headers
+    const userRegion: PricingRegion =
+      userProfile?.pricingRegion
         ? normalizePricingRegion(userProfile.pricingRegion)
-        : userProfile?.detectedRegistrationCountry === "PK"
-        ? "PK"
-        : userProfile?.detectedRegistrationCountry === "IN"
-        ? "IN"
         : headerGeo.pricingRegion;
 
     const defaultCurrency: SupportedCurrency = regionToDefaultCurrency(userRegion);

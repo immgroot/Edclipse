@@ -617,3 +617,49 @@
    - Web container running untouched (`candidate-v1.26.0-9e1c03a`, 0 restarts).
    - Gate D final acceptance strictly withheld until `2026-10-30 12:24:02 UTC`.
    - Gate 6 Windows Desktop Installer packaging (`1.2.3`) remains strictly locked under Rule 18.
+
+---
+
+## 20. Dark-Only Theme Architecture & Authoritative Regional Membership Pricing Fix
+
+1. **Development Authorization & Scope**:
+   - Authorized by Founder Directive during ongoing v1.26.0 production soak.
+   - Dedicated Feature Branch: `feat/dark-only-theme-and-regional-pricing-fix` checked out from `main` (`2d84140`).
+   - Zero production mutations, zero database migrations, zero container restarts; live v1.26.0 soak active on VPS.
+
+2. **Permanent Dark-Only Theme Architecture**:
+   - Light Mode and System theme switching permanently removed.
+   - HTML root locked to `className="dark"` and `colorScheme="dark"`; inline pre-paint script purges legacy `edclipse_theme` from `localStorage`.
+   - Theme toggles removed from `Navbar.tsx`, mobile drawer, `Footer.tsx`, and `AdminNav.tsx`.
+   - `ThemeProvider.tsx` simplified to dark-only provider; OS listeners removed.
+   - Legacy `html.light` CSS utility maps purged from `globals.css` while preserving dark safety harnesses and WCAG 2.1/2.2 AA contrast.
+
+3. **Authoritative Regional Pricing & Founder Currency Assignment**:
+   - Resolved root cause of US/Global founder account seeing Pakistan residency (`PKR Rs`): eliminated `userPricingRegion !== "GLOBAL"` check.
+   - User profile stored `pricingRegion` is strictly authoritative over GeoIP headers across all pricing and checkout routes.
+   - Exposed `basePriceMinor`, `priceUSDMinor`, `pricePKRMinor`, and `priceINRMinor` in `/api/membership/tiers`.
+
+4. **Admin Console Regional Pricing Matrix & Edit Overwrite Protection**:
+   - Added dedicated 3-currency Regional Pricing Matrix (USD, PKR, INR) with clear symbols (`$`, `Rs`, `₹`) and `Unconfigured` fallback states.
+   - `handleOpenEdit` populates USD input strictly from base USD price (`basePriceMinor ?? priceUSDMinor ?? priceMinor`), completely eliminating cross-currency overwrites.
+
+5. **Verification & Testing Battery**:
+   - 345/345 assertions green across all test batteries:
+     * `test_pre_merge_financial_verification.ts`: 44/44 PASSED
+     * `test_pricing_and_financial_integrity.ts`: 28/28 PASSED
+     * `test_dark_theme_and_regional_pricing_verification.ts`: 38/38 PASSED
+     * `test_theme_initialization_and_persistence.ts`: 25/25 PASSED
+     * `test_ui_theme_consistency_hardening.ts`: 43/43 PASSED
+     * `test_batch_1_refinements.ts`: 109/109 PASSED
+     * `test_batch_2_storefront_ui.ts`: 20/20 PASSED
+     * `test_dec_030_membership_allowances.ts`: 7/7 PASSED
+     * `username.test.ts`: 4/4 PASSED
+     * `test_desktop_mandatory_auth_suite.ts`: 27/27 PASSED
+   - `cmd /c npx tsc --noEmit`: 0 errors.
+   - All 5 GitHub Actions automated CI runs PASSED green (30/30 steps): Runs `40741902227`, `40742934794`, `40744943284`, `40745478871`, `40745772043`.
+
+6. **Draft PR #42 & Rule 18 Pre-Merge State**:
+   - Draft PR [#42](https://github.com/immgroot/Edclipse/pull/42) open targeting `main` at head commit `ebb7dd1cd16ba9c9a20888a6126ccd2a579d3a1e`.
+   - Comprehensive Pre-Merge Financial Verification passed 100% across all 5 founder check criteria.
+   - PR #42 remains strictly in DRAFT state awaiting founder merge authorization.
+   - Zero production changes, zero container restarts, zero database mutations during ongoing v1.26.0 soak. Release gates remain strictly locked under Rule 18.

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireActiveUser, getPaginatedUserCourseEntitlements } from "@/lib/auth-server";
 import { prisma } from "@/lib/db";
 import { detectPricingRegionFromHeaders } from "@/lib/geoip";
-import { resolveItemPriceForRegion } from "@/lib/payments/regional";
+import { resolveItemPriceForRegion, normalizePricingRegion } from "@/lib/payments/regional";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -76,7 +76,9 @@ export async function GET(req: Request) {
     }
 
     const headerGeo = detectPricingRegionFromHeaders(req);
-    const pricingRegion = headerGeo.pricingRegion;
+    const pricingRegion = user?.pricingRegion
+      ? normalizePricingRegion(user.pricingRegion)
+      : headerGeo.pricingRegion;
     const skip = (page - 1) * limit;
 
     const where: any = {

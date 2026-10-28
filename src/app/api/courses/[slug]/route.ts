@@ -7,6 +7,7 @@ import { extractBunnyVideoId } from "@/lib/video-providers";
 import {
   getFxPricingConfig,
   isValidCheckoutCurrency,
+  normalizePricingRegion,
   regionToDefaultCurrency,
   resolveAllCurrencyPricesForItem,
   resolveItemPriceForRegion,
@@ -34,16 +35,9 @@ export async function GET(
     const cookieMatch = cookieHeader.match(/(?:^|;\s*)edclipse_currency=([A-Za-z]{3})/);
     const cookieCurrency = cookieMatch ? cookieMatch[1].toUpperCase() : null;
 
-    let detectedRegion = (user as any)?.pricingRegion || "GLOBAL";
-    if (!detectedRegion || detectedRegion === "GLOBAL") {
-      const regCountry = (user as any)?.detectedRegistrationCountry || (user as any)?.registrationCountry;
-      if (regCountry) {
-        detectedRegion = resolvePricingRegionFromCountry(regCountry);
-      } else {
-        const headerGeo = detectPricingRegionFromHeaders(req);
-        detectedRegion = headerGeo.pricingRegion;
-      }
-    }
+    const userPricingRegion = (user as any)?.pricingRegion ? normalizePricingRegion((user as any).pricingRegion) : null;
+    const headerGeo = detectPricingRegionFromHeaders(req);
+    const detectedRegion = userPricingRegion || headerGeo.pricingRegion;
     const defaultCurrency = regionToDefaultCurrency(detectedRegion);
     // In Payments 5.3.2, course catalog pricing strictly follows authoritative user region
     const selectedCurrency = defaultCurrency;

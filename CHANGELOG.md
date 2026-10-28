@@ -2,6 +2,25 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [Unreleased / 1.27.0-dev] — 2026-10-28 (Dark-Only Theme & Regional Membership Pricing Fix Locally Implemented & Verified)
+### Permanent Dark-Only Theme Architecture & Authoritative Regional Pricing Matrix
+- **Permanent Dark-Only Theme**:
+  * Permanently removed Light Mode and System theme switching across all public, student, and administrative surfaces.
+  * Removed `ThemeToggle` component instances and appearance controls from `Navbar.tsx`, mobile drawer, `Footer.tsx`, and `AdminNav.tsx`.
+  * Guaranteed anti-FOUC dark rendering: `layout.tsx` HTML element locked to `className="dark"` and `colorScheme="dark"`; synchronized pre-paint script purges legacy `edclipse_theme` from `localStorage` on page load.
+  * Simplified `ThemeProvider.tsx` to an immutable dark provider (`parseTheme` and `resolveEffectiveTheme` always return `"dark"`; OS listeners removed).
+  * Purged all legacy `html.light` utility maps from `src/app/globals.css` while preserving pure `:root` dark tokens, accessibility focus rules, and dark theme safety harnesses.
+- **Authoritative Regional Pricing & Founder Currency Assignment**:
+  * Resolved root cause of why US/Global founder account saw Pakistan residency (`PKR Rs`): fixed flawed `userPricingRegion !== "GLOBAL"` check across `/api/membership/tiers`, `/api/checkout/config`, `/api/checkout/create-order`, `/api/courses/[slug]`, and `/api/courses`. Account stored `pricingRegion` is now strictly authoritative over GeoIP headers for all authenticated users.
+  * Exposed explicit `basePriceMinor`, `priceUSDMinor`, `pricePKRMinor`, and `priceINRMinor` in `/api/membership/tiers` payload.
+- **Admin Console 3-Currency Regional Pricing Matrix**:
+  * Replaced single misleading card price display (which formatted 400 PKR as `$400.00`) with an explicit 3-currency Regional Pricing Matrix for `USD (Global)`, `PKR (Pakistan)`, and `INR (India)` with genuine currency symbols (`$`, `Rs`, `₹`) and explicit `Unconfigured` fallback states.
+  * Fixed `handleOpenEdit` to load the USD price input from the true USD base price (`basePriceMinor ?? priceUSDMinor ?? priceMinor`), completely eliminating accidental overwrites of USD prices with regional PKR or INR paisas.
+- **Verification & Safety Invariants**:
+  * Executed comprehensive test battery: 273/273 assertions green across `test_dark_theme_and_regional_pricing_verification.ts` (38/38), `test_theme_initialization_and_persistence.ts` (25/25), `test_ui_theme_consistency_hardening.ts` (43/43), `test_batch_1_refinements.ts` (109/109), `test_batch_2_storefront_ui.ts` (20/20), `test_dec_030_membership_allowances.ts` (7/7), `tests/username.test.ts` (4/4), and `test_desktop_mandatory_auth_suite.ts` (27/27).
+  * `tsc --noEmit` passed with 0 errors.
+  * Zero production deployment, zero container restarts, zero production database modifications; live v1.26.0 soak active on VPS.
+
 ## [1.26.0] — 2026-10-28 (Gate C Production Web Cutover EXECUTED, Gate D Initial Verification 100% Green, 48h Soak Active)
 ### Gate C Production Web Cutover & Gate D Initial Smoke Tests (v1.26.0 Live)
 

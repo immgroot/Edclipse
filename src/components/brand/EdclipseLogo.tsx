@@ -49,7 +49,7 @@ export function HorizonESymbol({
   else if (theme === "mono-white") isExplicitDark = true;
   else if (theme === "mono-black") isExplicitDark = false;
   else {
-    isExplicitDark = themeContext.resolvedTheme !== "light";
+    isExplicitDark = themeContext.resolvedTheme === "dark";
   }
 
   const dimension = typeof size === "number" ? `${size}px` : size;

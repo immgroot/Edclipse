@@ -21,7 +21,6 @@ import {
 } from "lucide-react";
 import { SessionUser, isPlatformStaffRole } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PromotionalPopup } from "@/components/notifications/PromotionalPopup";
 import { formatMoney } from "@/lib/payments/regional";
@@ -212,9 +211,6 @@ export function Navbar({ user: propUser }: NavbarProps) {
               ) : null
             )}
 
-            {/* Theme Toggle */}
-            <ThemeToggle size="sm" />
-
             {/* Notification Center */}
             {user && <NotificationCenter />}
 
@@ -334,10 +330,6 @@ export function Navbar({ user: propUser }: NavbarProps) {
             </Link>
           )}
 
-          <div className="pt-2 border-t border-stone-200 dark:border-zinc-800 flex items-center justify-between">
-            <span className="text-xs text-stone-600 dark:text-zinc-400 font-medium">Appearance</span>
-            <ThemeToggle size="sm" />
-          </div>
 
           {user ? (
             <div className="pt-2 border-t border-stone-200 dark:border-zinc-800 flex items-center justify-between">
