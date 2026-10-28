@@ -2540,4 +2540,37 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `feat/dark-only-theme-and-regional-pricing-fix`
 - **Head Commit**: `ebb7dd1cd16ba9c9a20888a6126ccd2a579d3a1e`
 - **Draft PR**: [#42](https://github.com/immgroot/Edclipse/pull/42)
-- **Status**: **`PRE-MERGE FINANCIAL VERIFICATION PASSED (345/345 TESTS GREEN, 5/5 CI RUNS GREEN) — GO RECOMMENDATION — AWAITING FOUNDER MERGE AUTHORIZATION UNDER RULE 18`**
+- **Status**: **`PRE-MERGE FINANCIAL VERIFICATION PASSED (345/345 TESTS GREEN, 5/5 CI RUNS GREEN) — MERGE AUTHORIZED BY FOUNDER`**
+
+---
+
+### Motion 2026-10-29.14 — PR #42 Squash-Merge to main, Post-Merge CI Green & Production Isolation Maintained
+- **Objective**: Execute authorized squash-merge of PR #42 into `main`, verify merge commit on `origin/main`, inspect post-merge CI execution, ensure zero automatic production deployment occurs, and preserve running v1.26.0 production container during 48-hour soak under Rule 18.
+- **Actions Taken**:
+  - **Pre-Merge Invariants Reconfirmed**:
+    * Head commit SHA verified: `052365d4212d403bf9ecb05379ceecaff0ff07ec`.
+    * CI Run `40746745666` verified green (30/30 steps).
+    * CodeRabbit review findings verified remediated (0 blocking issues).
+    * Mergeability verified: `mergeable: true`, `mergeable_state: "clean"`.
+  - **PR Marked Ready for Review**:
+    * Executed GraphQL mutation `markPullRequestReadyForReview(input: { pullRequestId: "PR_kwDOUpB6ss8AAAABLVJNnA" })`.
+    * Verified `draft: false`.
+  - **Squash-Merge Executed**:
+    * Squash-merged PR #42 via GitHub REST API with title:
+      `feat(theme,pricing): permanent dark-only theme & authoritative regional membership pricing fix (#42)`
+    * Resulting merge commit on `origin/main`: `c4c23900081655da5bb48c9d3c02ceb572fc5d89`.
+    * Local `main` branch checked out and fast-forwarded to `c4c2390`.
+  - **Post-Merge CI Verified**:
+    * GitHub Actions Run `#40754160183` triggered on `main` for commit `c4c2390`.
+    * Monitored all 30 jobs/steps: PostgreSQL 16 container, TypeScript typecheck, Prisma generate & push, Payments 5.3.2 idempotency, Phase 1-3 security/concurrency/Bunny suites, wallet atomicity, credit redemption, Next.js production build, and environment isolation.
+    * Conclusion: **`completed / success` (100% GREEN)**.
+  - **Mandatory Production Invariants Strictly Preserved**:
+    * Confirmed zero automated deployment step exists in `.github/workflows/payments-postgresql-integration.yml` (`permissions: contents: read`).
+    * Production VPS (`169.58.74.10`) remains untouched on v1.26.0 (container `b7b3cefa4fc2`, image `sha256:38af5438...`, 0 restarts).
+    * Zero production database migrations executed, zero membership price changes in production.
+    * Windows desktop packaging (`1.2.3`) remains locked under Rule 18.
+- **Target Surfaces**: `main` branch, `.github/workflows/`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
+- **Git Branch**: `main`
+- **Merge Commit SHA**: `c4c23900081655da5bb48c9d3c02ceb572fc5d89`
+- **Post-Merge CI Run**: `40754160183` (`completed / success`)
+- **Status**: **`PR #42 MERGED TO MAIN (COMMIT c4c2390) — POST-MERGE CI 100% GREEN — ZERO PRODUCTION MUTATIONS (48H SOAK RUNNING UNTOUCHED) — STOPPED UNDER RULE 18`**

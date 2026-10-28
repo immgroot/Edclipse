@@ -1,6 +1,6 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `9e1c03a9266b0ee9854eed26930a3ad4227e2dcf` (`origin/main`)  
+**Current Baseline Commit**: `c4c23900081655da5bb48c9d3c02ceb572fc5d89` (`origin/main`)  
 **Active Working Branch**: `main` (Phase 3.1 PR #40 Merged to main; Production Cutover & Migration Locked)  
 **Current Milestone**: v1.26.0 Gate C Production Web Cutover EXECUTED & Gate D Initial Verification PASSED (48-Hour Soak Active)
 **Status**: **`v1.26.0 WEB CUTOVER EXECUTED (CONTAINER b7b3cefa4fc2, ~3s DOWNTIME, 23/23 SMOKE TESTS GREEN); 48-HOUR SOAK OBSERVATION IN PROGRESS; GATE 6 CLIENT RELEASE LOCKED UNDER RULE 18`**
@@ -658,8 +658,8 @@
    - `cmd /c npx tsc --noEmit`: 0 errors.
    - All 5 GitHub Actions automated CI runs PASSED green (30/30 steps): Runs `40741902227`, `40742934794`, `40744943284`, `40745478871`, `40745772043`.
 
-6. **Draft PR #42 & Rule 18 Pre-Merge State**:
-   - Draft PR [#42](https://github.com/immgroot/Edclipse/pull/42) open targeting `main` at head commit `ebb7dd1cd16ba9c9a20888a6126ccd2a579d3a1e`.
+6. **PR #42 Squash-Merge & Rule 18 Invariants**:
+   - PR [#42](https://github.com/immgroot/Edclipse/pull/42) marked ready for review and squash-merged to `main` at commit `c4c2390`.
    - Comprehensive Pre-Merge Financial Verification passed 100% across all 5 founder check criteria.
-   - PR #42 remains strictly in DRAFT state awaiting founder merge authorization.
+   - Post-merge GitHub Actions CI Run #40754160183 passed 100% GREEN (30/30 steps).
    - Zero production changes, zero container restarts, zero database mutations during ongoing v1.26.0 soak. Release gates remain strictly locked under Rule 18.
