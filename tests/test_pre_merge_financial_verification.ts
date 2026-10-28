@@ -64,7 +64,7 @@ async function runPreMergeVerification() {
     const apiTierResponse = {
       ...dbTier,
       priceMinor: effectiveResolutionPK.effectivePriceMinor, // 40000 paisas
-      currency: effectiveResolutionPK.currency,             // "PKR"
+      currency: effectiveResolutionPK.effectiveCurrency,     // "PKR"
       formattedPrice: effectiveResolutionPK.formattedPrice, // "Rs 400"
       basePriceMinor: dbTier.priceMinor,                    // 249
       priceUSDMinor: dbTier.priceMinor,                     // 249
@@ -144,7 +144,7 @@ async function runPreMergeVerification() {
       const tierPayloadUSD = {
         ...tier,
         priceMinor: resolvedUSD.effectivePriceMinor,
-        currency: resolvedUSD.currency,
+        currency: resolvedUSD.effectiveCurrency,
         basePriceMinor: tier.priceMinor,
         priceUSDMinor: tier.priceMinor,
         pricePKRMinor: tier.pricePKRMinor,
