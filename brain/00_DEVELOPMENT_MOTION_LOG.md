@@ -2571,6 +2571,31 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Windows desktop packaging (`1.2.3`) remains locked under Rule 18.
 - **Target Surfaces**: `main` branch, `.github/workflows/`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
 - **Git Branch**: `main`
-- **Merge Commit SHA**: `c4c23900081655da5bb48c9d3c02ceb572fc5d89`
+- **Merge Commit SHA**: `c4c23900081655da5bb48c9d3c02ceb572fc5d89` (Application Code Baseline)
+- **Documentation Head Commit SHA**: `ec3cc81507aed23ec47e9c0fd3b5d5cd1e19839a` (Living Documentation Baseline)
 - **Post-Merge CI Run**: `40754160183` (`completed / success`)
 - **Status**: **`PR #42 MERGED TO MAIN (COMMIT c4c2390) — POST-MERGE CI 100% GREEN — ZERO PRODUCTION MUTATIONS (48H SOAK RUNNING UNTOUCHED) — STOPPED UNDER RULE 18`**
+
+---
+
+### Motion 2026-10-29.15 — Release-Readiness Assessment: Dark-Only Theme & Regional Pricing Fixes
+- **Objective**: Conduct comprehensive release-readiness assessment for the dark-only theme and regional membership pricing fixes on `main`, verify zero database migrations required, confirm the authoritative release candidate source commit, document production deployment and rollback plans, define post-deployment verification tests, and maintain ongoing v1.26.0 production soak untouched under Rules 17 and 18.
+- **Actions Taken**:
+  - **Corrected Documentation Commit Discrepancy**:
+    * Reconciled GitHub `main` head commit SHA to authoritative value: `ec3cc81507aed23ec47e9c0fd3b5d5cd1e19839a`.
+    * Established dual-SHA traceability: Merge Commit `c4c23900081655da5bb48c9d3c02ceb572fc5d89` (all application code, UI components, API handlers, test batteries) and Documentation Commit `ec3cc81507aed23ec47e9c0fd3b5d5cd1e19839a` (Rule 17 documentation updates). Application diff between `c4c2390` and `ec3cc81` is strictly 0 code changes.
+  - **Zero Database Migration Verification**:
+    * Executed `git diff 9e1c03a..main --stat prisma/` confirming 0 schema changes, 0 new migrations, and 0 Prisma model modifications.
+    * Schema already contains multi-currency columns (`priceMinor`, `pricePKRMinor`, `priceINRMinor`) and `User.pricingRegion`.
+    * Changes are strictly application-layer presentation and regional routing logic.
+  - **Deployment & Cutover Architecture Formulated**:
+    * Structured deterministic container cutover plan utilizing Docker Compose override (`docker-compose.candidate-v1.27.yml` or similar) with ~3s switchover downtime.
+    * Formulated instant rollback plan to candidate `edclipse-web:candidate-v1.26.0-9e1c03a` with zero database rollback complexity.
+    * Designed post-deployment test battery: container health, public HTTPS 200, HTML dark-theme SSR audit, founder/student multi-currency catalog resolution, admin pricing matrix fidelity, and checkout arbitrage defense.
+  - **Strict Production Soak Preservation**:
+    * Production VPS (`169.58.74.10`, container `edclipse_web`) running continuously on v1.26.0 with 0 restarts.
+    * No production builds, container restarts, database writes, or desktop releases performed.
+- **Target Surfaces**: `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `EDCLIPSE_RELEASE_READINESS_DARK_THEME_AND_REGIONAL_PRICING_REPORT.md`.
+- **Git Branch**: `main`
+- **Candidate Source Commit**: `ec3cc81507aed23ec47e9c0fd3b5d5cd1e19839a` (Application Code: `c4c23900081655da5bb48c9d3c02ceb572fc5d89`)
+- **Status**: **`RELEASE-READINESS ASSESSMENT COMPLETE — ZERO DB MIGRATIONS VERIFIED — PRODUCTION SOAK UNTOUCHED — AWAITING FOUNDER REVIEW UNDER RULE 18`**

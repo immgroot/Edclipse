@@ -1,6 +1,6 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `c4c23900081655da5bb48c9d3c02ceb572fc5d89` (`origin/main`)  
+**Current Baseline Commit**: `ec3cc81507aed23ec47e9c0fd3b5d5cd1e19839a` (`origin/main`, PR #42 merge `c4c2390`)  
 **Active Working Branch**: `main` (Phase 3.1 PR #40 Merged to main; Production Cutover & Migration Locked)  
 **Current Milestone**: v1.26.0 Gate C Production Web Cutover EXECUTED & Gate D Initial Verification PASSED (48-Hour Soak Active)
 **Status**: **`v1.26.0 WEB CUTOVER EXECUTED (CONTAINER b7b3cefa4fc2, ~3s DOWNTIME, 23/23 SMOKE TESTS GREEN); 48-HOUR SOAK OBSERVATION IN PROGRESS; GATE 6 CLIENT RELEASE LOCKED UNDER RULE 18`**
