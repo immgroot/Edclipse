@@ -2397,3 +2397,36 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Baseline Commit**: `60a1ce1ba1b5c4adad535e61bfd1fba50201202e`
 - **Status**: **`v1.26.0 PRODUCTION WEB CUTOVER EXECUTED (CONTAINER b7b3cefa4fc2, ~3s DOWNTIME, 23/23 SMOKE TESTS GREEN); 48-HOUR SOAK OBSERVATION IN PROGRESS; GATE 6 CLIENT RELEASE LOCKED UNDER RULE 18`**
+
+
+---
+
+### Motion 2026-10-28.10 — Gate D 48-Hour Soak Telemetry Infrastructure Enhanced & Switchover Downtime Reconciled
+- **Objective**: Reconcile reported switchover duration against execution timestamps pursuant to founder directives, enhance telemetry collection across 9 operational dimensions, establish automated crontab execution, and maintain rigorous 48-hour observation without premature acceptance.
+- **Actions Taken**:
+  - **Downtime Reconciliation Formally Established**:
+    * Total runner workflow duration: **17.0 seconds** (`12:23:45` to `12:24:02 UTC`), covering preflight assertions, Docker execution, health polling, and public HTTPS verification.
+    * Container recreation command execution: **~3.0 seconds** (`12:23:49` to `12:23:52 UTC`).
+    * Process startup latency: **1,089 ms** (`✓ Ready in 1089ms`), as natively logged by Next.js.
+    * Observed HTTP unavailability window: **~3.0 to ~5.0 seconds** (from container stop to Attempt 2 internal health probe response).
+    * Database and reverse proxy downtime: **0.00 seconds** (zero restarts, continuous uptime).
+  - **9-Dimensional Telemetry Collector Enhanced**:
+    * Updated `scripts/monitor_v1_26_telemetry.sh` with comprehensive checks covering container health, HTTPS availability, PostgreSQL connection pooling and cache hit ratios, Prisma migration tracking, container restarts, resource usage, disk utilization, database entity/entitlement integrity (including `WalletTransaction` and `WalletEra`), webhook processing status, and Caddy HTTP status distributions.
+    * Synchronized script to production VPS (`/home/edclipse/Edclipse/scripts/monitor_v1_26_telemetry.sh`) with executable permissions.
+  - **Automated Hourly Crontab Verified**:
+    * Configured crontab (`0 * * * *`) on production VPS to execute `monitor_v1_26_telemetry.sh` hourly and record structured telemetry to `/home/edclipse/edclipse-soak-monitoring.log`.
+  - **Live Baseline Telemetry Verified (12:39:29 UTC)**:
+    * `edclipse_web`: Up (healthy), 0 restarts, 221.9 MiB RAM (8.67% of limit), 0.00% CPU.
+    * `edclipse_postgres`: Up 9 days, 99.983% buffer cache hit ratio, 0.0185% rollback ratio, 0 restarts.
+    * `edclipse_caddy`: Up 9 days, 0 restarts, zero 5xx errors.
+    * Disk space: 19 GB available (81% used).
+    * Entity preservation: 100% across all 14 monitored tables.
+    * Web container logs: `✓ Ready in 1089ms` with zero errors or unhandled exceptions.
+  - **Authoritative Report Created**: Produced `EDCLIPSE_V1_26_GATE_D_48H_SOAK_MONITORING_AND_PREPARATION_REPORT.md`.
+  - **Strict Governance Maintained**:
+    * Final Gate D acceptance withheld until full 48-hour window elapses (`2026-10-30 12:24:02 UTC`).
+    * Gate 6 Windows desktop installer packaging (`1.2.3`) remains strictly locked under Rule 18.
+- **Target Surfaces**: `scripts/monitor_v1_26_telemetry.sh`, `EDCLIPSE_V1_26_GATE_D_48H_SOAK_MONITORING_AND_PREPARATION_REPORT.md`, `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
+- **Git Branch**: `main`
+- **Baseline Commit**: `09c049fd9257f1db02076e0a30f79bb70b2ce14c`
+- **Status**: **`48-HOUR SOAK MONITORING ACTIVE (HOUR 0 / 48) — ACCEPTANCE WITHHELD PENDING WINDOW ELAPSED — GATE 6 CLIENT RELEASE LOCKED UNDER RULE 18`**

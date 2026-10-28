@@ -574,3 +574,25 @@
    - Window: `2026-10-28 12:24:02 UTC` to `2026-10-30 12:24:02 UTC`.
    - Hour 0 Telemetry: 221.7 MiB web RAM (8.66%), 99.983% buffer cache hit ratio, 0 restarts across all containers.
    - Governance Rule: In strict adherence to Rule 18, final soak acceptance will NOT be declared until the 48-hour monitoring period has fully elapsed.
+
+
+---
+
+## 18. v1.26.0 Gate D 48-Hour Soak Telemetry Infrastructure & Downtime Reconciliation
+
+1. **Downtime Measurement Reconciliation**:
+   - Total Runner Workflow Duration: **17.0 seconds** (`12:23:45` to `12:24:02 UTC`), covering preflight assertions, Docker execution, health polling, and public HTTPS verification.
+   - Container Recreation Command Duration: **~3.0 seconds** (`12:23:49` to `12:23:52 UTC`).
+   - Process Startup Latency: **1,089 ms** (`✓ Ready in 1089ms`), as natively logged by Next.js.
+   - Observed HTTP Unavailability Window: **~3.0 to ~5.0 seconds** (from container stop to Attempt 2 internal health probe response).
+   - Database and Reverse Proxy Downtime: **0.00 seconds** (zero restarts, continuous uptime).
+
+2. **9-Dimensional Telemetry Collector & Automation**:
+   - Telemetry Script: [`scripts/monitor_v1_26_telemetry.sh`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/scripts/monitor_v1_26_telemetry.sh) capturing container health, HTTPS availability, PostgreSQL stats, Prisma migration status, restart counts, resource utilization, disk space, entity/wallet integrity, webhook indicators, and HTTP status distributions.
+   - Automated Crontab: Configured (`0 * * * *`) on production VPS, appending hourly telemetry to `/home/edclipse/edclipse-soak-monitoring.log`.
+   - Baseline Metrics: 0 container restarts, 221.9 MiB web RAM (8.67%), 99.983% buffer cache hit ratio, 0 unhandled errors or exceptions.
+
+3. **Acceptance Stance & Release Locks**:
+   - Observation Window: `2026-10-28 12:24:02 UTC` to `2026-10-30 12:24:02 UTC`.
+   - In accordance with Master Rule 18, final acceptance is strictly WITHHELD until the full 48-hour window has elapsed.
+   - Gate 6 Windows Desktop Installer packaging (`1.2.3`) remains strictly locked under Rule 18.

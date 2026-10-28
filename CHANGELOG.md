@@ -16,6 +16,8 @@ All notable architectural, security, financial, and performance changes to the *
   * Video & Caption Guards: 3/3 API probes passed (`/api/video/[id]` 401, `/api/admin/curriculum/lectures/[id]/subtitles` 401, `/api/lectures/[id]/captions/en` 401).
 - **Entity & Financial Preservation**: 100% preservation across all 11 core models (5 Users, 1 Course, 143 Lectures, 1 Enrollment, 3 MembershipTiers, 8 Orders, 8 Payments, 4 DesktopDevices, 3 BunnyWebhookEvents).
 - **48-Hour Soak Observation Initiated**: Soak period commenced at `2026-10-28 12:24:02 UTC` (`2026-10-28` to `2026-10-30`). Telemetry collector `scripts/monitor_v1_26_telemetry.sh` active. Hour 0 telemetry: 221.7 MiB web RAM (8.66%), 99.983% buffer cache hit ratio, 0 restarts. Final soak acceptance will not be claimed until the window has elapsed.
+- **Downtime Measurement Reconciliation**: Reconciled total runner workflow duration (17.0s: 12:23:45–12:24:02 UTC), container recreation command execution (~3.0s: 12:23:49–12:23:52 UTC), Next.js startup latency (1,089ms), observed HTTP unavailability window (~3.0 to ~5.0s between container stop and Attempt 2 health probe response), and database/proxy uptime (100.0%, 0.0s downtime).
+- **Enhanced 9-Dimensional Telemetry & Automation**: Collector script `scripts/monitor_v1_26_telemetry.sh` enhanced to collect container health, HTTPS latency, PostgreSQL pooling/cache metrics, Prisma migration status, restart counts, resource trends, disk space, entity/wallet integrity (`WalletTransaction` and `WalletEra`), webhook audit records, and Caddy HTTP status distributions. Configured hourly via crontab (`0 * * * *`) logging to `/home/edclipse/edclipse-soak-monitoring.log`.
 
 ### Gate B Production Username Migration Executed & Verified (19 Migrations Active)
 
