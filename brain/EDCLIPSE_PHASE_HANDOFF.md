@@ -644,7 +644,9 @@
    - `handleOpenEdit` populates USD input strictly from base USD price (`basePriceMinor ?? priceUSDMinor ?? priceMinor`), completely eliminating cross-currency overwrites.
 
 5. **Verification & Testing Battery**:
-   - 273/273 assertions green across all test batteries:
+   - 345/345 assertions green across all test batteries:
+     * `test_pre_merge_financial_verification.ts`: 44/44 PASSED
+     * `test_pricing_and_financial_integrity.ts`: 28/28 PASSED
      * `test_dark_theme_and_regional_pricing_verification.ts`: 38/38 PASSED
      * `test_theme_initialization_and_persistence.ts`: 25/25 PASSED
      * `test_ui_theme_consistency_hardening.ts`: 43/43 PASSED
@@ -654,7 +656,10 @@
      * `username.test.ts`: 4/4 PASSED
      * `test_desktop_mandatory_auth_suite.ts`: 27/27 PASSED
    - `cmd /c npx tsc --noEmit`: 0 errors.
+   - All 5 GitHub Actions automated CI runs PASSED green (30/30 steps): Runs `40741902227`, `40742934794`, `40744943284`, `40745478871`, `40745772043`.
 
-6. **Rule 18 Stop Condition**:
-   - All code changes verified locally on `feat/dark-only-theme-and-regional-pricing-fix`.
-   - Execution stopped awaiting founder authorization before commit, push, PR creation, or merge.
+6. **Draft PR #42 & Rule 18 Pre-Merge State**:
+   - Draft PR [#42](https://github.com/immgroot/Edclipse/pull/42) open targeting `main` at head commit `ebb7dd1cd16ba9c9a20888a6126ccd2a579d3a1e`.
+   - Comprehensive Pre-Merge Financial Verification passed 100% across all 5 founder check criteria.
+   - PR #42 remains strictly in DRAFT state awaiting founder merge authorization.
+   - Zero production changes, zero container restarts, zero database mutations during ongoing v1.26.0 soak. Release gates remain strictly locked under Rule 18.
