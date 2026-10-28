@@ -109,9 +109,8 @@ html.dark button[class*="hover:dark:bg-[#12121a] hover:bg-stone-50"]:hover {
 
 /* Dark gradient, hero, and video overlay protection */
 .preserve-dark-text,
-[data-theme-container="dark"],
-[data-theme-container="dark"] * {
-  color: #f8fafc !important;
+[data-theme-container="dark"] {
+  color: #f8fafc;
 }
 
 /* Preserving video player immersion invariant */
@@ -147,6 +146,15 @@ a, button {
   background-color: var(--surface-elevated);
   border: 1px solid var(--surface-border);
   border-radius: 0.75rem;
+}
+
+/* Hide scrollbar utility */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Sleek Dark-Theme Scrollbar */
