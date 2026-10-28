@@ -3,8 +3,8 @@
 @tailwind utilities;
 
 /* ==============================================================================
-   EDCLIPSE CLASSIC — AUTHORITATIVE DESIGN TOKEN SYSTEM (PHASE B)
-   Light, Dark, and System Theme Support with WCAG 2.2 AA Contrast Compliance
+   EDCLIPSE CLASSIC — AUTHORITATIVE DESIGN TOKEN SYSTEM
+   Permanent Dark-Only Theme with WCAG 2.2 AA Contrast Compliance
    ============================================================================== */
 
 :root {
@@ -52,51 +52,6 @@
   --info-text: #7dd3fc;
 }
 
-html.light {
-  /* Page & Layer Backgrounds (Warm Linen / Sovereign Horizon E) */
-  --background: #f9f8f6;
-  --foreground: #0f172a;
-  --surface: #ffffff;
-  --surface-raised: #f1f5f9;
-  --surface-elevated: #f8fafc;
-  --surface-overlay: rgba(249, 248, 246, 0.90);
-
-  /* Borders & Dividers */
-  --surface-border: #e2e8f0;
-  --surface-border-subtle: #edebe8;
-  --border-focus: #7c3aed;
-
-  /* Typography (WCAG 2.2 AA Contrast > 4.5:1 for body copy) */
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #64748b;
-  --text-disabled: #94a3b8;
-
-  /* Purple Brand Accents (Deep Imperial Amethyst in Light Mode) */
-  --accent: #7c3aed;
-  --accent-hover: #6d28d9;
-  --accent-muted: rgba(124, 58, 237, 0.08);
-  --accent-border: rgba(124, 58, 237, 0.25);
-  --accent-text: #6d28d9;
-
-  /* Semantic Feedback Tokens */
-  --success-bg: #ecfdf5;
-  --success-border: #a7f3d0;
-  --success-text: #065f46;
-
-  --warning-bg: #fffbeb;
-  --warning-border: #fde68a;
-  --warning-text: #92400e;
-
-  --danger-bg: #fff1f2;
-  --danger-border: #fecdd3;
-  --danger-text: #9f1239;
-
-  --info-bg: #eff6ff;
-  --info-border: #bfdbfe;
-  --info-text: #1e40af;
-}
-
 html, body {
   overflow-x: hidden;
   max-width: 100vw;
@@ -108,11 +63,6 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-html.light body {
-  background-color: #f9f8f6;
-  color: #0f172a;
 }
 
 /* Reduced motion preference enforcement */
@@ -157,200 +107,11 @@ html.dark button[class*="hover:dark:bg-[#12121a] hover:bg-stone-50"]:hover {
   background-color: #181824 !important;
 }
 
-/* ==============================================================================
-   LIGHT THEME UTILITY MAPS
-   Maps dark background utilities to clean light theme values
-   ============================================================================== */
-
-html.light .bg-\[\#09090d\],
-html.light .bg-\[\#09090b\],
-html.light .bg-zinc-950:not([data-preserve-dark]),
-html.light .bg-slate-950:not([data-preserve-dark]) {
-  background-color: #f8fafc !important;
-}
-
-html.light .bg-zinc-900:not([data-preserve-dark]),
-html.light .bg-slate-900:not([data-preserve-dark]),
-html.light .bg-\[\#121216\],
-html.light .bg-\[\#12121a\] {
-  background-color: #ffffff !important;
-}
-
-html.light .bg-zinc-850:not([data-preserve-dark]),
-html.light .bg-zinc-800:not([data-preserve-dark]),
-html.light .bg-slate-800:not([data-preserve-dark]),
-html.light .bg-\[\#18181f\],
-html.light .bg-\[\#181824\] {
-  background-color: #f1f5f9 !important;
-}
-
-html.light .bg-zinc-700:not([data-preserve-dark]) {
-  background-color: #e2e8f0 !important;
-}
-
-/* Card subtle shadows for light mode elevation */
-html.light .bg-zinc-900,
-html.light .bg-zinc-850,
-html.light .bg-\[\#12121a\] {
-  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.05), 0 1px 2px -1px rgb(0 0 0 / 0.05);
-}
-
-html.light .border-zinc-800,
-html.light .border-zinc-700,
-html.light .border-white\/10,
-html.light .border-white\/5,
-html.light .border-\[\#272732\] {
-  border-color: #e2e8f0 !important;
-}
-
-/* Text color contrast adaptations for light mode */
-html.light .text-zinc-50,
-html.light .text-zinc-100 {
-  color: #0f172a !important;
-}
-
-html.light .text-zinc-200 {
-  color: #1e293b !important;
-}
-
-html.light .text-zinc-300 {
-  color: #334155 !important;
-}
-
-html.light .text-zinc-400 {
-  color: #475569 !important;
-}
-
-html.light .text-zinc-500 {
-  color: #64748b !important;
-}
-
-/* Safe white text handling: preserve white text in intentionally dark containers */
-html.light [data-theme-container="dark"],
-html.light [data-theme-container="dark"] *,
-html.light .preserve-dark-text,
-html.light .preserve-dark-text * {
-  color: #ffffff !important;
-}
-
-html.light [data-theme-container="dark"] .text-zinc-300,
-html.light .preserve-dark-text .text-zinc-300 {
-  color: #d4d4d8 !important;
-}
-
-html.light [data-theme-container="dark"] .text-zinc-400,
-html.light .preserve-dark-text .text-zinc-400 {
-  color: #a1a1aa !important;
-}
-
-/* Solid colored buttons preserve white text across all themes */
-html.light .bg-violet-600,
-html.light .bg-violet-700,
-html.light .bg-violet-500,
-html.light .bg-emerald-600,
-html.light .bg-emerald-500,
-html.light .bg-rose-600,
-html.light .bg-rose-500,
-html.light .bg-blue-600,
-html.light .bg-blue-500 {
-  color: #ffffff !important;
-}
-
-html.light .bg-violet-600 *,
-html.light .bg-violet-700 *,
-html.light .bg-violet-500 *,
-html.light .bg-emerald-600 *,
-html.light .bg-emerald-500 *,
-html.light .bg-rose-600 *,
-html.light .bg-rose-500 *,
-html.light .bg-blue-600 *,
-html.light .bg-blue-500 * {
-  color: inherit;
-}
-
-/* Badge and Pill light adaptations */
-html.light .bg-violet-950\/40,
-html.light .bg-violet-950\/50,
-html.light .bg-violet-950\/60,
-html.light .bg-violet-950\/80,
-html.light .bg-violet-950 {
-  background-color: #f5f3ff !important;
-  color: #6d28d9 !important;
-  border-color: #ddd6fe !important;
-}
-html.light .text-violet-300,
-html.light .text-violet-400 {
-  color: #7c3aed !important;
-}
-
-html.light .bg-emerald-950\/40,
-html.light .bg-emerald-950\/50,
-html.light .bg-emerald-950\/60,
-html.light .bg-emerald-950\/80,
-html.light .bg-emerald-950 {
-  background-color: #ecfdf5 !important;
-  color: #047857 !important;
-  border-color: #a7f3d0 !important;
-}
-html.light .text-emerald-300,
-html.light .text-emerald-400 {
-  color: #059669 !important;
-}
-
-html.light .bg-amber-950\/40,
-html.light .bg-amber-950\/50,
-html.light .bg-amber-950\/60,
-html.light .bg-amber-950\/80,
-html.light .bg-amber-950 {
-  background-color: #fffbeb !important;
-  color: #b45309 !important;
-  border-color: #fde68a !important;
-}
-html.light .text-amber-300,
-html.light .text-amber-400 {
-  color: #d97706 !important;
-}
-
-html.light .bg-rose-950\/40,
-html.light .bg-rose-950\/50,
-html.light .bg-rose-950\/60,
-html.light .bg-rose-950\/80,
-html.light .bg-rose-950 {
-  background-color: #fff1f2 !important;
-  color: #be123c !important;
-  border-color: #fecdd3 !important;
-}
-html.light .text-rose-300,
-html.light .text-rose-400 {
-  color: #e11d48 !important;
-}
-
-html.light .bg-blue-950\/40,
-html.light .bg-blue-950\/50,
-html.light .bg-blue-950\/60,
-html.light .bg-blue-950\/80,
-html.light .bg-blue-950 {
-  background-color: #eff6ff !important;
-  color: #1d4ed8 !important;
-  border-color: #bfdbfe !important;
-}
-html.light .text-blue-300,
-html.light .text-blue-400 {
-  color: #2563eb !important;
-}
-
-/* Light form controls */
-html.light input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
-html.light textarea,
-html.light select {
-  background-color: #ffffff !important;
-  border-color: #cbd5e1 !important;
-  color: #0f172a !important;
-}
-
-html.light input::placeholder,
-html.light textarea::placeholder {
-  color: #64748b !important;
+/* Dark gradient, hero, and video overlay protection */
+.preserve-dark-text,
+[data-theme-container="dark"],
+[data-theme-container="dark"] * {
+  color: #f8fafc !important;
 }
 
 /* Preserving video player immersion invariant */
@@ -362,24 +123,33 @@ html.light textarea::placeholder {
   color: #ffffff !important;
 }
 
-html.light .divide-zinc-800 > :not([hidden]) ~ :not([hidden]),
-html.light .divide-zinc-800\/80 > :not([hidden]) ~ :not([hidden]),
-html.light .divide-zinc-800\/60 > :not([hidden]) ~ :not([hidden]),
-html.light .divide-zinc-900\/80 > :not([hidden]) ~ :not([hidden]),
-html.light .divide-\[\#272732\] > :not([hidden]) ~ :not([hidden]) {
-  border-color: #e2e8f0 !important;
+/* Base Link and Transition Styles */
+a, button {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
 }
 
-/* Hide scrollbar utility */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+/* Custom Surface Card Utility */
+.surface-card {
+  background-color: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: 0.75rem;
 }
 
-/* Sleek Theme-Aware Scrollbar */
+.surface-raised {
+  background-color: var(--surface-raised);
+  border: 1px solid var(--surface-border);
+  border-radius: 0.75rem;
+}
+
+.surface-elevated {
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--surface-border);
+  border-radius: 0.75rem;
+}
+
+/* Sleek Dark-Theme Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -398,22 +168,9 @@ html.light .divide-\[\#272732\] > :not([hidden]) ~ :not([hidden]) {
   background: #3f3f4e;
 }
 
-html.light ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-}
-
-html.light ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
 /* Visible focus outline adhering to WCAG 2.2 AA non-text contrast (3:1 minimum) */
 :focus-visible {
   outline: 2px solid #8b5cf6;
-  outline-offset: 2px;
-}
-
-html.light :focus-visible {
-  outline: 2px solid #7c3aed;
   outline-offset: 2px;
 }
 

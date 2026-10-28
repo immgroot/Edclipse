@@ -8,6 +8,7 @@ import {
   isValidCheckoutCurrency,
   normalizeCheckoutCurrency,
   normalizePricingRegion,
+  PricingRegion,
   regionToDefaultCurrency,
   resolveAllCurrencyPricesForItem,
   resolveItemPriceForRegion,
@@ -40,25 +41,19 @@ export async function GET(req?: Request): Promise<NextResponse> {
 
     const session = await getSession().catch(() => null);
     const headerGeo = detectPricingRegionFromHeaders(req || new Headers());
-    let userPricingRegion: string | null = null;
-    let userRegCountry: string | null = null;
+    let userPricingRegion: PricingRegion | null = null;
     if (session?.userId) {
       const u = await prisma.user.findUnique({
         where: { id: session.userId },
-        select: { pricingRegion: true, detectedRegistrationCountry: true },
+        select: { pricingRegion: true },
       });
-      userPricingRegion = u?.pricingRegion || null;
-      userRegCountry = u?.detectedRegistrationCountry || null;
+      if (u?.pricingRegion) {
+        userPricingRegion = normalizePricingRegion(u.pricingRegion);
+      }
     }
 
-    const detectedRegion =
-      userPricingRegion && userPricingRegion !== "GLOBAL"
-        ? normalizePricingRegion(userPricingRegion)
-        : userRegCountry === "PK"
-        ? "PK"
-        : userRegCountry === "IN"
-        ? "IN"
-        : headerGeo.pricingRegion;
+    // Authoritative region hierarchy: Account pricingRegion always takes precedence over GeoIP headers.
+    const detectedRegion: PricingRegion = userPricingRegion || headerGeo.pricingRegion;
     const defaultCurrency: SupportedCurrency = regionToDefaultCurrency(detectedRegion);
 
     // In Payments 5.3.2, membership tier catalog pricing is strictly bound to account pricing region.
@@ -103,6 +98,9 @@ export async function GET(req?: Request): Promise<NextResponse> {
         ...tier,
         benefits,
         basePriceMinor: tier.priceMinor,
+        priceUSDMinor: tier.priceMinor,
+        pricePKRMinor: tier.pricePKRMinor ?? null,
+        priceINRMinor: tier.priceINRMinor ?? null,
         baseCurrency: tier.currency || "USD",
         priceMinor: priceResolution.effectivePriceMinor,
         currency: priceResolution.effectiveCurrency,

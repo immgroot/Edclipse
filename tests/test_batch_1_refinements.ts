@@ -658,8 +658,8 @@ assert(
   "AdminNav removed low-contrast text-stone-900 against dark sidebar (Finding 7)"
 );
 assert(
-  adminNavSource.includes("bg-zinc-900/60 rounded-xl border border-zinc-800/60"),
-  "AdminNav appearance switcher uses dark surface styling bg-zinc-900/60 (Finding 7)"
+  !adminNavSource.includes("ThemeToggle") && !adminNavSource.includes("Appearance"),
+  "AdminNav appearance switcher is permanently removed per Dark-Only specification (Finding 7)"
 );
 
 // -------------------------------------------------------------

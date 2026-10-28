@@ -55,24 +55,17 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `(function(){
   try {
-    var stored = localStorage.getItem('edclipse_theme');
-    var isDark = stored === 'dark' || (stored !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     var doc = document.documentElement;
-    if (isDark) {
-      doc.classList.add('dark');
-      doc.classList.remove('light');
-      doc.style.colorScheme = 'dark';
-    } else {
-      doc.classList.remove('dark');
-      doc.classList.add('light');
-      doc.style.colorScheme = 'light';
-    }
+    doc.classList.add('dark');
+    doc.classList.remove('light');
+    doc.style.colorScheme = 'dark';
+    try { localStorage.removeItem('edclipse_theme'); } catch (e) {}
   } catch (e) {}
 })();`,
           }}
         />
       </head>
-      <body className="min-h-screen antialiased selection:bg-violet-600/30 selection:text-violet-200 overflow-x-hidden bg-[#f9f8f6] text-stone-900 dark:bg-[#09090d] dark:text-zinc-100">
+      <body className="min-h-screen antialiased selection:bg-violet-600/30 selection:text-violet-200 overflow-x-hidden bg-[#09090d] text-zinc-100">
         <ThemeProvider>
           <SessionProvider>
             <ToastProvider>
@@ -86,4 +79,3 @@ export default function RootLayout({
     </html>
   );
 }
-

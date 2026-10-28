@@ -392,10 +392,11 @@ export default function SubscribePage() {
     );
   }
 
+  // Authoritative region hierarchy: User's stored account region always takes precedence
   const effectiveRegion =
-    pricingRegion !== "GLOBAL"
-      ? pricingRegion
-      : user?.pricingRegion ||
+    user?.pricingRegion
+      ? user.pricingRegion
+      : pricingRegion ||
         (selectedCurrency === "PKR" ? "PK" : selectedCurrency === "INR" ? "IN" : "GLOBAL");
 
   const regionDisplayLabel =

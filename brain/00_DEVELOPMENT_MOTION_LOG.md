@@ -2456,3 +2456,35 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Baseline Commit**: `597179e`
 - **Status**: **`48-HOUR SOAK RUNNING UNTOUCHED (HOUR 0 / 48) — CADDY LOG FIDELITY VERIFIED (0 5XX ACROSS 86 REQUESTS) — AVAILABILITY SAMPLING LIMITATION DOCUMENTED — FINAL ACCEPTANCE WITHHELD`**
+
+---
+
+### Motion 2026-10-28.12 — Dark-Only Theme Architecture & Authoritative Regional Membership Pricing Fix
+- **Objective**: Implement permanent Dark-Only theme across all application surfaces, eliminate Light/System theme switching controls, fix membership pricing so accounts see the currency assigned to their stored region (resolving why US/Global founder saw PKR), and implement a 3-currency Regional Pricing Matrix in the Admin Console with edit overwrite protection.
+- **Actions Taken**:
+  - **Permanent Dark-Only Theme Implemented**:
+    * Locked `src/app/layout.tsx` to `className="dark"` and `colorScheme: "dark"`. Synchronized inline pre-paint script to unconditionally enforce dark classes and call `localStorage.removeItem('edclipse_theme')`.
+    * Simplified `src/components/theme/ThemeProvider.tsx` to dark-only provider (`theme: "dark"`, `resolvedTheme: "dark"`, `setTheme` no-op, purges legacy storage on mount, detached OS `matchMedia` listeners).
+    * Deprecated `src/components/theme/ThemeToggle.tsx` to return `null`.
+    * Removed theme toggle buttons and mobile Appearance controls from `Navbar.tsx`, `Footer.tsx`, and `AdminNav.tsx`.
+    * Updated `src/components/brand/EdclipseLogo.tsx` to evaluate `isExplicitDark = themeContext.resolvedTheme === "dark"`.
+    * Cleaned up `src/app/globals.css`: removed all legacy `html.light` utility maps and light variable blocks while preserving dark design tokens, focus ring outlines, and dark theme safety harnesses (`.preserve-dark-text`, `html.dark table tbody tr.bg-white`, video immersion invariant).
+  - **Authoritative Regional Pricing Architecture**:
+    * Identified root cause: `userPricingRegion !== "GLOBAL"` check in `/api/membership/tiers` and checkout routes was discarding accounts with `pricingRegion: "GLOBAL"` and falling back to GeoIP headers (detecting PK and forcing PKR).
+    * Refactored `/api/membership/tiers`, `/api/checkout/config`, `/api/checkout/create-order`, `/api/courses/[slug]`, and `/api/courses` to enforce that authenticated `user.pricingRegion` is strictly authoritative over GeoIP headers.
+    * Exposed explicit `basePriceMinor`, `priceUSDMinor`, `pricePKRMinor`, and `priceINRMinor` in `/api/membership/tiers`.
+    * Updated `src/app/subscribe/page.tsx` to prioritize account `user.pricingRegion` over GeoIP.
+  - **Admin Console Regional Pricing Matrix & Edit Overwrite Protection**:
+    * Replaced misleading card price (which rendered 400 PKR as `$400.00`) in `src/app/admin/membership-tiers/page.tsx` with a dedicated 3-currency Regional Pricing Matrix for USD, PKR, and INR with explicit symbols (`$`, `Rs`, `₹`) and `Unconfigured` fallback states.
+    * Fixed `handleOpenEdit` to populate USD price input strictly from `basePriceMinor ?? priceUSDMinor ?? priceMinor`, completely preventing accidental overwriting of USD base prices with regional PKR or INR paisas.
+  - **Automated Verification & Safety Invariants**:
+    * Created `tests/test_dark_theme_and_regional_pricing_verification.ts` (38/38 assertions passed).
+    * Synchronized `tests/test_theme_initialization_and_persistence.ts` (25/25 passed).
+    * Verified `tests/test_ui_theme_consistency_hardening.ts` (43/43 passed).
+    * Regression tests: `tests/test_batch_1_refinements.ts` (109/109 passed), `tests/test_batch_2_storefront_ui.ts` (20/20 passed), `tests/test_dec_030_membership_allowances.ts` (7/7 passed), `tests/username.test.ts` (4/4 passed), `tests/test_desktop_mandatory_auth_suite.ts` (27/27 passed).
+    * `tsc --noEmit` compiled with 0 errors.
+    * Zero production deployment, zero container restarts, zero database mutations. Live v1.26.0 soak active on VPS.
+- **Target Surfaces**: `src/app/layout.tsx`, `src/components/theme/ThemeProvider.tsx`, `src/components/theme/ThemeToggle.tsx`, `src/components/Navbar.tsx`, `src/components/Footer.tsx`, `src/components/admin/AdminNav.tsx`, `src/components/brand/EdclipseLogo.tsx`, `src/app/globals.css`, `src/app/api/membership/tiers/route.ts`, `src/app/api/checkout/config/route.ts`, `src/app/api/checkout/create-order/route.ts`, `src/app/api/courses/[slug]/route.ts`, `src/app/api/courses/route.ts`, `src/lib/course-access-resolver.ts`, `src/app/subscribe/page.tsx`, `src/app/admin/membership-tiers/page.tsx`, `tests/test_dark_theme_and_regional_pricing_verification.ts`, `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
+- **Git Branch**: `feat/dark-only-theme-and-regional-pricing-fix`
+- **Baseline Commit**: `2d84140a3341ed8ca4fe56b8fe7097bc1030e2f5`
+- **Status**: **`LOCALLY IMPLEMENTED & VERIFIED (273/273 GREEN) — ZERO PRODUCTION MUTATIONS — STOPPING FOR FOUNDER AUTHORIZATION UNDER RULE 18`**
