@@ -2332,3 +2332,37 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Baseline Commit**: `9e1c03a9266b0ee9854eed26930a3ad4227e2dcf` (`origin/main`)
 - **Status**: **`GATE B SAFETY FIXES INTEGRATED (PR #41 MERGED, COMMIT 9e1c03a); CORRECTED CANDIDATE IMAGE sha256:38af5438 BUILT & VERIFIED ON VPS; GATE A BACKUP INTACT; PRODUCTION MIGRATION & CUTOVER STRICTLY LOCKED UNDER RULE 18 — AWAITING FOUNDER AUTHORIZATION FOR GATE B`**
+
+---
+
+### Motion 2026-10-28.08 — Gate B Production Username Migration Executed & Verified (19 Migrations Active)
+- **Objective**: Execute authorized Gate B production migration `20261028120000_add_user_username` against `edclipse_prod` on Contabo VPS (`169.58.74.10`) pursuant to founder directive and Edclipse Master Rule 18. Create fresh pre-migration backup, verify preflight invariants, deploy schema expansion under lock/statement timeouts via Prisma CLI, conduct read-only post-migration forensic verification across all 5 accounts, verify continuous v1.25.0 application health, update living documentation, and produce authoritative Gate B completion report.
+- **Actions Taken**:
+  - **Preflight Verification**: Confirmed database identity `edclipse_prod` (PostgreSQL 16.15), active web container `edclipse_web` running `candidate-7ee0ff2` (healthy, Up 15h, HTTP 200), clean migration baseline (18 migrations active, 0 failed), `User.username` absent, `migration.sql` SHA-256 matching `399d1b8f...`, rollback image `candidate-7ee0ff2` available, 19 GB free disk.
+  - **Fresh Production Backup Captured & Verified**:
+    * Generated `/home/edclipse/backups/edclipse_prod_pre_gate_b_20261028_120444.dump` (474,542 bytes, `-rw-------`).
+    * Computed SHA-256: `013f5d13e74592047f6897c16bab0837adda356016f04fe9e0d6b219277eecd3`.
+    * Archive TOC validated via `pg_restore -l` (655 entries, 640 active items).
+    * Confirmed Gate A backup archive preserved intact.
+  - **Prisma Schema Expansion Deployed**:
+    * Executed `npx prisma migrate deploy` via `edclipse-prisma-runner:latest` attached to `edclipse_internal_net`.
+    * Connection and transaction timeouts enforced: `lock_timeout = 3000ms`, `statement_timeout = 5000ms`.
+    * Applied migration `20261028120000_add_user_username` cleanly in ~3.2 seconds with zero errors.
+  - **Post-Migration Forensic Audit (100% Pass)**:
+    * `User.username` column exists; `User_username_key` unique index exists.
+    * `_prisma_migrations` updated to 19 total finished migrations (0 failed, 0 rolled back).
+    * `prisma migrate status` reports: *"Database schema is up to date!"*
+    * All 5 existing accounts have populated, unique, valid usernames ($3 \le \text{length} \le 30$, matches regex `^[a-z0-9](?:[a-z0-9]|[-_](?=[a-z0-9])){1,28}[a-z0-9]$`).
+    * Zero email local-part or surname leakage into usernames.
+    * 100% entity preservation across all 11 models (5 Users, 1 Course, 143 Lectures, 1 Enrollment, 3 MembershipTiers, 8 Orders, 8 Payments, 4 DesktopDevices, 2 BunnyWebhookEvents).
+    * Running v1.25.0 web container (`candidate-7ee0ff2`, Up 15+ hours) continuously healthy, serving HTTP 200 on internal and public endpoints (`uptime: 54733s`).
+  - **Living Documentation & Deliverable Created**:
+    * Produced `EDCLIPSE_V1_26_GATE_B_MIGRATION_COMPLETION_REPORT.md`.
+    * Synchronized `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
+  - **Release Gate Locks Maintained**:
+    * Gate C web cutover remains strictly locked under Rule 18.
+    * Recommendation: **GO for Gate C Web Container Cutover Authorization**.
+- **Target Surfaces**: `prisma/schema.prisma`, `prisma/migrations/20261028120000_add_user_username/`, `scripts/create_gate_b_backup.sh`, `scripts/execute_gate_b_migration.sh`, `scripts/verify_gate_b_post_migration.sh`, `EDCLIPSE_V1_26_GATE_B_MIGRATION_COMPLETION_REPORT.md`, `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
+- **Git Branch**: `main`
+- **Baseline Commit**: `5a26db67293e353b1d1bd9342be9c85148a2e6a0`
+- **Status**: **`GATE B PRODUCTION USERNAME MIGRATION EXECUTED (100% PASS: 19 MIGRATIONS ACTIVE, ALL 5 ACCOUNTS POPULATED & UNIQUE, PRIVACY INVARIANTS SATISFIED, 100% ENTITY PRESERVATION, v1.25.0 APP HEALTHY) — GATE C WEB CUTOVER LOCKED UNDER RULE 18 — AWAITING FOUNDER AUTHORIZATION FOR GATE C`**

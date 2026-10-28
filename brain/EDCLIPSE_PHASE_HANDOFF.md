@@ -2,7 +2,7 @@
 
 **Current Baseline Commit**: `9e1c03a9266b0ee9854eed26930a3ad4227e2dcf` (`origin/main`)  
 **Active Working Branch**: `main` (Phase 3.1 PR #40 Merged to main; Production Cutover & Migration Locked)  
-**Current Milestone**: v1.26.0 Gate B Pre-Migration Safety Corrections Merged (Candidate Image candidate-v1.26.0-9e1c03a Built; Gate B Migration Locked)
+**Current Milestone**: v1.26.0 Gate B Production Migration EXECUTED & VERIFIED (Gate C Web Cutover Locked under Rule 18)
 **Status**: **`UI THEME HARDENING RELEASE DEPLOYED TO PRODUCTION (CONTAINER 78e14ca53a5b, 5s DOWNTIME, 100% GREEN SMOKE TESTS); GATE 5 FORMALLY ACCEPTED; GATE 6 RELEASE LOCKED UNDER RULE 18`**
 **Last Synchronized**: 2026-10-28  
 
@@ -524,3 +524,29 @@
    - Live Production Container: `edclipse_web` running `candidate-7ee0ff2` (v1.25.0) remains untouched (healthy, 0 restarts, HTTP 200).
    - Gate A Backup Archive: `/home/edclipse/backups/edclipse_prod_pre_v1_26_0_gate_a_20261027_231512.dump` (464 KB, SHA-256 `64d83eb0...`) verified intact and readable (655 TOC items).
    - Production Locks: Zero production migrations executed, zero web container cutovers, zero caption uploads, zero Windows installer releases. Strict Rule 18 stop enforced.
+
+---
+
+## 16. v1.26.0 Gate B Production Database Migration EXECUTED & VERIFIED
+
+1. **Pre-Migration Verification & Fresh Snapshot**:
+   - Database identity confirmed `edclipse_prod` on PostgreSQL 16.15 Alpine.
+   - Pre-migration baseline verified: 18 migrations recorded, `User.username` column count was 0.
+   - Captured fresh `pg_dump -Fc` backup: `/home/edclipse/backups/edclipse_prod_pre_gate_b_20261028_120444.dump` (474 KB, `-rw-------`, SHA-256 `013f5d13e74592047f6897c16bab0837adda356016f04fe9e0d6b219277eecd3`, 655 TOC entries). Gate A backup preserved.
+
+2. **Prisma Migration Execution**:
+   - Executed `npx prisma migrate deploy` via `edclipse-prisma-runner:latest` on `edclipse_internal_net`.
+   - Applied `20261028120000_add_user_username` with `lock_timeout = 3000ms` and `statement_timeout = 5000ms`.
+   - Migration applied cleanly in ~3.2s with zero lock queue starvation and zero downtime.
+
+3. **Post-Migration Forensic Audit (100% Green)**:
+   - `User.username` column exists (type `varchar(30)`); `User_username_key` unique index active.
+   - 19 migrations recorded in `_prisma_migrations` (all finished, 0 failed, 0 rolled back). `prisma migrate status` confirms schema is up to date.
+   - All 5 existing accounts have populated, unique, valid usernames ($3 \le \text{length} \le 30$). Zero email handles or surnames leaked.
+   - 100% entity preservation across all 11 models (5 Users, 1 Course, 143 Lectures, 1 Enrollment, 3 MembershipTiers, 8 Orders, 8 Payments, 4 DesktopDevices, 2 BunnyWebhookEvents).
+   - Running v1.25.0 web container (`candidate-7ee0ff2`, Up 15+ hours) remained online continuously, serving HTTP 200 on internal and public health endpoints.
+
+4. **Release Gate Locks & Next Step**:
+   - Gate C web container cutover remains strictly locked under Rule 18.
+   - Candidate image `edclipse-web:candidate-v1.26.0-9e1c03a` is unpacked and ready on VPS host.
+   - Recommendation: **GO for Gate C Web Container Cutover Authorization**.

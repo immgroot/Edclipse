@@ -1,7 +1,7 @@
 # Authoritative Master Project Status — EDCLIPSE
 
 **Production Commit SHA:** `7920c15580000ff352e2087d04a7fe82db24b381` (UI Release candidate-7ee0ff2 DEPLOYED to Production; Gate 5 Accepted)  
-**Latest main Commit SHA:** `9e1c03a9266b0ee9854eed26930a3ad4227e2dcf` (Gate B Safety Corrections PR #41 Merged; Corrected Candidate Image sha256:38af5438 Built; Gate B Production Migration Locked)
+**Latest main Commit SHA:** `5a26db67293e353b1d1bd9342be9c85148a2e6a0` (Gate B Production Migration EXECUTED; 19 Migrations Active; Gate C Web Cutover Locked)
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)  
 
@@ -32,7 +32,7 @@ This document establishes the authoritative status for every platform component 
 | **Smart Course Importer** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Recursive directory scan, natural numeric sorting, DOS 8.3 matching, Bunny deduplication. |
 | **Subtitle Studio & Batch Queue** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Interactive cue editor, WebVTT/SRT generation, multi-file batch transcription queue. |
 | **Subtitle Studio Multilingual Translation & Media Sync (Phase 3.1)** | ✅ | ✅ | ✅ | ✅ (PR #40 Merged) | ❌ (Client/Local) | Squash-merged to main via PR #40 (Commit `0c41e56`). Post-merge CI Run #40597283332 passed 100% GREEN. Decoupled Faster-Whisper transcription from multilingual translation engine (11 target languages); synchronized dual-pane cue editor; non-destructive cue timing preservation; VTT/SRT import/export with alphanumeric ID preservation; direct Bunny Stream CDN caption sync with overwrite protection and discovery resiliency; 213/213 Vitest tests pass; 8/8 Rust tests pass. Installer packaging and client release remain locked under Rule 18. |
-| **Student Unique Username Strategy (OPEN-DEC-06)** | ✅ | ✅ | ✅ | ✅ (PR #40 & PR #41 Merged) | 🔒 (Migration Locked) | Squash-merged to main via PR #40 & PR #41 (Commit `9e1c03a`). Privacy-preserving collision-resistant username generation with neutral fallback ('learner_' || md5(id)[1..6]), zero email inspection/derivation, Rule 12 dynamic watermark derivation (EDCLIPSE@<username>). Staging test battery 23/23 passed on authentic PostgreSQL. Pure DDL rollback.sql. Candidate image edclipse-web:candidate-v1.26.0-9e1c03a (sha256:38af5438f57c) built and verified on production VPS. Production migration strictly locked under Rule 18; comprehensive 4-tier production migration runbook staged. |
+| **Student Unique Username Strategy (OPEN-DEC-06)** | ✅ | ✅ | ✅ | ✅ (PR #40 & PR #41 Merged) | ✅ (Gate B Deployed) | Gate B production migration (20261028120000_add_user_username) EXECUTED on edclipse_prod under founder authorization. Fresh backup (013f5d13...) verified. All 5 accounts populated with unique, valid usernames (3-30 chars, format regex compliant); zero email local-part or surname leakage; unique index User_username_key active; 19/19 Prisma migrations finished; 100% entity preservation across all 11 models; running v1.25.0 app healthy (HTTP 200). Gate C web container cutover remains locked under Rule 18. |
 | **Payments 5.0 Core & State Machine** | ✅ | ✅ | ✅ | ✅ | ✅ | Canonical order states, row locks (`SELECT FOR UPDATE`), multi-currency PKR/INR/USD. |
 | **Bank Wire Transfer Adapter** | ✅ | ✅ | ✅ | ✅ | ✅ | Platform bank accounts, wire transfer submission, administrative approval/rejection. |
 | **Safepay & NOWPayments Webhooks** | ✅ | ✅ | ✅ | ✅ | ✅ | HMAC signature checks, idempotent fulfillment, non-negative wallet balance constraint. |

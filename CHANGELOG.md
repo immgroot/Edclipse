@@ -2,7 +2,17 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
-## [1.26.0] — 2026-10-28 (Phase 3.1 & Gate B Pre-Migration Safety Corrections Merged to main, Candidate Image Built)
+## [1.26.0] — 2026-10-28 (Phase 3.1 & Gate B Production Migration EXECUTED, Candidate Image Verified)
+### Gate B Production Username Migration Executed & Verified (19 Migrations Active)
+
+#### Production Database Schema Expansion (20261028120000_add_user_username)
+- **Fresh Pre-Migration Backup**: Captured transaction-consistent custom-format dump `/home/edclipse/backups/edclipse_prod_pre_gate_b_20261028_120444.dump` (474 KB, SHA-256 `013f5d13e74592047f6897c16bab0837adda356016f04fe9e0d6b219277eecd3`, 655 TOC items verified). Gate A backup preserved.
+- **Migration Deployed under Strict Safeguards**: Executed `npx prisma migrate deploy` against `edclipse_prod` with `lock_timeout = 3000ms` and `statement_timeout = 5000ms`. Migration completed in 3.2s with zero locks, zero deadlocks, and zero downtime.
+- **User Population & 100% Privacy Compliance**: All 5 existing accounts populated with unique, valid usernames ($3 \le \text{length} \le 30$). Zero email handles, domain names, or legal surnames leaked. Unique index `User_username_key` created.
+- **Prisma Schema Consistency**: 19 migrations recorded in `_prisma_migrations` (all finished, 0 failed, 0 rolled back). `prisma migrate status` confirms schema is up to date.
+- **Entity & Financial Preservation**: Verified 100% preservation across all 11 core models (5 Users, 1 Course, 143 Lectures, 1 Enrollment, 3 MembershipTiers, 8 Orders, 8 Payments, 4 DesktopDevices, 2 BunnyWebhookEvents).
+- **Expand-Contract Architecture**: Live v1.25.0 web container (`candidate-7ee0ff2`, Up 15+ hours) remained online during and after migration without interruption, serving HTTP 200 on internal and public health endpoints.
+
 ### Gate B Pre-Migration Safety Corrections & Corrected Candidate Build (PR #41 Merged, Commit 9e1c03a)
 
 #### Student Username Privacy Hardening & Neutral Fallback Invariant
