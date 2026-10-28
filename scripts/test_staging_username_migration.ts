@@ -1,27 +1,32 @@
 /**
  * ==============================================================================
- * EDCLIPSE PHASE 3.1: STAGING USERNAME MIGRATION TEST BATTERY
+ * EDCLIPSE PHASE 3.1: STAGING USERNAME MIGRATION TEST BATTERY (GATE B REFINED)
  * ==============================================================================
  *
  * Governance: Edclipse Master Rule 18 (Founder Authorization Gate)
  * Target: Migration 20261028120000_add_user_username
  *
  * Verifies:
- * 1. Database Safety Guard (strictly localhost / test / local_qa; 0 production calls)
+ * 1. Database Safety Guard (strictly localhost / local_qa / test; 0 production calls)
  * 2. Pre-migration state setup with diverse synthetic student & staff account profiles
- * 3. Migration execution (raw SQL script)
- * 4. Username uniqueness (0 duplicate usernames)
- * 5. Reserved namespace restrictions (no user receives admin, billing, support, etc.)
- * 6. Collision resolution (deterministic sequential suffixes for identical base slugs)
- * 7. Privacy-safe generation (no full emails, @ symbols, or external domains in usernames)
- * 8. Account relationship integrity (IDs, credentials, roles, enrollments, wallet balances unchanged)
- * 9. Migration idempotency (re-executing migration causes 0 errors and 0 changes to established usernames)
- * 10. Rollback and recovery (rollback.sql drops column/index cleanly; reapplying restores state)
+ *    (including Unicode, non-latin, long names, collisions, short names, reserved words, nulls)
+ * 3. Migration execution and checksum tracking in `_prisma_migrations`
+ * 4. Username privacy invariant: ZERO email derivation, ZERO email local-parts, ZERO legal surnames
+ * 5. Username uniqueness: 0 duplicate usernames across all accounts
+ * 6. Reserved namespace defense: no user receives admin, billing, support, etc.
+ * 7. Collision resolution: deterministic sequential suffixes for identical base slugs
+ * 8. Format & length invariants: 3-30 chars, lowercase alphanumeric, valid separator rules
+ * 9. Account relationship integrity: IDs, credentials, roles, enrollments, wallet balances unchanged
+ * 10. Migration idempotency: re-executing causes 0 errors and 0 changes to established usernames
+ * 11. Rollback and recovery: rollback.sql drops column, index, and removes tracking cleanly
+ * 12. Prisma CLI deploy parity: npx prisma migrate deploy deploys cleanly and tracks state
  */
 
 import { PrismaClient } from "@prisma/client";
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { execSync } from "child_process";
 
 const prisma = new PrismaClient();
 
@@ -38,12 +43,43 @@ function assert(condition: boolean, testName: string, detail?: string) {
   }
 }
 
+function splitSqlStatements(sql: string): string[] {
+  const cleanSql = sql.replace(/--.*$/gm, "");
+  const statements: string[] = [];
+  let current = "";
+  let inDollarQuote = false;
+
+  for (let i = 0; i < cleanSql.length; i++) {
+    const char = cleanSql[i];
+    const nextChar = cleanSql[i + 1];
+
+    if (char === "$" && nextChar === "$") {
+      inDollarQuote = !inDollarQuote;
+      current += "$$";
+      i++;
+      continue;
+    }
+
+    if (char === ";" && !inDollarQuote) {
+      if (current.trim().length > 0) {
+        statements.push(current.trim());
+      }
+      current = "";
+      continue;
+    }
+
+    current += char;
+  }
+
+  if (current.trim().length > 0) {
+    statements.push(current.trim());
+  }
+
+  return statements;
+}
+
 async function executeSqlScript(sql: string) {
-  const statements = sql
-    .replace(/--.*$/gm, "")
-    .split(";")
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+  const statements = splitSqlStatements(sql);
 
   for (const statement of statements) {
     await prisma.$executeRawUnsafe(statement);
@@ -52,7 +88,7 @@ async function executeSqlScript(sql: string) {
 
 async function runStagingVerification() {
   console.log("\n==============================================================================");
-  console.log("STARTING STAGING USERNAME MIGRATION VERIFICATION BATTERY (DEC-006 / RULE 12)");
+  console.log("STARTING STAGING USERNAME MIGRATION VERIFICATION BATTERY (DEC-006 / GATE B)");
   console.log("==============================================================================\n");
 
   // --------------------------------------------------------------------------
@@ -82,7 +118,7 @@ async function runStagingVerification() {
   }
 
   // --------------------------------------------------------------------------
-  // 2. READ MIGRATION & ROLLBACK SQL SCRIPTS
+  // 2. READ MIGRATION & ROLLBACK SQL SCRIPTS & COMPUTE CHECKSUM
   // --------------------------------------------------------------------------
   const migrationPath = path.resolve(
     __dirname,
@@ -99,12 +135,16 @@ async function runStagingVerification() {
   const migrationSql = fs.readFileSync(migrationPath, "utf-8");
   const rollbackSql = fs.readFileSync(rollbackPath, "utf-8");
 
+  const migrationChecksum = crypto.createHash("sha256").update(migrationSql).digest("hex");
+  console.log(`  [SHA-256 Checksum] migration.sql: ${migrationChecksum}`);
+
   // --------------------------------------------------------------------------
-  // 3. PREPARE PRE-MIGRATION BASELINE (DROP USERNAME COLUMN IF PRESENT)
+  // 3. PREPARE PRE-MIGRATION BASELINE (DROP USERNAME COLUMN & TRACKING IF PRESENT)
   // --------------------------------------------------------------------------
   console.log("\n--- Phase A: Clean Slate Pre-Migration Setup ---");
   await prisma.$executeRawUnsafe(`DROP INDEX IF EXISTS "User_username_key";`);
   await prisma.$executeRawUnsafe(`ALTER TABLE "User" DROP COLUMN IF EXISTS "username";`);
+  await prisma.$executeRawUnsafe(`DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261028120000_add_user_username';`);
 
   // Clean test records from previous runs
   const testPrefix = "synth_p31_";
@@ -119,7 +159,7 @@ async function runStagingVerification() {
   );
 
   // --------------------------------------------------------------------------
-  // 4. INSERT SYNTHETIC ACCOUNTS REPRODUCING PRODUCTION SHAPES (RAW SQL)
+  // 4. INSERT 13 SYNTHETIC ACCOUNTS COVERING ALL REAL-WORLD & PRIVACY SCENARIOS
   // --------------------------------------------------------------------------
   console.log("--- Phase B: Seeding Representative Synthetic Accounts ---");
 
@@ -131,6 +171,11 @@ async function runStagingVerification() {
   const student5Id = `${testPrefix}student_005`;
   const student6Id = `${testPrefix}student_006`;
   const student7Id = `${testPrefix}student_007_noemail`;
+  const student8Id = `${testPrefix}student_008_unicode`;
+  const student9Id = `${testPrefix}student_009_arabic`;
+  const student10Id = `${testPrefix}student_010_longname`;
+  const student11Id = `${testPrefix}student_011_longcollide`;
+  const student12Id = `${testPrefix}student_012_symbols`;
   const courseId = `${testPrefix}course_001`;
 
   // Account 1: Staff Admin
@@ -157,7 +202,7 @@ async function runStagingVerification() {
     VALUES ('${student3Id}', 'Johnathan Wayne', '${testPrefix}john.wayne@example.com', 'STUDENT', 'ACTIVE', '$2a$12$syntheticStudentHash03ForVerificationOnly12345', NOW());
   `);
 
-  // Account 5: Very Short Name (e.g. "Al", < 3 chars)
+  // Account 5: Very Short Name (e.g. "Al", < 3 chars) -> Privacy Invariant: NEVER expose "Al", must use neutral fallback
   await prisma.$executeRawUnsafe(`
     INSERT INTO "User" ("id", "name", "email", "role", "status", "updatedAt")
     VALUES ('${student4Id}', 'Al', '${testPrefix}al@example.com', 'STUDENT', 'ACTIVE', NOW());
@@ -169,16 +214,46 @@ async function runStagingVerification() {
     VALUES ('${student5Id}', 'Billing Manager', '${testPrefix}billing@example.com', 'STUDENT', 'ACTIVE', NOW());
   `);
 
-  // Account 7: Anonymous / Null Name (Fallback to email local-part)
+  // Account 7: Anonymous / Null Name with email -> PRIVACY INVARIANT: NEVER expose email local-part!
   await prisma.$executeRawUnsafe(`
     INSERT INTO "User" ("id", "name", "email", "role", "status", "updatedAt")
-    VALUES ('${student6Id}', NULL, '${testPrefix}learner_xyz@external.net', 'STUDENT', 'ACTIVE', NOW());
+    VALUES ('${student6Id}', NULL, '${testPrefix}sensitive_email_user@external.net', 'STUDENT', 'ACTIVE', NOW());
   `);
 
-  // Account 8: Null Name and Null Email (CUID fallback)
+  // Account 8: Null Name and Null Email
   await prisma.$executeRawUnsafe(`
     INSERT INTO "User" ("id", "name", "email", "role", "status", "updatedAt")
     VALUES ('${student7Id}', NULL, NULL, 'STUDENT', 'PENDING', NOW());
+  `);
+
+  // Account 9: Accented Unicode Name
+  await prisma.$executeRawUnsafe(`
+    INSERT INTO "User" ("id", "name", "email", "role", "status", "updatedAt")
+    VALUES ('${student8Id}', 'Élève Français', '${testPrefix}eleve@example.com', 'STUDENT', 'ACTIVE', NOW());
+  `);
+
+  // Account 10: Punctuation and Symbols only Name (< 3 chars after stripping -> must use neutral fallback)
+  await prisma.$executeRawUnsafe(`
+    INSERT INTO "User" ("id", "name", "email", "role", "status", "updatedAt")
+    VALUES ('${student9Id}', '*** ### @@@', '${testPrefix}symbols1@example.com', 'STUDENT', 'ACTIVE', NOW());
+  `);
+
+  // Account 11: Long First Name (40 chars -> base truncated to 24)
+  await prisma.$executeRawUnsafe(`
+    INSERT INTO "User" ("id", "name", "email", "role", "status", "updatedAt")
+    VALUES ('${student10Id}', 'SuperLongFirstNameThatExceedsThirtyCharacters Alexander', '${testPrefix}long1@example.com', 'STUDENT', 'ACTIVE', NOW());
+  `);
+
+  // Account 12: Colliding Long First Name (same first name -> must resolve with _02 and length <= 30)
+  await prisma.$executeRawUnsafe(`
+    INSERT INTO "User" ("id", "name", "email", "role", "status", "updatedAt")
+    VALUES ('${student11Id}', 'SuperLongFirstNameThatExceedsThirtyCharacters Smith', '${testPrefix}long2@example.com', 'STUDENT', 'ACTIVE', NOW());
+  `);
+
+  // Account 13: Pure Symbols and Punctuation Name (< 3 chars after stripping -> must use neutral fallback)
+  await prisma.$executeRawUnsafe(`
+    INSERT INTO "User" ("id", "name", "email", "role", "status", "updatedAt")
+    VALUES ('${student12Id}', '--- @@@ !!!', '${testPrefix}symbols@example.com', 'STUDENT', 'ACTIVE', NOW());
   `);
 
   // Synthetic Course & Enrollment for student 1
@@ -191,17 +266,54 @@ async function runStagingVerification() {
     VALUES ('${testPrefix}enrollment_001', '${student1Id}', '${courseId}', 'FREE_ALLOWANCE', 'ACTIVE', NOW(), NOW());
   `);
 
-  console.log("  ✓ Seeded 8 synthetic account profiles, course, and enrollment covering all target scenarios.");
+  console.log("  ✓ Seeded 13 synthetic account profiles, course, and enrollment covering all target scenarios.");
 
   // --------------------------------------------------------------------------
-  // 5. EXECUTE MIGRATION SQL
+  // 5. EXECUTE MIGRATION SQL & RECORD PRISMA MIGRATION TRACKING
   // --------------------------------------------------------------------------
-  console.log("\n--- Phase C: Executing Migration SQL Script ---");
+  console.log("\n--- Phase C: Executing Migration SQL Script & Recording Tracking ---");
   await executeSqlScript(migrationSql);
-  console.log("  ✓ Migration SQL executed successfully.");
+
+  // Record migration tracking in _prisma_migrations (exact production tracking procedure)
+  const migrationId = crypto.randomUUID();
+  await prisma.$executeRawUnsafe(`
+    INSERT INTO "_prisma_migrations" (
+      "id",
+      "checksum",
+      "finished_at",
+      "migration_name",
+      "logs",
+      "rolled_back_at",
+      "started_at",
+      "applied_steps_count"
+    )
+    VALUES (
+      '${migrationId}',
+      '${migrationChecksum}',
+      NOW(),
+      '20261028120000_add_user_username',
+      NULL,
+      NULL,
+      NOW(),
+      1
+    );
+  `);
+  console.log(`  ✓ Migration SQL executed and tracked in _prisma_migrations (UUID: ${migrationId}).`);
+
+  // Verify Prisma migration tracking row
+  const trackedRows: any[] = await prisma.$queryRawUnsafe(`
+    SELECT "id", "checksum", "migration_name", "finished_at", "applied_steps_count"
+    FROM "_prisma_migrations"
+    WHERE "migration_name" = '20261028120000_add_user_username';
+  `);
+  assert(
+    trackedRows.length === 1 && trackedRows[0].checksum === migrationChecksum && trackedRows[0].finished_at !== null,
+    "Prisma Migration Tracking: Record exists in _prisma_migrations with exact SHA-256 checksum and completion timestamp",
+    `Recorded Checksum: ${trackedRows[0]?.checksum}`
+  );
 
   // --------------------------------------------------------------------------
-  // 6. ASSERTIONS: UNIQUENESS, FORMAT, RESERVED NAMES, COLLISIONS
+  // 6. FORENSIC VERIFICATION OF MIGRATED USERS
   // --------------------------------------------------------------------------
   console.log("\n--- Phase D: Forensic Verification of Migrated Users ---");
 
@@ -217,13 +329,16 @@ async function runStagingVerification() {
     walletCurrency: string;
   }
 
+  const allSyntheticIds = [
+    adminId, student1Id, student2Id, student3Id,
+    student4Id, student5Id, student6Id, student7Id,
+    student8Id, student9Id, student10Id, student11Id, student12Id
+  ];
+
   const migratedRows: MigratedUserRow[] = await prisma.$queryRawUnsafe(`
     SELECT "id", "name", "email", "username", "role", "passwordHash", "freeCourseAllowance", "walletBalanceMinor", "walletCurrency"
     FROM "User"
-    WHERE "id" IN (
-      '${adminId}', '${student1Id}', '${student2Id}', '${student3Id}',
-      '${student4Id}', '${student5Id}', '${student6Id}', '${student7Id}'
-    )
+    WHERE "id" IN (${allSyntheticIds.map((id) => `'${id}'`).join(", ")})
     ORDER BY "id" ASC;
   `);
 
@@ -236,7 +351,7 @@ async function runStagingVerification() {
   const uniqueUsernames = new Set(usernames);
   assert(
     uniqueUsernames.size === migratedRows.length,
-    "Strict Uniqueness: Zero duplicate usernames generated across all accounts",
+    "Strict Uniqueness: Zero duplicate usernames generated across all 13 accounts",
     `Total: ${migratedRows.length}, Unique: ${uniqueUsernames.size} -> ${Array.from(uniqueUsernames).join(", ")}`
   );
 
@@ -256,11 +371,11 @@ async function runStagingVerification() {
     `Actual: ${billingUser?.username}`
   );
 
-  // Check 5: Short name (<3 chars) minimum length defense
+  // Check 5: Short name (<3 chars) receives neutral fallback (NEVER exposes 'Al')
   const shortUser = migratedRows.find((u) => u.id === student4Id);
   assert(
-    (shortUser?.username?.length ?? 0) >= 3,
-    "Minimum Length Invariant: Short name 'Al' extended to >= 3 characters",
+    (shortUser?.username?.startsWith("learner_") ?? false) && (shortUser?.username?.length ?? 0) >= 3,
+    "Privacy Invariant (Short Name): 'Al' (< 3 chars) receives neutral fallback 'learner_<hash>', zero legal name leak",
     `Actual: ${shortUser?.username}`
   );
 
@@ -275,14 +390,52 @@ async function runStagingVerification() {
     `Account 1: ${john1}, Account 2: ${john2}, Account 3: ${john3}`
   );
 
-  // Check 7: Privacy Preservation (No '@' or domain leaks in usernames)
-  const leaksPrivacy = usernames.some((un) => un.includes("@") || un.includes(".com") || un.includes(".net"));
+  // Check 7: PRIVACY PRESERVATION: ZERO EMAIL DERIVATION OR LEAKAGE
+  const sensitiveEmailUser = migratedRows.find((u) => u.id === student6Id);
+  const leaksEmailLocalPart =
+    sensitiveEmailUser?.username?.includes("sensitive") ||
+    sensitiveEmailUser?.username?.includes("external") ||
+    sensitiveEmailUser?.username?.includes("email");
   assert(
-    !leaksPrivacy,
-    "Privacy Preservation: Zero emails, '@' symbols, or domain names leaked into usernames"
+    !leaksEmailLocalPart && (sensitiveEmailUser?.username?.startsWith("learner_") ?? false),
+    "Privacy Invariant: Account with null name and sensitive email receives neutral 'learner_<hash>', zero email local-part derivation",
+    `Actual: ${sensitiveEmailUser?.username}`
   );
 
-  // Check 8: Account relationship, credential & financial integrity
+  const leaksAnyEmail = usernames.some((un) => un.includes("@") || un.includes(".com") || un.includes(".net") || un.includes("example"));
+  assert(
+    !leaksAnyEmail,
+    "Privacy Invariant: Zero emails, '@' symbols, or domain names leaked into usernames"
+  );
+
+  // Check 8: Symbols-only name fallback
+  const symbolsUser = migratedRows.find((u) => u.id === student9Id);
+  assert(
+    symbolsUser?.username?.startsWith("learner_") ?? false,
+    "Symbols-Only Name Defense: '*** ### @@@' stripped empty falls back safely to 'learner_<hash>' without error",
+    `Actual: ${symbolsUser?.username}`
+  );
+
+  // Check 9: Long name length constraints
+  const longUser1 = migratedRows.find((u) => u.id === student10Id);
+  const longUser2 = migratedRows.find((u) => u.id === student11Id);
+  assert(
+    (longUser1?.username?.length ?? 0) <= 30 &&
+      (longUser2?.username?.length ?? 0) <= 30 &&
+      longUser1?.username !== longUser2?.username,
+    "Length & Collision Invariant: Long name (40 chars) base and colliding accounts strictly <= 30 chars",
+    `User 1: ${longUser1?.username} (len: ${longUser1?.username?.length}), User 2: ${longUser2?.username} (len: ${longUser2?.username?.length})`
+  );
+
+  // Check 10: Format & regex invariant across ALL 13 accounts
+  const formatRegex = /^[a-z0-9](?:[a-z0-9]|[-_](?=[a-z0-9])){1,28}[a-z0-9]$/;
+  const allFormatValid = usernames.every((un) => formatRegex.test(un) && un.length >= 3 && un.length <= 30);
+  assert(
+    allFormatValid,
+    "Format Invariant: All 13 generated usernames strictly satisfy regex and length (3-30 chars, no consecutive separators)"
+  );
+
+  // Check 11: Account relationship, credential & financial integrity
   const s1 = migratedRows.find((u) => u.id === student1Id);
   assert(
     s1?.passwordHash === "$2a$12$syntheticStudentHash01ForVerificationOnly12345",
@@ -316,10 +469,7 @@ async function runStagingVerification() {
 
   const reloadedRows: MigratedUserRow[] = await prisma.$queryRawUnsafe(`
     SELECT "id", "username" FROM "User"
-    WHERE "id" IN (
-      '${adminId}', '${student1Id}', '${student2Id}', '${student3Id}',
-      '${student4Id}', '${student5Id}', '${student6Id}', '${student7Id}'
-    )
+    WHERE "id" IN (${allSyntheticIds.map((id) => `'${id}'`).join(", ")})
     ORDER BY "id" ASC;
   `);
   const usernamesAfter = reloadedRows.map((u) => u.username!);
@@ -351,7 +501,10 @@ async function runStagingVerification() {
       rollbackSuccess = true;
     }
   }
-  assert(rollbackSuccess, "Rollback: 'username' column and unique index successfully dropped");
+  assert(rollbackSuccess, "Rollback DDL: 'username' column and unique index successfully dropped");
+
+  // Clean staging test tracking row before Phase G re-deploy test
+  await prisma.$executeRawUnsafe(`DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261028120000_add_user_username';`);
 
   // Verify users and enrollments still exist and relations are intact after rollback
   const usersPostRollback: any[] = await prisma.$queryRawUnsafe(`
@@ -368,6 +521,23 @@ async function runStagingVerification() {
     "Rollback Integrity: User accounts, passwords, wallet balances, and enrollments completely unharmed"
   );
 
+  // --------------------------------------------------------------------------
+  // 9. RE-APPLICATION VIA PRISMA CLI PARITY TEST
+  // --------------------------------------------------------------------------
+  console.log("\n--- Phase G: Prisma CLI Parity (npx prisma migrate deploy) ---");
+  try {
+    const deployOutput = execSync("npx.cmd prisma migrate deploy", { encoding: "utf-8" });
+    console.log(deployOutput.trim());
+    assert(
+      deployOutput.includes("19 migrations found in prisma/migrations") &&
+        (deployOutput.includes("Applying migration `20261028120000_add_user_username`") ||
+          deployOutput.includes("All migrations have been successfully applied")),
+      "Prisma CLI Parity: npx prisma migrate deploy executes cleanly and synchronizes schema"
+    );
+  } catch (err: any) {
+    assert(false, "Prisma CLI Parity: npx prisma migrate deploy failed", err.message);
+  }
+
   // Clean up synthetic records
   await prisma.$executeRawUnsafe(
     `DELETE FROM "Enrollment" WHERE "id" LIKE '${testPrefix}%';`
@@ -379,9 +549,6 @@ async function runStagingVerification() {
     `DELETE FROM "User" WHERE "id" LIKE '${testPrefix}%';`
   );
   console.log("  ✓ Cleaned up synthetic staging accounts.");
-
-  // Re-apply migration SQL so local DB schema remains in desired state
-  await executeSqlScript(migrationSql);
 
   // --------------------------------------------------------------------------
   // SUMMARY

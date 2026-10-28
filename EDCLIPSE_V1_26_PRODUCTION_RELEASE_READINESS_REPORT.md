@@ -29,8 +29,12 @@ Comparing `7ee0ff2` to `0f18ae0` identifies the exact changes affecting the web 
 | **`prisma/migrations/20261028120000_add_user_username/`** | Reversible database migration SQL (`migration.sql`) and rollback script (`rollback.sql`). | Database schema expansion required prior to v1.26.0 container startup. |
 | **`apps/edclipse-desktop/`** | Sidecar CTranslate2 engine, dual-pane Subtitle Studio view, Rust Tauri IPC bridge. | **CLIENT-ONLY SCOPE:** Not distributed or bundled into the web container. |
 
-### Planned Candidate Image Identity
-- **Candidate Image Tag:** `edclipse-web:candidate-v1.26.0-0f18ae0`
+### Planned Candidate Image Identity & Build Requirement
+- **Previous Gate A Pre-built Image:** `edclipse-web:candidate-v1.26.0-0f18ae0` (Image ID `sha256:7ba5a4442284c5b32ce6fdff90f675bdebf8b997827e8a73383bf7622ebf5827`, built from source commit `98a151d`).
+  > [!WARNING]
+  > **SUPERSEDED BY GATE B SAFETY CORRECTION:**  
+  > The previous image `candidate-v1.26.0-0f18ae0` was built prior to the Gate B privacy safety correction. It contains the obsolete email local-part fallback and previous migration checksum. It **CANNOT** be deployed to production. Once the Gate B safety branch `fix/gate-b-username-privacy-and-migration-tracking` is merged to `main`, a fresh candidate image `edclipse-web:candidate-v1.26.0-<new_sha>` must be built on the VPS prior to Gate C cutover.
+
 - **Build Mechanism:** Multi-stage Dockerfile (`node:22-alpine`, Next.js 15 Standalone output).
 - **Docker Compose Override:** [`docker-compose.candidate-v1.26.yml`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/docker-compose.candidate-v1.26.yml)
 - **Rollback Target Image:** `edclipse-web:candidate-7ee0ff2` (ID: `sha256:e9210c1cdc70998a81a506873c315c585356a178af7694d62fc3d77fc8cc09b8`) via [`docker-compose.candidate-ui.yml`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/docker-compose.candidate-ui.yml).

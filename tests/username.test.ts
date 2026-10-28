@@ -1,5 +1,5 @@
 /**
- * Phase 3.1: Student Unique Username & Watermark Strategy Verification (OPEN-DEC-06)
+ * Phase 3.1: Student Unique Username & Watermark Strategy Verification (OPEN-DEC-06 / Gate B)
  * Native standalone test battery using node:assert
  */
 
@@ -11,6 +11,8 @@ import {
   generateUniqueUsername,
   formatWatermarkText,
   RESERVED_USERNAMES,
+  MIN_USERNAME_LENGTH,
+  MAX_USERNAME_LENGTH,
 } from "../src/lib/username";
 
 async function runTests() {
@@ -37,6 +39,7 @@ async function runTests() {
   assert.strictEqual(isValidUsername("omar--doe").valid, false);
   assert.strictEqual(isValidUsername("omar__doe").valid, false);
   assert.strictEqual(isValidUsername("omar-_doe").valid, false);
+  assert.strictEqual(isValidUsername("omar_-doe").valid, false);
 
   assert.strictEqual(isValidUsername("omar m").valid, false);
   assert.strictEqual(isValidUsername("omar@edclipse").valid, false);
@@ -54,10 +57,18 @@ async function runTests() {
   assert.strictEqual(sanitizeUsername("Dr. Omar M."), "dr_omar_m");
   assert.strictEqual(sanitizeUsername("Student   Test!!"), "student_test");
   assert.strictEqual(sanitizeUsername("Élève Français"), "eleve_francais");
+  assert.strictEqual(sanitizeUsername(""), "learner");
+  assert.strictEqual(sanitizeUsername("---"), "learner");
+  assert.strictEqual(sanitizeUsername("a"), "a_user");
+  assert.strictEqual(sanitizeUsername("admin"), "admin_user");
 
   assert.strictEqual(generateBaseSlug("Omar Mukhtar"), "omar");
   assert.strictEqual(generateBaseSlug("Al Smith"), "learner"); // Privacy invariant: never expose full legal name
-  assert.strictEqual(generateBaseSlug(null, "student.learning@gmail.com"), "student_learning");
+  assert.strictEqual(generateBaseSlug("Élève Français"), "eleve");
+  assert.strictEqual(generateBaseSlug("محمد أحمد"), "learner"); // Non-latin fallback to neutral
+  assert.strictEqual(generateBaseSlug("   "), "learner");
+  assert.strictEqual(generateBaseSlug("SuperLongNameThatExceedsThirtyCharacters Alexander"), "superlongnamethatexceeds"); // Truncated to 24
+  assert.strictEqual(generateBaseSlug(null, "student.learning@gmail.com"), "learner"); // Privacy invariant: emails never leak into usernames
   assert.strictEqual(generateBaseSlug(null, null), "learner");
   console.log("✔ 2. sanitizeUsername & Privacy Base Slug tests passed.");
 
@@ -89,6 +100,18 @@ async function runTests() {
   });
   assert.strictEqual(username3, "omar_03");
   assert.strictEqual(isValidUsername(username3).valid, true);
+
+  // Test collision with long name: total length must NEVER exceed 30
+  const longName = "SuperLongNameThatExceedsThirtyCharacters Alexander";
+  const longCollisionCheck = async (candidate: string) => candidate === "superlongnamethatexceeds";
+  const usernameLong = await generateUniqueUsername({
+    name: longName,
+    userId: "usr_long_id_test_123456",
+    isTaken: longCollisionCheck,
+  });
+  assert.ok(usernameLong.length <= MAX_USERNAME_LENGTH, `Length ${usernameLong.length} must be <= 30`);
+  assert.strictEqual(isValidUsername(usernameLong).valid, true);
+
   console.log("✔ 3. Collision-Resistant Unique Username Generation tests passed.");
 
   // 4. Watermark Formatting Invariant (Rule 12)

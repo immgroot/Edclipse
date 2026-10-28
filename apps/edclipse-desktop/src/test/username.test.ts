@@ -6,9 +6,10 @@ import {
   generateUniqueUsername,
   formatWatermarkText,
   RESERVED_USERNAMES,
+  MAX_USERNAME_LENGTH,
 } from "../../../../src/lib/username";
 
-describe("Phase 3.1: Student Unique Username & Watermark Strategy (OPEN-DEC-06)", () => {
+describe("Phase 3.1: Student Unique Username & Watermark Strategy (OPEN-DEC-06 / Gate B)", () => {
   describe("1. isValidUsername Validation", () => {
     it("accepts valid alphanumeric usernames with single underscores and hyphens", () => {
       expect(isValidUsername("omar").valid).toBe(true);
@@ -37,6 +38,7 @@ describe("Phase 3.1: Student Unique Username & Watermark Strategy (OPEN-DEC-06)"
       expect(isValidUsername("omar--doe").valid).toBe(false);
       expect(isValidUsername("omar__doe").valid).toBe(false);
       expect(isValidUsername("omar-_doe").valid).toBe(false);
+      expect(isValidUsername("omar_-doe").valid).toBe(false);
     });
 
     it("rejects special characters, spaces, and punctuation", () => {
@@ -60,12 +62,20 @@ describe("Phase 3.1: Student Unique Username & Watermark Strategy (OPEN-DEC-06)"
       expect(sanitizeUsername("Dr. Omar M.")).toBe("dr_omar_m");
       expect(sanitizeUsername("Student   Test!!")).toBe("student_test");
       expect(sanitizeUsername("Élève Français")).toBe("eleve_francais");
+      expect(sanitizeUsername("")).toBe("learner");
+      expect(sanitizeUsername("---")).toBe("learner");
+      expect(sanitizeUsername("a")).toBe("a_user");
+      expect(sanitizeUsername("admin")).toBe("admin_user");
     });
 
-    it("generates privacy-preserving base slugs without leaking email domain or legal name", () => {
+    it("generates privacy-preserving base slugs without leaking email domain, legal name, or email local-parts", () => {
       expect(generateBaseSlug("Omar Mukhtar")).toBe("omar");
       expect(generateBaseSlug("Al Smith")).toBe("learner"); // Privacy invariant: never expose full legal name
-      expect(generateBaseSlug(null, "student.learning@gmail.com")).toBe("student_learning");
+      expect(generateBaseSlug("Élève Français")).toBe("eleve");
+      expect(generateBaseSlug("محمد أحمد")).toBe("learner"); // Non-latin fallback to neutral
+      expect(generateBaseSlug("   ")).toBe("learner");
+      expect(generateBaseSlug("SuperLongNameThatExceedsThirtyCharacters Alexander")).toBe("superlongnamethatexceeds"); // Truncated to 24
+      expect(generateBaseSlug(null, "student.learning@gmail.com")).toBe("learner"); // Privacy invariant: emails never leak
       expect(generateBaseSlug(null, null)).toBe("learner");
     });
   });
@@ -113,6 +123,20 @@ describe("Phase 3.1: Student Unique Username & Watermark Strategy (OPEN-DEC-06)"
       });
 
       expect(username).toBe("omar_03");
+      expect(isValidUsername(username).valid).toBe(true);
+    });
+
+    it("preserves maximum 30 character length on long names with collisions", async () => {
+      const longName = "SuperLongNameThatExceedsThirtyCharacters Alexander";
+      const isTaken = vi.fn().mockImplementation((c: string) => c === "superlongnamethatexceeds");
+
+      const username = await generateUniqueUsername({
+        name: longName,
+        userId: "usr_collision_id_999",
+        isTaken,
+      });
+
+      expect(username.length).toBeLessThanOrEqual(MAX_USERNAME_LENGTH);
       expect(isValidUsername(username).valid).toBe(true);
     });
   });

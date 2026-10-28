@@ -2,9 +2,9 @@
  * Edclipse 7.0 — Student Unique Username Generation & Watermark Utilities
  * =======================================================================
  *
- * Implements DEC-006 / Rule 12:
+ * Implements DEC-006 / Rule 12 / Gate B Safety Invariants:
  * - Generates collision-resistant, privacy-preserving usernames.
- * - Avoids leaking full legal names or private email addresses.
+ * - Avoids leaking full legal names, surnames, or private email addresses.
  * - Preserves existing authentication and account identifiers.
  * - Allows student customization with strict format validation.
  * - Formats deterministic watermark strings: "EDCLIPSE@<username>".
@@ -130,6 +130,7 @@ export function isValidUsername(input: string | null | undefined): UsernameValid
 
 /**
  * Sanitizes an arbitrary string into a permissible username candidate.
+ * Enforces length (3-30), alphanumeric boundaries, separator rules, and reserved word checks.
  */
 export function sanitizeUsername(input: string): string {
   if (!input) return "learner";
@@ -142,55 +143,70 @@ export function sanitizeUsername(input: string): string {
     .replace(/[-_]{2,}/g, "_")       // Collapse consecutive underscores/hyphens
     .replace(/^[-_]+|[-_]+$/g, "");  // Trim leading and trailing hyphens/underscores
 
+  if (!clean || clean.length === 0) {
+    return "learner";
+  }
+
   if (clean.length < MIN_USERNAME_LENGTH) {
-    clean = (clean + "_user").slice(0, MAX_USERNAME_LENGTH);
+    clean = `${clean}_user`.slice(0, MAX_USERNAME_LENGTH);
   } else if (clean.length > MAX_USERNAME_LENGTH) {
     clean = clean.slice(0, MAX_USERNAME_LENGTH).replace(/[-_]+$/, "");
   }
 
   if (RESERVED_USERNAMES.has(clean)) {
-    clean = `${clean}_user`.slice(0, MAX_USERNAME_LENGTH);
+    const baseForReserved = clean.slice(0, MAX_USERNAME_LENGTH - 5).replace(/[-_]+$/, "");
+    clean = `${baseForReserved}_user`;
   }
 
-  return clean || "learner";
-}
-
-/**
- * Generates a privacy-preserving base username slug from a student's name or email.
- * Never exposes the full email address or external domain.
- */
-export function generateBaseSlug(name?: string | null, email?: string | null): string {
-  // 1. Try first name or single-word token from user's display name
-  if (name && name.trim()) {
-    const tokens = name.trim().split(/\s+/);
-    const firstWord = tokens[0].replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
-    if (firstWord.length >= MIN_USERNAME_LENGTH) {
-      return sanitizeUsername(firstWord);
-    }
-    // If first name is short (e.g. "Al"), avoid exposing full legal name.
-    // Instead of combining with last name, return neutral candidate:
+  if (!clean || clean.length < MIN_USERNAME_LENGTH) {
     return "learner";
   }
 
-  // 2. Try prefix before '@' from email if name is unavailable
-  if (email && email.includes("@")) {
-    const localPart = email.split("@")[0].replace(/[^a-zA-Z0-9]/g, "_").toLowerCase();
-    const candidate = sanitizeUsername(localPart);
-    if (candidate.length >= MIN_USERNAME_LENGTH) {
-      return candidate;
+  return clean;
+}
+
+/**
+ * Generates a privacy-preserving base username slug from a student's display name.
+ *
+ * PRIVACY INVARIANT (DEC-006 / Rule 12 / Gate B Safety Directive):
+ * - Never derives usernames from email addresses or email local-parts.
+ * - Never exposes full legal names, surnames, or external domains in watermarks.
+ * - If a name is missing, empty, short (< 3 characters), or unsuitable, falls back
+ *   strictly to the neutral identifier "learner".
+ */
+export function generateBaseSlug(name?: string | null, _email?: string | null): string {
+  // 1. Try first name or single-word token from user's display name
+  if (name && name.trim()) {
+    const normalized = name
+      .trim()
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "");
+
+    const tokens = normalized.split(/\s+/);
+    const firstWord = tokens[0].replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+
+    if (firstWord.length >= MIN_USERNAME_LENGTH) {
+      // Truncate to 24 characters to preserve head room for collision suffixes
+      const truncated = firstWord.slice(0, 24);
+      return sanitizeUsername(truncated);
     }
+    // If first name is short (e.g. "Al") or purely non-latin/stripped empty,
+    // avoid exposing full legal name or arbitrary fragments:
+    return "learner";
   }
 
+  // 2. Email fallback removed per founder privacy directive:
+  // Email local-parts must NEVER be exposed or used as username derivations.
   return "learner";
 }
 
 /**
- * Safely appends a collision suffix without exceeding MAX_USERNAME_LENGTH.
+ * Safely appends a collision suffix without exceeding MAX_USERNAME_LENGTH (30).
  * Reserves exact room for suffix and separator so suffix is never truncated.
  */
 function withSuffix(base: string, suffix: string): string {
   const maxBaseLen = MAX_USERNAME_LENGTH - suffix.length - 1;
-  const trimmedBase = base.slice(0, Math.max(1, maxBaseLen)).replace(/[-_]+$/, "");
+  const trimmedBase = base.slice(0, Math.max(MIN_USERNAME_LENGTH, maxBaseLen)).replace(/[-_]+$/, "");
   return `${trimmedBase}_${suffix}`;
 }
 
@@ -224,8 +240,8 @@ export async function generateUniqueUsername(
     }
   }
 
-  // 3. Incrementing numeric collision resolution loop
-  for (let attempt = 1; attempt <= 20; attempt++) {
+  // 3. Incrementing numeric collision resolution loop (01..99)
+  for (let attempt = 1; attempt <= 99; attempt++) {
     const suffix = attempt < 10 ? `0${attempt}` : String(attempt);
     const candidate = sanitizeUsername(withSuffix(baseSlug, suffix));
     if (isValidUsername(candidate).valid && !(await options.isTaken(candidate))) {
