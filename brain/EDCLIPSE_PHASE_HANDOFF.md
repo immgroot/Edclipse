@@ -663,3 +663,10 @@
    - Comprehensive Pre-Merge Financial Verification passed 100% across all 5 founder check criteria.
    - Post-merge GitHub Actions CI Run #40754160183 passed 100% GREEN (30/30 steps).
    - Zero production changes, zero container restarts, zero database mutations during ongoing v1.26.0 soak. Release gates remain strictly locked under Rule 18.
+
+7. **Founder Release Decision & v1.27.0 Preparation**:
+   - Founder approved Option A: preserve ongoing v1.26.0 production soak through October 30, 2026 at 12:24:02 UTC.
+   - Prohibited automatic cutovers upon soak expiration; separate founder authorization required prior to v1.27.0 production deployment.
+   - Authored EDCLIPSE_V1_27_0_RELEASE_RUNBOOK_AND_VERIFICATION_CHECKLIST.md.
+   - Reconfirmed all 6 technical invariants: zero migrations, schema compatibility, pricing resolution parity, dark-theme SSR, and v1.26.0 rollback compatibility.
+   - VPS status: container b7b3cefa4fc2 Up 8+ hours (healthy), 0 restarts. Gate 6 Windows installer packaging (1.2.3) and live Bunny Stream caption syncing remain locked under Rule 18.

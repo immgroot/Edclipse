@@ -2598,4 +2598,30 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Target Surfaces**: `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `EDCLIPSE_RELEASE_READINESS_DARK_THEME_AND_REGIONAL_PRICING_REPORT.md`.
 - **Git Branch**: `main`
 - **Candidate Source Commit**: `ec3cc81507aed23ec47e9c0fd3b5d5cd1e19839a` (Application Code: `c4c23900081655da5bb48c9d3c02ceb572fc5d89`)
-- **Status**: **`RELEASE-READINESS ASSESSMENT COMPLETE — ZERO DB MIGRATIONS VERIFIED — PRODUCTION SOAK UNTOUCHED — AWAITING FOUNDER REVIEW UNDER RULE 18`**
+- **Status**: **`RELEASE-READINESS ASSESSMENT COMPLETE — ZERO DB MIGRATIONS VERIFIED — OPTION A APPROVED BY FOUNDER`**
+
+---
+
+### Motion 2026-10-29.16 — Founder Release Decision: Option A Approved (48h Soak Preserved), v1.27.0 Runbook Formulated
+- **Objective**: Implement Founder Release Decision approving Option A (preserve ongoing v1.26.0 48-hour production soak through October 30, 2026 at 12:24:02 UTC), reconfirm all 6 release invariants for v1.27.0 preparation, publish detailed cutover runbook and post-deployment checklist, and strictly lock deployment actions under Rule 18.
+- **Actions Taken**:
+  - **Founder Decision Implemented (Option A Approved)**:
+    * Continued ongoing v1.26.0 observation window on Contabo VPS (`169.58.74.10`, container `edclipse_web`) without interruption.
+    * Strictly prohibited automatic container cutover upon soak expiration; separate founder authorization required prior to v1.27.0 deployment.
+    * Evaluated soak runtime: container `b7b3cefa4fc2` running monotonically with 0 restarts (Up 8+ hours, healthy; public HTTPS 200 OK).
+  - **Reconfirmed 6 Critical Technical Invariants**:
+    1. *Source Commit & Application Diff*: Application code commit `c4c23900081655da5bb48c9d3c02ceb572fc5d89` (PR #42 squash-merge). Documentation head commit on `main` is `f9ef47b` / `ec3cc81`. Diff in `src/`, `packages/`, `prisma/`, and `tests/` between `c4c2390` and `main` is strictly 0 lines.
+    2. *Zero Database Migrations*: `prisma/migrations` contains exactly 19 migrations; 0 new migrations introduced.
+    3. *Database Schema Compatibility*: Table `MembershipTier` and `User` already have required multi-currency and residency fields. No DDL alterations or data backfills required.
+    4. *Correct USD, PKR, INR Pricing Behavior*: Authenticated user region strictly authoritative over GeoIP. Global accounts receive USD ($2.49); PK accounts receive PKR (Rs 400); IN accounts receive INR (₹139). Arbitrage attempts rejected with HTTP 400.
+    5. *Dark-Only Rendering*: HTML root locked to `className="dark"`, `colorScheme="dark"`; legacy theme toggles purged from all navigation; client `localStorage` sanitized.
+    6. *Rollback Image Compatibility*: Instant fallback to `edclipse-web:candidate-v1.26.0-9e1c03a` via `docker-compose.candidate-v1.26.yml` in <5 seconds with zero database rollback risk.
+  - **Authored v1.27.0 Deployment Specification**:
+    * Created comprehensive runbook [`EDCLIPSE_V1_27_0_RELEASE_RUNBOOK_AND_VERIFICATION_CHECKLIST.md`](file:///C:/Users/omarm/.gemini/antigravity/brain/0c638420-58e7-4f04-a1a2-e85394836adb/EDCLIPSE_V1_27_0_RELEASE_RUNBOOK_AND_VERIFICATION_CHECKLIST.md) defining preflight checks, Docker candidate build steps, compose override configuration, cutover execution (~3s switchover), deterministic rollback command, and 6-gate post-deployment checklist.
+  - **Governance & Production Boundaries Preserved**:
+    * Zero production builds, zero container restarts, zero database mutations, zero desktop releases executed.
+    * Gate 6 Windows installer packaging (`1.2.3`) and live Bunny Stream caption syncing remain locked under Rule 18.
+- **Target Surfaces**: `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `EDCLIPSE_V1_27_0_RELEASE_RUNBOOK_AND_VERIFICATION_CHECKLIST.md`.
+- **Git Branch**: `main`
+- **Candidate Source Commit**: `f9ef47be155d9b6fc92fa94cb22c4d8721c0b39d` / `ec3cc81507aed23ec47e9c0fd3b5d5cd1e19839a` (Application Code: `c4c23900081655da5bb48c9d3c02ceb572fc5d89`)
+- **Status**: **`OPTION A PRESERVED — 48H SOAK RUNNING UNTOUCHED (HOUR 8/48) — v1.27.0 RUNBOOK & VERIFICATION SPECIFIED — ZERO PRODUCTION MUTATIONS (RULE 18 LOCKED)`**
