@@ -251,10 +251,10 @@ async function runFinancialAudit() {
     assert(usdFormatted === "$2.49", `5.1: USD 249 minor formats to '$2.49' (got '${usdFormatted}')`);
 
     const pkrFormatted = formatMoney({ amountMinor: 40000, currency: "PKR" });
-    assert(pkrFormatted.includes("Rs") && pkrFormatted.includes("400"), `5.2: PKR 40,000 minor formats with 'Rs' and '400' (got '${pkrFormatted}')`);
+    assert(pkrFormatted === "Rs 400", `5.2: PKR 40,000 minor formats to exactly 'Rs 400' (got '${pkrFormatted}')`);
 
     const inrFormatted = formatMoney({ amountMinor: 13900, currency: "INR" });
-    assert(inrFormatted.includes("₹") && inrFormatted.includes("139"), `5.3: INR 13,900 minor formats with '₹' and '139' (got '${inrFormatted}')`);
+    assert(inrFormatted === "₹139", `5.3: INR 13,900 minor formats to exactly '₹139' (got '${inrFormatted}')`);
 
     const zeroFormatted = formatMoney({ amountMinor: 0, currency: "USD", showFree: true });
     assert(zeroFormatted === "Free", "5.4: 0 minor amount with showFree returns 'Free'");
