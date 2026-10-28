@@ -596,3 +596,24 @@
    - Observation Window: `2026-10-28 12:24:02 UTC` to `2026-10-30 12:24:02 UTC`.
    - In accordance with Master Rule 18, final acceptance is strictly WITHHELD until the full 48-hour window has elapsed.
    - Gate 6 Windows Desktop Installer packaging (`1.2.3`) remains strictly locked under Rule 18.
+
+
+---
+
+## 19. v1.26.0 Gate D Monitoring Fidelity & Availability Sampling Gap Assessment
+
+1. **Caddy Access Log Reliability Verified**:
+   - Location: `/var/log/caddy/access.log` inside container `edclipse_caddy`.
+   - Audit Tool: [`scripts/audit_caddy_logs.py`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/scripts/audit_caddy_logs.py).
+   - Post-Cutover Status Distribution (86 requests): 47 HTTP 200, 30 HTTP 307, 1 HTTP 308, 6 HTTP 401, 1 HTTP 404, 1 HTTP 413.
+   - **HTTP 5xx Errors**: **0 (Zero)**. Empirically confirmed across real traffic.
+
+2. **Availability Sampling Frequency Limitation**:
+   - 99.95% SLO allows max 1.44m downtime over 48h.
+   - Hourly synthetic probes (48 samples) provide point-in-time heartbeat snapshots and cannot mathematically verify continuous $\ge 99.95\%$ uptime.
+   - Process continuity is substantiated by Next.js container state (0 restarts, monotonic uptime) and reverse proxy 5xx absence.
+
+3. **Operational Stance**:
+   - Web container running untouched (`candidate-v1.26.0-9e1c03a`, 0 restarts).
+   - Gate D final acceptance strictly withheld until `2026-10-30 12:24:02 UTC`.
+   - Gate 6 Windows Desktop Installer packaging (`1.2.3`) remains strictly locked under Rule 18.

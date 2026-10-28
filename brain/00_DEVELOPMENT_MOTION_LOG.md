@@ -2430,3 +2430,29 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Baseline Commit**: `09c049fd9257f1db02076e0a30f79bb70b2ce14c`
 - **Status**: **`48-HOUR SOAK MONITORING ACTIVE (HOUR 0 / 48) — ACCEPTANCE WITHHELD PENDING WINDOW ELAPSED — GATE 6 CLIENT RELEASE LOCKED UNDER RULE 18`**
+
+
+---
+
+### Motion 2026-10-28.11 — Gate D Caddy Log Fidelity Verified & Availability Sampling Frequency Limitation Documented
+- **Objective**: Verify Caddy access logs on production VPS to distinguish missing log data from confirmed zero 5xx responses, analyze availability sampling frequency against the 99.95% target, document monitoring limitations transparently, maintain untouched soak runtime, and uphold Rule 18 release locks.
+- **Actions Taken**:
+  - **Caddy Access Log Fidelity Verified**:
+    * Inspected `/home/edclipse/Edclipse/Caddyfile` and confirmed production domain logs (`edclipse.com`, `www.edclipse.com`) are routed to container file `/var/log/caddy/access.log`.
+    * Identified root cause of earlier low stdout count: Docker stdout (`docker logs edclipse_caddy`) only receives daemon startup and direct IP scanner requests.
+    * Developed [`scripts/audit_caddy_logs.py`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/scripts/audit_caddy_logs.py) to audit the full JSON access log.
+    * Audited 86 post-cutover requests (since 12:24:02 UTC): 47 HTTP 200, 30 HTTP 307 (route guards), 1 HTTP 308 (domain redirect), 6 HTTP 401 (auth probes), 1 HTTP 404, 1 HTTP 413 (webhook security test).
+    * **Zero 5xx Responses Confirmed**: Exactly 0 HTTP 500/502/503/504 responses across all requests. Verified that the zero 5xx finding is an empirical fact across real traffic, not a log truncation issue.
+  - **Availability Sampling Frequency Limitation Formally Documented**:
+    * Analyzed 99.95% SLO over 48 hours (max allowed downtime = 1.44 minutes / 86.4 seconds).
+    * Established that hourly synthetic probes (48 samples total) provide point-in-time heartbeat snapshots with 59-minute unprobed intervals, and cannot mathematically prove continuous $\ge 99.95\%$ availability.
+    * Documented that process continuity during intervals is corroborated by Next.js container state (`restarts=0`, monotonic uptime) and Caddy 502/504 Bad Gateway absence.
+  - **Updated Telemetry Collector**: Enhanced `scripts/monitor_v1_26_telemetry.sh` with Section 10 availability disclaimer and native invocation of `scripts/audit_caddy_logs.py`.
+  - **Runtime & Governance Invariants Preserved**:
+    * Zero container restarts or redeployments; `edclipse-web:candidate-v1.26.0-9e1c03a` running continuously.
+    * Final Gate D acceptance strictly withheld until `2026-10-30 12:24:02 UTC`.
+    * Gate 6 Windows desktop installer packaging (`1.2.3`) remains strictly locked under Rule 18.
+- **Target Surfaces**: `scripts/audit_caddy_logs.py`, `scripts/monitor_v1_26_telemetry.sh`, `EDCLIPSE_V1_26_GATE_D_MONITORING_FIDELITY_AND_AVAILABILITY_GAP_REPORT.md`, `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
+- **Git Branch**: `main`
+- **Baseline Commit**: `597179e`
+- **Status**: **`48-HOUR SOAK RUNNING UNTOUCHED (HOUR 0 / 48) — CADDY LOG FIDELITY VERIFIED (0 5XX ACROSS 86 REQUESTS) — AVAILABILITY SAMPLING LIMITATION DOCUMENTED — FINAL ACCEPTANCE WITHHELD`**

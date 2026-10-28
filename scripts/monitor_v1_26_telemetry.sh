@@ -82,8 +82,12 @@ SELECT id, \"videoGuid\", status, \"statusName\", \"receivedAt\" FROM \"BunnyWeb
 
 # 9. HTTP Status Distribution & Error Inspection
 echo "--- 9. HTTP ERRORS & APPLICATION EXCEPTIONS ---"
-echo "Caddy HTTP Status Code Distribution (Past 1 Hour):"
-docker logs --since 1h edclipse_caddy 2>&1 | grep -o '"status":[0-9]*' | sort | uniq -c || echo "No Caddy HTTP logs found."
+echo "Caddy Production Access Log Audit (/var/log/caddy/access.log):"
+if [ -f "/home/edclipse/Edclipse/scripts/audit_caddy_logs.py" ]; then
+  python3 /home/edclipse/Edclipse/scripts/audit_caddy_logs.py
+else
+  docker exec edclipse_caddy tail -n 50 /var/log/caddy/access.log | grep -o '"status":[0-9]*' | sort | uniq -c || echo "No Caddy HTTP logs found."
+fi
 echo ""
 echo "Recent Web Container Output (Last 15 Lines):"
 docker logs --tail 15 edclipse_web
@@ -94,6 +98,12 @@ if docker logs edclipse_web 2>&1 | grep -E -i "error|exception|fatal|unhandledRe
 else
   echo "PASS: Zero unhandled errors, crash traces, or fatal exceptions in edclipse_web."
 fi
+
+# 10. Availability & Sampling Frequency Assessment
+echo "--- 10. AVAILABILITY & SAMPLING FREQUENCY NOTE ---"
+echo "Hourly synthetic probes represent point-in-time heartbeat snapshots (1 probe / hour)."
+echo "Point-in-time sampling cannot mathematically prove a continuous 99.95% uptime SLO (which allows max 1.44m downtime over 48h)."
+echo "Process continuity relies on Next.js container state (restarts=0, uptime monotonic) and Caddy 5xx error absence."
 
 echo "========================================================================"
 echo "END OF TELEMETRY COLLECTION"
