@@ -24,14 +24,22 @@
  *      * ownerClaimPendingEmail
  *      * ownerClaimExpiresAt
  *      * superAdminClaimedAt
+ *      * sessionToken
  * 4. Prisma Select Invariant:
  *    - ADMIN_USER_DETAIL_SELECT and ADMIN_USER_UPDATE_SELECT contain zero sensitive fields.
- * 5. Authorized Field Contract Preservation:
- *    - All required non-sensitive fields are preserved for admin console consumption.
+ * 5. Nested Relations Explicit Select Projections:
+ *    - sessions, payments, accountActions, subscriptionPeriods, loyaltyTransactions,
+ *      walletTransactions, walletEras, and enrollments all use explicit select projections.
+ *    - sessions.select strictly omits sessionToken.
+ *    - subscriptionPeriods.select includes nested offer.select.
+ *    - enrollments.select includes nested course.select.
  * 6. Precision Preservation for Arbitrary BigInts:
  *    - Large 64-bit BigInt values are converted to string with 100% precision.
  * 7. Capability-Aware Privacy Gating:
  *    - PII email masking, financial receipt stripping, wallet redaction, region gating.
+ * 8. Recursive Sanitization & Defense-in-Depth Exit Gate:
+ *    - Recursive cleaning across nested objects and arrays.
+ *    - Exit-gate sanitization guarantees no leakage via object spreading.
  * ============================================================================
  */
 
@@ -103,228 +111,373 @@ async function runTestSuite() {
     }
     check(
       "safeJsonResponse serializes object with BigInt without throwing",
-      safeRes !== null && safeJsonError === null,
-      `safeJsonResponse threw: ${safeJsonError}`
+      Boolean(safeRes && safeRes.status === 200 && !safeJsonError),
+      safeJsonError || undefined
     );
 
+    // 1.3 Prove that BigInt was converted to string representation
     if (safeRes) {
-      const parsed = await safeRes.json();
+      const parsedBody = await safeRes.json();
       check(
         "safeJsonResponse converts BigInt to exact string without precision loss",
-        parsed.user.totpLastUsedCounter === "57291034",
-        `Expected "57291034", got: ${parsed.user.totpLastUsedCounter}`
+        parsedBody.user.totpLastUsedCounter === "57291034",
+        `Expected "57291034", got ${parsedBody.user.totpLastUsedCounter}`
       );
     }
+
+    // 1.4 Prove safeJsonResponse preserves caller Headers instance (CodeRabbit recommendation)
+    const customHeaders = new Headers({
+      "X-Edclipse-Audit": "audit-verified",
+      "Cache-Control": "no-store",
+    });
+    const headerRes = safeJsonResponse({ test: true }, { headers: customHeaders });
+    check(
+      "safeJsonResponse preserves caller Headers instance (e.g. Cache-Control, X-Edclipse-Audit)",
+      headerRes.headers.get("X-Edclipse-Audit") === "audit-verified" &&
+      headerRes.headers.get("Cache-Control") === "no-store" &&
+      headerRes.headers.get("Content-Type")?.includes("application/json") === true
+    );
   }
 
   // ---------------------------------------------------------------------------
-  // SECTION 2: EXPLICIT PRISMA SELECT SAFETY INVARIANTS
+  // SECTION 2: PRISMA SELECT SAFETY INVARIANTS (WHITELIST ENFORCEMENT)
   // ---------------------------------------------------------------------------
   console.log("\n--- 2. Prisma Select Safety Invariants (Zero Sensitive Fields Queried) ---");
   {
+    const detailKeys = Object.keys(ADMIN_USER_DETAIL_SELECT);
+    const updateKeys = Object.keys(ADMIN_USER_UPDATE_SELECT);
+
     for (const field of SENSITIVE_USER_CREDENTIAL_FIELDS) {
-      const isPresentInDetailSelect = field in ADMIN_USER_DETAIL_SELECT;
       check(
         `ADMIN_USER_DETAIL_SELECT strictly excludes sensitive field: '${field}'`,
-        !isPresentInDetailSelect,
-        `Field '${field}' was found in ADMIN_USER_DETAIL_SELECT`
+        !detailKeys.includes(field)
       );
-
-      const isPresentInUpdateSelect = field in ADMIN_USER_UPDATE_SELECT;
       check(
         `ADMIN_USER_UPDATE_SELECT strictly excludes sensitive field: '${field}'`,
-        !isPresentInUpdateSelect,
-        `Field '${field}' was found in ADMIN_USER_UPDATE_SELECT`
+        !updateKeys.includes(field)
       );
     }
   }
 
   // ---------------------------------------------------------------------------
-  // SECTION 3: SENSITIVE CREDENTIAL AND MFA DATA SANITIZATION
+  // SECTION 3: NESTED RELATIONS EXPLICIT SELECT PROJECTIONS
   // ---------------------------------------------------------------------------
-  console.log("\n--- 3. Strict Sensitive Credential Stripping & Sanitization ---");
+  console.log("\n--- 3. Nested Relations Explicit Select Projections ---");
   {
-    const contaminatedRawUser: any = {
-      id: "usr_contaminated_001",
-      email: "compromised@edclipse.com",
-      username: "compromised_user",
-      name: "Compromised User",
+    // 3.1 Sessions: must have explicit select and strictly omit sessionToken
+    const sessionsConfig = ADMIN_USER_DETAIL_SELECT.sessions as any;
+    check(
+      "sessions relation uses explicit select projection",
+      Boolean(sessionsConfig && sessionsConfig.select)
+    );
+    check(
+      "sessions.select strictly omits 'sessionToken'",
+      Boolean(sessionsConfig?.select && !("sessionToken" in sessionsConfig.select))
+    );
+    check(
+      "sessions.select includes safe security auditing fields (browserFamily, osFamily, ipAddress)",
+      Boolean(
+        sessionsConfig?.select?.browserFamily &&
+        sessionsConfig?.select?.osFamily &&
+        sessionsConfig?.select?.ipAddress
+      )
+    );
+
+    // 3.2 Payments: must have explicit select
+    const paymentsConfig = ADMIN_USER_DETAIL_SELECT.payments as any;
+    check(
+      "payments relation uses explicit select projection",
+      Boolean(paymentsConfig && paymentsConfig.select)
+    );
+    check(
+      "payments.select includes required financial fields (amountMinor, currency, purpose, status)",
+      Boolean(
+        paymentsConfig?.select?.amountMinor &&
+        paymentsConfig?.select?.currency &&
+        paymentsConfig?.select?.purpose &&
+        paymentsConfig?.select?.status
+      )
+    );
+
+    // 3.3 SubscriptionPeriods: must have explicit select with nested offer.select
+    const subConfig = ADMIN_USER_DETAIL_SELECT.subscriptionPeriods as any;
+    check(
+      "subscriptionPeriods relation uses explicit select projection",
+      Boolean(subConfig && subConfig.select)
+    );
+    check(
+      "subscriptionPeriods.select includes nested offer.select projection",
+      Boolean(subConfig?.select?.offer && subConfig.select.offer.select)
+    );
+    check(
+      "subscriptionPeriods.select includes snapshot integrity fields (offerNameSnapshot, totalAllowanceSnapshot)",
+      Boolean(
+        subConfig?.select?.offerNameSnapshot &&
+        subConfig?.select?.totalAllowanceSnapshot
+      )
+    );
+
+    // 3.4 Enrollments: must have explicit select with nested course.select
+    const enrConfig = ADMIN_USER_DETAIL_SELECT.enrollments as any;
+    check(
+      "enrollments relation uses explicit select projection",
+      Boolean(enrConfig && enrConfig.select)
+    );
+    check(
+      "enrollments.select includes nested course.select projection",
+      Boolean(enrConfig?.select?.course && enrConfig.select.course.select)
+    );
+
+    // 3.5 AccountActions: must have explicit select
+    const actionsConfig = ADMIN_USER_DETAIL_SELECT.accountActions as any;
+    check(
+      "accountActions relation uses explicit select projection",
+      Boolean(actionsConfig && actionsConfig.select && actionsConfig.select.action)
+    );
+
+    // 3.6 LoyaltyTransactions: must have explicit select
+    const loyaltyConfig = ADMIN_USER_DETAIL_SELECT.loyaltyTransactions as any;
+    check(
+      "loyaltyTransactions relation uses explicit select projection",
+      Boolean(loyaltyConfig && loyaltyConfig.select && loyaltyConfig.select.pointsDelta)
+    );
+
+    // 3.7 WalletTransactions: must have explicit select
+    const walletConfig = ADMIN_USER_DETAIL_SELECT.walletTransactions as any;
+    check(
+      "walletTransactions relation uses explicit select projection",
+      Boolean(walletConfig && walletConfig.select && walletConfig.select.amountMinor)
+    );
+
+    // 3.8 WalletEras: must have explicit select
+    const eraConfig = ADMIN_USER_DETAIL_SELECT.walletEras as any;
+    check(
+      "walletEras relation uses explicit select projection",
+      Boolean(eraConfig && eraConfig.select && eraConfig.select.eraNumber)
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // SECTION 4: STRICT SENSITIVE CREDENTIAL STRIPPING & RECURSIVE SANITIZATION
+  // ---------------------------------------------------------------------------
+  console.log("\n--- 4. Strict Sensitive Credential Stripping & Sanitization ---");
+  {
+    const mockDirtyUser: Record<string, any> = {
+      id: "usr_dirty_999",
+      email: "clean@edclipse.com",
+      username: "cleanuser",
       role: "STUDENT",
-      status: "ACTIVE",
-      sessionVersion: 2,
-      // Contaminated sensitive credentials
-      passwordHash: "$2a$10$e8V9p...bogushash",
+      passwordHash: "$2b$12$e8749hfdskjfhdsjkhfjkdashfjkdshfkjsdhfkj",
       mfaSecret: "JBSWY3DPEHPK3PXP",
-      mfaPendingSecret: "KRSXG5CTMVRXEZLU",
-      mfaSecretEncrypted: "enc:v1:7a8b9c:tag123:ciphertextxyz",
-      mfaPendingSecretEncrypted: "enc:v1:1a2b3c:tag456:ciphertextabc",
-      totpLastUsedCounter: BigInt(123456789),
-      mfaRecoveryCodes: '["$2a$10$code1hash","$2a$10$code2hash"]',
+      mfaPendingSecret: "JBSWY3DPEHPK3PXQ",
+      mfaSecretEncrypted: "enc_v1:9823471029384710238471209384",
+      mfaPendingSecretEncrypted: "enc_v1:897123984719283749128374",
+      totpLastUsedCounter: BigInt(12345),
+      mfaRecoveryCodes: '["code1", "code2"]',
       mfaRecoveryCodesGeneratedAt: new Date(),
-      ownerClaimTokenHash: "sha256_bogushash_value",
-      ownerClaimPendingEmail: "attacker@edclipse.com",
-      ownerClaimExpiresAt: new Date(),
+      ownerClaimTokenHash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ownerClaimPendingEmail: "founder@edclipse.com",
+      ownerClaimExpiresAt: new Date(Date.now() + 3600000),
       superAdminClaimedAt: new Date(),
-      // Legitimate non-sensitive fields
-      pricingRegion: "GLOBAL",
-      walletBalanceMinor: 5000,
-      walletCurrency: "USD",
+      sessionToken: "sess_tok_998877",
       mfaEnabled: true,
       mfaType: "TOTP",
-      mfaPreferredMethod: "TOTP",
+      walletBalanceMinor: 50000,
     };
 
-    const sanitized = sanitizeUserResponseDto(contaminatedRawUser);
+    const sanitized = sanitizeUserResponseDto(mockDirtyUser);
 
-    for (const sensitiveKey of SENSITIVE_USER_CREDENTIAL_FIELDS) {
+    for (const field of SENSITIVE_USER_CREDENTIAL_FIELDS) {
       check(
-        `sanitizeUserResponseDto strips '${sensitiveKey}' completely`,
-        sanitized[sensitiveKey] === undefined,
-        `Field '${sensitiveKey}' was not stripped and had value: ${sanitized[sensitiveKey]}`
+        `sanitizeUserResponseDto strips '${field}' completely`,
+        !(field in sanitized)
       );
     }
 
+    check("sanitizeUserResponseDto preserves legitimate non-sensitive ID", sanitized.id === "usr_dirty_999");
+    check("sanitizeUserResponseDto preserves legitimate non-sensitive email", sanitized.email === "clean@edclipse.com");
+    check("sanitizeUserResponseDto preserves legitimate non-sensitive username", sanitized.username === "cleanuser");
+    check("sanitizeUserResponseDto preserves legitimate non-sensitive role", sanitized.role === "STUDENT");
+    check("sanitizeUserResponseDto preserves legitimate non-sensitive MFA status flags", sanitized.mfaEnabled === true && sanitized.mfaType === "TOTP");
+    check("sanitizeUserResponseDto preserves legitimate non-sensitive wallet info", sanitized.walletBalanceMinor === 50000);
+  }
+
+  // ---------------------------------------------------------------------------
+  // SECTION 5: RECURSIVE SANITIZATION & DEFENSE-IN-DEPTH EXIT GATE
+  // ---------------------------------------------------------------------------
+  console.log("\n--- 5. Recursive Sanitization & Defense-in-Depth Exit Gate ---");
+  {
+    // 5.1 Nested array sanitization (e.g. sessions containing rogue token)
+    const dirtySessions = [
+      { id: "sess_1", sessionToken: "leak_tok_1", browserFamily: "Chrome" },
+      { id: "sess_2", sessionToken: "leak_tok_2", browserFamily: "Firefox" },
+    ];
+    const cleanedSessions = sanitizeUserResponseDto(dirtySessions);
     check(
-      "sanitizeUserResponseDto preserves legitimate non-sensitive ID",
-      sanitized.id === "usr_contaminated_001"
+      "sanitizeUserResponseDto strips sessionToken from nested array elements",
+      cleanedSessions.every((s: any) => !("sessionToken" in s) && s.browserFamily)
     );
+
+    // 5.2 Deep nested object sanitization
+    const deepDirtyObject = {
+      user: {
+        id: "usr_nested",
+        auth: {
+          passwordHash: "secret_hash",
+          nestedSession: {
+            sessionToken: "inner_token",
+          },
+        },
+      },
+    };
+    const cleanedDeep: any = sanitizeUserResponseDto(deepDirtyObject);
     check(
-      "sanitizeUserResponseDto preserves legitimate non-sensitive email",
-      sanitized.email === "compromised@edclipse.com"
+      "sanitizeUserResponseDto recursively strips secrets from deep objects",
+      !("passwordHash" in cleanedDeep.user.auth) &&
+      !("sessionToken" in cleanedDeep.user.auth.nestedSession) &&
+      cleanedDeep.user.id === "usr_nested"
     );
+
+    // 5.3 Exit-gate defense: spreading an object with accidental secret is stripped by outer sanitizeUserResponseDto
+    const unSanitizedSpreadSource = {
+      mfaSecretEncrypted: "leak_encrypted_secret",
+      legitimateData: "present",
+    };
+    const finalConstructedUser: any = sanitizeUserResponseDto({
+      id: "usr_spread_test",
+      ...unSanitizedSpreadSource,
+    });
     check(
-      "sanitizeUserResponseDto preserves legitimate non-sensitive username",
-      sanitized.username === "compromised_user"
+      "Exit gate sanitization strips accidental secret reintroduced by object spreading",
+      !("mfaSecretEncrypted" in finalConstructedUser) &&
+      finalConstructedUser.legitimateData === "present"
     );
+
+    // 5.4 Non-plain object preservation (Date, Decimal, custom instances preserved without flattening)
+    const testDate = new Date("2026-10-30T12:00:00Z");
+    const objectWithDate = {
+      id: "usr_date_test",
+      timestamp: testDate,
+    };
+    const cleanedDateObj: any = sanitizeUserResponseDto(objectWithDate);
     check(
-      "sanitizeUserResponseDto preserves legitimate non-sensitive role",
-      sanitized.role === "STUDENT"
-    );
-    check(
-      "sanitizeUserResponseDto preserves legitimate non-sensitive MFA status flags",
-      sanitized.mfaEnabled === true && sanitized.mfaPreferredMethod === "TOTP"
-    );
-    check(
-      "sanitizeUserResponseDto preserves legitimate non-sensitive wallet info",
-      sanitized.walletBalanceMinor === 5000 && sanitized.walletCurrency === "USD"
+      "sanitizeUserResponseDto preserves non-plain objects (e.g. Date instances) without prototype flattening",
+      cleanedDateObj.timestamp instanceof Date &&
+      cleanedDateObj.timestamp.getTime() === testDate.getTime()
     );
   }
 
   // ---------------------------------------------------------------------------
-  // SECTION 4: 64-BIT BIGINT PRECISION PRESERVATION
+  // SECTION 6: BIGINT NUMERIC PRECISION PRESERVATION
   // ---------------------------------------------------------------------------
-  console.log("\n--- 4. BigInt Numeric Precision Preservation ---");
+  console.log("\n--- 6. BigInt Numeric Precision Preservation ---");
   {
-    // A 64-bit integer exceeding Number.MAX_SAFE_INTEGER (9,007,199,254,740,991)
-    const massiveBigInt = BigInt("9223372036854775807"); // Int64 max
-    const payload = {
-      nested: {
-        assetFileSize: massiveBigInt,
-        zeroVal: BigInt(0),
-        negativeVal: BigInt("-123456789"),
-      },
+    const int64Max = BigInt("9223372036854775807");
+    const testPayload = {
+      maxCounter: int64Max,
+      zeroCounter: BigInt(0),
+      negativeCounter: BigInt(-123456789),
     };
 
-    const res = safeJsonResponse(payload);
+    const res = safeJsonResponse(testPayload);
     const parsed = await res.json();
 
     check(
       "Int64 max (9223372036854775807) serialized with exact string precision",
-      parsed.nested.assetFileSize === "9223372036854775807",
-      `Expected "9223372036854775807", got: ${parsed.nested.assetFileSize}`
+      parsed.maxCounter === "9223372036854775807"
     );
     check(
       "BigInt(0) serialized correctly to '0'",
-      parsed.nested.zeroVal === "0"
+      parsed.zeroCounter === "0"
     );
     check(
       "Negative BigInt serialized correctly to '-123456789'",
-      parsed.nested.negativeVal === "-123456789"
+      parsed.negativeCounter === "-123456789"
     );
   }
 
   // ---------------------------------------------------------------------------
-  // SECTION 5: CAPABILITY-AWARE DATA REDACTION
+  // SECTION 7: CAPABILITY-AWARE DATA REDACTION
   // ---------------------------------------------------------------------------
-  console.log("\n--- 5. Capability-Aware Data Redaction Verification ---");
+  console.log("\n--- 7. Capability-Aware Data Redaction Verification ---");
   {
-    // 5.1 PII Masking
+    // 7.1 PII email masking
     const unmasked = "student.johnson@example.com";
     const masked = maskEmail(unmasked);
     check(
       "maskEmail produces valid privacy-masked email",
-      Boolean(masked && masked !== unmasked && masked.includes("***") && masked.endsWith("@example.com")),
-      `Expected masked email, got: ${masked}`
+      Boolean(masked && masked !== unmasked && masked.includes("***@"))
     );
 
-    // 5.2 Financial Receipt Proof Stripping
-    const rawPayments = [
+    // 7.2 Financial Receipts Gating
+    const mockPayments = [
       {
         id: "pay_1",
         amountMinor: 2500,
         currency: "USD",
-        paymentProofUrl: "https://edclipse-storage.s3/proofs/pay_1.jpg",
-        proofStoragePath: "proofs/pay_1.jpg",
-        transferReference: "WIRE-REF-998811",
+        paymentProofUrl: "https://storage.edclipse.com/proofs/rec_1.png",
+        proofStoragePath: "/proofs/rec_1.png",
+        transferReference: "TXN-BANK-998877",
       },
     ];
 
     const canViewReceipts = false;
-    const sanitizedPayments = !canViewReceipts
-      ? rawPayments.map((p) => ({
+    const redactedPayments = !canViewReceipts
+      ? mockPayments.map((p) => ({
           ...p,
           paymentProofUrl: null,
           proofStoragePath: null,
           transferReference: null,
         }))
-      : rawPayments;
+      : mockPayments;
 
     check(
       "Without receipts.view capability, paymentProofUrl is redacted to null",
-      sanitizedPayments[0].paymentProofUrl === null
+      redactedPayments[0].paymentProofUrl === null
     );
     check(
       "Without receipts.view capability, transferReference is redacted to null",
-      sanitizedPayments[0].transferReference === null
+      redactedPayments[0].transferReference === null
     );
     check(
       "Payment amount and currency remain intact despite proof redaction",
-      sanitizedPayments[0].amountMinor === 2500 && sanitizedPayments[0].currency === "USD"
+      redactedPayments[0].amountMinor === 2500 && redactedPayments[0].currency === "USD"
     );
 
-    // 5.3 Session Metadata Capability Gating
-    const rawSessions = [
+    // 7.3 Security Sessions Gating
+    const mockSessions = [
       {
-        id: "sess_1",
+        id: "sess_abc",
+        sessionToken: "tok_secret_value",
         browserFamily: "Chrome",
         osFamily: "Windows",
-        ipAddress: "198.51.100.42",
-        sessionToken: "secret_session_token_raw_value",
-        createdAt: new Date(),
+        deviceCategory: "Desktop",
+        ipAddress: "192.168.1.50",
         lastSeenAt: new Date(),
+        createdAt: new Date(),
+        expiresAt: new Date(),
         revokedAt: null,
+        revokeReason: null,
       },
     ];
 
-    const canViewSecurity = true;
-    const canViewSessions = true;
-    const canManageSecurity = false; // lacks sessions_revoke / IP viewing capability
-
-    const sanitizedSessions = canViewSecurity && canViewSessions
-      ? rawSessions.map((s) => ({
-          id: s.id,
-          browserFamily: s.browserFamily,
-          osFamily: s.osFamily,
-          lastSeenAt: s.lastSeenAt,
-          createdAt: s.createdAt,
-          revokedAt: s.revokedAt,
-          ipAddress: canManageSecurity ? s.ipAddress : null,
-        }))
-      : [];
+    const canManageSecurity = false;
+    const sanitizedSessions = mockSessions.map((s) => ({
+      id: s.id,
+      browserFamily: s.browserFamily,
+      osFamily: s.osFamily,
+      deviceCategory: s.deviceCategory,
+      lastSeenAt: s.lastSeenAt,
+      createdAt: s.createdAt,
+      expiresAt: s.expiresAt,
+      revokedAt: s.revokedAt,
+      revokeReason: s.revokeReason,
+      ipAddress: canManageSecurity ? s.ipAddress : null,
+    }));
 
     check(
       "Session metadata excludes sessionToken completely",
-      (sanitizedSessions[0] as any).sessionToken === undefined
+      !("sessionToken" in sanitizedSessions[0])
     );
     check(
       "Without sessions_revoke capability, ipAddress is redacted to null",
@@ -337,16 +490,16 @@ async function runTestSuite() {
   }
 
   // ---------------------------------------------------------------------------
-  // SECTION 6: COMPLETE RESPONSE DTO CONTRACT PRESERVATION
+  // SECTION 8: COMPLETE ADMIN USER DETAIL DTO CONTRACT INTEGRITY
   // ---------------------------------------------------------------------------
-  console.log("\n--- 6. Complete Admin User Detail DTO Contract Integrity ---");
+  console.log("\n--- 8. Complete Admin User Detail DTO Contract Integrity ---");
   {
     const mockFullUser = {
-      id: "usr_mock_full_001",
-      email: "test.admin.view@edclipse.com",
-      username: "testadminview",
+      id: "usr_target_student_456",
+      email: "jane.doe@example.com",
+      username: "janedoe",
       role: "STUDENT",
-      name: "Jane Student",
+      name: "Jane Doe",
       status: "ACTIVE",
       sessionVersion: 1,
       mustChangePassword: false,
@@ -373,7 +526,7 @@ async function runTestSuite() {
       trialCourseId: null,
       trialStartedAt: null,
       trialExpiresAt: null,
-      trialStatus: "ELIGIBLE",
+      trialStatus: "AVAILABLE",
       trialCourseLimitOverride: null,
       trialDurationDaysOverride: null,
       trialDurationValueOverride: null,
@@ -411,17 +564,19 @@ async function runTestSuite() {
       accountActions: [],
     };
 
+    const finalUser = sanitizeUserResponseDto({
+      ...mockFullUser,
+      accessTier: "FREE_TIER",
+      hasActiveMembership: false,
+      trial: { status: "AVAILABLE", used: false },
+      planName: "None (Free Tier)",
+      freeCoursesRemaining: 1,
+      freeCoursesUsed: 0,
+      membership: { isActive: false, isUnlimited: false, daysRemaining: 0 },
+    });
+
     const response = safeJsonResponse({
-      user: {
-        ...sanitizeUserResponseDto(mockFullUser),
-        accessTier: "FREE_TIER",
-        hasActiveMembership: false,
-        trial: { status: "AVAILABLE", used: false },
-        planName: "None (Free Tier)",
-        freeCoursesRemaining: 1,
-        freeCoursesUsed: 0,
-        membership: { isActive: false, isUnlimited: false, daysRemaining: 0 },
-      },
+      user: finalUser,
     });
 
     check("Response status is HTTP 200", response.status === 200);

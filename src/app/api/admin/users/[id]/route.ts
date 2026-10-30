@@ -105,9 +105,15 @@ export async function GET(
         id: s.id,
         browserFamily: s.browserFamily,
         osFamily: s.osFamily,
+        deviceCategory: s.deviceCategory,
+        countryCode: s.countryCode,
+        countryName: s.countryName,
+        city: s.city,
         lastSeenAt: s.lastSeenAt,
         createdAt: s.createdAt,
+        expiresAt: s.expiresAt,
         revokedAt: s.revokedAt,
+        revokeReason: s.revokeReason,
         ipAddress: canManageSecurity ? s.ipAddress : null,
       }))
     : [];

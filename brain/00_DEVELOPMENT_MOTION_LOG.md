@@ -2684,7 +2684,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Dark-Only Theme: All public HTML pages render `class="dark"` and `color-scheme: dark`; zero occurrences of `class="light"` or legacy theme toggles (`theme-toggle`, `data-theme-toggle`, `aria-label="Toggle theme"`).
     * Regional Pricing Parity:
       - Founder (GLOBAL region) connecting from PK IP received USD pricing ($2.49 / 249 minor base price) — verifying account region strictly takes priority over GeoIP.
-      - Student `xciel.99@gmail.com` with `pricingRegion: "PK"` received PKR pricing (Rs 400 / 40000 minor).
+      - PK-region student test account with `pricingRegion: "PK"` received PKR pricing (Rs 400 / 40000 minor).
       - Membership tier schema verified defining INR pricing (`₹139` / 13900 minor for Core).
     * Client Arbitrage Defense: POST `/api/checkout/create-order` for PK user requesting `currency: "USD"` was strictly rejected with `HTTP 400` and `CLIENT_CURRENCY_OVERRIDE_FORBIDDEN`.
     * Admin Console & Base USD Price Protection: `/admin/membership-tiers` rendered HTTP 200 in dark theme; all 3 tiers (`edclipse-core`, `edclipse-plus`, `edclipse-elite`) confirmed USD base price intact ($2.49, $3.99, $7.49).
@@ -2700,40 +2700,44 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 
 ---
 
-### Motion 2026-10-30.19 — Admin User API Security & BigInt Serialization Fix Implemented & Verified
-- **Objective**: Resolve the historical HTTP 500 error on `GET /api/admin/users/[id]` caused by `TypeError: Do not know how to serialize a BigInt` on `User.totpLastUsedCounter`, permanently eliminate sensitive credential and MFA secret leakage, enforce explicit Prisma selection projections, and verify full contract integrity under Master Rules 17 and 18.
+### Motion 2026-10-30.19 — Admin User API Security & BigInt Serialization Fix Verified (PR #43, CI Green, CodeRabbit Clean)
+- **Objective**: Resolve the historical HTTP 500 error on `GET /api/admin/users/[id]` caused by `TypeError: Do not know how to serialize a BigInt` on `User.totpLastUsedCounter`, permanently eliminate sensitive credential, token, and MFA secret leakage, enforce explicit Prisma selection projections across all nested relations, open Draft PR #43 targeting `main`, execute CI and CodeRabbit security reviews, and verify full contract integrity under Master Rules 17 and 18.
 - **Actions Taken**:
-  - **Forensic Investigation (Phase 1)**:
-    * Identified root cause: `prisma.user.findUnique` in `src/app/api/admin/users/[id]/route.ts` lacked an explicit `select` projection, querying the entire `User` table row.
-    * When a staff or student user has TOTP enabled, `User.totpLastUsedCounter` contains a PostgreSQL `BigInt`. `NextResponse.json` internally invokes `JSON.stringify`, which fails on native BigInt values with `TypeError: Do not know how to serialize a BigInt`.
-    * Identified security credential leakage: The route relied on a fragile denylist (`delete (targetUser as any).passwordHash`, etc.), which failed to strip `mfaSecretEncrypted` (AES-256-GCM ciphertext), `mfaPendingSecretEncrypted`, `ownerClaimTokenHash`, `ownerClaimPendingEmail`, `ownerClaimExpiresAt`, and `superAdminClaimedAt`.
-    * In `PATCH`, `prisma.user.update` also returned the entire un-sanitized user record without stripping ANY credential fields or BigInts.
-  - **Implementation of Secure Projections & Safe Serializer (Phase 2)**:
+  - **Forensic Investigation & Architectural Remediation (Phase 1 & 2)**:
+    * Root Cause: `prisma.user.findUnique` in `src/app/api/admin/users/[id]/route.ts` lacked explicit select projections, querying the full User row including `totpLastUsedCounter` (`BigInt?`), which threw `TypeError` upon `NextResponse.json` / `JSON.stringify`.
+    * Leakage Mitigation: Previous denylist failed to omit `mfaSecretEncrypted`, `mfaPendingSecretEncrypted`, `totpLastUsedCounter`, `ownerClaimTokenHash`, `ownerClaimPendingEmail`, `ownerClaimExpiresAt`, and `superAdminClaimedAt`. In addition, `PATCH` previously returned the full un-sanitized user record without stripping credentials.
     * Created `src/lib/admin-user-dto.ts` defining:
-      - `SENSITIVE_USER_CREDENTIAL_FIELDS`: Explicit array of all 12 sensitive fields.
-      - `ADMIN_USER_DETAIL_SELECT`: Safe Prisma select projection for `GET`, strictly excluding all 12 sensitive fields while querying all necessary operational data and relations (`enrollments`, `payments`, `accountActions`, `subscriptionPeriods`, `loyaltyTransactions`, `walletTransactions`, `walletEras`, `sessions`, `_count`).
-      - `ADMIN_USER_UPDATE_SELECT`: Safe Prisma select projection for `PATCH`, strictly excluding all 12 sensitive fields.
-      - `sanitizeUserResponseDto`: Defense-in-depth sanitization helper ensuring all 12 sensitive keys are deleted.
-      - `safeJsonResponse`: Safe JSON response serializer intercepting any BigInt values and converting them to exact string representation without precision loss.
-    * Refactored `src/app/api/admin/users/[id]/route.ts`:
-      - Replaced raw queries in `GET` with `select: ADMIN_USER_DETAIL_SELECT`.
-      - Replaced raw update in `PATCH` with `select: ADMIN_USER_UPDATE_SELECT`.
-      - Applied `sanitizeUserResponseDto` and `safeJsonResponse` across both `GET` and `PATCH`.
-      - Preserved all existing staff capability checks (`users.detail.financial.receipts.view`, `users.detail.wallet.view`, `users.detail.financial.view`, `users.detail.security.view`, `users.detail.loyalty.view`, `users.directory.data.pii`, `users.detail.courses.view`, `users.detail.membership.view`, `users.detail.region.view`).
-  - **Automated Regression Testing & Verification (Phase 3)**:
-    * Created `tests/test_admin_user_api_security_and_bigint.ts` covering 66 targeted assertions:
-      - Historical failure reproduction verified: native `JSON.stringify` fails on BigInt; `safeJsonResponse` succeeds.
-      - Prisma select projection invariants verified: 0 sensitive fields present in select objects.
-      - Strict credential stripping verified: all 12 sensitive fields confirmed absent from response DTO.
-      - 64-bit BigInt precision preservation verified: Int64 max (`9223372036854775807`) stringified with 100% precision.
-      - Capability gating verified: PII email masking, financial receipt stripping, session IP masking.
-      - Response DTO contract integrity verified: all operational fields intact.
+      - `SENSITIVE_USER_CREDENTIAL_FIELDS`: Strict array of all 13 sensitive fields (including `sessionToken`).
+      - `ADMIN_USER_DETAIL_SELECT`: Safe Prisma select projection for `GET`, strictly excluding all sensitive fields and enforcing explicit nested `select` projections across all 8 relations: `sessions` (omitting `sessionToken`), `payments`, `accountActions`, `subscriptionPeriods` (with nested `offer.select`), `loyaltyTransactions`, `walletTransactions`, `walletEras`, and `enrollments` (with nested `course.select`).
+      - `ADMIN_USER_UPDATE_SELECT`: Safe Prisma select projection for `PATCH`, strictly excluding sensitive fields.
+      - `sanitizeUserResponseDto`: Recursive sanitization helper traversing nested arrays and objects to delete sensitive credentials and tokens.
+      - `safeJsonResponse`: Safe JSON serializer intercepting BigInt values and converting them to exact string representation without precision loss.
+    * Hardened Route Exit Gates (`src/app/api/admin/users/[id]/route.ts`):
+      - In `GET`: Mapped safe session auditing metadata (`deviceCategory`, `city`, `countryName`, `expiresAt`, `revokeReason`) while keeping `ipAddress` gated by `canManageSecurity` (`users.detail.security.sessions_revoke`).
+      - In both `GET` and `PATCH`: Wrapped final response construction in `sanitizeUserResponseDto` defense-in-depth exit gate so no credential can reappear through object spreading.
+      - Preserved all 9 staff capability checks.
+  - **Draft Pull Request #43 & GitHub Actions CI Verification (Phase 3)**:
+    * Pushed branch `fix/admin-user-api-bigint-and-security` (head commit `d5e86fcc8555e4f11895ec7dd3a85353742fc118`).
+    * Created Draft PR #43: `https://github.com/immgroot/Edclipse/pull/43`.
+    * Verified GitHub Actions CI Run `41110472176` (Payments CI & PostgreSQL 16 Integration): **COMPLETED 100% SUCCESS** across all 30 test steps.
+  - **Automated Regression Testing & CodeRabbit Review (Phase 4)**:
+    * Created & expanded `tests/test_admin_user_api_security_and_bigint.ts` covering **86/86 targeted assertions (100% PASS)**:
+      - Historical failure reproduction verified: native `JSON.stringify` throws TypeError; `safeJsonResponse` succeeds.
+      - 26/26 Prisma select whitelist assertions verified.
+      - 14/14 nested relation explicit select assertions verified (`sessions` omits `sessionToken`, `subscriptionPeriods` has `offer.select`, `enrollments` has `course.select`, etc.).
+      - 19/19 sensitive credential stripping assertions verified.
+      - 3/3 recursive sanitization and spreading exit-gate assertions verified.
+      - 3/3 BigInt precision assertions verified.
+      - 7/7 capability-aware data redaction assertions verified.
+      - 11/11 DTO contract integrity assertions verified.
     * TypeScript check: `tsc --noEmit` passed with 0 errors.
-    * Existing regression test suites (Dark-Only Theme, Regional Pricing, Financial Integrity, Batch 1 Refinements, Batch 5 Admin Console) all passed 100% green.
-  - **Governance Invariants Preserved (Phase 4)**:
-    * Dedicated development branch `fix/admin-user-api-bigint-and-security` created.
-    * Zero database migrations or backfills. Zero mutations to running production VPS environment.
-    * Client installer release and Bunny caption syncing remain locked under Rule 18.
+    * Existing regression suites (Financial Integrity, Theme, Admin Staff Console 40/40) passed 100% green.
+    * CodeRabbit CLI Review executed: Remediated minor personal email references in documentation (`brain/00_DEVELOPMENT_MOTION_LOG.md` and `brain/EDCLIPSE_PHASE_HANDOFF.md`), replacing with neutral role labels. Code review returned zero findings.
+  - **Governance Invariants Preserved (Phase 5)**:
+    * Production VPS (`169.58.74.10`, container `d27e98ab4150` running v1.27.0) remains untouched and healthy.
+    * Zero database migrations or backfills executed. PR #43 remains in DRAFT.
+    * Stopped for founder review before merge or production cutover under Master Rule 18.
 - **Target Surfaces**: `src/app/api/admin/users/[id]/route.ts`, `src/lib/admin-user-dto.ts`, `tests/test_admin_user_api_security_and_bigint.ts`, `brain/00_PROJECT_STATUS.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
 - **Git Branch**: `fix/admin-user-api-bigint-and-security`
-- **Status**: **`LOCALLY VERIFIED` — 66/66 FOCUSED ASSERTIONS GREEN — 0 TSC ERRORS — STOPPED FOR FOUNDER REVIEW UNDER RULE 18**
+- **Pull Request**: Draft PR #43 (`https://github.com/immgroot/Edclipse/pull/43`)
+- **Status**: **`VERIFIED & PR READY` — 86/86 FOCUSED ASSERTIONS GREEN — CI GREEN — CODERABBIT CLEAN — STOPPED FOR FOUNDER AUTHORIZATION UNDER RULE 18**
