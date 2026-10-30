@@ -2700,44 +2700,40 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 
 ---
 
-### Motion 2026-10-30.19 — Admin User API Security & BigInt Serialization Fix Verified (PR #43, CI Green, CodeRabbit Clean)
-- **Objective**: Resolve the historical HTTP 500 error on `GET /api/admin/users/[id]` caused by `TypeError: Do not know how to serialize a BigInt` on `User.totpLastUsedCounter`, permanently eliminate sensitive credential, token, and MFA secret leakage, enforce explicit Prisma selection projections across all nested relations, open Draft PR #43 targeting `main`, execute CI and CodeRabbit security reviews, and verify full contract integrity under Master Rules 17 and 18.
+### Motion 2026-10-30.19 — Admin User API Security & BigInt Serialization Fix Squash-Merged into Main (PR #43, Post-Merge CI Green)
+- **Objective**: Resolve the historical HTTP 500 error on `GET /api/admin/users/[id]` caused by `TypeError: Do not know how to serialize a BigInt` on `User.totpLastUsedCounter`, permanently eliminate sensitive credential, token, and MFA secret leakage, enforce explicit Prisma selection projections across all 8 nested relations, open Draft PR #43, complete focused security review, remediate CodeRabbit findings, and execute authorized squash-merge into `main` under Master Rules 17 and 18.
 - **Actions Taken**:
-  - **Forensic Investigation & Architectural Remediation (Phase 1 & 2)**:
+  - **Forensic Investigation & Threat Mitigation (Phase 1 & 2)**:
     * Root Cause: `prisma.user.findUnique` in `src/app/api/admin/users/[id]/route.ts` lacked explicit select projections, querying the full User row including `totpLastUsedCounter` (`BigInt?`), which threw `TypeError` upon `NextResponse.json` / `JSON.stringify`.
     * Leakage Mitigation: Previous denylist failed to omit `mfaSecretEncrypted`, `mfaPendingSecretEncrypted`, `totpLastUsedCounter`, `ownerClaimTokenHash`, `ownerClaimPendingEmail`, `ownerClaimExpiresAt`, and `superAdminClaimedAt`. In addition, `PATCH` previously returned the full un-sanitized user record without stripping credentials.
     * Created `src/lib/admin-user-dto.ts` defining:
       - `SENSITIVE_USER_CREDENTIAL_FIELDS`: Strict array of all 13 sensitive fields (including `sessionToken`).
       - `ADMIN_USER_DETAIL_SELECT`: Safe Prisma select projection for `GET`, strictly excluding all sensitive fields and enforcing explicit nested `select` projections across all 8 relations: `sessions` (omitting `sessionToken`), `payments`, `accountActions`, `subscriptionPeriods` (with nested `offer.select`), `loyaltyTransactions`, `walletTransactions`, `walletEras`, and `enrollments` (with nested `course.select`).
       - `ADMIN_USER_UPDATE_SELECT`: Safe Prisma select projection for `PATCH`, strictly excluding sensitive fields.
-      - `sanitizeUserResponseDto`: Recursive sanitization helper traversing nested arrays and objects to delete sensitive credentials and tokens.
-      - `safeJsonResponse`: Safe JSON serializer intercepting BigInt values and converting them to exact string representation without precision loss.
+      - `isPlainObject`: Type guard protecting non-plain objects (`Date`, `Decimal`, `Buffer`) from prototype flattening during sanitization.
+      - `sanitizeUserResponseDto`: Recursive sanitization helper traversing nested arrays and plain objects to delete sensitive credentials and tokens.
+      - `safeJsonResponse`: Precision-safe JSON serializer converting BigInt values to string representation without precision loss, preserving caller `Headers` instances via `new Headers(init?.headers)`.
     * Hardened Route Exit Gates (`src/app/api/admin/users/[id]/route.ts`):
       - In `GET`: Mapped safe session auditing metadata (`deviceCategory`, `city`, `countryName`, `expiresAt`, `revokeReason`) while keeping `ipAddress` gated by `canManageSecurity` (`users.detail.security.sessions_revoke`).
       - In both `GET` and `PATCH`: Wrapped final response construction in `sanitizeUserResponseDto` defense-in-depth exit gate so no credential can reappear through object spreading.
       - Preserved all 9 staff capability checks.
-  - **Draft Pull Request #43 & GitHub Actions CI Verification (Phase 3)**:
-    * Pushed branch `fix/admin-user-api-bigint-and-security` (head commit `d5e86fcc8555e4f11895ec7dd3a85353742fc118`).
-    * Created Draft PR #43: `https://github.com/immgroot/Edclipse/pull/43`.
-    * Verified GitHub Actions CI Run `41110472176` (Payments CI & PostgreSQL 16 Integration): **COMPLETED 100% SUCCESS** across all 30 test steps.
-  - **Automated Regression Testing & CodeRabbit Review (Phase 4)**:
-    * Created & expanded `tests/test_admin_user_api_security_and_bigint.ts` covering **86/86 targeted assertions (100% PASS)**:
-      - Historical failure reproduction verified: native `JSON.stringify` throws TypeError; `safeJsonResponse` succeeds.
-      - 26/26 Prisma select whitelist assertions verified.
-      - 14/14 nested relation explicit select assertions verified (`sessions` omits `sessionToken`, `subscriptionPeriods` has `offer.select`, `enrollments` has `course.select`, etc.).
-      - 19/19 sensitive credential stripping assertions verified.
-      - 3/3 recursive sanitization and spreading exit-gate assertions verified.
-      - 3/3 BigInt precision assertions verified.
-      - 7/7 capability-aware data redaction assertions verified.
-      - 11/11 DTO contract integrity assertions verified.
+  - **Pull Request #43 & Review Verification (Phase 3)**:
+    * Created PR #43: `https://github.com/immgroot/Edclipse/pull/43`.
+    * Executed CodeRabbit review: Remediated minor personal email references in documentation, header merging drops, and object flattening. Final scan: **0 findings (100% clean)**.
+    * Test Suite: `tests/test_admin_user_api_security_and_bigint.ts` passed **88/88 assertions (100% green)**.
     * TypeScript check: `tsc --noEmit` passed with 0 errors.
     * Existing regression suites (Financial Integrity, Theme, Admin Staff Console 40/40) passed 100% green.
-    * CodeRabbit CLI Review executed: Remediated minor personal email references in documentation (`brain/00_DEVELOPMENT_MOTION_LOG.md` and `brain/EDCLIPSE_PHASE_HANDOFF.md`), replacing with neutral role labels. Code review returned zero findings.
+    * Pre-merge CI Run `41112541843` completed successfully (30/30 steps pass).
+  - **Authorized Squash-Merge & Post-Merge CI Verification (Phase 4)**:
+    * Reconfirmed PR head SHA `74d1f98ed151b8da14ccfbf6957adc3ea102497f`, mergeable state clean, and zero migrations.
+    * Marked PR #43 ready for review via GraphQL mutation `markPullRequestReadyForReview` (`isDraft: false`).
+    * Executed squash-merge into `main` via GitHub API. Resulting merge commit on `main`: **`cfecf467f64b571916b47cec821f2f59eb9137e5`**.
+    * Verified post-merge GitHub Actions CI Run `41117508771` (Payments CI & PostgreSQL 16 Integration): **COMPLETED 100% SUCCESS** across all 30 steps.
   - **Governance Invariants Preserved (Phase 5)**:
-    * Production VPS (`169.58.74.10`, container `d27e98ab4150` running v1.27.0) remains untouched and healthy.
-    * Zero database migrations or backfills executed. PR #43 remains in DRAFT.
-    * Stopped for founder review before merge or production cutover under Master Rule 18.
+    * Production VPS (`169.58.74.10`, container `d27e98ab4150` running v1.27.0) remains untouched, healthy, and isolated.
+    * Zero database migrations or backfills executed. Production cutover withheld for separate founder release authorization under Master Rule 18.
 - **Target Surfaces**: `src/app/api/admin/users/[id]/route.ts`, `src/lib/admin-user-dto.ts`, `tests/test_admin_user_api_security_and_bigint.ts`, `brain/00_PROJECT_STATUS.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
-- **Git Branch**: `fix/admin-user-api-bigint-and-security`
-- **Pull Request**: Draft PR #43 (`https://github.com/immgroot/Edclipse/pull/43`)
-- **Status**: **`VERIFIED & PR READY` — 86/86 FOCUSED ASSERTIONS GREEN — CI GREEN — CODERABBIT CLEAN — STOPPED FOR FOUNDER AUTHORIZATION UNDER RULE 18**
+- **Git Branch**: `main`
+- **Merge Commit SHA**: `cfecf467f64b571916b47cec821f2f59eb9137e5`
+- **Post-Merge CI Run**: `41117508771` (SUCCESS)
+- **Status**: **`MERGED INTO MAIN` — POST-MERGE CI 100% GREEN — PRODUCTION LOCKED UNDER RULE 18**
