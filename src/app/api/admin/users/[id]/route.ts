@@ -20,6 +20,13 @@ import {
 } from "@/lib/permissions/service";
 import { checkUserCapability40, requireStaffCapability40, requireStaffAnyCapability40, maskEmail } from "@/lib/permissions/service-4-0";
 
+import {
+  ADMIN_USER_DETAIL_SELECT,
+  ADMIN_USER_UPDATE_SELECT,
+  sanitizeUserResponseDto,
+  safeJsonResponse,
+} from "@/lib/admin-user-dto";
+
 export const dynamic = "force-dynamic";
 
 export async function GET(
@@ -36,63 +43,15 @@ export async function GET(
 
   const targetUser = await prisma.user.findUnique({
     where: { id },
-    include: {
-      enrollments: {
-        include: {
-          course: {
-            select: {
-              id: true,
-              title: true,
-              slug: true,
-              thumbnailUrl: true,
-              priceMinor: true,
-            },
-          },
-        },
-        orderBy: { grantedAt: "desc" },
-      },
-      payments: {
-        orderBy: { createdAt: "desc" },
-      },
-      accountActions: {
-        orderBy: { createdAt: "desc" },
-      },
-      subscriptionPeriods: {
-        include: { offer: true },
-        orderBy: { createdAt: "desc" },
-      },
-      loyaltyTransactions: {
-        orderBy: { createdAt: "desc" },
-      },
-      walletTransactions: {
-        orderBy: { createdAt: "desc" },
-        take: 50,
-      },
-      walletEras: {
-        orderBy: { eraNumber: "desc" },
-      },
-      sessions: {
-        orderBy: { lastSeenAt: "desc" },
-        take: 20,
-      },
-      _count: {
-        select: {
-          progress: true,
-          notes: true,
-          bookmarks: true,
-        },
-      },
-    },
+    select: ADMIN_USER_DETAIL_SELECT,
   });
 
   if (!targetUser) {
-    return NextResponse.json({ error: "User not found" }, { status: 404 });
+    return safeJsonResponse({ error: "User not found" }, { status: 404 });
   }
 
-  // Strip sensitive credentials before returning
-  delete (targetUser as any).passwordHash;
-  delete (targetUser as any).mfaSecret;
-  delete (targetUser as any).mfaPendingSecret;
+  // Strip sensitive credentials before returning (defense-in-depth)
+  sanitizeUserResponseDto(targetUser as any);
 
   const canViewReceipts = (await checkUserCapability40(admin.id, "users.detail.financial.receipts.view")).allowed;
   if (!canViewReceipts && targetUser.payments) {
@@ -103,7 +62,6 @@ export async function GET(
       transferReference: null,
     }));
   }
-  delete (targetUser as any).mfaRecoveryCodes;
 
   // 4.0 Capability-Aware Server-Side Sensitive Data Redaction
   const [
@@ -147,9 +105,15 @@ export async function GET(
         id: s.id,
         browserFamily: s.browserFamily,
         osFamily: s.osFamily,
+        deviceCategory: s.deviceCategory,
+        countryCode: s.countryCode,
+        countryName: s.countryName,
+        city: s.city,
         lastSeenAt: s.lastSeenAt,
         createdAt: s.createdAt,
+        expiresAt: s.expiresAt,
         revokedAt: s.revokedAt,
+        revokeReason: s.revokeReason,
         ipAddress: canManageSecurity ? s.ipAddress : null,
       }))
     : [];
@@ -257,9 +221,9 @@ export async function GET(
     ? "Standard Membership"
     : "None (Free Tier)";
 
-  return NextResponse.json({
+  return safeJsonResponse({
     user: {
-      ...targetUser,
+      ...sanitizeUserResponseDto(targetUser as any),
       walletBalanceMinor: sanitizedWalletBalanceMinor,
       walletCurrency: sanitizedWalletCurrency,
       walletTransactions: sanitizedWalletTransactions,
@@ -966,6 +930,7 @@ export async function PATCH(
   const updatedUser = await prisma.user.update({
     where: { id },
     data: updateData,
+    select: ADMIN_USER_UPDATE_SELECT,
   });
 
   // Record audit trail
@@ -980,10 +945,10 @@ export async function PATCH(
 
   const membership = checkMembershipActive(updatedUser);
 
-  return NextResponse.json({
+  return safeJsonResponse({
     success: true,
     user: {
-      ...updatedUser,
+      ...sanitizeUserResponseDto(updatedUser as any),
       membership,
       membershipDetails: membership,
     },
