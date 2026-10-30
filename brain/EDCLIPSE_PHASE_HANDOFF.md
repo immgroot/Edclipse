@@ -1,10 +1,10 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `ec3cc81507aed23ec47e9c0fd3b5d5cd1e19839a` (`origin/main`, PR #42 merge `c4c2390`)  
-**Active Working Branch**: `main` (Phase 3.1 PR #40 Merged to main; Production Cutover & Migration Locked)  
-**Current Milestone**: v1.26.0 Gate C Production Web Cutover EXECUTED & Gate D Initial Verification PASSED (48-Hour Soak Active)
-**Status**: **`v1.26.0 WEB CUTOVER EXECUTED (CONTAINER b7b3cefa4fc2, ~3s DOWNTIME, 23/23 SMOKE TESTS GREEN); 48-HOUR SOAK OBSERVATION IN PROGRESS; GATE 6 CLIENT RELEASE LOCKED UNDER RULE 18`**
-**Last Synchronized**: 2026-10-28  
+**Current Baseline Commit**: `6b5605f9b5acf9f665cbd22d22fa7cd2ff02cb85` (`origin/main`, PR #42 merge `c4c2390`)  
+**Active Working Branch**: `fix/admin-user-api-bigint-and-security` (Admin User API Security & BigInt Serialization Fix; Production Cutover Locked)
+**Current Milestone**: v1.27.0 Production Release & Live Verification COMPLETED
+**Status**: **`v1.27.0 PRODUCTION WEB CUTOVER EXECUTED (CONTAINER d27e98ab4150, ~2s DOWNTIME, 100% POST-DEPLOYMENT VERIFICATION GREEN); DARK-ONLY THEME & REGIONAL PRICING ACTIVE; GATE 6 CLIENT RELEASE LOCKED UNDER RULE 18`**
+**Last Synchronized**: 2026-10-30  
 
 ---
 
@@ -679,3 +679,49 @@
    - PostgreSQL 16: 19/19 migrations applied, 99.984% buffer cache hit ratio, 0.0181% rollback ratio. 100% entity and financial integrity preserved.
    - Baseline commit: `a642e849c7656911bc6c77672a497f71c9822228` (CI 30/30 green, 0 new migrations).
    - Release recommendation: **GO FOR v1.27.0 CUTOVER**. Stopped awaiting founder authorization under Rule 18.
+
+9. **v1.27.0 Production Release Execution & Live Verification**:
+   - Authorized by Founder Directive (October 30, 2026) following verified Gate D 48-hour soak completion (49h 08m runtime, 0 restarts, all 8 criteria PASS).
+   - Candidate Docker image built on VPS: `edclipse-web:candidate-v1.27.0-c4c2390` (ID: `sha256:bf6afa7df006b033cc7307a4cdc64b94b5f38aaf5d40abbb2d23a99715993583`, size 381 MB, user `nextjs` UID 1001).
+   - Compose override `docker-compose.candidate-v1.27.yml` created and applied via cutover script `/home/edclipse/Edclipse/scripts/execute_v1_27_cutover.sh`.
+   - Measured switchover downtime: **~2 seconds**. Container recreated to `d27e98ab415093096745e73e417bc9441b4cc85763baa7d02d080ee0baa56cc1`.
+   - Container-native health probe passed on attempt 2; public HTTPS health probe returned HTTP 200 immediately.
+   - Comprehensive 6-gate live verification battery executed:
+     * Public Routes: `/`, `/courses`, `/login`, `/api/health` returned HTTP 200; `/admin` returned HTTP 307 redirect to login.
+     * Dark-Only Theme: HTML root renders `class="dark"` and `color-scheme: dark` on SSR; zero occurrences of `class="light"` or legacy theme toggles (`theme-toggle`, `data-theme-toggle`, `aria-label="Toggle theme"`).
+     * Regional Pricing Parity: Founder (GLOBAL) connecting from PK IP received USD pricing ($2.49 / 249 minor base price) — verifying account region strictly takes priority over GeoIP. Student `xciel.99@gmail.com` with `pricingRegion: "PK"` received PKR pricing (Rs 400 / 40000 minor). Membership tier schema verified defining INR pricing (`₹139` / 13900 minor for Core).
+     * Client Arbitrage Defense: POST `/api/checkout/create-order` for PK user requesting `currency: "USD"` strictly rejected with HTTP 400 and `CLIENT_CURRENCY_OVERRIDE_FORBIDDEN`.
+     * Admin Console: `/admin/membership-tiers` rendered HTTP 200 in dark theme; all 3 tiers (`edclipse-core`, `edclipse-plus`, `edclipse-elite`) confirmed USD base price intact ($2.49, $3.99, $7.49).
+     * Operational Health: 0 container restarts, 0 Caddy 5xx errors across cutover and verification traffic.
+   - Rollback image `edclipse-web:candidate-v1.26.0-9e1c03a` [ID `sha256:38af5438f57c...`] and `docker-compose.candidate-v1.26.yml` verified intact on VPS host disk.
+   - Zero database migrations or backfills executed. Client installer release (Windows installer `1.2.3`) and live Bunny Stream caption syncing remain strictly locked under Rule 18.
+
+
+## 21. Admin User API Security & BigInt Serialization Fix
+
+1. **Development Authorization & Objective**:
+   - Authorized by Founder Directive following v1.27.0 production release.
+   - Dedicated Feature Branch: `fix/admin-user-api-bigint-and-security`.
+   - Objective: Eliminate internal HTTP 500 error on `GET /api/admin/users/[id]` caused by BigInt serialization on `User.totpLastUsedCounter`, prevent credential and MFA secret leakage, and enforce explicit Prisma selection projections.
+
+2. **Root Cause Analysis**:
+   - `prisma.user.findUnique` in `src/app/api/admin/users/[id]/route.ts` used `include` without `select`, retrieving all columns of the `User` model.
+   - When users enabled TOTP, `totpLastUsedCounter` was populated with a `BigInt`. `NextResponse.json` crashed with `TypeError: Do not know how to serialize a BigInt`.
+   - A fragile denylist (`delete targetUser.passwordHash`, etc.) failed to strip `mfaSecretEncrypted`, `mfaPendingSecretEncrypted`, `ownerClaimTokenHash`, `ownerClaimPendingEmail`, and `ownerClaimExpiresAt`.
+   - In `PATCH`, `prisma.user.update` also returned the un-sanitized user record without any credential stripping.
+
+3. **Architectural Fix**:
+   - Created safe DTO module `src/lib/admin-user-dto.ts` defining:
+     * `SENSITIVE_USER_CREDENTIAL_FIELDS`: 12 sensitive fields strictly excluded from responses.
+     * `ADMIN_USER_DETAIL_SELECT`: Safe Prisma select projection for `GET`.
+     * `ADMIN_USER_UPDATE_SELECT`: Safe Prisma select projection for `PATCH`.
+     * `sanitizeUserResponseDto`: Defense-in-depth sanitization helper.
+     * `safeJsonResponse`: Precision-safe JSON response serializer intercepting any BigInt values and converting them to exact string representation without precision loss.
+   - Refactored `src/app/api/admin/users/[id]/route.ts` to use explicit select projections, safe sanitization, and `safeJsonResponse` across both `GET` and `PATCH`.
+   - Preserved all existing staff capability checks and field-level privacy restrictions.
+
+4. **Verification & Testing**:
+   - 66/66 assertions pass in `tests/test_admin_user_api_security_and_bigint.ts`.
+   - `cmd /c npx tsc --noEmit`: 0 errors.
+   - All existing regression suites (Theme, Regional Pricing, Financial Integrity, Batch 1 Refinements, Batch 5 Admin Console) pass 100% green.
+   - Production VPS environment running v1.27.0 untouched.

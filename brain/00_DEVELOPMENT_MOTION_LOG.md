@@ -2657,3 +2657,83 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Baseline Commit**: `a642e849c7656911bc6c77672a497f71c9822228`
 - **Status**: **`GATE D ACCEPTANCE: PASS — v1.27.0 READINESS: READY (GO RECOMMENDATION) — STOPPED FOR FOUNDER AUTHORIZATION UNDER RULE 18`**
+
+---
+
+### Motion 2026-10-30.18 — Edclipse Classic v1.27.0 Production Release & Live Verification Completed
+- **Objective**: Execute controlled production deployment of Edclipse Classic v1.27.0 under explicit founder authorization, verify immutable Docker image build, execute Compose cutover with container recreation, run comprehensive 6-gate live verification battery (public routes, dark-only SSR, regional pricing parity, client arbitrage defense, base USD price integrity), and establish production baseline under Master Rules 17 and 18.
+- **Actions Taken**:
+  - **Mandatory Pre-Deployment Verification (Phase 1)**:
+    * Reconfirmed application baseline commit `c4c23900081655da5bb48c9d3c02ceb572fc5d89` (PR #42 squash-merge). Diff against `main` (`6b5605f9b5acf9f665cbd22d22fa7cd2ff02cb85`) in `src/`, `packages/`, `prisma/`, and `tests/` is strictly 0 lines.
+    * Reconfirmed CI runs `40754160183`, `40755117479`, `40758554333`, `40760665953`, and `41065345597` all passed 100% GREEN (30/30 steps).
+    * Reconfirmed exactly 19 Prisma migrations present; zero new migrations or schema mutations required.
+    * Verified fresh production database dump `/home/edclipse/Edclipse/backups/daily/edclipse-2026-10-30_16-06-49.dump` (645 TOC items, gzip format verified, offsite upload HttpCode 201).
+    * Verified rollback image `edclipse-web:candidate-v1.26.0-9e1c03a` (`sha256:38af5438f57c...`) and rollback Compose override `docker-compose.candidate-v1.26.yml`.
+    * Checked VPS disk capacity (20 GB free, 81% used) and RAM (6,066 MB free, 6,702 MB available).
+    * Fast-forwarded VPS working tree cleanly to `6b5605f` while preserving local script permissions via git stash.
+  - **Image Build & Compose Cutover (Phase 2)**:
+    * Built candidate image `edclipse-web:candidate-v1.27.0-c4c2390` on VPS (ID: `sha256:bf6afa7df006b033cc7307a4cdc64b94b5f38aaf5d40abbb2d23a99715993583`, size 381 MB, user `nextjs` UID 1001).
+    * Configured candidate Compose override `docker-compose.candidate-v1.27.yml`.
+    * Executed cutover via `/home/edclipse/Edclipse/scripts/execute_v1_27_cutover.sh`:
+      - Pre-cutover container `b7b3cefa4fc2` verified healthy (HTTP 200).
+      - Recreated `edclipse_web` with Compose override in ~2 seconds switchover.
+      - Container-native health check `http://127.0.0.1:3000/api/health` passed on attempt 2.
+      - Public HTTPS health check `https://edclipse.com/api/health` passed (HTTP 200).
+  - **Live Post-Deployment Verification Battery (Phase 3)**:
+    * Public Routes: `/`, `/courses`, `/login`, `/api/health` all returned HTTP 200; `/admin` correctly returned HTTP 307 redirect to login for unauthenticated visitor.
+    * Dark-Only Theme: All public HTML pages render `class="dark"` and `color-scheme: dark`; zero occurrences of `class="light"` or legacy theme toggles (`theme-toggle`, `data-theme-toggle`, `aria-label="Toggle theme"`).
+    * Regional Pricing Parity:
+      - Founder (GLOBAL region) connecting from PK IP received USD pricing ($2.49 / 249 minor base price) — verifying account region strictly takes priority over GeoIP.
+      - Student `xciel.99@gmail.com` with `pricingRegion: "PK"` received PKR pricing (Rs 400 / 40000 minor).
+      - Membership tier schema verified defining INR pricing (`₹139` / 13900 minor for Core).
+    * Client Arbitrage Defense: POST `/api/checkout/create-order` for PK user requesting `currency: "USD"` was strictly rejected with `HTTP 400` and `CLIENT_CURRENCY_OVERRIDE_FORBIDDEN`.
+    * Admin Console & Base USD Price Protection: `/admin/membership-tiers` rendered HTTP 200 in dark theme; all 3 tiers (`edclipse-core`, `edclipse-plus`, `edclipse-elite`) confirmed USD base price intact ($2.49, $3.99, $7.49).
+    * Container Health & Caddy: `edclipse_web` container `d27e98ab4150` running healthy with 0 restarts; Caddy access logs confirmed zero 5xx errors across cutover and verification traffic.
+  - **Existing Defect Tracking (Phase 5)**:
+    * Tracked isolated `GET /api/admin/users/[id]` BigInt serialization error on `totpLastUsedCounter` as high-priority post-release issue with sanitized field omission to protect MFA secrets.
+  - **Governance Invariants Preserved**:
+    * Zero database migrations executed. Zero client installer release (Windows installer `1.2.3` remains locked). Zero live Bunny Stream caption syncing. All Rule 18 boundaries preserved.
+- **Target Surfaces**: `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `EDCLIPSE_V1_27_0_PRODUCTION_RELEASE_COMPLETION_REPORT.md`.
+- **Git Branch**: `main`
+- **Candidate Source Commit**: `6b5605f9b5acf9f665cbd22d22fa7cd2ff02cb85` (Application Code: `c4c23900081655da5bb48c9d3c02ceb572fc5d89`)
+- **Status**: **`DEPLOYED` — v1.27.0 ACTIVE ON PRODUCTION VPS (`169.58.74.10`, CONTAINER `d27e98ab4150`) — 100% POST-DEPLOYMENT VERIFICATION PASSED (RULE 18 COMPLIANT)**
+
+---
+
+### Motion 2026-10-30.19 — Admin User API Security & BigInt Serialization Fix Implemented & Verified
+- **Objective**: Resolve the historical HTTP 500 error on `GET /api/admin/users/[id]` caused by `TypeError: Do not know how to serialize a BigInt` on `User.totpLastUsedCounter`, permanently eliminate sensitive credential and MFA secret leakage, enforce explicit Prisma selection projections, and verify full contract integrity under Master Rules 17 and 18.
+- **Actions Taken**:
+  - **Forensic Investigation (Phase 1)**:
+    * Identified root cause: `prisma.user.findUnique` in `src/app/api/admin/users/[id]/route.ts` lacked an explicit `select` projection, querying the entire `User` table row.
+    * When a staff or student user has TOTP enabled, `User.totpLastUsedCounter` contains a PostgreSQL `BigInt`. `NextResponse.json` internally invokes `JSON.stringify`, which fails on native BigInt values with `TypeError: Do not know how to serialize a BigInt`.
+    * Identified security credential leakage: The route relied on a fragile denylist (`delete (targetUser as any).passwordHash`, etc.), which failed to strip `mfaSecretEncrypted` (AES-256-GCM ciphertext), `mfaPendingSecretEncrypted`, `ownerClaimTokenHash`, `ownerClaimPendingEmail`, `ownerClaimExpiresAt`, and `superAdminClaimedAt`.
+    * In `PATCH`, `prisma.user.update` also returned the entire un-sanitized user record without stripping ANY credential fields or BigInts.
+  - **Implementation of Secure Projections & Safe Serializer (Phase 2)**:
+    * Created `src/lib/admin-user-dto.ts` defining:
+      - `SENSITIVE_USER_CREDENTIAL_FIELDS`: Explicit array of all 12 sensitive fields.
+      - `ADMIN_USER_DETAIL_SELECT`: Safe Prisma select projection for `GET`, strictly excluding all 12 sensitive fields while querying all necessary operational data and relations (`enrollments`, `payments`, `accountActions`, `subscriptionPeriods`, `loyaltyTransactions`, `walletTransactions`, `walletEras`, `sessions`, `_count`).
+      - `ADMIN_USER_UPDATE_SELECT`: Safe Prisma select projection for `PATCH`, strictly excluding all 12 sensitive fields.
+      - `sanitizeUserResponseDto`: Defense-in-depth sanitization helper ensuring all 12 sensitive keys are deleted.
+      - `safeJsonResponse`: Safe JSON response serializer intercepting any BigInt values and converting them to exact string representation without precision loss.
+    * Refactored `src/app/api/admin/users/[id]/route.ts`:
+      - Replaced raw queries in `GET` with `select: ADMIN_USER_DETAIL_SELECT`.
+      - Replaced raw update in `PATCH` with `select: ADMIN_USER_UPDATE_SELECT`.
+      - Applied `sanitizeUserResponseDto` and `safeJsonResponse` across both `GET` and `PATCH`.
+      - Preserved all existing staff capability checks (`users.detail.financial.receipts.view`, `users.detail.wallet.view`, `users.detail.financial.view`, `users.detail.security.view`, `users.detail.loyalty.view`, `users.directory.data.pii`, `users.detail.courses.view`, `users.detail.membership.view`, `users.detail.region.view`).
+  - **Automated Regression Testing & Verification (Phase 3)**:
+    * Created `tests/test_admin_user_api_security_and_bigint.ts` covering 66 targeted assertions:
+      - Historical failure reproduction verified: native `JSON.stringify` fails on BigInt; `safeJsonResponse` succeeds.
+      - Prisma select projection invariants verified: 0 sensitive fields present in select objects.
+      - Strict credential stripping verified: all 12 sensitive fields confirmed absent from response DTO.
+      - 64-bit BigInt precision preservation verified: Int64 max (`9223372036854775807`) stringified with 100% precision.
+      - Capability gating verified: PII email masking, financial receipt stripping, session IP masking.
+      - Response DTO contract integrity verified: all operational fields intact.
+    * TypeScript check: `tsc --noEmit` passed with 0 errors.
+    * Existing regression test suites (Dark-Only Theme, Regional Pricing, Financial Integrity, Batch 1 Refinements, Batch 5 Admin Console) all passed 100% green.
+  - **Governance Invariants Preserved (Phase 4)**:
+    * Dedicated development branch `fix/admin-user-api-bigint-and-security` created.
+    * Zero database migrations or backfills. Zero mutations to running production VPS environment.
+    * Client installer release and Bunny caption syncing remain locked under Rule 18.
+- **Target Surfaces**: `src/app/api/admin/users/[id]/route.ts`, `src/lib/admin-user-dto.ts`, `tests/test_admin_user_api_security_and_bigint.ts`, `brain/00_PROJECT_STATUS.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `fix/admin-user-api-bigint-and-security`
+- **Status**: **`LOCALLY VERIFIED` — 66/66 FOCUSED ASSERTIONS GREEN — 0 TSC ERRORS — STOPPED FOR FOUNDER REVIEW UNDER RULE 18**

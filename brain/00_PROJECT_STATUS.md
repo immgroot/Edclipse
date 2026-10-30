@@ -1,7 +1,7 @@
 # Authoritative Master Project Status — EDCLIPSE
 
-**Production Commit SHA:** `9e1c03a9266b0ee9854eed26930a3ad4227e2dcf` (v1.26.0 Web Cutover DEPLOYED to Production; Candidate Image sha256:38af5438 Active; 48h Soak Monitoring In Progress)  
-**Latest main Commit SHA:** `a642e849c7656911bc6c77672a497f71c9822228` (docs(governance): record Option A founder release decision and v1.27.0 preparation under Rule 17; Gate D Final Soak Verified PASS; v1.27.0 Release Ready)
+**Production Commit SHA:** `6b5605f9b5acf9f665cbd22d22fa7cd2ff02cb85` (v1.27.0 Web Cutover DEPLOYED to Production; Application Code `c4c2390`; Candidate Image sha256:bf6afa7d in Container `d27e98ab4150` Active; Public HTTPS 200 OK; Dark-Only Theme & Regional Pricing Verified)  
+**Latest main Commit SHA:** `6b5605f9b5acf9f665cbd22d22fa7cd2ff02cb85` (Production Release v1.27.0 Deployed & Verified 100% Green under Founder Authorization)
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)  
 
@@ -18,7 +18,7 @@ This document establishes the authoritative status for every platform component 
 
 | Subsystem Component | Local Impl | Tested | Committed | Merged to `main` | Deployed Prod | Operational Status & Notes |
 |---|:---:|:---:|:---:|:---:|:---:|---|
-| **Next.js Full-Stack Web App** | ✅ | ✅ | ✅ | ✅ | ✅ | Running v1.26.0 candidate image `edclipse-web:candidate-v1.26.0-9e1c03a` (commit `9e1c03a`, ID `sha256:38af5438f57c...`) in container `b7b3cefa4fc2`. Ready in 1089ms; public HTTPS HTTP 200 OK; 48h soak active. |
+| **Next.js Full-Stack Web App** | ✅ | ✅ | ✅ | ✅ | ✅ | Running v1.27.0 candidate image `edclipse-web:candidate-v1.27.0-c4c2390` (commit `c4c2390`, ID `sha256:bf6afa7df006...`) in container `d27e98ab4150`. Switchover downtime ~2s; public HTTPS HTTP 200 OK; Dark-Only theme active. |
 | **Dual-Method MFA (TOTP + Email)** | ✅ | ✅ | ✅ | ✅ | ✅ | 110/110 tests pass; TOTP QR scannable; Email OTP explicit dispatch; Step-Up active. |
 | **Session Concurrency Limits** | ✅ | ✅ | ✅ | ✅ | ✅ | Staff capped at 5 sessions; students 1 or 2 sessions; FIFO eviction active. |
 | **Sign Out Everywhere** | ✅ | ✅ | ✅ | ✅ | ✅ | Revokes all web sessions and all desktop devices; preserves current session. |
@@ -41,7 +41,8 @@ This document establishes the authoritative status for every platform component 
 | **Native Desktop Staff Access Matrix & Remote Device Manager (Phase 2.6)** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | Read-only foundation in `AccessMatrixView.tsx` & `/api/desktop/admin/access-matrix/*`. Merged to `main` via PR #27 (Commit `0931b9e`). Post-merge CI Run #101 PASSED. Staff directory, 360 inspector with full RBAC 4.0 capability evaluation, trusted device inventory with privacy masking; CodeRabbit remediations verified across database error propagation, stale profile cancellation, isDenied reset, null error body, nullable lastSeenAt, and role parity; 68/68 integration assertions pass across 9 gates; 13/13 Vitest tests pass in `access-matrix.test.tsx`; full suite 114/114 pass across 12 files; 0 build errors; Semgrep 0 findings; dual-auth mutations proposal drafted. |
 | **Native Desktop Security Audit Log Explorer (Phase 2.7)** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | Read-only foundation in `AuditLogExplorerView.tsx` & `/api/desktop/admin/audit-logs/*`. Merged to `main` via PR #29 (Commit 2efafca). Post-merge CI Run #39391638171 PASSED. Extended `@edclipse/contracts/audit`; forensic actor & target filtering, structured diff inspector drawer, student PII redaction engine (IPv4/IPv6, student names, emails), closed targetId and free-text search privacy oracles; 240/240 assertions pass across 9 gates; 144/144 full Vitest tests pass across 14 files; Next.js 36 routes clean; Desktop Vite build clean; Semgrep 0 findings. |
 | **Universal UI/UX Refinement & Brand Modernization (Phase 2.8)** | ✅ (Batches 1-6 Implemented) | 🟢 (281/281 Web & 193/193 Desktop Passing) | 🟢 (Batches 1-6 Merged to main) | ✅ (Batches 1-6 Merged) | 🟡 | Official Horizon E Brand Identity merged via PR #30 (`cda3feb`). Batch 1 Sovereign Amethyst Shared UI Foundation merged via PR #31 (`e46cfdd`). Batch 2 Storefront Modernization squash-merged via PR #32 (`798d79c`). Batch 3 Learner Space, Auth & Regional Billing squash-merged via PR #33 (`2f5407b`). Batch 4 Student Account, Security, Wallet, Rewards & Legal squash-merged via PR #34 (`2a6990e`). Batch 5 Web Admin & Staff Console (22 routes) squash-merged via PR #35 (`262eea5`). Batch 6 Windows Desktop Control Center (all 21 views across 5 domains) squash-merged via PR #36 (`9cb6f28`). Pre-merge baselines preserved at tags `v1.17.0-batch2-sovereign-amethyst-verified` (`d192c5f`), `v1.18.0-batch3-sovereign-amethyst-verified` (`c040196`), `v1.19.0-batch4-sovereign-amethyst-verified` (`d7f26a7`), `v1.20.0-batch5-sovereign-amethyst-verified` (`5407111`), and `v1.21.0-batch6-sovereign-amethyst-verified` (`620ddcb`). Post-merge CI Run #39792338973 passed 100% GREEN (51/51 steps). Native Windows packaging (MSI/NSIS) & GPU verification required before installer release. Release gates 1–4 remain LOCKED under Rule 18. |
-| **Permanent Dark-Only Theme & Regional Pricing Fix** | ✅ | ✅ | ✅ | ✅ (PR #42 Merged) | ❌ | Squash-merged to main via PR #42 (Commit `c4c2390`). Post-merge CI Run #40754160183 passed 100% GREEN (30/30 steps). Light/System themes removed; authoritative user pricingRegion locked across all APIs; Admin Regional Pricing Matrix (USD/PKR/INR) active with base USD edit protection; 345/345 local tests passing; 0 tsc errors. Zero production deployment; production soak running untouched on v1.26.0 (container `b7b3cefa4fc2`). |
+| **Permanent Dark-Only Theme & Regional Pricing Fix** | ✅ | ✅ | ✅ | ✅ (PR #42 Merged) | ✅ (v1.27.0 Deployed) | DEPLOYED to production VPS container `d27e98ab4150` under founder authorization. 100% live verification passed: dark-only SSR, 0 theme toggles, USD/PKR/INR regional parity, client arbitrage HTTP 400 defense, base USD edit protection. Rollback image `edclipse-web:candidate-v1.26.0-9e1c03a` preserved. |
+| **Admin User API Security & BigInt Serialization Fix** | ✅ | ✅ | 🟡 (Branch) | ❌ | ❌ | Fix implemented in `src/app/api/admin/users/[id]/route.ts` & `src/lib/admin-user-dto.ts`. Explicit `ADMIN_USER_DETAIL_SELECT` & `ADMIN_USER_UPDATE_SELECT` eliminate BigInt serialization errors and strip all 12 sensitive credential fields (`passwordHash`, `mfaSecretEncrypted`, `totpLastUsedCounter`, `ownerClaimTokenHash`, etc.); `safeJsonResponse` converts BigInts to strings with zero precision loss; 66/66 test assertions pass; 0 tsc errors. Dedicated branch `fix/admin-user-api-bigint-and-security` ready for PR. Production locked under Rule 18. |
 | **RBAC 4.0 Governance** | ✅ | ✅ | ✅ | ✅ | ✅ | Capability registry (4,221 lines), break-glass, temporary grants, sensitive approvals. |
 | **Storefront & Dynamic Homepage** | ✅ | ✅ | ✅ | ✅ | ✅ | Dynamic row builder, audience targeting engine, private LMS redirection for guests. |
 | **Bunny Stream Video CDN** | ✅ | ✅ | ✅ | ✅ | ✅ | Library 763761; SHA-256 presigned direct TUS uploads; dynamic anti-piracy watermarks. |
@@ -60,12 +61,12 @@ This document establishes the authoritative status for every platform component 
 
 ### Production Infrastructure (Contabo VPS `169.58.74.10`)
 - **Containers**:
-  - `edclipse_web` (Next.js 15.5.26 standalone container, ID `78e14ca53a5b42e9773b82b3a6d546b7f6408c8967c117f3cf2ab18954e467a5`, image `edclipse-web:candidate-7ee0ff2` [ID `sha256:e9210c1cdc70998a81a506873c315c585356a178af7694d62fc3d77fc8cc09b8`], healthy, dual-network attached).
+  - `edclipse_web` (Next.js 15.5.26 standalone container, ID `d27e98ab415093096745e73e417bc9441b4cc85763baa7d02d080ee0baa56cc1`, image `edclipse-web:candidate-v1.27.0-c4c2390` [ID `sha256:bf6afa7df006b033cc7307a4cdc64b94b5f38aaf5d40abbb2d23a99715993583`], healthy, dual-network attached).
   - `edclipse_postgres` (PostgreSQL 16-alpine, healthy, volume mounted on NVMe).
   - `edclipse_caddy` (Caddy 2.8-alpine reverse proxy, healthy, automated TLS on port 443).
 - **Available Disk Space**: 23 GB available on root partition `/dev/sda1` (77% used).
-- **Live Database Backup**: `/home/edclipse/edclipse-backups/edclipse_prod_pre_master_hotfix_v2_20261017_175046.dump` (457 KB, 634 TOC items, integrity verified).
-- **Rollback Image**: `edclipse-web:rollback-pre-gate4-phase2-11` (ID `a7ebaea78b0c03ab4483d6a4c94e09ffdb72d5656c3a67847d444564bdb26422`).
+- **Live Database Backup**: `/home/edclipse/Edclipse/backups/daily/edclipse-2026-10-30_16-06-49.dump` (645 TOC items, integrity verified, uploaded offsite).
+- **Rollback Image**: `edclipse-web:candidate-v1.26.0-9e1c03a` [ID `sha256:38af5438f57c0d4f93d26701e26b08f700087fdd3fa40bd1a1fb05473cff3662`] via `docker-compose.candidate-v1.26.yml`.
 
 ### Desktop Workstation Environment (Windows 11 x64)
 - **Primary GPU**: NVIDIA GeForce RTX 5080 (16,303 MB total VRAM, 14,738 MB free VRAM).
