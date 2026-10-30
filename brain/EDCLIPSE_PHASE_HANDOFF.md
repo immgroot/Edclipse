@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `6b5605f9b5acf9f665cbd22d22fa7cd2ff02cb85` (`origin/main`, PR #42 merge `c4c2390`)  
-**Active Working Branch**: `main` (Merge Commit `cfecf467f64b571916b47cec821f2f59eb9137e5`; Production Cutover Locked)
-**Current Milestone**: v1.27.0 Production Release & Live Verification COMPLETED
-**Status**: **`v1.27.0 PRODUCTION WEB CUTOVER EXECUTED (CONTAINER d27e98ab4150, ~2s DOWNTIME, 100% POST-DEPLOYMENT VERIFICATION GREEN); DARK-ONLY THEME & REGIONAL PRICING ACTIVE; GATE 6 CLIENT RELEASE LOCKED UNDER RULE 18`**
+**Current Baseline Commit**: `5a74a846ed4c75a9f8b597ecdfde2f6529e82b6e` (`origin/main`, Application Baseline `cfecf467f64b571916b47cec821f2f59eb9137e5`)
+**Active Working Branch**: `main` (Head `5a74a846ed4c75a9f8b597ecdfde2f6529e82b6e`; v1.27.1 DEPLOYED to Production VPS)
+**Current Milestone**: v1.27.1 Security Patch Production Release & Live Verification COMPLETED
+**Status**: **`v1.27.1 PRODUCTION WEB CUTOVER EXECUTED (CONTAINER 78c156d3efc2, ~3s DOWNTIME, 100% 6-GATE LIVE VERIFICATION GREEN); ADMIN USER API BIGINT RESOLVED & CREDENTIAL LEAKS ELIMINATED; DARK-ONLY THEME & REGIONAL PRICING ACTIVE; GATE 6 CLIENT RELEASE LOCKED UNDER RULE 18`**
 **Last Synchronized**: 2026-10-30  
 
 ---

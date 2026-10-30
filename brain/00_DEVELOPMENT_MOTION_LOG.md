@@ -2737,3 +2737,53 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Merge Commit SHA**: `cfecf467f64b571916b47cec821f2f59eb9137e5`
 - **Post-Merge CI Run**: `41117508771` (SUCCESS)
 - **Status**: **`MERGED INTO MAIN` — POST-MERGE CI 100% GREEN — PRODUCTION LOCKED UNDER RULE 18**
+
+---
+
+### Motion 2026-10-31.20 — Edclipse Classic v1.27.1 Security Patch Production Release & Live Verification Completed
+- **Objective**: Execute controlled production deployment of Edclipse Classic v1.27.1 under explicit founder release authorization, verify immutable Docker image build, execute Compose cutover with container recreation, run comprehensive 6-gate live verification battery (Admin User API BigInt serialization resolution, strict 13-field sensitive credential exclusion, dark-only theme SSR, regional pricing and client arbitrage defense, database schema integrity, zero 5xx telemetry, and rollback readiness), and establish production baseline under Master Rules 17 and 18.
+- **Actions Taken**:
+  - **Mandatory Pre-Deployment Verification (Phase 1)**:
+    * Reconfirmed application baseline commit `cfecf467f64b571916b47cec821f2f59eb9137e5` (PR #43 squash-merge on `main`) and verified documentation head `5a74a846ed4c75a9f8b597ecdfde2f6529e82b6e`.
+    * Reconfirmed GitHub Actions CI Runs `41117508771` (application baseline) and `41118265864` (documentation head) passed 100% SUCCESS across all 30 test steps.
+    * Verified application diff since v1.27.0 (`c4c2390`) is strictly 2 files: `src/lib/admin-user-dto.ts` (+414 lines) and `src/app/api/admin/users/[id]/route.ts` (-57/+22 lines). Zero lines outside approved PR #43 security fix.
+    * Verified zero new Prisma migrations (`prisma/migrations/` diff is 0 lines; exactly 19 migrations present in `_prisma_migrations`).
+    * Generated fresh pre-deployment production database dump `/home/edclipse/backups/edclipse_prod_pre_v1_27_1_20261030_201206.dump` (475,027 bytes, `PGDMP` magic header verified, 641 active TOC items, SHA-256 `c345c85b6dcdcfc5fc2bc3d14c6d9b71fd6ece80eb5c7c965296a56a1cffb474`), duplicated to `/home/edclipse/Edclipse/backups/daily/`.
+    * Verified rollback image `edclipse-web:candidate-v1.27.0-c4c2390` / `edclipse-web:rollback-v1.27.0-c4c2390` (Image ID `sha256:bf6afa7df006...`) and Compose override `docker-compose.candidate-v1.27.yml`.
+    * Checked VPS host capacity (20 GB disk free on `/dev/sda1`, 6.6 GB RAM available) and `.env.production` (permissions 600).
+    * Recorded baseline container metadata: ID `d27e98ab4150`, status `running`, health `healthy`, 0 restarts, pre-cutover public HTTPS 200 in 85ms.
+    * Fast-forwarded VPS working tree cleanly to `5a74a846ed4c75a9f8b597ecdfde2f6529e82b6e`.
+  - **Image Build & Container Cutover (Phase 2)**:
+    * Built candidate image `edclipse-web:candidate-v1.27.1-cfecf46` on VPS (ID: `sha256:9d929aec5477a595676ed499d60a219054c70877b1ae966c3261da3ffbda26d0`, size 381 MB, user `nextjs` UID 1001).
+    * Staged Compose override `docker-compose.candidate-v1.27.1.yml` and rollback script `scripts/rollback_v1_27_1_to_v1_27_0.sh`.
+    * Executed cutover via `/home/edclipse/Edclipse/scripts/execute_v1_27_1_cutover.sh`:
+      - Recreated `edclipse_web` with Compose override in ~3 seconds switchover.
+      - Container-native health check `http://127.0.0.1:3000/api/health` passed on attempt 2.
+      - Public HTTPS health check `https://edclipse.com/api/health` passed (HTTP 200).
+  - **Live Post-Deployment Verification Battery (Phase 3)**:
+    * **Gate 1 (Admin User API & BigInt Security Resolution)**:
+      - Unauthenticated probe to `/api/admin/users/test-user-id` strictly failed closed with HTTP 401.
+      - Authenticated request for Founder user `bootstrap_0b82f0248c592af052cb2089eff3eca5` (with active `totpLastUsedCounter: 59741800`) returned HTTP 200 with 20.9 KB of rich JSON — zero BigInt serialization errors.
+      - Strict 13-field sensitive credential exclusion: `passwordHash`, `mfaSecret`, `mfaPendingSecret`, `mfaSecretEncrypted`, `mfaPendingSecretEncrypted`, `totpLastUsedCounter`, `mfaRecoveryCodes`, `mfaRecoveryCodesGeneratedAt`, `ownerClaimTokenHash`, `ownerClaimPendingEmail`, `ownerClaimExpiresAt`, `superAdminClaimedAt`, and `sessionToken` verified 100% stripped from response.
+      - `PATCH /api/admin/users/[id]` returned HTTP 200 with sanitized response DTO and zero sensitive fields.
+    * **Gate 2 (Dark-Only Theme)**:
+      - Homepage `https://edclipse.com/` root HTML verified rendering `<html lang="en" class="dark" style="color-scheme:dark">`. Zero light theme flicker.
+    * **Gate 3 (Regional Pricing & Arbitrage Defense)**:
+      - Authenticated membership catalog `/api/membership/tiers` verified returning 3 active tiers with authoritative base price ($2.49 USD / 249 minor) and PKR regional pricing (`40000` minor) for student `xciel.99@gmail.com`.
+      - Checkout order creation `POST /api/checkout/create-order` strictly rejected student currency arbitrage override (`currency: "USD"` for PK user) with HTTP 400 `CLIENT_CURRENCY_OVERRIDE_FORBIDDEN`.
+    * **Gate 4 (Database Schema Integrity)**:
+      - PostgreSQL 16 `_prisma_migrations` confirmed exactly 19 applied migrations, zero failed migrations, zero schema drift.
+    * **Gate 5 (Operational Telemetry & Caddy)**:
+      - Container `78c156d3efc2fc7dae349f39d443fb239aab5c123f4f9d62c1c10bb52b0c6ff3` running healthy with 0 restarts.
+      - Caddy access logs confirmed zero 5xx HTTP responses across cutover and verification traffic.
+      - Public HTTPS `/api/health` returned HTTP 200 in ~446ms with PostgreSQL 16 connected.
+    * **Gate 6 (Rollback Readiness)**:
+      - Rollback image `edclipse-web:candidate-v1.27.0-c4c2390` / `edclipse-web:rollback-v1.27.0-c4c2390` (`bf6afa7df006`) verified preserved on host.
+      - Rollback runner `scripts/rollback_v1_27_1_to_v1_27_0.sh` verified executable.
+  - **Governance Invariants Preserved**:
+    * Zero database migrations executed. Zero schema changes. Zero client installer release (Windows installer `1.2.3` remains locked). Zero live Bunny Stream caption syncing. All Master Rule 18 boundaries preserved.
+- **Target Surfaces**: `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `EDCLIPSE_V1_27_1_PRODUCTION_RELEASE_COMPLETION_REPORT.md`.
+- **Git Branch**: `main`
+- **Application Baseline Commit**: `cfecf467f64b571916b47cec821f2f59eb9137e5`
+- **Documentation Head SHA**: `5a74a846ed4c75a9f8b597ecdfde2f6529e82b6e`
+- **Status**: **`DEPLOYED` — v1.27.1 ACTIVE ON PRODUCTION VPS (`169.58.74.10`, CONTAINER `78c156d3efc2`) — 100% 6-GATE LIVE VERIFICATION PASSED (RULE 18 COMPLIANT)**
