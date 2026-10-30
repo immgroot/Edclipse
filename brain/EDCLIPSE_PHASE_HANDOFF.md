@@ -670,3 +670,12 @@
    - Authored EDCLIPSE_V1_27_0_RELEASE_RUNBOOK_AND_VERIFICATION_CHECKLIST.md.
    - Reconfirmed all 6 technical invariants: zero migrations, schema compatibility, pricing resolution parity, dark-theme SSR, and v1.26.0 rollback compatibility.
    - VPS status: container b7b3cefa4fc2 Up 8+ hours (healthy), 0 restarts. Gate 6 Windows installer packaging (1.2.3) and live Bunny Stream caption syncing remain locked under Rule 18.
+
+8. **Gate D Final Acceptance & v1.27.0 Release Readiness Checkpoint**:
+   - 48-hour soak observation window completed (October 30, 2026 at 12:24:02 UTC).
+   - Gate D final acceptance: **PASS** across all 8 criteria.
+   - Production container `edclipse_web` monotonically active for **49h 08m** with **0 restarts** and **0s unexpected downtime**.
+   - Caddy access logs: 2,444/2,445 non-5xx requests (99.959%); zero 502/503/504 Bad Gateway errors; 1 internal staff admin BigInt serialization 500 analyzed and isolated.
+   - PostgreSQL 16: 19/19 migrations applied, 99.984% buffer cache hit ratio, 0.0181% rollback ratio. 100% entity and financial integrity preserved.
+   - Baseline commit: `a642e849c7656911bc6c77672a497f71c9822228` (CI 30/30 green, 0 new migrations).
+   - Release recommendation: **GO FOR v1.27.0 CUTOVER**. Stopped awaiting founder authorization under Rule 18.

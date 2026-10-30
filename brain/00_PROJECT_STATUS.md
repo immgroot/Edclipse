@@ -1,7 +1,7 @@
 # Authoritative Master Project Status — EDCLIPSE
 
 **Production Commit SHA:** `9e1c03a9266b0ee9854eed26930a3ad4227e2dcf` (v1.26.0 Web Cutover DEPLOYED to Production; Candidate Image sha256:38af5438 Active; 48h Soak Monitoring In Progress)  
-**Latest main Commit SHA:** `ec3cc81507aed23ec47e9c0fd3b5d5cd1e19839a` (docs(governance): record PR #42 squash-merge, post-merge CI green, and soak invariants under Rule 17; PR #42 merge commit c4c2390; Post-merge CI Run 40754160183 PASSED green)
+**Latest main Commit SHA:** `a642e849c7656911bc6c77672a497f71c9822228` (docs(governance): record Option A founder release decision and v1.27.0 preparation under Rule 17; Gate D Final Soak Verified PASS; v1.27.0 Release Ready)
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)  
 
