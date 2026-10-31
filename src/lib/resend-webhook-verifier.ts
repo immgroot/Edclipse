@@ -62,13 +62,13 @@ export function parseWebhookSecret(secret: string): Buffer | null {
 }
 
 /**
- * Cryptographically verifies Resend (Svix) webhook signatures.
+ * Cryptographically verifies Resend (Svix) webhook signatures with byte fidelity.
  *
  * Requirements:
  * 1. Checks presence of svix-id, svix-timestamp, svix-signature headers.
  * 2. Enforces timestamp freshness within tolerance window (default 300s) to prevent replay attacks.
  * 3. Constructs signature payload: `${svix_id}.${svix_timestamp}.${raw_body}`.
- * 4. Computes HMAC-SHA256 digest using decoded base64 secret.
+ * 4. Computes HMAC-SHA256 digest using decoded base64 secret buffer.
  * 5. Compares against provided v1 signatures using constant-time equality check (timingSafeEqual).
  */
 export function verifyResendWebhookSignature(
@@ -111,12 +111,14 @@ export function verifyResendWebhookSignature(
     };
   }
 
-  const bodyStr = Buffer.isBuffer(rawBody) ? rawBody.toString("utf8") : rawBody;
-  const signedContent = `${svixId}.${svixTimestampStr}.${bodyStr}`;
+  // Preserve raw byte fidelity for HMAC digest calculation
+  const prefixBuffer = Buffer.from(`${svixId}.${svixTimestampStr}.`, "utf8");
+  const rawBodyBuffer = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(rawBody, "utf8");
 
   const expectedSignatureBase64 = crypto
     .createHmac("sha256", secretBuffer)
-    .update(signedContent, "utf8")
+    .update(prefixBuffer)
+    .update(rawBodyBuffer)
     .digest("base64");
 
   const expectedSigBuffer = Buffer.from(expectedSignatureBase64, "utf8");
@@ -179,12 +181,14 @@ export function generateResendWebhookSignature(
   const svixId = options?.svixId || `msg_${crypto.randomBytes(12).toString("hex")}`;
   const timestamp = options?.timestamp ?? Math.floor(Date.now() / 1000);
   const svixTimestampStr = String(timestamp);
-  const bodyStr = Buffer.isBuffer(rawBody) ? rawBody.toString("utf8") : rawBody;
 
-  const signedContent = `${svixId}.${svixTimestampStr}.${bodyStr}`;
+  const prefixBuffer = Buffer.from(`${svixId}.${svixTimestampStr}.`, "utf8");
+  const rawBodyBuffer = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(rawBody, "utf8");
+
   const signatureBase64 = crypto
     .createHmac("sha256", secretBuffer)
-    .update(signedContent, "utf8")
+    .update(prefixBuffer)
+    .update(rawBodyBuffer)
     .digest("base64");
 
   return {

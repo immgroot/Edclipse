@@ -1185,43 +1185,54 @@
 ## 36. Phase 4.1 Resend Delivery Webhook Observability & Correlation Handoff
 
 1. **Current Architectural State**:
-   - **PHASE 4.1 STATUS**: **LOCALLY IMPLEMENTED & VERIFIED** (Draft PR Prepared).
+   - **PHASE 4.1 STATUS**: **REMEDIATED & VERIFIED ON BRANCH** (Draft PR #48 Updated).
    - Dedicated Branch: `feat/phase-4-1-resend-webhook-observability` branched from `main` (`c7c443b95936f87d182427dc3827fe14af4e99a5`).
    - Webhook Ingestion Route: `POST /api/webhooks/resend` (`src/app/api/webhooks/resend/route.ts`).
+   - Bounded Stream Body Reader: `src/lib/bounded-body-reader.ts` (enforces 64 KB ceiling, terminates chunked streams, preserves 100% byte fidelity).
    - Svix Signature Verifier: `src/lib/resend-webhook-verifier.ts` (HMAC-SHA256, 300s replay window, constant-time `crypto.timingSafeEqual`).
-   - Ingestion & State Machine Service: `src/lib/resend-webhook-service.ts` (masked PII logging, monotonic status ranking, atomic `svixId` deduplication).
-   - Outbound Correlation: `src/lib/email.ts` captures Resend email IDs and attaches opaque `notificationId` metadata tag; `src/lib/subscription-expiry-runner.ts` persists `emailProviderId` and status to `Notification`.
-   - Forward Migration: `prisma/migrations/20261101120000_email_webhook_events/migration.sql` adds `EmailWebhookEvent` table and `Notification` tracking fields.
+   - Ingestion & Transactional State Machine Service: `src/lib/resend-webhook-service.ts` (atomic Prisma interactive transaction `$transaction`, deduplication on `svixId`, provider message identity verification via `EmailDeliveryAttempt`, monotonic delivery transitions).
+   - Outbound Correlation & Attempt History: `src/lib/email.ts` captures Resend email IDs and passes `notificationId`; `src/lib/subscription-expiry-runner.ts` creates and updates `EmailDeliveryAttempt` on initial dispatch and retries, preserving full attempt history and preventing older attempts from overriding newer ones.
+   - Forward Migration: `prisma/migrations/20261101120000_email_webhook_events/migration.sql` adds `EmailDeliveryAttempt` and `EmailWebhookEvent` tables and `Notification` tracking fields.
 
 2. **Automated Test Battery Verification**:
-   - Webhook Security Test Suite: `tests/test_resend_webhook_security.ts` — **15/15 Scenarios PASSED (100% GREEN)**.
-     * Scenario 1: Missing Svix headers rejected with HTTP 400.
-     * Scenario 2: Invalid Svix secret configuration fails closed with HTTP 500.
-     * Scenario 3: Forged Svix signature rejected with HTTP 401.
-     * Scenario 4: Wrong secret signature rejected with HTTP 401.
-     * Scenario 5: Tampered payload rejected with HTTP 401.
-     * Scenario 6: Stale timestamp (> 300s) rejected with HTTP 401.
-     * Scenario 7: Future timestamp (> 300s) rejected with HTTP 401.
-     * Scenario 8: Valid signature accepted with HTTP 200.
-     * Scenario 9: Oversized payload (> 64 KB) rejected with HTTP 413.
-     * Scenario 10: Masked recipient email stored without student PII.
-     * Scenario 11: Monotonic state machine prevents out-of-order delivery state regression.
-     * Scenario 12: Replay attack with duplicate `svixId` handled idempotently without error.
-     * Scenario 13: Uncorrelated webhook handled safely without crashing.
-     * Scenario 14: Rate limiting threshold enforces HTTP 429.
-     * Scenario 15: Full end-to-end correlation from outbound dispatch to webhook delivery.
+   - Webhook Security & Concurrency Test Suite: `tests/test_resend_webhook_security.ts` — **22/22 Scenarios PASSED (100% GREEN)**.
+     * Scenario 1: Valid Svix signature verification succeeds.
+     * Scenario 2: Tampered payload or forged signature rejected (HTTP 401).
+     * Scenario 3: Missing svix-signature header fails closed (HTTP 401).
+     * Scenario 4: Expired timestamp (> 300s) fails freshness check.
+     * Scenario 5: Future timestamp (> 300s) fails freshness check.
+     * Scenario 6: Replay attack beyond tolerance window blocked.
+     * Scenario 7: Concurrent duplicate deliveries handle race conditions via unique constraint (P2002).
+     * Scenario 8: Malformed JSON payload returns HTTP 400.
+     * Scenario 9: Missing provider message ID handled gracefully without mutating attempts.
+     * Scenario 10: Unknown event type recorded safely as IGNORED without crash.
+     * Scenario 11: Monotonic delivery state machine validates permitted transitions.
+     * Scenario 12: Database failure in transaction returns retryable HTTP 500.
+     * Scenario 13: Unrecorded providerMessageId is not trusted; notification remains unmutated.
+     * Scenario 14: Tag-attempt mismatch is rejected as CORRELATION_MISMATCH.
+     * Scenario 15: Old-attempt events arriving after a retry do not overwrite newer attempt states on Notification.
+     * Scenario 16: Bounded body reader rejects oversized payload (> 64 KB) with PAYLOAD_TOO_LARGE.
+     * Scenario 17: Bounded body reader handles stream without Content-Length, halting immediately upon ceiling breach.
+     * Scenario 18: Trusted IP extraction prioritizes Caddy X-Real-IP over spoofed X-Forwarded-For.
+     * Scenario 19: Provider bounce sanitization strips raw student emails, server IPs, and limits length.
+     * Scenario 20: Missing or invalid event timestamps handle safely with fallback to now.
+     * Scenario 21: Missing RESEND_WEBHOOK_SECRET fails closed with HTTP 500.
+     * Scenario 22: Expiry runner attaches notificationId, captures message ID, and records EmailDeliveryAttempt.
    - Regression Test Battery: `tests/test_subscription_expiry_runner.ts` — **174/174 assertions PASSED (100% GREEN)**.
+   - Total Assertions Passing: **196/196 PASSED**.
+   - Real PostgreSQL 16 Test Battery: `tests/test_real_postgres_resend_webhooks.ts` wired into `.github/workflows/payments-postgresql-integration.yml`.
    - Static Typecheck: `pnpm.cmd exec tsc --noEmit` — **0 errors**.
 
 3. **Privacy & Security Guarantees**:
    - Zero student emails or user IDs in webhook correlation tags (`notificationId` is an opaque UUID/CUID).
-   - Raw recipient emails are masked prior to storage in `EmailWebhookEvent.recipientMasked`.
-   - Monotonic state hierarchy: `BOUNCED` / `COMPLAINED` [3] > `DELIVERED` [2] > `SENT` / `DELAYED` [1] > `PENDING` [0]. Late-arriving `email.sent` webhooks cannot overwrite terminal delivery states.
-   - Rate limit of 300 req/min per IP prevents DoS amplification.
-   - 64 KB request body limit prevents memory exhaustion.
+   - Raw recipient emails are masked prior to storage in `EmailWebhookEvent.recipientMasked` and `EmailDeliveryAttempt.recipientMasked`.
+   - Provider bounce messages are sanitized with regex (`[REDACTED_EMAIL]`, `[REDACTED_IP]`) and truncated to 255 characters.
+   - Zero raw exception objects logged in public route.
+   - Two-tier rate limiting: 60 req/min for untrusted/pre-auth; 600 req/min burst allowance for authenticated Resend traffic.
+   - Caddy reverse-proxy `X-Real-IP` prioritized over spoofable client forwardings.
 
 4. **Production Governance Boundaries (Rule 18)**:
-   - PR Status: **DRAFT ONLY** (`feat/phase-4-1-resend-webhook-observability` &rarr; `main`).
+   - PR Status: **DRAFT ONLY** ([PR #48](https://github.com/immgroot/Edclipse/pull/48)).
    - Merge: **STRICTLY PROHIBITED** until explicit founder authorization.
    - Production Deployment: **STRICTLY PROHIBITED**.
    - Database Migration on VPS: **STRICTLY PROHIBITED**.

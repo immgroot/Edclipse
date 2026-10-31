@@ -49,6 +49,7 @@ import { prisma } from "@/lib/db";
 import { sendSubscriptionExpiryEmail } from "@/lib/email";
 import { getAppUrl } from "@/lib/app-url";
 import { ResolvedSubscriptionState } from "@/lib/subscription-resolver";
+import { maskRecipientEmail, sanitizeBounceMessage } from "@/lib/resend-webhook-service";
 
 /**
  * 64-bit integer constant for PostgreSQL batch runner advisory locking.
@@ -858,7 +859,26 @@ export async function runSubscriptionExpiryJob(
             let emailSent = !freshSub.user.email;
             let providerErr: string | null = null;
             let retryDispatchOutcome: EmailDispatchAttemptResult | null = null;
+            let retryAttemptRecord: any = null;
+
             if (freshSub.user.email) {
+              if (typeof db.emailDeliveryAttempt?.findMany === "function" && typeof db.emailDeliveryAttempt?.create === "function") {
+                const prevAttempts = await db.emailDeliveryAttempt.findMany({
+                  where: { notificationId: existingAlert.id },
+                  orderBy: [{ attemptNumber: "desc" }],
+                  take: 1,
+                });
+                const nextAttemptNum = (prevAttempts[0]?.attemptNumber || 1) + 1;
+                retryAttemptRecord = await db.emailDeliveryAttempt.create({
+                  data: {
+                    notificationId: existingAlert.id,
+                    attemptNumber: nextAttemptNum,
+                    recipientMasked: maskRecipientEmail(freshSub.user.email),
+                    status: "PENDING",
+                  },
+                });
+              }
+
               providerAttempts++;
               retryDispatchOutcome = await executeEmailDispatch(dispatchEmail, {
                 email: freshSub.user.email,
@@ -873,6 +893,17 @@ export async function runSubscriptionExpiryJob(
               providerErr = retryDispatchOutcome.errorMessage;
               if (retryDispatchOutcome.isProviderFailure) {
                 providerFailures++;
+              }
+
+              if (retryAttemptRecord && typeof db.emailDeliveryAttempt?.update === "function") {
+                await db.emailDeliveryAttempt.update({
+                  where: { id: retryAttemptRecord.id },
+                  data: {
+                    status: emailSent ? "SENT" : "FAILED",
+                    providerMessageId: retryDispatchOutcome.providerMessageId || null,
+                    bounceReason: !emailSent ? sanitizeBounceMessage(providerErr) : null,
+                  },
+                });
               }
             }
 
@@ -945,7 +976,20 @@ export async function runSubscriptionExpiryJob(
           let emailDelivered = false;
           let dispatchErr: string | null = null;
           let initialDispatchOutcome: EmailDispatchAttemptResult | null = null;
+          let initialAttemptRecord: any = null;
+
           if (freshSub.user.email) {
+            if (typeof db.emailDeliveryAttempt?.create === "function") {
+              initialAttemptRecord = await db.emailDeliveryAttempt.create({
+                data: {
+                  notificationId: initialNotification.id,
+                  attemptNumber: 1,
+                  recipientMasked: maskRecipientEmail(freshSub.user.email),
+                  status: "PENDING",
+                },
+              });
+            }
+
             providerAttempts++;
             initialDispatchOutcome = await executeEmailDispatch(dispatchEmail, {
               email: freshSub.user.email,
@@ -960,6 +1004,17 @@ export async function runSubscriptionExpiryJob(
             dispatchErr = initialDispatchOutcome.errorMessage;
             if (initialDispatchOutcome.isProviderFailure) {
               providerFailures++;
+            }
+
+            if (initialAttemptRecord && typeof db.emailDeliveryAttempt?.update === "function") {
+              await db.emailDeliveryAttempt.update({
+                where: { id: initialAttemptRecord.id },
+                data: {
+                  status: emailDelivered ? "SENT" : "FAILED",
+                  providerMessageId: initialDispatchOutcome.providerMessageId || null,
+                  bounceReason: !emailDelivered ? sanitizeBounceMessage(dispatchErr) : null,
+                },
+              });
             }
           } else {
             // If user has no email address configured, in-app notification suffices

@@ -3446,3 +3446,45 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060`
 - **Status**: **`PHASE 4.1 LOCALLY IMPLEMENTED & VERIFIED` — 100% TEST COVERAGE (189/189) — DRAFT PR READY — STRICT GOVERNANCE HOLD UNDER RULE 18**
 
+
+---
+
+### Motion 2026-11-01.09 — Phase 4.1 PR #48 Security & Data-Integrity Targeted Remediation
+- **Objective**: Execute authorized targeted security and data-integrity remediation on branch `feat/phase-4-1-resend-webhook-observability` under founder directive (`Founder Directive: Phase 4.1 PR #48 — Security & Data-Integrity Remediation — Founder decision: NO-GO for merge. GO for targeted remediation on the existing feature branch`). Remediate transactional event processing, provider message correlation, PII & bounce sanitization, bounded stream body reader, reverse proxy rate limiting, and delivery state correctness.
+- **Actions Taken**:
+  - **1. Transactional Event Processing**:
+    * Refactored `processResendWebhook` in `src/lib/resend-webhook-service.ts` to wrap all mutations inside an atomic Prisma interactive transaction (`tx.$transaction`) with ReadCommitted isolation.
+    * Enforced that event insertion into `EmailWebhookEvent`, `EmailDeliveryAttempt` status updates, and `Notification` summary updates succeed or fail together; zero partial state mutations.
+    * Database failures cleanly roll back the entire transaction block and return retryable HTTP 500 to provider.
+  - **2. Provider Message Correlation & Attempt History**:
+    * Introduced `EmailDeliveryAttempt` model in `prisma/schema.prisma` and updated forward migration `20261101120000_email_webhook_events/migration.sql`.
+    * Extended `runSubscriptionExpiryJob` in `src/lib/subscription-expiry-runner.ts` to record an `EmailDeliveryAttempt` record on both initial dispatch (attempt 1) and retries (attempt N+1), storing `providerMessageId` and `recipientMasked`.
+    * Webhook processing resolves `EmailDeliveryAttempt` strictly by `providerMessageId`. Unrecorded message IDs are rejected as `UNLINKED` without mutating notifications.
+    * Defends against tag spoofing: if `tags.notificationId` is present, it must match `attempt.notificationId`; mismatches are rejected as `CORRELATION_MISMATCH` without mutating notifications.
+    * Preserves retry history: old-attempt events arriving after a retry update only the older attempt record; they do not overwrite or regress newer attempt states on the parent `Notification`.
+  - **3. Bounded Request Processing**:
+    * Created `src/lib/bounded-body-reader.ts` providing `readBoundedBody` with a hard 64 KB ceiling.
+    * Streams `request.body` chunk-by-chunk; immediately cancels the stream reader upon exceeding 64 KB without buffering excess bytes into memory.
+    * Handles absent, malformed, or chunked `Content-Length` headers safely while preserving 100% byte fidelity for HMAC-SHA256 signature verification.
+  - **4. Reverse Proxy Trusted IP & Two-Tier Rate Limiting**:
+    * Created `getTrustedClientIp` in `src/app/api/webhooks/resend/route.ts` prioritizing Caddy's `X-Real-IP` (`header_up X-Real-IP {remote_host}`) over spoofable client `X-Forwarded-For` headers.
+    * Implemented two-tier rate limiting: pre-auth rate limit (60 req/min) for unauthenticated/untrusted requests to prevent HMAC CPU exhaustion; post-auth burst allowance (600 req/min) for verified Resend traffic to ensure high-volume delivery bursts and retries succeed.
+  - **5. PII and Operational Logging**:
+    * Implemented `sanitizeBounceMessage` in `src/lib/resend-webhook-service.ts` stripping emails (`[REDACTED_EMAIL]`), server IPs (`[REDACTED_IP]`), newlines, and bounding length to 255 chars to prevent NDR data leakage.
+    * Removed raw exception-object logging from `src/app/api/webhooks/resend/route.ts`; logs output only sanitized error names (`err.name`), zero student emails, webhook secrets, subjects, or raw payloads.
+  - **6. Delivery State Machine Correctness**:
+    * Formalized `canTransitionAttemptStatus`: strictly blocks regressions from terminal states (`BOUNCED`, `COMPLAINED`), allows asynchronous bounces and complaints after `DELIVERED`, and permits forward progression.
+    * Robust date parsing: implemented `parseSafeDate` to prevent `NaN` date crashes on malformed provider timestamps.
+  - **7. Comprehensive Verification**:
+    * Expanded `tests/test_resend_webhook_security.ts` to **22 comprehensive scenarios**: all 22 passed (100% green).
+    * Re-ran Stage B expiry runner regression battery `tests/test_subscription_expiry_runner.ts`: **174/174 assertions passed (100% green)**. Total: **196/196 test assertions passing**.
+    * Authored `tests/test_real_postgres_resend_webhooks.ts` for real PostgreSQL 16 transactional integration. Added step to `.github/workflows/payments-postgresql-integration.yml`.
+    * TypeScript typecheck clean (`pnpm exec tsc --noEmit` exited with 0 errors).
+  - **8. Master Rule 18 Boundary**:
+    * PR #48 remains strictly in **DRAFT** state. Merge, production deployment, production database migrations, and live Resend webhook activation remain prohibited under Rule 18.
+- **Active Baseline Commit**: `c7c443b95936f87d182427dc3827fe14af4e99a5`
+- **Active Working Branch**: `feat/phase-4-1-resend-webhook-observability`
+- **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060`
+- **Status**: **`PHASE 4.1 REMEDIATION COMPLETE & VERIFIED` — 196/196 ASSERTIONS GREEN — DRAFT PR #48 UPDATED — STRICT GOVERNANCE HOLD UNDER RULE 18**
+
+

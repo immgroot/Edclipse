@@ -120,6 +120,12 @@ jobs:
       - name: Run Payments 5.1 QA Scenarios Battery
         run: pnpm exec tsx scripts/test_payments_5_1_refinements.ts
 
+      - name: Run Phase 4.1 Resend Webhook Security & Concurrency Battery
+        run: pnpm exec tsx tests/test_resend_webhook_security.ts
+
+      - name: Run Phase 4.1 Real PostgreSQL 16 Resend Webhook Integration Battery
+        run: pnpm exec tsx tests/test_real_postgres_resend_webhooks.ts
+
       - name: Validate Next.js Production Build
         run: pnpm run build
         env:
