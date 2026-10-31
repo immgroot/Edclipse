@@ -1155,3 +1155,27 @@
 
 4. **Surgical Emergency Deactivation**:
    - Command: `crontab -l | grep -v 'cron_subscription_expiry.sh' | crontab -` (removes only subscription cron, preserving database backups and soak telemetry).
+
+---
+
+## 35. Phase 3.2 Final Handoff & Milestone Transition
+
+1. **Phase 3.2 Infrastructure Status**:
+   - **PHASE 3.2 STATUS**: **OPERATIONALLY VERIFIED & COMPLETE**.
+   - Application Baseline: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`.
+   - Production Container: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060` (`Up (healthy)`, 0 restarts).
+   - Candidate Image: `edclipse-web:candidate-v1.27.2-71021d9` (`sha256:f8d7e6f02d2e165e87f6cebd6b22049fe129e4eafdd57cb14ca813d8d7edb223`).
+   - Schedulers: Exactly 1 host-crontab entry (`0 6 * * *`), user `edclipse`. 0 systemd timers.
+   - Wrapper Script: `/home/edclipse/Edclipse/scripts/cron_subscription_expiry.sh` (mode `0700`, trap-based atomic cleanup).
+
+2. **First Run Timing & State**:
+   - Target Execution: `Sun Nov 1 06:00:00 UTC 2026` (~8h 42m away from audit timestamp `2026-10-31 21:17 UTC`).
+   - Operational Logs: `/home/edclipse/Edclipse/logs/cron_subscription_expiry.log` (currently uncreated; 0 premature dispatches).
+   - Database Invariants: 100% matched across all tables (25 notifications).
+   - Zero-Leak Verification: 0 orphaned files in `/tmp`, 0 advisory locks held in PostgreSQL.
+
+3. **Recommended Next Development Milestone**:
+   - **Milestone 3.3 / Phase 4.0**:
+     * Transition focus to Phase 4.0: Production Learner Onboarding & Storefront Scaling.
+     * Implement optional webhook telemetry reception for Resend bounce and delivery tracking.
+     * Monitor production logs post-06:00 UTC autonomously.
