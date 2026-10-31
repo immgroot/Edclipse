@@ -2,7 +2,7 @@
 
 **Production Commit SHA:** `5a74a846ed4c75a9f8b597ecdfde2f6529e82b6e` (v1.27.1 Web Cutover DEPLOYED to Production; Application Code `cfecf46`; Candidate Image `sha256:9d929aec5477...` in Container `78c156d3efc2` Active; Public HTTPS 200 OK; Admin User API BigInt & Credential Security Verified)
 **Latest main Commit SHA:** `83453948212a2986cd9ff20a21fc920f89a9181d` (feat(security): Phase 3.2 Milestone 3.2.1 Next.js 15.x patch and CSP hardening (#44); Post-Merge CI Run 41205673326 100% SUCCESS)
-**Active Branch:** `main` (Production v1.27.1 Locked under Rule 18)
+**Active Branch:** `feat/phase-3-2-subscription-expiry-notifications` (Phase 3.2 Milestone 3.2.2 Implemented & Tested; Production v1.27.1 Locked under Rule 18)
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)  
 
@@ -44,6 +44,7 @@ This document establishes the authoritative status for every platform component 
 | **Universal UI/UX Refinement & Brand Modernization (Phase 2.8)** | ✅ (Batches 1-6 Implemented) | 🟢 (281/281 Web & 193/193 Desktop Passing) | 🟢 (Batches 1-6 Merged to main) | ✅ (Batches 1-6 Merged) | 🟡 | Official Horizon E Brand Identity merged via PR #30 (`cda3feb`). Batch 1 Sovereign Amethyst Shared UI Foundation merged via PR #31 (`e46cfdd`). Batch 2 Storefront Modernization squash-merged via PR #32 (`798d79c`). Batch 3 Learner Space, Auth & Regional Billing squash-merged via PR #33 (`2f5407b`). Batch 4 Student Account, Security, Wallet, Rewards & Legal squash-merged via PR #34 (`2a6990e`). Batch 5 Web Admin & Staff Console (22 routes) squash-merged via PR #35 (`262eea5`). Batch 6 Windows Desktop Control Center (all 21 views across 5 domains) squash-merged via PR #36 (`9cb6f28`). Pre-merge baselines preserved at tags `v1.17.0-batch2-sovereign-amethyst-verified` (`d192c5f`), `v1.18.0-batch3-sovereign-amethyst-verified` (`c040196`), `v1.19.0-batch4-sovereign-amethyst-verified` (`d7f26a7`), `v1.20.0-batch5-sovereign-amethyst-verified` (`5407111`), and `v1.21.0-batch6-sovereign-amethyst-verified` (`620ddcb`). Post-merge CI Run #39792338973 passed 100% GREEN (51/51 steps). Native Windows packaging (MSI/NSIS) & GPU verification required before installer release. Release gates 1–4 remain LOCKED under Rule 18. |
 | **Permanent Dark-Only Theme & Regional Pricing Fix** | ✅ | ✅ | ✅ | ✅ (PR #42 Merged) | ✅ (v1.27.0 Deployed) | DEPLOYED to production VPS container `d27e98ab4150` under founder authorization. 100% live verification passed: dark-only SSR, 0 theme toggles, USD/PKR/INR regional parity, client arbitrage HTTP 400 defense, base USD edit protection. Rollback image `edclipse-web:candidate-v1.26.0-9e1c03a` preserved. |
 | **Phase 3.2 / Milestone 3.2.1: Security Patch & CSP Hardening** | ✅ | ✅ | ✅ | ✅ (PR #44 Merged) | ❌ (Rule 18 Locked) | Squash-merged to main via PR #44 (Commit `8345394`). Post-merge CI Run 41205673326 passed 100% GREEN (30/30 steps). Next.js upgraded to 15.5.28 (resolves GHSA-4jqv-mc3x-m676, GHSA-mcj8-r9mp-w47p cache poisoning & GHSA-2464-fhr4-w9xw Image Optimization RCE); pnpm overrides for postcss@8.5.32 & postcss-selector-parser@6.1.5; Web CSP eliminates 'unsafe-eval' in production; Tauri Desktop CSP hardened; 214 desktop Vitest & 222 web assertions pass; CodeRabbit 0 findings; production v1.27.1 deployment remains locked under Rule 18. |
+| **Phase 3.2 / Milestone 3.2.2: Automated Subscription Expiry Notifications** | ✅ | ✅ | ✅ | ❌ (PR Draft) | ❌ (Rule 18 Locked) | Implemented on branch `feat/phase-3-2-subscription-expiry-notifications` (Draft PR #45). Core background engine `runSubscriptionExpiryJob` in `src/lib/subscription-expiry-runner.ts`, unified login hook in `src/lib/membership-renewal.ts`, protected route `GET /api/cron/subscription-expiry`, and standalone CLI worker `scripts/dispatch_subscription_expiry_notifications.ts`. UTC T-3 alert window, dual-layer mutual exclusion (batch session advisory lock + per-user advisory lock `USER_EXPIRY_LOCK_NAMESPACE`), tokenized deduplication (`link: /subscribe?exp=${ts}&email=sent`), strictly exactly-once in-app alerts, at-least-once email delivery across crash windows (`email=pending`), just-in-time subscription revalidation (`findUnique`), early renewal detection, admin extension handling, safe retry on email failure with non-throwing failure detection, constant-time bearer token auth (`timingSafeEqualStr`), zero PII email sanitization (`[REDACTED_EMAIL]`), external email calls completely decoupled from DB transactions. 124/124 tests pass; 0 database migrations; zero production mutations. |
 | **Admin User API Security & BigInt Serialization Fix** | ✅ | ✅ | ✅ (PR #43 Merged) | ✅ | ✅ (v1.27.1 Deployed) | DEPLOYED to production VPS container `78c156d3efc2` under founder authorization. Resolves BigInt serialization HTTP 500 on `User.totpLastUsedCounter` and seals all credential/token leaks with explicit nested Prisma projections across all 8 relations (`sessions` omits `sessionToken`); 88/88 test assertions pass; 100% live verification passed against live database user `bootstrap_0b82f0248c592af052cb2089eff3eca5` (`totpLastUsedCounter: 59741800`). Rollback image `candidate-v1.27.0-c4c2390` preserved. |
 | **RBAC 4.0 Governance** | ✅ | ✅ | ✅ | ✅ | ✅ | Capability registry (4,221 lines), break-glass, temporary grants, sensitive approvals. |
 | **Storefront & Dynamic Homepage** | ✅ | ✅ | ✅ | ✅ | ✅ | Dynamic row builder, audience targeting engine, private LMS redirection for guests. |
@@ -562,3 +563,63 @@ The following verification gates represent outstanding real-world validation req
    - Gate 1: **PASSED / VERIFIED WITH AUTHENTIC PROVIDER EVIDENCE**.
    - Gate 2: **PASSED / VERIFIED (FRESH SNAPSHOT & DRY-RUN RESTORE GREEN)**.
    - Gates 3 through 6 remain strictly **LOCKED / BLOCKED**. Stopped for Founder review.
+
+---
+
+## 25. Milestone Status — Automated Subscription Expiry Notifications (Phase 3.2 / Milestone 3.2.2 — IMPLEMENTED ON BRANCH)
+
+1. **Authorization & Architectural Scope**:
+   - Authorized by Founder Directive under Phase 3.2 on dedicated development branch `feat/phase-3-2-subscription-expiry-notifications`.
+   - Baseline: Repository commit `a4ba1e71df9833e2087991be74f69aaab31fd98a` on `main`; running production v1.27.1 container `78c156d3efc2`.
+   - Core Problem Solved: Pre-expiry T-3 notifications previously depended on passive `GET /api/auth/me` hooks triggered only when learners visited the website. Inactive learners approaching expiry never received alerts before lapse. Milestone 3.2.2 establishes an automated, server-side background runner decoupled from student activity while strictly preserving DEC-001 (fixed allowances) and DEC-026 (manual-only renewals; zero recurring charges; zero automated wallet debits).
+
+2. **Core Background Engine Architecture (`src/lib/subscription-expiry-runner.ts`)**:
+   - **UTC T-3 Alert Window**: Identifies active subscriptions where `now < expiresAt <= now + 3 days` evaluated in UTC.
+   - **Single-Runner Mutual Exclusion & Fail-Closed Concurrency**:
+     * Protected by dual-layer concurrency control: synchronous in-process active runner flag (`isInProcessRunnerActive`) preventing intra-runtime races, and PostgreSQL session advisory lock (`SUBSCRIPTION_EXPIRY_ADVISORY_LOCK_ID = 882026103122n`).
+     * In production, the advisory lock is acquired on a dedicated `pg.Client` connection, guaranteeing that lock acquisition, runner execution, and release occur on the exact same physical connection rather than drifting across Prisma's connection pool. The dedicated connection is cleanly closed in `finally`.
+     * Fails closed: treats only an explicit `true` return from `pg_try_advisory_lock` as success; concurrent or locked runs return HTTP 409 `RUNNER_LOCKED` without mutating state.
+   - **Tokenized Expiry Deduplication**:
+     * Encodes target expiration timestamp in in-app notification link: `/subscribe?exp=${sub.expiresAt.getTime()}&email=sent`.
+     * Guarantees deterministic idempotency across repeated hourly or daily cron executions while naturally permitting new notifications if an administrator extends the subscription or the student renews early to a new expiration timestamp.
+     * Recognizes legacy notifications lacking `exp=` (from prior releases) and skips them cleanly to prevent duplicate dispatch.
+   - **Early Renewal & Admin Extension Resiliency**:
+     * Detects subsequent active subscription periods extending beyond the alert window (`expiresAt > alertWindowEnd`) and skips the candidate as already renewed.
+     * When a subscription is extended to a new date, a notification for the extended date is dispatched without conflict.
+   - **Safe Retry on Email Delivery Failure**:
+     * If external email dispatch fails, the in-app notification record is preserved with link `/subscribe?exp=${ts}&email=failed`.
+     * Subsequent cron executions detect `email=failed` or `email=pending` and retry ONLY the email without creating duplicate in-app notification records, updating the link to `email=sent` upon successful email dispatch.
+     * Users without configured email addresses are treated as complete without failing or looping.
+     * Detects non-throwing email provider failures (`emailResult?.success !== false` and `failureCount === 0`).
+   - **Zero PII & Privacy Defense**:
+     * `sanitizeErrorMessage` strips email addresses matching regex `[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+` and replaces them with `[REDACTED_EMAIL]` in all telemetry responses, error logs, and CLI output.
+   - **Database Connection Decoupling**:
+     * External SMTP / Resend email network calls are NEVER wrapped in Prisma database transactions, eliminating connection pool starvation and database deadlocks.
+
+3. **API Endpoint & Worker CLI (`GET /api/cron/subscription-expiry`, `scripts/dispatch_subscription_expiry_notifications.ts`)**:
+   - **Protected Cron Route (`src/app/api/cron/subscription-expiry/route.ts`)**:
+     * Authenticated via constant-time string comparison (`timingSafeEqualStr`) for `Authorization: Bearer <CRON_SECRET>` or `x-cron-secret` (minimum 16 characters required).
+     * Staff session capability support for `admin:system` or `platform:manage`.
+     * Returns HTTP 200 on complete success, HTTP 207 (Multi-Status) on partial delivery failures, and HTTP 409 on advisory lock contention.
+   - **Standalone CLI Worker (`scripts/dispatch_subscription_expiry_notifications.ts`)**:
+     * Host-native or container-native CLI script for systemd timers or crontab execution (`npx tsx scripts/dispatch_subscription_expiry_notifications.ts`).
+     * Redacts user IDs to `usr-***` and passes error messages through `sanitizeErrorMessage`. Exits 0 on clean completion or lock contention; exits 1 on fatal error.
+
+4. **Automated Verification & Test Batteries (100% Green)**:
+   - `tests/test_subscription_expiry_runner.ts`: **93/93 assertions passed (100% GREEN)**:
+     * Candidate eligibility across T-3 alert window boundaries (3 days, 1.5 days, 5 hours eligible; 5 days and expired skipped).
+     * Strict exclusion of non-ACTIVE subscriptions (`CANCELLED`, `REVOKED`, `REFUNDED`, `EXPIRED`) and non-ACTIVE users (`SUSPENDED`, `REJECTED`).
+     * Tokenized link formatting (`email=sent`, `email=failed`, `email=pending`).
+     * Constant-time authentication and zero PII email sanitization.
+     * End-to-end mock DB simulation: first run dispatch, second run zero duplicates, early renewal skip, extended date alert, legacy link skip, advisory lock contention, transient email failure recovery, and retry for users without email.
+     * DEC-026 policy invariants and constant-time token gate validation.
+   - `tests/test_dec_026_manual_renewal.ts`: **4/4 passed (100% GREEN)**.
+   - `tests/test_admin_user_api_security_and_bigint.ts`: **88/88 passed (100% GREEN)**.
+   - TypeScript Compilation (`pnpm exec tsc --noEmit`): **0 errors**.
+   - Next.js Production Build (`pnpm run build`): **All 39 static and dynamic routes compiled successfully with 0 errors**.
+   - CodeRabbit Automated Review: **0 findings across all 8 reviewed files (100% clean)**.
+
+5. **Operational Runbook & Production Invariants Preserved**:
+   - Authored [`EDCLIPSE_SUBSCRIPTION_EXPIRY_NOTIFICATIONS_RUNBOOK.md`](file:///C:/Users/omarm/.gemini/antigravity/brain/0c638420-58e7-4f04-a1a2-e85394836adb/EDCLIPSE_SUBSCRIPTION_EXPIRY_NOTIFICATIONS_RUNBOOK.md) specifying scheduling frequency (`0 6 * * *` UTC), crontab/systemd configurations, environment variables, monitoring, and recovery procedures.
+   - **Zero Schema Mutations**: `prisma/schema.prisma` is completely untouched. Zero database migrations.
+   - **Production Isolation (Rule 18)**: Running production VPS container `78c156d3efc2` (v1.27.1) remains completely untouched, healthy, and isolated. Zero cron jobs or systemd units installed on production host. Stopped awaiting founder review.
