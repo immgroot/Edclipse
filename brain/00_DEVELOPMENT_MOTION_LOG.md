@@ -3139,5 +3139,42 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Status: **DRAFT / HOLD** — STOPPED for founder review under Master Rules 17 & 18.
 - **Target Surfaces**: `src/app/api/cron/subscription-expiry/route.ts`, `src/lib/subscription-expiry-runner.ts`, `src/middleware.ts`, `tests/test_subscription_expiry_runner.ts`, `EDCLIPSE_STAGE_B_PRODUCTION_ACTIVATION_RUNBOOK.md`.
 - **Git Branch**: `feat/stage-b-cron-security-remediation`
-- **Head Commit SHA**: `dc50f24`
-- **Status**: **`LOCALLY VERIFIED & DRAFT PR PREPARED` — 174/174 TESTS PASSING — CODE RABBIT CLEAN — PRODUCTION ACTIVATION LOCKED UNDER RULE 18**
+- **Head Commit SHA**: `f7d3d8fc5572c85d94917e24c78c6c1ac8f96813`
+- **PR Number**: [Draft PR #47](https://github.com/immgroot/Edclipse/pull/47)
+- **CI / Build Status**: Pre-merge CI Run `41231861930` 100% green on PostgreSQL 16. CodeRabbit review clean (0 findings).
+- **Status**: **`LOCALLY VERIFIED & DRAFT PR OPENED` — 174/174 TESTS PASSING — CODE RABBIT CLEAN — PRODUCTION ACTIVATION LOCKED UNDER RULE 18**
+
+---
+
+### Motion 2026-11-01.01 — Edclipse Phase 3.2: PR #47 Squash-Merge & Stage B Release Baseline Preparation
+- **Objective**: Execute authorized squash-merge of PR #47 into `main` under explicit founder directive (`Decision: GO — Squash merge PR #47, subject to final verification. Production deployment and scheduler activation are NOT authorized`). Confirm PR #47 targets `main`, verify head SHA match (`f7d3d8fc5572c85d94917e24c78c6c1ac8f96813`), verify required pre-merge CI Run `41231861930` success, confirm zero unresolved blocking review findings, transition PR #47 ready for review, execute squash-merge, poll post-merge CI on `main`, prepare Stage B candidate image specification, update living documentation under Rule 17, update activation runbook with Stage B1/B2 separation, and maintain strict production lock under Rule 18.
+- **Actions Taken**:
+  - **1. Pre-Merge Verification**:
+    * PR #47 head commit confirmed: `f7d3d8fc5572c85d94917e24c78c6c1ac8f96813`.
+    * Target branch confirmed: `main` (mergeable: true, state: clean).
+    * Pre-merge CI confirmed: Run `41231861930` (Payments CI & PostgreSQL 16 Integration) 100% SUCCESS across all 30 steps.
+    * CodeRabbit review confirmed: 0 inline findings, 0 blocking findings, architectural walkthrough and sequence diagram provided.
+    * Changed files audited: Exactly 7 files (3 implementation/route files, 1 test file, 3 living doc files; zero Prisma schema migrations; zero unrelated changes).
+  - **2. Authorized Squash-Merge**:
+    * Transitioned PR #47 from draft to ready for review via GitHub GraphQL API (`markPullRequestReadyForReview`).
+    * Executed squash-merge via GitHub REST API with title `fix(subscriptions): harden Stage B cron authentication and dispatch safeguards (#47)`.
+    * Squash-merge commit SHA recorded on `main`: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`.
+  - **3. Post-Merge CI Verification**:
+    * Polled GitHub Actions CI for commit `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb` on `main`: Run `41233694013`.
+    * Post-merge CI conclusion: **`success` (100% GREEN across all 30/30 steps)**.
+  - **4. Stage B Release Baseline Establishment**:
+    * Application source SHA: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb` (short `71021d9`).
+    * Stage B candidate container image specification: `edclipse-web:candidate-v1.27.2-71021d9`.
+    * Compose override created: `docker-compose.candidate-v1.27.2-stage-b.yml`.
+    * Rollback targets preserved: `edclipse-web:candidate-v1.27.2-d9d2809` (Active production image) and `edclipse-web:candidate-v1.27.1-cfecf46` (v1.27.1 baseline).
+    * Release diff from deployed `d9d2809` audited: 7 files changed, +1166/-266 lines, 0 Prisma migrations, 0 database schema changes.
+  - **5. Production Activation Runbook Separation**:
+    * Updated `EDCLIPSE_STAGE_B_PRODUCTION_ACTIVATION_RUNBOOK.md` to v2.0.0.
+    * Explicitly partitioned Stage B into Stage B1 (Security Patch Deployment, unconfigured `CRON_SECRET`, disabled scheduler, unauthenticated HTTP 401 probe, core site health verification) and Stage B2 (Separate Founder GO, `CRON_SECRET` provisioning, authenticated dry-run verification, recipient capacity review, single crontab scheduler activation, emergency deactivation).
+  - **6. Master Rule 18 Invariants Maintained**:
+    * Zero production modifications. Contabo VPS `169.58.74.10` container `10acf3168d75` (v1.27.2-d9d2809) remains completely untouched and isolated.
+    * Zero production secrets provisioned. Zero cron jobs installed. Zero live emails dispatched. Zero database migrations executed.
+- **Target Surfaces**: `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `docker-compose.candidate-v1.27.2-stage-b.yml`, `EDCLIPSE_STAGE_B_PRODUCTION_ACTIVATION_RUNBOOK.md`.
+- **Git Branch**: `main`
+- **Application Baseline Commit**: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`
+- **Status**: **`MERGED INTO MAIN` — POST-MERGE CI GREEN (RUN 41233694013) — CANDIDATE IMAGE SPEC v1.27.2-71021d9 READY — PRODUCTION LOCKED UNDER RULE 18**

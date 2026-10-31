@@ -996,3 +996,30 @@
    - Draft PR prepared on GitHub.
    - Production VPS `169.58.74.10` remains 100% untouched and isolated.
    - Status: **HOLD** — STOPPED for founder review and authorization under Master Rules 17 & 18.
+
+---
+
+## 30. PR #47 Squash-Merge & Stage B Baseline Handoff
+
+1. **Squash-Merge Confirmation & Provenance**:
+   - Authorized by Founder Directive: `Decision: GO — Squash merge PR #47, subject to final verification. Production deployment and scheduler activation are NOT authorized`.
+   - PR Number: [PR #47](https://github.com/immgroot/Edclipse/pull/47)
+   - PR Head SHA Verified: `f7d3d8fc5572c85d94917e24c78c6c1ac8f96813`
+   - Squash-Merge SHA on `main`: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`
+   - Pre-Merge CI Run: `41231861930` (100% SUCCESS)
+   - Post-Merge CI Run on `main`: `41233694013` (100% SUCCESS across all 30/30 steps)
+   - CodeRabbit Review: 0 findings, 0 blocking issues.
+
+2. **Stage B Release Artifacts**:
+   - Application Baseline: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`
+   - Candidate Container Tag: `edclipse-web:candidate-v1.27.2-71021d9`
+   - Compose Override: `docker-compose.candidate-v1.27.2-stage-b.yml`
+   - Release Diff (`d9d2809..71021d9`): Confirmed strictly 7 files changed; 0 database migrations; 0 schema modifications.
+
+3. **Two-Stage Production Activation Framework (Runbook v2.0.0)**:
+   - **Stage B1 (Security Patch Deployment)**: Deploy `candidate-v1.27.2-71021d9` with `CRON_SECRET` unconfigured and schedulers disabled. Verify public unauthenticated requests receive HTTP 401. Verify site health, payments, student sessions, and CSP headers.
+   - **Stage B2 (Authenticated Dry-Run & Scheduler Activation)**: Gated by separate Founder GO. Generate 256-bit `CRON_SECRET`, inject into `.env` (`chmod 600`), recreate container, verify authenticated dry-run probe returns 200 with zero DB writes and zero emails, review actual recipient backlog, install single crontab at 02:00 UTC, monitor execution.
+
+4. **Production Governance & Lock Status**:
+   - Production Host: Contabo VPS `169.58.74.10` remains completely untouched in container `10acf3168d75` (`v1.27.2-d9d2809`).
+   - Deployment & Activation Status: **LOCKED UNDER RULE 18** — STOPPED for founder review and directive.

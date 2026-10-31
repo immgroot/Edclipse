@@ -721,3 +721,38 @@ The following verification gates represent outstanding real-world validation req
    - Runbook: `EDCLIPSE_STAGE_B_PRODUCTION_ACTIVATION_RUNBOOK.md` authored.
    - Production State: Completely untouched (0 crontab entries, 0 live emails, 0 container restarts).
    - Release Status: **HOLD** — strictly pending founder review and authorization before merging or deploying.
+
+---
+
+## 29. PR #47 Authorized Squash-Merge & Stage B Release Baseline (v1.27.2-71021d9)
+
+1. **Founder Authorization & Execution**:
+   - Authorized under Founder Directive: `Decision: GO — Squash merge PR #47, subject to final verification. Production deployment and scheduler activation are NOT authorized`.
+   - Pre-Merge Gates: PR #47 head confirmed `f7d3d8fc5572c85d94917e24c78c6c1ac8f96813`, targeting `main` with clean mergeability. Required pre-merge CI Run `41231861930` passed 100% green across all 30 steps. CodeRabbit review clean (0 findings).
+   - Authorized Merge: PR #47 transitioned ready for review and squash-merged into `main` via GitHub REST API.
+   - Squash-Merge Commit SHA: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`.
+
+2. **Post-Merge CI Results on `main`**:
+   - Workflow: `Payments CI & PostgreSQL 16 Integration`
+   - Run ID: `41233694013`
+   - Commit: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`
+   - Status: `completed`
+   - Conclusion: **`success` (100% GREEN across all 30/30 steps)**.
+
+3. **Stage B Release Baseline Specification**:
+   - Application Source Baseline SHA: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb` (short `71021d9`).
+   - Candidate Docker Image Specification: `edclipse-web:candidate-v1.27.2-71021d9`.
+   - Compose Override Staged: `docker-compose.candidate-v1.27.2-stage-b.yml`.
+   - Active Production Container: `10acf3168d75` running `edclipse-web:candidate-v1.27.2-d9d2809` (healthy, untouched).
+   - Rollback Targets Preserved: `candidate-v1.27.2-d9d2809` and `candidate-v1.27.1-cfecf46`.
+   - Release Diff (`d9d2809..71021d9`): Exactly 7 files, zero database migrations, zero schema changes.
+
+4. **Production Activation Runbook Separation**:
+   - Runbook `EDCLIPSE_STAGE_B_PRODUCTION_ACTIVATION_RUNBOOK.md` updated to v2.0.0.
+   - Stage B partitioned into:
+     * **Stage B1 (Security Patch Deployment)**: Deploy container `candidate-v1.27.2-71021d9`, keep `CRON_SECRET` unconfigured, keep scheduler disabled, verify unauthenticated HTTP 401 rejection, verify site health and payment flows.
+     * **Stage B2 (Authenticated Dry-Run & Scheduler Activation)**: Separate Founder GO required, provision `CRON_SECRET` (`chmod 600`), verify authenticated dry-run probe returns 200 with zero writes/sends, review recipient backlog, activate single scheduler (crontab), monitor execution.
+
+5. **Production Governance & Lock (Rule 18)**:
+   - Production deployment and scheduler activation remain strictly on **HOLD** awaiting explicit founder authorization.
+   - Zero production modifications, zero secret provisioning on VPS, zero crontab activations.
