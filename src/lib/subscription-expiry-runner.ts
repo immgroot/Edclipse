@@ -550,7 +550,7 @@ export function isProviderLevelFailure(err: any): boolean {
   if (code === "ETIMEDOUT" || code === "ECONNRESET" || code === "ECONNREFUSED" || code === "ENOTFOUND") {
     return true;
   }
-  return /timeout|connection refused|connection reset|\b500\b|\b502\b|\b503\b|\b504\b|\b429\b|rate limit|service unavailable|provider timeout/i.test(msg);
+  return /timeout|timed[\s_-]?out|etimedout|econnrefused|econnreset|connection refused|connection reset|\b5\d\d\b|\b429\b|rate limit|service unavailable/i.test(msg);
 }
 
 /**
@@ -573,6 +573,52 @@ function evaluateCircuitBreaker(
     };
   }
   return { tripped: false };
+}
+
+interface EmailDispatchAttemptResult {
+  delivered: boolean;
+  isProviderFailure: boolean;
+  errorMessage: string | null;
+}
+
+/**
+ * Dispatches an email notification through the external provider with unified
+ * failure classification (distinguishing provider infrastructure outages from recipient errors).
+ */
+async function executeEmailDispatch(
+  dispatchFn: (args: any) => Promise<{ success: boolean; error?: string }>,
+  args: {
+    email: string;
+    name: string;
+    tierName: string;
+    daysRemaining: number;
+    expiresAt: Date;
+    renewalUrl: string;
+  }
+): Promise<EmailDispatchAttemptResult> {
+  try {
+    const res = await dispatchFn(args);
+    const delivered = res?.success !== false;
+    if (delivered) {
+      return { delivered: true, isProviderFailure: false, errorMessage: null };
+    }
+    const errText = res?.error || "Email delivery failed via provider";
+    return {
+      delivered: false,
+      isProviderFailure: isProviderLevelFailure(errText),
+      errorMessage: errText,
+    };
+  } catch (err: any) {
+    const errText =
+      err?.code === "ETIMEDOUT" || err?.message?.includes("timeout")
+        ? "EMAIL_PROVIDER_TIMEOUT"
+        : `Email delivery error: ${err?.message || "Unknown delivery error"}`;
+    return {
+      delivered: false,
+      isProviderFailure: isProviderLevelFailure(err) || isProviderLevelFailure(errText),
+      errorMessage: errText,
+    };
+  }
 }
 
 /**
@@ -804,27 +850,18 @@ export async function runSubscriptionExpiryJob(
             let providerErr: string | null = null;
             if (freshSub.user.email) {
               providerAttempts++;
-              try {
-                const emailResult = await dispatchEmail({
-                  email: freshSub.user.email,
-                  name: freshSub.user.name || "Student",
-                  tierName: planName,
-                  daysRemaining: evalResult.daysRemaining,
-                  expiresAt: freshSub.expiresAt,
-                  renewalUrl: `${getAppUrl()}/subscribe`,
-                });
-                emailSent = emailResult?.success !== false;
-                if (!emailSent) {
-                  providerFailures++;
-                  providerErr = emailResult?.error || "Email delivery failed via provider";
-                }
-              } catch (emailErr: any) {
-                emailSent = false;
+              const dispatchOutcome = await executeEmailDispatch(dispatchEmail, {
+                email: freshSub.user.email,
+                name: freshSub.user.name || "Student",
+                tierName: planName,
+                daysRemaining: evalResult.daysRemaining,
+                expiresAt: freshSub.expiresAt,
+                renewalUrl: `${getAppUrl()}/subscribe`,
+              });
+              emailSent = dispatchOutcome.delivered;
+              providerErr = dispatchOutcome.errorMessage;
+              if (dispatchOutcome.isProviderFailure) {
                 providerFailures++;
-                providerErr =
-                  emailErr?.code === "ETIMEDOUT" || emailErr?.message?.includes("timeout")
-                    ? "EMAIL_PROVIDER_TIMEOUT"
-                    : `Email retry error: ${emailErr?.message || "Unknown delivery error"}`;
               }
             }
 
@@ -895,27 +932,18 @@ export async function runSubscriptionExpiryJob(
           let dispatchErr: string | null = null;
           if (freshSub.user.email) {
             providerAttempts++;
-            try {
-              const emailResult = await dispatchEmail({
-                email: freshSub.user.email,
-                name: freshSub.user.name || "Student",
-                tierName: planName,
-                daysRemaining: evalResult.daysRemaining,
-                expiresAt: freshSub.expiresAt,
-                renewalUrl: `${getAppUrl()}/subscribe`,
-              });
-              emailDelivered = emailResult?.success !== false;
-              if (!emailDelivered) {
-                providerFailures++;
-                dispatchErr = emailResult?.error || "Email delivery failed via provider";
-              }
-            } catch (emailErr: any) {
-              emailDelivered = false;
+            const dispatchOutcome = await executeEmailDispatch(dispatchEmail, {
+              email: freshSub.user.email,
+              name: freshSub.user.name || "Student",
+              tierName: planName,
+              daysRemaining: evalResult.daysRemaining,
+              expiresAt: freshSub.expiresAt,
+              renewalUrl: `${getAppUrl()}/subscribe`,
+            });
+            emailDelivered = dispatchOutcome.delivered;
+            dispatchErr = dispatchOutcome.errorMessage;
+            if (dispatchOutcome.isProviderFailure) {
               providerFailures++;
-              dispatchErr =
-                emailErr?.code === "ETIMEDOUT" || emailErr?.message?.includes("timeout")
-                  ? "EMAIL_PROVIDER_TIMEOUT"
-                  : `Email dispatch error: ${emailErr?.message || "Unknown delivery error"}`;
             }
           } else {
             // If user has no email address configured, in-app notification suffices
