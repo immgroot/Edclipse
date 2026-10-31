@@ -1,8 +1,8 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `5a74a846ed4c75a9f8b597ecdfde2f6529e82b6e` (`origin/main`, Application Baseline `cfecf467f64b571916b47cec821f2f59eb9137e5`)
-**Active Working Branch**: `main` (Head `5a74a846ed4c75a9f8b597ecdfde2f6529e82b6e`; v1.27.1 DEPLOYED to Production VPS)
-**Current Milestone**: v1.27.1 Security Patch Production Release & Live Verification COMPLETED
+**Current Baseline Commit**: `83453948212a2986cd9ff20a21fc920f89a9181d` (`origin/main`, PR #44 Squash-Merged; Application Baseline `8345394`)
+**Active Working Branch**: `main` (Head `83453948212a2986cd9ff20a21fc920f89a9181d`; v1.27.1 ACTIVE on Production VPS)
+**Current Milestone**: Phase 3.2 / Milestone 3.2.1 Next.js 15.5.28 Security Patch & CSP Hardening MERGED TO MAIN
 **Status**: **`v1.27.1 PRODUCTION WEB CUTOVER EXECUTED (CONTAINER 78c156d3efc2, ~3s DOWNTIME, 100% 6-GATE LIVE VERIFICATION GREEN); ADMIN USER API BIGINT RESOLVED & CREDENTIAL LEAKS ELIMINATED; DARK-ONLY THEME & REGIONAL PRICING ACTIVE; GATE 6 CLIENT RELEASE LOCKED UNDER RULE 18`**
 **Last Synchronized**: 2026-10-30  
 
@@ -779,3 +779,14 @@
    - Running production VPS container `78c156d3efc2` (v1.27.1) untouched, healthy, and isolated.
    - Zero database migrations or backfills. Zero schema changes.
    - Windows desktop installer release and live Bunny Stream caption syncing remain strictly locked under Master Rule 18.
+
+8. **Authorized PR #44 Merge & Post-Merge CI (Founder Directive)**:
+   - PR #44 verified across all 10 changed files, clean dependency lockfile, zero Prisma migrations, production Web CSP excluding 'unsafe-eval', and restrictive Tauri CSP.
+   - PR #44 marked ready for review and squash-merged into `main` under explicit founder authorization.
+   - **Squash-Merge Commit SHA**: `83453948212a2986cd9ff20a21fc920f89a9181d`.
+   - **Post-Merge GitHub Actions CI Run**: `41205673326` completed with **100% SUCCESS** across all 30 steps on PostgreSQL 16 container.
+   - Verified commit present on `main` via fast-forward pull.
+
+9. **Remaining Security-Hardening Recommendations**:
+   - **Prisma Config deepmerge-ts Advisory**: Upstream Prisma 6.4.1 CLI toolchain relies on `deepmerge-ts <8.0.0` in internal config loading tooling (`@prisma/config`). Monitor upstream Prisma release notes for a patch bumping `@prisma/config` to `deepmerge-ts >=8.0.0`.
+   - **Dynamic Nonce-Based Web CSP**: Current Web CSP utilizes `'unsafe-inline'` for component styling and pre-paint theme initialization. If future compliance requirements demand strict removal of `'unsafe-inline'` from `script-src`, implement dynamic cryptographic nonces via Next.js App Router Middleware with `x-nonce` response headers.

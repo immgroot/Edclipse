@@ -2830,6 +2830,17 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Zero database migrations or backfills. Zero schema changes.
     * Windows desktop installer release and live Bunny Stream caption syncing remain strictly locked under Master Rule 18.
 - **Target Surfaces**: `next.config.mjs`, `apps/edclipse-desktop/src-tauri/tauri.conf.json`, `apps/edclipse-desktop/src/views/SubtitleStudioView.tsx`, `apps/edclipse-desktop/src/test/subtitle-translation.test.tsx`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `brain/00_PROJECT_STATUS.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
-- **Git Branch**: `feat/phase-3-2-security-patch-and-csp-hardening`
+  - **8. Authorized Squash-Merge & Post-Merge CI (Founder Directive)**:
+    * PR #44 verified across all 10 changed files, clean dependency lockfile, zero Prisma migrations, production Web CSP excluding 'unsafe-eval', and restrictive Tauri CSP.
+    * PR #44 marked ready for review and squash-merged into `main` under explicit founder authorization.
+    * Merge Commit SHA: `83453948212a2986cd9ff20a21fc920f89a9181d`.
+    * Post-Merge GitHub Actions CI Run `41205673326` completed with **100% SUCCESS** across all 30 steps on PostgreSQL 16 container.
+  - **9. Remaining Security-Hardening Recommendations**:
+    * **deepmerge-ts in Prisma Config**: Upstream Prisma 6.4.1 bundle uses `deepmerge-ts <8.0.0` in internal config loading tooling (`@prisma/config`). While not part of production web request serving, monitor future Prisma patch releases for an upstream fix to eliminate this advisory.
+    * **Nonce-Based CSP Evaluation**: The current Web CSP utilizes `'unsafe-inline'` for styled SVGs and CSS bootstrapping. If future architecture requires eliminating `'unsafe-inline'` from `script-src`, implement Next.js App Router dynamic nonces via Middleware.
+- **Target Surfaces**: `next.config.mjs`, `apps/edclipse-desktop/src-tauri/tauri.conf.json`, `apps/edclipse-desktop/src/views/SubtitleStudioView.tsx`, `apps/edclipse-desktop/src/test/subtitle-translation.test.tsx`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `brain/00_PROJECT_STATUS.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
 - **Repository Baseline Commit**: `cc9358c003143c53ac74ad7b65f0bc4518690486`
-- **Status**: **`LOCALLY VERIFIED` — ALL TESTS PASSING (214 DESKTOP + 222 WEB ASSERTIONS) — CODERABBIT CLEAN — READY FOR COMMIT, PUSH & DRAFT PR**
+- **Squash-Merge Commit SHA**: `83453948212a2986cd9ff20a21fc920f89a9181d`
+- **Post-Merge CI Run**: `41205673326` (SUCCESS)
+- **Status**: **`MERGED INTO MAIN` — POST-MERGE CI 100% GREEN (RUN 41205673326) — PRODUCTION v1.27.1 LOCKED UNDER RULE 18**
