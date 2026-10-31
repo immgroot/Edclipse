@@ -2947,3 +2947,40 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `feat/phase-3-2-subscription-expiry-notifications`
 - **Repository Baseline Commit**: `a4ba1e71df9833e2087991be74f69aaab31fd98a`
 - **Status**: **`LOCALLY REMEDIATED & VERIFIED` — 124/124 TESTS GREEN — CODERABBIT REMEDIATED — PRODUCTION v1.27.1 LOCKED UNDER RULE 18**
+
+---
+
+### Motion 2026-10-31.24 — Edclipse Phase 3.2.2: PR #45 Squash-Merge & Post-Merge CI Verification
+- **Objective**: Execute authorized squash-merge of PR #45 into `main` under explicit founder directive (`Decision: GO — Squash merge authorized after final verification`). Verify PR mergeability, head commit SHA match (`e44a4609159794a981251da4b44b36270a11da8b`), pre-merge CI success, and 0 CodeRabbit blocking findings. Mark PR #45 ready for review, squash-merge into `main`, verify post-merge CI on `main`, update Master Rule 17 living documentation, and maintain strict production lock under Rule 18.
+- **Actions Taken**:
+  - **1. Pre-Merge Verification**:
+    * PR #45 head commit confirmed: `e44a4609159794a981251da4b44b36270a11da8b`.
+    * Target branch confirmed: `main` (mergeable: true, state: clean).
+    * Pre-merge CI confirmed: Run `41215697465` (Payments CI & PostgreSQL 16 Integration) 100% SUCCESS.
+    * CodeRabbit review confirmed: 0 unresolved blocking findings.
+    * Changed files audited: 10 files (8 implementation/test files + 2 lock/package files; zero Prisma schema migrations; zero unrelated changes).
+  - **2. Authorized Squash-Merge**:
+    * Transitioned PR #45 from draft to ready for review via GitHub GraphQL API.
+    * Executed squash-merge via GitHub REST API with title `feat(subscriptions): automated subscription expiry notifications background runner (DEC-026) (#45)`.
+    * Squash-merge commit SHA recorded on `main`: `c1bac9ae6c26761cae55739f170724da94f1a119`.
+  - **3. Post-Merge CI Verification**:
+    * Polled GitHub Actions CI for commit `c1bac9ae6c26761cae55739f170724da94f1a119` on `main`.
+    * Workflow Run ID: `41217032862` (Payments CI & PostgreSQL 16 Integration).
+    * Conclusion: **`success` (100% GREEN, 30/30 steps passing)**.
+  - **4. Delivery Guarantee Clarification & Architectural Semantics**:
+    * **In-App Deduplication (Strictly Exactly-Once)**: Enforced at application layer via deterministic tokenization (`/subscribe?exp=${sub.expiresAt.getTime()}&email=sent`). Repeated scheduled runs evaluate candidate expirations and find existing notification records matching the exact timestamp, resulting in zero duplicate alerts.
+    * **Email Delivery (At-Least-Once Model)**: External SMTP/Resend network dispatches cannot participate in atomic 2-phase commits with PostgreSQL. The runner marks the in-app record as `email=pending` prior to network dispatch. In the event of process crash or unhandled network abort during or immediately following provider acceptance, recovery executions will re-attempt email delivery, guaranteeing at-least-once student reachability with potential duplicate email delivery under ambiguous provider outcomes. In-app alerts remain strictly deduplicated.
+    * **Mutual Exclusion**: Guaranteed via dual-layer advisory locking (global session lock `882026103122n` for batch runs; connection-pinned per-user lock `USER_EXPIRY_LOCK_NAMESPACE 882026` via dedicated `pg.Client` avoiding pooled connection drift).
+    * **JIT Revalidation**: Under per-user lock, `db.subscriptionPeriod.findUnique` revalidates active subscription state, suppressing notifications if renewed, extended, or cancelled during runner execution.
+  - **5. Production Isolation Preserved (Master Rule 18)**:
+    * Zero production deployments executed.
+    * Zero production database migrations or backfills.
+    * Zero crontab or systemd activations on production VPS (`169.58.74.10`).
+    * Zero live emails dispatched to students.
+    * Zero desktop installer releases generated.
+    * Production v1.27.1 container `78c156d3efc2` remains healthy, active, and fully isolated.
+- **Target Surfaces**: `brain/00_PROJECT_STATUS.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Squash-Merge Commit SHA**: `c1bac9ae6c26761cae55739f170724da94f1a119`
+- **Post-Merge CI Run ID**: `41217032862` (Status: `completed`, Conclusion: `success`)
+- **Status**: **`MERGED INTO MAIN` — POST-MERGE CI GREEN — PRODUCTION v1.27.1 LOCKED UNDER RULE 18**

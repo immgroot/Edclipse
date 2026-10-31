@@ -862,4 +862,31 @@
 3. **Governance Invariants**:
    - Zero database migrations. Zero production mutations.
    - Production v1.27.1 container `78c156d3efc2` healthy and untouched.
-   - PR #45 remains in Draft state awaiting founder review.
+   - PR #45 successfully squash-merged into `main` (commit `c1bac9ae6c26761cae55739f170724da94f1a119`); post-merge CI green (Run 41217032862).
+
+---
+
+## 25. Phase 3.2.2 PR #45 Squash-Merge & Post-Merge CI Verification
+
+1. **Founder Decision & Merge Execution**:
+   - Founder Decision: `Decision: GO — Squash merge authorized after final verification`.
+   - PR: [PR #45](https://github.com/immgroot/Edclipse/pull/45)
+   - Status: **`SQUASH-MERGED INTO MAIN`**
+   - Squash-Merge Commit SHA: `c1bac9ae6c26761cae55739f170724da94f1a119`
+   - Post-Merge GitHub Actions CI Run: `41217032862` (Status: `completed`, Conclusion: `success`, 100% GREEN across all 30 steps).
+
+2. **Delivered Architecture & Invariants**:
+   - **Unified Engine**: Single authoritative runner `runSubscriptionExpiryJob` in `src/lib/subscription-expiry-runner.ts` called by both background cron jobs and the interactive login hook in `src/lib/membership-renewal.ts`.
+   - **Dual Mutual Exclusion**: Batch session advisory lock (`SUBSCRIPTION_EXPIRY_ADVISORY_LOCK_ID = 882026103122n`) and per-user advisory lock (`USER_EXPIRY_LOCK_NAMESPACE = 882026`), connection-pinned via dedicated `pg.Client` to prevent connection-pool drift.
+   - **Delivery Guarantees**:
+     * In-app alerts: strictly application-enforced exactly-once per expiration timestamp (`/subscribe?exp=${ts}&email=sent`).
+     * Email delivery: at-least-once model across process-crash windows (`email=pending`), with potential duplicate email dispatch following ambiguous provider aborts/crashes.
+   - **JIT Subscription Revalidation**: Subscriptions freshly queried under lock (`findUnique`) before dispatch.
+   - **Operational Privacy**: HTTP cron endpoint (`GET /api/cron/subscription-expiry`) returns sanitized aggregate telemetry with zero student PII and zero internal user IDs.
+   - **Verified Tests**: 124 passing assertions across 11 edge cases (`tests/test_subscription_expiry_runner.ts`).
+
+3. **Production Isolation (Rule 18)**:
+   - Production VPS `169.58.74.10` container `78c156d3efc2` (v1.27.1) untouched, healthy, and isolated.
+   - Zero production database migrations.
+   - Zero crontab activations on host.
+   - Production deployment remains strictly locked awaiting founder authorization.
