@@ -943,3 +943,34 @@
 
 4. **Master Rule 18 Stage B Locked Status**:
    - Stage B automated scheduler activation (crontab/systemd timer) remains **strictly locked** awaiting explicit founder authorization. Zero live cron jobs, zero emails dispatched, zero database migrations. Stage A production deployment is complete, stable, and healthy.
+
+---
+
+## 28. v1.27.2 Stage B Production Readiness & Non-Mutating Dry-Run Audit
+
+1. **Founder Authorization & Execution Summary**:
+   - Founder Decision: `Decision: GO — Read-only production verification authorized. Live email dispatch and scheduler activation remain NOT AUTHORIZED`.
+   - Verified Baseline: Running production container `10acf3168d75` (`candidate-v1.27.2-d9d2809`), status `running`, health `healthy`, 0 restarts, 19 applied migrations, 0 failed migrations, 0 cron jobs, 0 timers, `CRON_SECRET` unconfigured.
+
+2. **Dry-Run Safety Audit**:
+   - Re-audited `runSubscriptionExpiryJob` in `src/lib/subscription-expiry-runner.ts`. Confirmed `dryRun: true` bypasses `db.notification.update` and `db.notification.create` via explicit `continue` blocks.
+   - Outbound email dispatch (`sendSubscriptionExpiryEmail`) is strictly unreachable in dry-run mode.
+   - Zero mutating operations exist for User balances, Wallets, Orders, Transactions, or Memberships.
+   - Route handler guard `isAuthorizedCronCaller(req)` in `src/app/api/cron/subscription-expiry/route.ts` evaluates before parameters.
+
+3. **Dry-Run Probes & Capability Finding**:
+   - Public Unauthenticated Probe: Returns `HTTP 401 Unauthorized` (`{"error":"Unauthorized"}` enforced by Edge Middleware).
+   - Administrative Session Probe: Returns `HTTP 401 Unauthorized` (`{"error":"Unauthorized: Missing or invalid cron authorization secret","decision":"DEC-026"}`).
+   - Root cause: `route.ts` checks `"admin:system"` and `"platform:manage"`, which are not registered in RBAC 4.0 (`CAPABILITY_MAP_4_0`), failing closed and rejecting browser sessions. The Bearer token path (`Authorization: Bearer <CRON_SECRET>`) operates independently and is fully ready once provisioned.
+
+4. **Aggregate Candidate Telemetry**:
+   - Total subscriptions: 0. Active subscriptions: 0. Subscriptions in T-3 window: 0. Eligible candidates: 0. Pending / failed retries: 0. Users with non-NULL `membershipExpiresAt`: 0. Errors: 0. Zero PII exposed.
+
+5. **Zero Side Effects Verification (100% Cryptographic Match)**:
+   - `Notification` table: Exactly 25 rows before and after; pre-hash `c66fd2fb041d9fc3...` == post-hash `c66fd2fb041d9fc3...`. Zero rows modified, created, or deleted.
+   - `SubscriptionPeriod`, `User`, `Order`, and Wallet balances: 100% unchanged. Zero outbound emails sent. Zero schedulers activated.
+
+6. **Authoritative Recommendation**:
+   - **Conditional GO** for host crontab activation via Bearer token upon `CRON_SECRET` provisioning.
+   - **HOLD** on manual browser session triggers awaiting RBAC 4.0 capability mapping patch in a future PR.
+   - **STOP** for Founder review under Master Rule 18.

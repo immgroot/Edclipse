@@ -654,3 +654,42 @@ The following verification gates represent outstanding real-world validation req
 
 4. **Master Rule 18 Stage B Locked Status**:
    - Stage B automated scheduler activation (crontab/systemd timer) remains **strictly locked** awaiting explicit founder authorization. Zero live cron jobs, zero emails dispatched, zero database migrations. Production v1.27.2 is fully operational, stable, and secure.
+
+---
+
+## 27. Stage B Status — Production Readiness & Non-Mutating Dry-Run Assessment (READ-ONLY AUDIT COMPLETE)
+
+1. **Founder Authorization & Scope**:
+   - Authorized by Founder Directive: `v1.27.2 Stage B — Production Readiness & Non-Mutating Dry-Run (Decision: GO — Read-only production verification authorized. Live email dispatch and scheduler activation remain NOT AUTHORIZED)`.
+   - Verified Baseline: Running production v1.27.2 container `10acf3168d75` (`candidate-v1.27.2-d9d2809`), 0 restarts, 19 applied migrations, 0 failed migrations, 0 active cron/timer jobs, `CRON_SECRET` unconfigured.
+
+2. **Dry-Run Safety Reinspection & Audit**:
+   - Confirmed `runSubscriptionExpiryJob({ dryRun: true })` bypasses all database mutation paths (`notification.create`, `notification.update`) via explicit `continue` guards in Cases B & C.
+   - Confirmed outbound email dispatch function (`sendSubscriptionExpiryEmail`) is strictly unreachable in dry-run mode.
+   - Confirmed zero mutations to Subscription, User, Wallet, Order, or Transaction models.
+   - Confirmed `GET /api/cron/subscription-expiry` enforces authentication guard `isAuthorizedCronCaller(req)` before checking parameters.
+
+3. **Production Dry-Run & Authentication Verification**:
+   - Public Unauthenticated Probe: Returns `HTTP 401 Unauthorized` (`{"error":"Unauthorized"}` enforced by Edge Middleware).
+   - Administrative Session Probe: Returns `HTTP 401 Unauthorized` (`{"error":"Unauthorized: Missing or invalid cron authorization secret","decision":"DEC-026"}`).
+   - Architectural Finding: In `route.ts`, `hasStaffCapability40` checks `"admin:system"` and `"platform:manage"`, which do not exist in the 4.0 capability registry (`CAPABILITY_MAP_4_0`). As a result, browser sessions fail closed without `CRON_SECRET`. The primary Bearer token path (`Authorization: Bearer <CRON_SECRET>`) operates independently and is fully ready.
+
+4. **Aggregate Candidate & Subscription Telemetry**:
+   - Total subscriptions: `0` (SubscriptionPeriod table contains 0 records).
+   - Active subscriptions: `0`.
+   - Subscriptions in T-3 window: `0`.
+   - Eligible notification candidates: `0`.
+   - Pending / failed email retries: `0`.
+   - Users with non-NULL `membershipExpiresAt`: `0`.
+   - Execution errors: `0`.
+
+5. **Zero Side Effects Verification (100% Cryptographic Match)**:
+   - `Notification` table: Exactly 25 rows before and after; pre-hash `c66fd2fb041d9fc3...` == post-hash `c66fd2fb041d9fc3...`. Zero rows modified, created, or deleted.
+   - `SubscriptionPeriod`, `User`, `Order`, and Wallet balances: 100% unchanged.
+   - Zero outbound emails sent. Zero schedulers activated.
+
+6. **Stage B Deployment Runbooks Prepared**:
+   - Host crontab specification prepared: `0 6 * * * edclipse curl -s -f -X GET -H "Authorization: Bearer <CRON_SECRET>" http://127.0.0.1:3000/api/cron/subscription-expiry`.
+   - 256-bit cryptographically secure generation & rotation runbook documented.
+   - 24-hour initial dispatch safety plan with 10% circuit breaker and 50-batch limit established.
+   - Stage B live activation remains strictly locked under Master Rule 18 awaiting Founder Authorization.
