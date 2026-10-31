@@ -1052,3 +1052,39 @@
 4. **Production Governance & Rule 18 Lock**:
    - **STAGE B2 SCHEDULER ACTIVATION IS LOCKED**: No crontab jobs, no systemd timers, no `CRON_SECRET` provisioned, zero outbound emails.
    - STOPPED for Founder review and directive.
+
+---
+
+## 32. v1.27.2 Stage B2 Authenticated Dry-Run Handoff
+
+1. **Execution Summary & Provenance**:
+   - Founder Directive: `Founder Decision: GO — Restricted credential provisioning and non-mutating production dry-run authorized. Live notification dispatch and scheduler activation remain STRICTLY PROHIBITED`.
+   - Host VPS: Contabo VPS `169.58.74.10` (`/home/edclipse/Edclipse`).
+   - Active Application Commit: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`.
+   - Active Container ID: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060` (`Up (healthy)`, 0 restarts).
+   - Candidate Image: `edclipse-web:candidate-v1.27.2-71021d9` (`sha256:f8d7e6f02d2e165e87f6cebd6b22049fe129e4eafdd57cb14ca813d8d7edb223`).
+   - Dedicated Preflight Backup: `/home/edclipse/backups/edclipse_prod_pre_stage_b2_20261101_012000.dump` (SHA-256 `a43a06ea46f4bcc0fb91e4f4cd697a5459c500e04772fd5b42d5f8d58fa5e06c`, 475,028 bytes, 656 TOC items, mode `chmod 600`).
+
+2. **Credential Provisioning & Validation**:
+   - Provisioned 256-bit `CRON_SECRET` in `.env.production` (permissions `0600`).
+   - SHA-256 Fingerprint: `64390776962b7efc058930d7f8f7aa135509dc560d86b9f87076677464915785` (plaintext withheld).
+   - Recreated container; verified length 64 and fingerprint match in container environment.
+   - Tested fail-closed security: unauthenticated requests, invalid bearer tokens, and unauthenticated dry-run queries all returned HTTP 401.
+
+3. **Authenticated Dry-Run Results**:
+   - Endpoint: `http://172.18.0.2:3000/api/cron/subscription-expiry?dryRun=true` with Bearer token.
+   - Status: `HTTP 200 OK` (total 240ms, runner 127ms).
+   - Aggregate Telemetry: 0 checked, 0 eligible, 0 dispatched, 0 retried, 0 skipped, 0 failures, 0 errors.
+   - `dryRun`: true.
+
+4. **Zero Side Effects Verification**:
+   - Row-level cryptographic match: `Notification` (25 rows, hash `5184d98525e506e6b008e49524f66f53`), `SubscriptionPeriod` (0 rows), `Order` (8 rows, hash `b400b1546945def7118af6d1654c35f9`), `User` (5 rows, hash `c8190f7f16ec3becf8e30b005a91e61a`).
+   - 0 database mutations, 0 outbound emails sent, 0 crontab entries, 0 systemd timers.
+
+5. **Transport Configuration & Activation Plan**:
+   - Confirmed actual email transport: Resend API (`RESEND_API_KEY`, `EMAIL_FROM`), not Brevo SMTP.
+   - Prepared comprehensive activation plan (daily 06:00 UTC schedule, secure wrapper script, Resend quota monitoring, circuit breaker response, emergency disable, credential rotation, and advisory lock monitoring).
+
+6. **Production Governance & Rule 18 Lock**:
+   - **STAGE B2 LIVE SCHEDULER ACTIVATION IS LOCKED**: No crontab jobs, no systemd timers, zero outbound emails.
+   - STOPPED for Founder review and directive.

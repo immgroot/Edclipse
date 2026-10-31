@@ -786,3 +786,61 @@ The following verification gates represent outstanding real-world validation req
 4. **Master Rule 18 Stage B2 Lock**:
    - Stage B2 secret provisioning (`CRON_SECRET`), crontab scheduler activation, and live email dispatches remain **STRICTLY PROHIBITED** awaiting separate founder authorization.
    - Production deployment is complete, hardened, and verified.
+
+---
+
+## 31. v1.27.2 Stage B2: Secure Credential Provisioning & Authenticated Dry-Run (PASSED)
+
+1. **Founder Authorization & Execution Summary**:
+   - Authorized under Founder Directive: `Founder Decision: GO — Restricted credential provisioning and non-mutating production dry-run authorized. Live notification dispatch and scheduler activation remain STRICTLY PROHIBITED`.
+   - Host VPS: Contabo VPS `169.58.74.10` (`/home/edclipse/Edclipse`).
+   - Active Application Commit: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`.
+   - Active Container ID: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060` (`Up (healthy)`, 0 restarts).
+   - Candidate Image: `edclipse-web:candidate-v1.27.2-71021d9` (`sha256:f8d7e6f02d2e165e87f6cebd6b22049fe129e4eafdd57cb14ca813d8d7edb223`).
+
+2. **Preflight Gates & Database Snapshot**:
+   - Database Migrations: Confirmed exactly 19 applied migrations, 0 failed migrations.
+   - Dedicated Preflight Backup: `/home/edclipse/backups/edclipse_prod_pre_stage_b2_20261101_012000.dump` (SHA-256 `a43a06ea46f4bcc0fb91e4f4cd697a5459c500e04772fd5b42d5f8d58fa5e06c`, 475,028 bytes, 656 TOC items, mode `chmod 600`).
+   - Invariants: 0 subscription-expiry cron jobs, 0 systemd timers. Rollback images preserved.
+
+3. **Secure Credential Provisioning**:
+   - Generated 256-bit cryptographically secure hex secret (64 characters) via Node.js crypto.
+   - SHA-256 Fingerprint: `64390776962b7efc058930d7f8f7aa135509dc560d86b9f87076677464915785` (plaintext never displayed or logged).
+   - Injected into `/home/edclipse/Edclipse/.env.production` (permissions `0600`).
+   - Recreated web service via Compose. Validated secret loaded in container: length 64, SHA-256 fingerprint verified 100% match.
+
+4. **Security Isolation Validation**:
+   - Unauthenticated GET: HTTP 401 Unauthorized.
+   - Invalid Bearer token: HTTP 401 Unauthorized.
+   - Unauthenticated dryRun query: HTTP 401 Unauthorized.
+   - Public HTTPS health check: HTTP 200 OK.
+
+5. **Authenticated Dry-Run Execution & Aggregate Telemetry**:
+   - Executed single authorized request: `GET http://172.18.0.2:3000/api/cron/subscription-expiry?dryRun=true` with valid Bearer token.
+   - HTTP Status: `HTTP 200 OK` (duration 240ms).
+   - Aggregate Telemetry:
+     * `checkedCount`: 0
+     * `eligibleCount`: 0
+     * `dispatchedCount`: 0
+     * `retriedEmailCount`: 0
+     * `skippedCount`: 0
+     * `skippedRenewedCount`: 0
+     * `skippedAlreadyNotifiedCount`: 0
+     * `failureCount`: 0
+     * `durationMs`: 127
+     * `errorCount`: 0
+     * `dryRun`: true
+
+6. **Cryptographic Zero Side Effects Verification (100% Match)**:
+   - `Notification` table: exactly 25 rows before and after; pre-hash `5184d98525e506e6b008e49524f66f53` == post-hash `5184d98525e506e6b008e49524f66f53`. Zero mutations.
+   - `SubscriptionPeriod` table: 0 rows, pre-hash `EMPTY` == post-hash `EMPTY`.
+   - `Order` table: exactly 8 rows, pre-hash `b400b1546945def7118af6d1654c35f9` == post-hash `b400b1546945def7118af6d1654c35f9`.
+   - `User` table: exactly 5 rows, wallet sum 0, loyalty sum 0, pre-hash `c8190f7f16ec3becf8e30b005a91e61a` == post-hash `c8190f7f16ec3becf8e30b005a91e61a`.
+   - `WalletTransaction` table: 0 rows.
+   - Outbound emails: Exactly 0.
+   - Schedulers: 0 crontab entries, 0 systemd timers.
+
+7. **Transport Configuration & Activation Plan**:
+   - Actual email transport: Resend API (`RESEND_API_KEY`, `EMAIL_FROM`), confirmed in `src/lib/email.ts` and `.env.production`.
+   - Activation plan prepared covering daily 06:00 UTC schedule, secure wrapper script, Resend quota monitoring, circuit breaker response, emergency disable, credential rotation, and advisory lock monitoring.
+   - Master Rule 18 Live Activation Lock: Live scheduler activation and live dispatches remain **STRICTLY PROHIBITED** awaiting explicit founder authorization.

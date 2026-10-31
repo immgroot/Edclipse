@@ -3206,3 +3206,44 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Active Container ID**: `fdedae61ff6db30bfb4f2010479b994370d3807f8721dfd26ff83d89f3da5c0e`
 - **Active Image**: `edclipse-web:candidate-v1.27.2-71021d9` (`sha256:f8d7e6f02d2e165e87f6cebd6b22049fe129e4eafdd57cb14ca813d8d7edb223`)
 - **Status**: **`STAGE B1 SECURITY PATCH DEPLOYED TO PRODUCTION` — 100% ACCEPTANCE BATTERY PASSED — STAGE B2 SCHEDULER LOCKED UNDER RULE 18**
+
+---
+
+### Motion 2026-11-01.03 — Edclipse v1.27.2 Stage B2: Secure Credential Provisioning & Authenticated Dry-Run
+- **Objective**: Execute authorized Stage B2 secure credential provisioning and non-mutating authenticated production dry-run under explicit founder directive (`Founder Decision: GO — Restricted credential provisioning and non-mutating production dry-run authorized. Live notification dispatch and scheduler activation remain STRICTLY PROHIBITED`). Verify baseline container and migrations, generate cryptographically random 256-bit `CRON_SECRET`, provision to `.env.production` with permissions 600 without console leakage, recreate web container to load secret, verify container health and cryptographic secret match, validate security isolation against unauthorized probes, execute exactly ONE authorized service-to-service dry-run, capture before-and-after cryptographic database evidence, verify zero mutations and zero emails sent, verify host scheduler remains unconfigured, investigate actual email transport (Resend), prepare activation plan, update living documentation under Rule 17, and enforce strict Stage B2 live activation lock under Rule 18.
+- **Actions Taken**:
+  - **1. Preflight Gates Execution**:
+    * Verified running baseline container `fdedae61ff6d` running image `edclipse-web:candidate-v1.27.2-71021d9` (`sha256:f8d7e6f02d2e165e87f6cebd6b22049fe129e4eafdd57cb14ca813d8d7edb223`).
+    * Confirmed database migrations: exactly 19 applied, 0 failed.
+    * Created dedicated preflight database backup: `edclipse_prod_pre_stage_b2_20261101_012000.dump` (SHA-256 `a43a06ea46f4bcc0fb91e4f4cd697a5459c500e04772fd5b42d5f8d58fa5e06c`, 475,028 bytes, 656 TOC items, permissions `chmod 600`).
+    * Confirmed 0 active subscription crons and 0 systemd timers. Rollback images preserved on VPS disk.
+  - **2. Secure Credential Provisioning**:
+    * Generated cryptographically secure 256-bit random hex secret via Node.js crypto (64 hex characters).
+    * SHA-256 Fingerprint: `64390776962b7efc058930d7f8f7aa135509dc560d86b9f87076677464915785`. Plaintext strictly withheld from console, git, and logs.
+    * Injected `CRON_SECRET` into `/home/edclipse/Edclipse/.env.production` with restrictive mode `0600`.
+    * Executed controlled service recreation via Compose override: `docker compose -f docker-compose.prod.yml -f docker-compose.candidate-v1.27.2-stage-b.yml up -d --no-deps web`.
+    * New active container: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060` (status `running`, health `healthy`, 0 restarts).
+    * Verified inside container: `process.env.CRON_SECRET` length is 64, SHA-256 fingerprint matches `64390776962b7efc058930d7f8f7aa135509dc560d86b9f87076677464915785` (100% cryptographic match without plaintext disclosure).
+  - **3. Security Isolation Validation**:
+    * Unauthenticated GET to internal endpoint: HTTP 401 Unauthorized.
+    * Invalid Bearer token probe: HTTP 401 Unauthorized.
+    * Unauthenticated dryRun query probe: HTTP 401 Unauthorized.
+    * Public HTTPS health check: HTTP 200 OK.
+  - **4. Authenticated Dry-Run Execution (Single Authorized Run)**:
+    * Executed `GET http://172.18.0.2:3000/api/cron/subscription-expiry?dryRun=true` with header `Authorization: Bearer <CRON_SECRET>`.
+    * Response Status: `HTTP 200 OK` (execution duration 240ms, runner duration 127ms).
+    * Body JSON: `{"success":true,"timestamp":"2026-10-31T20:27:02.479Z","decision":"DEC-026","deliveryGuarantee":"AT_LEAST_ONCE_EMAIL_EXACTLY_ONCE_IN_APP","summary":{"checkedCount":0,"eligibleCount":0,"dispatchedCount":0,"retriedEmailCount":0,"skippedCount":0,"skippedRenewedCount":0,"skippedAlreadyNotifiedCount":0,"failureCount":0,"durationMs":127},"errorCount":0,"hasErrors":false,"dryRun":true}`.
+  - **5. Cryptographic Zero Side Effects Verification (100% Match)**:
+    * `Notification` table: exactly 25 rows before and after; pre-hash `5184d98525e506e6b008e49524f66f53` == post-hash `5184d98525e506e6b008e49524f66f53`. Zero rows modified, created, or deleted.
+    * `SubscriptionPeriod` table: 0 rows, pre-hash `EMPTY` == post-hash `EMPTY`.
+    * `Order` table: exactly 8 rows, pre-hash `b400b1546945def7118af6d1654c35f9` == post-hash `b400b1546945def7118af6d1654c35f9`.
+    * `User` table: exactly 5 rows, wallet sum 0, loyalty sum 0, pre-hash `c8190f7f16ec3becf8e30b005a91e61a` == post-hash `c8190f7f16ec3becf8e30b005a91e61a`.
+    * `WalletTransaction` table: 0 rows.
+    * Outbound emails sent: Exactly 0.
+    * Host crontab: 0 subscription-expiry entries. Systemd timers: 0 subscription-expiry timers.
+  - **6. Transport Configuration & Activation Plan**:
+    * Verified actual production email transport: Resend API (`RESEND_API_KEY`, `EMAIL_FROM`), not Brevo SMTP.
+    * Prepared 8-pillar activation plan: daily 06:00 UTC schedule, secure credential injection wrapper (0700), Resend quota monitoring, first live dispatch checklist, circuit-breaker response procedures, emergency scheduling disable, credential rotation, and PostgreSQL advisory-lock monitoring.
+- **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060`
+- **Active Image**: `edclipse-web:candidate-v1.27.2-71021d9` (`sha256:f8d7e6f02d2e165e87f6cebd6b22049fe129e4eafdd57cb14ca813d8d7edb223`)
+- **Status**: **`STAGE B2 AUTHENTICATED DRY-RUN PASSED` — 100% CRYPTOGRAPHIC ZERO SIDE EFFECTS — LIVE SCHEDULER LOCKED UNDER RULE 18**
