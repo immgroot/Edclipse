@@ -3023,3 +3023,40 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Squash-Merge Commit SHA**: `d9d2809eb04432350b6240334fe50f8a06ae038f`
 - **Post-Merge CI Run ID**: `41221760064` (Status: `completed`, Conclusion: `success`)
 - **Status**: **`MERGED INTO MAIN` — POST-MERGE CI GREEN — v1.27.2 BASELINE READY — PRODUCTION v1.27.1 LOCKED UNDER RULE 18**
+
+---
+
+### Motion 2026-10-31.26 — Edclipse v1.27.2 Stage A: Controlled Production Deployment & 6-Gate Acceptance
+- **Objective**: Execute authorized Stage A controlled production application deployment of Edclipse Classic v1.27.2 under explicit founder directive (`Founder decision: GO — Stage A application deployment authorized, conditional on all mandatory preflight checks passing. Stage B automated scheduler activation remains strictly prohibited`). Perform preflight backup, check database migration invariants, build candidate Docker image, stage candidate Compose override, execute production web container recreation, verify ~3s switchover, run the complete 6-gate production acceptance battery, update living documentation under Master Rule 17, and enforce strict Stage B scheduler lockout under Master Rule 18.
+- **Actions Taken**:
+  - **1. Preflight Backup & Database Invariants**:
+    * Generated fresh pre-cutover PostgreSQL backup on production VPS host: `/home/edclipse/backups/edclipse_prod_pre_v1_27_2_20261031_171350.dump`.
+    * Archive verification: Size `475,028 bytes` (>= 450 KB threshold), Format `PGDMP`, TOC items: 656 entries, 641 active items (>= 600 threshold), SHA-256 `8d33ed80cfd7201da82f999cb90c23afa89358aa2d03613f34a9d0eae9378045`, Permissions `chmod 600`, duplicated to `/home/edclipse/Edclipse/backups/daily/`.
+    * Database state verified: Exactly 19 applied migrations; 0 failed migrations; 5 total users; 0 subscription periods; all `membershipExpiresAt` NULL (mathematical guarantee of zero live emails or notification writes on student requests).
+    * Host crontab verified: Zero subscription-expiry cron jobs active. Systemd timers verified: Zero expiry timers active.
+    * Rollback image tagged and preserved on VPS disk: `edclipse-web:rollback-v1.27.1-cfecf46` (`sha256:9d929aec5477...`).
+  - **2. Docker Image Build on VPS Host**:
+    * Pinned repository `/home/edclipse/Edclipse` to approved source SHA `d9d2809eb04432350b6240334fe50f8a06ae038f`.
+    * Built candidate Docker image `edclipse-web:candidate-v1.27.2-d9d2809` (Manifest `sha256:f91936ef7a1c30df0f548b79989b0f3f33cef1828255ae5381929fba3f899c66`, Config `sha256:432e87d408d11a37d8a855382d7674f47a351d63bc8af6a4467306f490b527e5`).
+  - **3. Candidate Compose Staging & Cutover Execution**:
+    * Staged candidate Compose override `/home/edclipse/Edclipse/docker-compose.candidate-v1.27.2.yml` specifying `image: edclipse-web:candidate-v1.27.2-d9d2809`.
+    * Staged and executed cutover script `/home/edclipse/Edclipse/scripts/execute_v1_27_2_cutover.sh`.
+    * Measured switchover downtime: ~3 seconds.
+    * Previous container `78c156d3efc2` gracefully stopped and recreated to new active container ID: `10acf3168d7570d2c8874e08c9c5551506a656b91f2e1d2a8a43260ae9e4a998`.
+    * Native health probe `wget -qO- http://127.0.0.1:3000/api/health`: PASS (HTTP 200).
+    * Public HTTPS health check `https://edclipse.com/api/health`: PASS (HTTP 200).
+  - **4. 6-Gate Production Acceptance Battery (100% Passed)**:
+    * **Gate 1 — Application Health & Container Telemetry**: Web container status `running`, health `healthy`, restart count `0`. Public `/api/health` returns HTTP 200 `{ "status": "healthy", "database": "connected" }`.
+    * **Gate 2 — Security & Content Security Policy (CSP)**: Public `Content-Security-Policy` header verified; `'unsafe-eval'` strictly eliminated from production CSP. Strict `script-src 'self' 'unsafe-inline'` and `connect-src 'self' https:` enforced. Headers `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Strict-Transport-Security: max-age=31536000` enforced. `X-Powered-By` header suppressed.
+    * **Gate 3 — Admin API Security & Serialization**: Unauthenticated request to `/api/admin/users/bootstrap_0b82f0...` strictly returns HTTP 401. Authenticated Founder session returns HTTP 200 with BigInt `totpLastUsedCounter` serialized without runtime exception. Zero sensitive credentials leaked (`passwordHash`, `twoFactorSecret`, `mfaSecret`, `sessionSecret` absent).
+    * **Gate 4 — Regional Storefront & Arbitrage Rejection**: Client currency override attempt (PK student requesting USD checkout) strictly rejected with HTTP 400 (`CLIENT_CURRENCY_OVERRIDE_FORBIDDEN`). `/api/membership/tiers` verified returning 3 active tiers with base USD ($2.49, $3.99, $7.49) and regional PKR/INR pricing. Order table count unchanged at 8 rows (zero unintended live transactions).
+    * **Gate 5 — Subscription Expiry Notification Safety**: Automated scheduler strictly disabled on VPS host (0 cron jobs, 0 systemd timers). Unauthenticated requests to `/api/cron/subscription-expiry` strictly fail closed with HTTP 401. `CRON_SECRET` unconfigured in Stage A production environment. Database `Notification` table verified unchanged at exactly 25 rows (zero unintended writes). Zero live emails dispatched.
+    * **Gate 6 — Operational Readiness & Rollback Invariants**: Rollback image `candidate-v1.27.1-cfecf46` preserved on VPS disk. Emergency rollback script `/home/edclipse/Edclipse/scripts/rollback_v1_27_2_to_v1_27_1.sh` verified and executable. Applied Prisma migrations count verified at exactly 19 (0 failed migrations). Web container log audit confirms zero critical exceptions.
+  - **5. Master Rule 18 Stage B Locked Status**:
+    * Automated background scheduler activation remains strictly prohibited. No crontab entries, zero live emails dispatched, zero database migrations. Stage B activation requires separate explicit founder authorization.
+- **Target Surfaces**: `brain/00_PROJECT_STATUS.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `scripts/run_v1_27_2_gate_checks.cjs`, `scripts/execute_v1_27_2_cutover.sh`, `scripts/rollback_v1_27_2_to_v1_27_1.sh`.
+- **Git Branch**: `main`
+- **Application Baseline Commit**: `d9d2809eb04432350b6240334fe50f8a06ae038f`
+- **Active Container ID**: `10acf3168d7570d2c8874e08c9c5551506a656b91f2e1d2a8a43260ae9e4a998`
+- **Active Image**: `edclipse-web:candidate-v1.27.2-d9d2809` (`sha256:f91936ef...`)
+- **Status**: **`STAGE A DEPLOYED TO PRODUCTION` — 100% 6-GATE ACCEPTANCE GREEN — STAGE B SCHEDULER LOCKED UNDER RULE 18**

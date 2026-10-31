@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `83453948212a2986cd9ff20a21fc920f89a9181d` (`origin/main`, PR #44 Squash-Merged; Application Baseline `8345394`)
-**Active Working Branch**: `main` (Head `83453948212a2986cd9ff20a21fc920f89a9181d`; v1.27.1 ACTIVE on Production VPS)
-**Current Milestone**: Phase 3.2 / Milestone 3.2.1 Next.js 15.5.28 Security Patch & CSP Hardening MERGED TO MAIN
-**Status**: **`v1.27.1 PRODUCTION WEB CUTOVER EXECUTED (CONTAINER 78c156d3efc2, ~3s DOWNTIME, 100% 6-GATE LIVE VERIFICATION GREEN); ADMIN USER API BIGINT RESOLVED & CREDENTIAL LEAKS ELIMINATED; DARK-ONLY THEME & REGIONAL PRICING ACTIVE; GATE 6 CLIENT RELEASE LOCKED UNDER RULE 18`**
+**Current Baseline Commit**: `d9d2809eb04432350b6240334fe50f8a06ae038f` (`origin/main`, PR #46 Squash-Merged; Application Baseline `d9d2809`)
+**Active Working Branch**: `main` (Head `c462dfa704bd5558d39ce709a11df1c7b14b7cee`; v1.27.2 STAGE A ACTIVE on Production VPS)
+**Current Milestone**: Phase 3.2 v1.27.2 Stage A Controlled Production Deployment COMPLETE
+**Status**: **`v1.27.2 STAGE A PRODUCTION CUTOVER EXECUTED (CONTAINER 10acf3168d75, ~3s DOWNTIME, 100% 6-GATE PRODUCTION ACCEPTANCE GREEN); WEB CSP HARDENED (ZERO 'UNSAFE-EVAL'); NEXT.JS 15.5.28 ACTIVE; DRY-RUN & T-3 NOTIFICATION RUNNER DEPLOYED; STAGE B SCHEDULER LOCKED UNDER RULE 18`**
 **Last Synchronized**: 2026-10-30  
 
 ---
@@ -915,7 +915,31 @@
    - Preserved Rollback Image: `edclipse-web:candidate-v1.27.1-cfecf46` (container `78c156d3efc2`).
 
 4. **Production Isolation (Rule 18)**:
-   - Production VPS `169.58.74.10` container `78c156d3efc2` (v1.27.1) untouched, healthy, and isolated.
-   - Zero production database migrations.
-   - Zero crontab activations on host.
-   - Stage A production deployment strictly locked awaiting separate founder cutover authorization.
+   - Production VPS `169.58.74.10` container `78c156d3efc2` (v1.27.1) transitioned to v1.27.2 under explicit Founder Stage A Authorization.
+
+---
+
+## 27. v1.27.2 Stage A Controlled Production Deployment & 6-Gate Acceptance
+
+1. **Founder Authorization & Execution Summary**:
+   - Founder Decision: `Decision: GO — Stage A application deployment authorized, conditional on all mandatory preflight checks passing. Stage B automated scheduler activation remains strictly prohibited`.
+   - Application Baseline Commit: `d9d2809eb04432350b6240334fe50f8a06ae038f`.
+   - Active Production Container: `10acf3168d7570d2c8874e08c9c5551506a656b91f2e1d2a8a43260ae9e4a998`.
+   - Active Release Image: `edclipse-web:candidate-v1.27.2-d9d2809` (Manifest `sha256:f91936ef...`, Config `sha256:432e87d4...`).
+   - Switchover Downtime: ~3 seconds.
+
+2. **Preflight Safety Invariants Verified**:
+   - Pre-cutover PostgreSQL backup: `/home/edclipse/backups/edclipse_prod_pre_v1_27_2_20261031_171350.dump` (475,028 bytes, 656 TOC items, SHA-256 `8d33ed80cfd7201da82f999cb90c23afa89358aa2d03613f34a9d0eae9378045`, permissions `chmod 600`, duplicated to `/home/edclipse/Edclipse/backups/daily/`).
+   - Database State: Exactly 19 applied migrations; 0 failed migrations; 5 total users; 0 subscription periods; all `membershipExpiresAt` NULL (guaranteeing zero accidental live emails on student `/api/auth/me` requests).
+   - Rollback Image Preserved: `edclipse-web:rollback-v1.27.1-cfecf46` (`sha256:9d929aec5477...`) on VPS disk.
+
+3. **6-Gate Production Acceptance Battery (100% Passed)**:
+   - **Gate 1 (Application Health)**: Web container `running` and `healthy`, 0 restarts. Public `/api/health` returns HTTP 200 `{ "status": "healthy", "database": "connected" }`.
+   - **Gate 2 (Security & Web CSP)**: Public CSP strictly eliminates `'unsafe-eval'`; strict `script-src 'self' 'unsafe-inline'` and `connect-src 'self' https:`. Security headers enforced (`nosniff`, `SAMEORIGIN`, `strict-origin-when-cross-origin`, HSTS active, `X-Powered-By` suppressed).
+   - **Gate 3 (Admin API)**: Unauthenticated request to `/api/admin/users/...` returns HTTP 401; authenticated Founder call returns HTTP 200 with BigInt `totpLastUsedCounter` serialized without runtime exception; zero sensitive credentials leaked.
+   - **Gate 4 (Regional Storefront & Arbitrage Rejection)**: Client currency override attempt strictly rejected (HTTP 400 `CLIENT_CURRENCY_OVERRIDE_FORBIDDEN`). Membership tiers return base USD ($2.49, $3.99, $7.49) and regional PKR/INR prices. Order table rows unchanged at 8 (zero unintended live transactions).
+   - **Gate 5 (Subscription Notification Safety)**: Automated scheduler strictly disabled on host (0 cron jobs, 0 systemd timers). Unauthenticated requests to `/api/cron/subscription-expiry` fail closed with HTTP 401. `CRON_SECRET` unconfigured in Stage A. Database `Notification` table preserved at exactly 25 rows. 0 outbound emails dispatched.
+   - **Gate 6 (Operational Readiness)**: Rollback image `candidate-v1.27.1-cfecf46` preserved on VPS disk; rollback script `/home/edclipse/Edclipse/scripts/rollback_v1_27_2_to_v1_27_1.sh` verified and executable; Prisma migrations count = 19; web container logs confirm 0 critical exceptions.
+
+4. **Master Rule 18 Stage B Locked Status**:
+   - Stage B automated scheduler activation (crontab/systemd timer) remains **strictly locked** awaiting explicit founder authorization. Zero live cron jobs, zero emails dispatched, zero database migrations. Stage A production deployment is complete, stable, and healthy.
