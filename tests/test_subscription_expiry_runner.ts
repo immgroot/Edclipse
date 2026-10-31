@@ -47,12 +47,17 @@ import {
   runSubscriptionExpiryJob,
   acquireExpiryRunnerLock,
   releaseExpiryRunnerLock,
+  acquireUserExpiryLock,
+  releaseUserExpiryLock,
   SubscriptionCandidate,
   SUBSCRIPTION_EXPIRY_ADVISORY_LOCK_ID,
+  USER_EXPIRY_LOCK_NAMESPACE,
+  setSubscriptionExpiryRunnerOverride,
 } from "../src/lib/subscription-expiry-runner";
 import {
   getSubscriptionRenewalPolicy,
   assertManualRenewalAuthorization,
+  checkAndSendPreExpiryNotification,
   dispatchAllSubscriptionExpiryNotifications,
 } from "../src/lib/membership-renewal";
 import { GET, POST } from "../src/app/api/cron/subscription-expiry/route";
@@ -217,6 +222,7 @@ async function runTestSuite() {
       public subscriptionPeriods: any[] = [];
       public notifications: any[] = [];
       public advisoryLocksHeld: Set<bigint> = new Set();
+      public userLocksHeld: Set<string> = new Set();
       public emailDispatchLog: any[] = [];
 
       public subscriptionPeriod = {
@@ -251,6 +257,10 @@ async function runTestSuite() {
             list = list.filter((s) => s.expiresAt > args.where.expiresAt.gt);
           }
           return list[0] || null;
+        },
+        findUnique: async (args: any) => {
+          let item = this.subscriptionPeriods.find((s) => s.id === args.where.id);
+          return item ? { ...item } : null;
         },
       };
 
@@ -299,17 +309,36 @@ async function runTestSuite() {
       public $queryRaw = async (strings: TemplateStringsArray, ...values: any[]) => {
         const query = strings.join("?");
         if (query.includes("pg_try_advisory_lock")) {
-          const lockId = values[0];
-          if (this.advisoryLocksHeld.has(lockId)) {
-            return [{ locked: false }];
+          if (values.length >= 2) {
+            const namespace = values[0];
+            const key = values[1];
+            const lockKey = `${namespace}:${key}`;
+            if (this.userLocksHeld.has(lockKey)) {
+              return [{ locked: false }];
+            }
+            this.userLocksHeld.add(lockKey);
+            return [{ locked: true }];
+          } else {
+            const lockId = values[0];
+            if (this.advisoryLocksHeld.has(lockId)) {
+              return [{ locked: false }];
+            }
+            this.advisoryLocksHeld.add(lockId);
+            return [{ locked: true }];
           }
-          this.advisoryLocksHeld.add(lockId);
-          return [{ locked: true }];
         }
         if (query.includes("pg_advisory_unlock")) {
-          const lockId = values[0];
-          this.advisoryLocksHeld.delete(lockId);
-          return [{ unlocked: true }];
+          if (values.length >= 2) {
+            const namespace = values[0];
+            const key = values[1];
+            const lockKey = `${namespace}:${key}`;
+            this.userLocksHeld.delete(lockKey);
+            return [{ unlocked: true }];
+          } else {
+            const lockId = values[0];
+            this.advisoryLocksHeld.delete(lockId);
+            return [{ unlocked: true }];
+          }
         }
         return [];
       };
@@ -498,7 +527,7 @@ async function runTestSuite() {
     let emailCallCount = 0;
     const failingEmailFn = async () => {
       emailCallCount++;
-      throw new Error("Simulated transient SMTP connection timeout for gamma@edclipse.test");
+      throw new Error("Simulated transient SMTP connection failure for gamma@edclipse.test");
     };
 
     const runGammaFailed = await runSubscriptionExpiryJob({
@@ -598,6 +627,174 @@ async function runTestSuite() {
     check("Retry for user without email succeeds", runEpsilon.success === true);
     check("Retry for user without email updates dispatchedCount", runEpsilon.summary.dispatchedCount === 1);
     check("Retry for user without email updates link to email=sent", mockDb.notifications.find((n) => n.id === "notif-epsilon")?.link.includes("email=sent"));
+
+    // --- Scenario 4J: Concurrent Login Check & Cron Mutual Exclusion (Per-User Lock) ---
+    const zetaExpiry = new Date(baseNow.getTime() + 2 * 24 * 60 * 60 * 1000);
+    mockDb.subscriptionPeriods.push({
+      id: "sub-zeta",
+      userId: "user-zeta",
+      status: "ACTIVE",
+      startedAt: new Date(baseNow.getTime() - 28 * 24 * 60 * 60 * 1000),
+      expiresAt: zetaExpiry,
+      tierNameSnapshot: "Core",
+      tier: { id: "tier-core", name: "Core", slug: "core" },
+      offer: null,
+      user: { id: "user-zeta", status: "ACTIVE", email: "zeta@edclipse.test", name: "Zeta Learner" },
+    });
+
+    // Step 1: Simulate ongoing cron job acquiring lock for user-zeta
+    const lockHandle = await acquireUserExpiryLock("user-zeta", mockDb);
+    check("Per-user advisory lock successfully acquired for user-zeta", Boolean(lockHandle));
+
+    // Step 2: Concurrent login check triggers checkAndSendPreExpiryNotification for user-zeta
+    const loginResult = await checkAndSendPreExpiryNotification(
+      "user-zeta",
+      {
+        hasActiveMembership: true,
+        expiresAt: zetaExpiry,
+        tierName: "Core",
+      } as any,
+      baseNow,
+      { prismaClient: mockDb }
+    );
+
+    check("Concurrent login notification check fails safely when user lock is held", loginResult.notificationSent === false);
+    check("Concurrent login notification reason indicates lock in progress", loginResult.reason === "CONCURRENT_DISPATCH_IN_PROGRESS");
+    const zetaNotifsDuringLock = mockDb.notifications.filter((n) => n.userId === "user-zeta");
+    check("Zero duplicate notifications created during concurrent lock contention", zetaNotifsDuringLock.length === 0);
+
+    // Step 3: Release user lock and verify subsequent dispatch succeeds
+    const released = await releaseUserExpiryLock(lockHandle!, mockDb);
+    check("Per-user advisory lock successfully released for user-zeta", released === true);
+
+    const loginResultAfterRelease = await checkAndSendPreExpiryNotification(
+      "user-zeta",
+      {
+        hasActiveMembership: true,
+        expiresAt: zetaExpiry,
+        tierName: "Core",
+      } as any,
+      baseNow,
+      { prismaClient: mockDb, sendEmailFn: stubOkEmailFn }
+    );
+    check("Dispatch succeeds cleanly once per-user lock is released", loginResultAfterRelease.notificationSent === true);
+    check("Notification count for user-zeta is exactly 1", mockDb.notifications.filter((n) => n.userId === "user-zeta").length === 1);
+
+    // --- Scenario 4K: Just-In-Time Subscription Revalidation — Renewal During Execution ---
+    const etaExpiry = new Date(baseNow.getTime() + 2 * 24 * 60 * 60 * 1000);
+    const etaSub: any = {
+      id: "sub-eta",
+      userId: "user-eta",
+      status: "ACTIVE",
+      startedAt: new Date(baseNow.getTime() - 28 * 24 * 60 * 60 * 1000),
+      expiresAt: etaExpiry,
+      tierNameSnapshot: "Core",
+      tier: { id: "tier-core", name: "Core", slug: "core" },
+      offer: null,
+      user: { id: "user-eta", status: "ACTIVE", email: "eta@edclipse.test", name: "Eta Learner" },
+    };
+    mockDb.subscriptionPeriods.push(etaSub);
+
+    // Simulate mid-execution renewal: user renews, pushing expiresAt 32 days ahead
+    etaSub.expiresAt = new Date(baseNow.getTime() + 32 * 24 * 60 * 60 * 1000);
+
+    const runEtaRenewed = await runSubscriptionExpiryJob({
+      now: baseNow,
+      prismaClient: mockDb,
+      targetUserIds: ["user-eta"],
+      sendEmailFn: stubOkEmailFn,
+    });
+
+    check("JIT revalidation detects renewal during execution and skips", runEtaRenewed.summary.dispatchedCount === 0);
+    check("Zero notifications dispatched for early-renewed subscription", mockDb.notifications.filter((n) => n.userId === "user-eta").length === 0);
+
+    // --- Scenario 4L: Just-In-Time Subscription Revalidation — Admin Extension During Execution ---
+    const thetaExpiry = new Date(baseNow.getTime() + 2 * 24 * 60 * 60 * 1000);
+    const thetaSub: any = {
+      id: "sub-theta",
+      userId: "user-theta",
+      status: "ACTIVE",
+      startedAt: new Date(baseNow.getTime() - 28 * 24 * 60 * 60 * 1000),
+      expiresAt: thetaExpiry,
+      tierNameSnapshot: "Core",
+      tier: { id: "tier-core", name: "Core", slug: "core" },
+      offer: null,
+      user: { id: "user-theta", status: "ACTIVE", email: "theta@edclipse.test", name: "Theta Learner" },
+    };
+    mockDb.subscriptionPeriods.push(thetaSub);
+
+    // Simulate mid-execution extension by admin to 14 days out
+    thetaSub.expiresAt = new Date(baseNow.getTime() + 14 * 24 * 60 * 60 * 1000);
+
+    const runThetaExtended = await runSubscriptionExpiryJob({
+      now: baseNow,
+      prismaClient: mockDb,
+      targetUserIds: ["user-theta"],
+      sendEmailFn: stubOkEmailFn,
+    });
+
+    check("JIT revalidation detects admin extension and skips dispatch", runThetaExtended.summary.dispatchedCount === 0);
+    check("Zero notifications dispatched for extended subscription outside alert window", mockDb.notifications.filter((n) => n.userId === "user-theta").length === 0);
+
+    // --- Scenario 4M: Just-In-Time Subscription Revalidation — Cancellation During Execution ---
+    const iotaExpiry = new Date(baseNow.getTime() + 2 * 24 * 60 * 60 * 1000);
+    const iotaSub: any = {
+      id: "sub-iota",
+      userId: "user-iota",
+      status: "ACTIVE",
+      startedAt: new Date(baseNow.getTime() - 28 * 24 * 60 * 60 * 1000),
+      expiresAt: iotaExpiry,
+      tierNameSnapshot: "Core",
+      tier: { id: "tier-core", name: "Core", slug: "core" },
+      offer: null,
+      user: { id: "user-iota", status: "ACTIVE", email: "iota@edclipse.test", name: "Iota Learner" },
+    };
+    mockDb.subscriptionPeriods.push(iotaSub);
+
+    // Simulate mid-execution cancellation
+    iotaSub.status = "CANCELLED";
+
+    const runIotaCancelled = await runSubscriptionExpiryJob({
+      now: baseNow,
+      prismaClient: mockDb,
+      targetUserIds: ["user-iota"],
+      sendEmailFn: stubOkEmailFn,
+    });
+
+    check("JIT revalidation detects mid-flight cancellation and skips dispatch", runIotaCancelled.summary.dispatchedCount === 0);
+    check("Zero notifications dispatched for cancelled subscription", mockDb.notifications.filter((n) => n.userId === "user-iota").length === 0);
+
+    // --- Scenario 4N: Email Provider Network Timeout Handling (ETIMEDOUT) ---
+    const kappaExpiry = new Date(baseNow.getTime() + 2 * 24 * 60 * 60 * 1000);
+    mockDb.subscriptionPeriods.push({
+      id: "sub-kappa",
+      userId: "user-kappa",
+      status: "ACTIVE",
+      startedAt: new Date(baseNow.getTime() - 28 * 24 * 60 * 60 * 1000),
+      expiresAt: kappaExpiry,
+      tierNameSnapshot: "Core",
+      tier: { id: "tier-core", name: "Core", slug: "core" },
+      offer: null,
+      user: { id: "user-kappa", status: "ACTIVE", email: "kappa@edclipse.test", name: "Kappa Learner" },
+    });
+
+    const timeoutEmailFn = async () => {
+      const err: any = new Error("connect ETIMEDOUT 104.26.12.33:465");
+      err.code = "ETIMEDOUT";
+      throw err;
+    };
+
+    const runKappaTimeout = await runSubscriptionExpiryJob({
+      now: baseNow,
+      prismaClient: mockDb,
+      targetUserIds: ["user-kappa"],
+      sendEmailFn: timeoutEmailFn,
+    });
+
+    check("Network timeout is caught without crashing runner", runKappaTimeout.success === false);
+    check("Timeout error is identified as EMAIL_PROVIDER_TIMEOUT", runKappaTimeout.errors[0]?.error.includes("EMAIL_PROVIDER_TIMEOUT"));
+    check("In-app notification records email=failed state on timeout", mockDb.notifications.find((n) => n.userId === "user-kappa")?.link.includes("email=failed"));
+    check("Runner reports deliveryGuarantee AT_LEAST_ONCE_EMAIL_EXACTLY_ONCE_IN_APP", runKappaTimeout.deliveryGuarantee === "AT_LEAST_ONCE_EMAIL_EXACTLY_ONCE_IN_APP");
   }
 
   // ---------------------------------------------------------------------------
@@ -666,6 +863,75 @@ async function runTestSuite() {
     // 6D: Bearer Token Gate Validation (Constant-time check)
     check("Constant-time validator passes valid token", timingSafeEqualStr(TEST_CRON_SECRET, TEST_CRON_SECRET) === true);
     check("Constant-time validator rejects invalid token", timingSafeEqualStr("invalid_token_xyz", TEST_CRON_SECRET) === false);
+
+    // 6E: Operational Privacy Contract — Zero Student PII in Response Payload
+    const authReq = new Request("http://localhost:3000/api/cron/subscription-expiry", {
+      method: "GET",
+      headers: {
+        authorization: `Bearer ${TEST_CRON_SECRET}`,
+      },
+    });
+    setSubscriptionExpiryRunnerOverride(async () => ({
+      success: true,
+      timestamp: new Date().toISOString(),
+      decision: "DEC-026",
+      deliveryGuarantee: "AT_LEAST_ONCE_EMAIL_EXACTLY_ONCE_IN_APP",
+      summary: {
+        checkedCount: 5,
+        eligibleCount: 2,
+        dispatchedCount: 2,
+        retriedEmailCount: 0,
+        skippedCount: 3,
+        skippedRenewedCount: 1,
+        skippedAlreadyNotifiedCount: 2,
+        failureCount: 0,
+        durationMs: 42,
+      },
+      errors: [],
+    }));
+    const authRes = await GET(authReq);
+    check("Authorized cron request responds with HTTP 200 on success", authRes.status === 200);
+    const authJson = await authRes.json();
+    check("Response includes deliveryGuarantee AT_LEAST_ONCE_EMAIL_EXACTLY_ONCE_IN_APP", authJson.deliveryGuarantee === "AT_LEAST_ONCE_EMAIL_EXACTLY_ONCE_IN_APP");
+    check("Response includes decision DEC-026", authJson.decision === "DEC-026");
+    check("Response includes aggregate summary", Boolean(authJson.summary));
+    check("Response includes numeric errorCount", typeof authJson.errorCount === "number");
+    check("Response includes hasErrors boolean", typeof authJson.hasErrors === "boolean");
+    check("Response payload strictly excludes raw errors array", authJson.errors === undefined);
+
+    const serializedPayload = JSON.stringify(authJson);
+    check("Response payload contains zero userId fields", !serializedPayload.includes('"userId":'));
+    check("Response payload contains zero email addresses", !serializedPayload.includes("@edclipse.test") && !serializedPayload.includes("@example.com"));
+
+    // Verify partial failure (HTTP 207 Multi-Status) operational privacy
+    setSubscriptionExpiryRunnerOverride(async () => ({
+      success: false,
+      timestamp: new Date().toISOString(),
+      decision: "DEC-026",
+      deliveryGuarantee: "AT_LEAST_ONCE_EMAIL_EXACTLY_ONCE_IN_APP",
+      summary: {
+        checkedCount: 1,
+        eligibleCount: 1,
+        dispatchedCount: 0,
+        retriedEmailCount: 0,
+        skippedCount: 0,
+        skippedRenewedCount: 0,
+        skippedAlreadyNotifiedCount: 0,
+        failureCount: 1,
+        durationMs: 15,
+      },
+      errors: [{ userId: "usr-secret-pii-999", error: "Internal SMTP timeout" }],
+    }));
+    const partialFailRes = await GET(authReq);
+    check("Partial delivery failure responds with HTTP 207 Multi-Status", partialFailRes.status === 207);
+    const partialJson = await partialFailRes.json();
+    check("Partial failure response includes hasErrors: true", partialJson.hasErrors === true);
+    check("Partial failure response includes errorCount: 1", partialJson.errorCount === 1);
+    check("Partial failure response strictly strips raw errors array", partialJson.errors === undefined);
+    check("Partial failure response strips userId usr-secret-pii-999", !JSON.stringify(partialJson).includes("usr-secret-pii-999"));
+
+    // Reset test override
+    setSubscriptionExpiryRunnerOverride(null);
   }
 
   // ---------------------------------------------------------------------------

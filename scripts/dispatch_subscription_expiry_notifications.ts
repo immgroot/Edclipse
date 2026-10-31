@@ -48,11 +48,10 @@ async function main() {
     console.log(`- Duration: ${result.summary.durationMs}ms`);
 
     if (result.errors.length > 0) {
-      console.warn("\nErrors encountered (redacted user IDs and sanitized error messages):");
+      console.warn("\nErrors encountered (sanitized delivery telemetry):");
       for (const err of result.errors) {
-        const maskedUserId = err.userId ? `${err.userId.slice(0, 4)}***` : "unknown";
         const sanitizedErr = sanitizeErrorMessage(err.error);
-        console.warn(`  - User ${maskedUserId}: ${sanitizedErr}`);
+        console.warn(`  - Delivery failure: ${sanitizedErr}`);
       }
     }
 

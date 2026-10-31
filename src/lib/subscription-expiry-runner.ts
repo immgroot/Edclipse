@@ -13,27 +13,34 @@
  *   charges to credit cards or internal wallets. Pre-expiry notifications alert
  *   students in advance so they can manually renew if desired.
  *
- * Architectural & Safety Invariants:
- * 1. Mutual Exclusion: Protected by in-process concurrency guard and PostgreSQL advisory
- *    lock (SUBSCRIPTION_EXPIRY_ADVISORY_LOCK_ID) to guarantee single-runner execution
- *    across concurrent cron jobs or manual triggers, strictly failing closed.
- * 2. Database Decoupling: External email delivery calls (SMTP / Resend) are NEVER wrapped
- *    in database transactions, preventing connection pool exhaustion and deadlocks.
- * 3. Tokenized Expiry Deduplication: Notification records encode the exact target expiration
- *    timestamp (e.g. `link: /subscribe?exp=${expTimestamp}&email=sent`). Repeated job runs
- *    within the T-3 window generate ZERO duplicate in-app notifications or emails.
- *    Legacy notifications lacking `exp=` are safely recognized as already notified.
- * 4. Early Renewal Safety: If a student renewed early (possesses a subsequent active
- *    period extending past the alert window), the expiring period is safely skipped.
- * 5. Changed Expiry / Extension Support: If an administrator extends a subscription
- *    to a new date, the runner evaluates against the new expiration timestamp and
- *    dispatches an alert for the extended date without conflict.
- * 6. Email Failure Recoverability: If transient SMTP/API failure occurs during email dispatch,
- *    the in-app notification is preserved with `email=failed`. Subsequent runs safely retry
- *    the email delivery WITHOUT duplicating the in-app notification.
- * 7. Privacy & Security: Zero PII in logs or telemetry; error messages are sanitized to strip
- *    any recipient email addresses; protected internal execution with constant-time Bearer
- *    token verification.
+ * Architectural & Delivery Guarantees:
+ * 1. Mutual Exclusion: Protected by dual-layer concurrency controls:
+ *    - Batch Concurrency Lock: PostgreSQL session advisory lock (SUBSCRIPTION_EXPIRY_ADVISORY_LOCK_ID)
+ *      on a dedicated `pg.Client` connection to guarantee single-runner execution across cron jobs.
+ *    - Per-User Concurrency Lock: Dynamic PostgreSQL advisory lock (USER_EXPIRY_LOCK_NAMESPACE, hashtext(userId))
+ *      and synchronous in-process guard to serialize concurrent background cron runs and interactive
+ *      student logins for the same user.
+ * 2. In-App Notification Guarantee: STRICTLY EXACTLY-ONCE per (userId, expirationTimestamp).
+ *    Notification records encode target expiration timestamps in `link: /subscribe?exp=${ts}&email=sent`.
+ *    Repeated runs or retries reuse existing in-app records with zero duplication.
+ * 3. Email Delivery Guarantee: AT-LEAST-ONCE DELIVERY.
+ *    Because external email delivery (SMTP / Resend) lacks distributed 2-phase commit with the database:
+ *    - The notification record is created first with `email=pending`.
+ *    - The email is dispatched over the external network (never held in a DB transaction).
+ *    - Upon provider acknowledgment, the record is updated to `email=sent`.
+ *    - Crash Window: If a process terminates after provider acceptance but before the DB update,
+ *      the record remains `email=pending`. Subsequent scheduled runs detect the ambiguous state
+ *      and retry email delivery, ensuring learners never miss an expiration warning.
+ * 4. Just-In-Time Subscription Revalidation: Freshly queries database under the user lock
+ *    immediately before dispatch to guarantee the membership remains active and the expiration
+ *    timestamp remains current, preventing stale alerts after renewals, extensions, or cancellations.
+ * 5. Early Renewal Resiliency: Detects subsequent active subscription periods extending past
+ *    the alert window and skips the candidate as already renewed.
+ * 6. Admin Extension Support: If an administrator extends a subscription to a new date, the runner
+ *    evaluates against the new expiration timestamp and dispatches an alert for the extended date.
+ * 7. Privacy & Operational Security: Zero PII in logs, API responses, or telemetry. Error messages
+ *    are sanitized to strip any recipient email addresses. Protected internal execution with
+ *    constant-time Bearer token verification.
  * ============================================================================
  */
 
@@ -44,15 +51,35 @@ import { getAppUrl } from "@/lib/app-url";
 import { ResolvedSubscriptionState } from "@/lib/subscription-resolver";
 
 /**
- * 64-bit integer constant for PostgreSQL advisory locking.
+ * 64-bit integer constant for PostgreSQL batch runner advisory locking.
  * 88_20261031_22 represents Edclipse Milestone 3.2.2.
  */
 export const SUBSCRIPTION_EXPIRY_ADVISORY_LOCK_ID = 882026103122n;
 
+/**
+ * 32-bit integer namespace for PostgreSQL per-user advisory locking.
+ * Eliminates race conditions between background cron and interactive student logins.
+ */
+export const USER_EXPIRY_LOCK_NAMESPACE = 882026;
+
 export const DEFAULT_EXPIRY_ALERT_WINDOW_DAYS = 3;
 
-/** In-process mutual exclusion flag to guard against concurrent runs in the same runtime */
+/** In-process mutual exclusion flag to guard against concurrent batch runs in the same runtime */
 let isInProcessRunnerActive = false;
+
+/** In-process set of currently locked user IDs to guard against intra-runtime races */
+const activeInProcessUserLocks = new Set<string>();
+
+/** Test override hook for injecting mock runner outcomes into API routes */
+let testRunnerOverride: (() => Promise<ExpiryRunnerResult>) | null = null;
+
+export function setSubscriptionExpiryRunnerOverride(fn: (() => Promise<ExpiryRunnerResult>) | null) {
+  testRunnerOverride = fn;
+}
+
+export function getSubscriptionExpiryRunnerOverride(): (() => Promise<ExpiryRunnerResult>) | null {
+  return testRunnerOverride;
+}
 
 /**
  * Dedicated PostgreSQL client for session advisory locking.
@@ -80,6 +107,7 @@ export interface ExpiryRunnerResult {
   message?: string;
   timestamp: string;
   decision: "DEC-026";
+  deliveryGuarantee: "AT_LEAST_ONCE_EMAIL_EXACTLY_ONCE_IN_APP";
   summary: ExpiryRunnerTelemetry;
   errors: Array<{ userId: string; error: string }>;
 }
@@ -145,7 +173,7 @@ export function timingSafeEqualStr(a: string, b: string): boolean {
 }
 
 /**
- * Acquires a PostgreSQL session advisory lock to ensure single-runner mutual exclusion.
+ * Acquires the PostgreSQL batch session advisory lock to ensure single-runner mutual exclusion.
  * Synchronously sets the in-process guard to prevent check-then-act races within the runtime.
  * In production, uses a dedicated `pg.Client` to ensure lock and unlock remain pinned
  * to the exact same connection rather than drifting across Prisma's connection pool.
@@ -179,7 +207,16 @@ export async function acquireExpiryRunnerLock(prismaClient: any = prisma): Promi
   if (process.env.DATABASE_URL) {
     try {
       const { Client } = await import("pg");
-      const client = new Client({ connectionString: process.env.DATABASE_URL });
+      const client = new Client({
+        connectionString: process.env.DATABASE_URL,
+        connectionTimeoutMillis: 5000,
+      });
+      client.on("error", (e: any) => {
+        console.warn(
+          "[ExpiryRunner] Batch lock connection error:",
+          sanitizeErrorMessage(String(e?.message || e))
+        );
+      });
       await client.connect();
       const res = await client.query("SELECT pg_try_advisory_lock($1) as locked", [
         SUBSCRIPTION_EXPIRY_ADVISORY_LOCK_ID.toString(),
@@ -220,7 +257,7 @@ export async function acquireExpiryRunnerLock(prismaClient: any = prisma): Promi
 }
 
 /**
- * Releases the PostgreSQL session advisory lock.
+ * Releases the PostgreSQL batch session advisory lock.
  * Ensures the dedicated connection is released and closed in all execution paths.
  */
 export async function releaseExpiryRunnerLock(prismaClient: any = prisma): Promise<boolean> {
@@ -255,6 +292,162 @@ export async function releaseExpiryRunnerLock(prismaClient: any = prisma): Promi
   }
 
   activeLockSource = null;
+  return true;
+}
+
+export interface UserLockHandle {
+  userId: string;
+  release: () => Promise<boolean>;
+}
+
+/**
+ * Acquires a per-user PostgreSQL advisory lock to ensure single-candidate mutual exclusion.
+ * Prevents race conditions between concurrent background cron runs and interactive student logins.
+ * Pinning the lock to a dedicated client eliminates connection-pool drifting bugs where acquire and release run on different pooled connections.
+ */
+export async function acquireUserExpiryLock(
+  userId: string,
+  prismaClient: any = prisma
+): Promise<UserLockHandle | null> {
+  if (!userId) return null;
+
+  // 1. Synchronously check and set in-process lock
+  if (activeInProcessUserLocks.has(userId)) {
+    return null;
+  }
+  activeInProcessUserLocks.add(userId);
+
+  // 2. Mock DB or custom client with $queryRaw (Unit tests)
+  if (prismaClient && prismaClient !== prisma && typeof prismaClient.$queryRaw === "function") {
+    try {
+      const rows: any = await prismaClient.$queryRaw`SELECT pg_try_advisory_lock(${USER_EXPIRY_LOCK_NAMESPACE}, hashtext(${userId})) as locked`;
+      const locked = rows?.[0]?.locked === true;
+      if (!locked) {
+        activeInProcessUserLocks.delete(userId);
+        return null;
+      }
+      return {
+        userId,
+        release: async () => {
+          activeInProcessUserLocks.delete(userId);
+          try {
+            const r: any = await prismaClient.$queryRaw`SELECT pg_advisory_unlock(${USER_EXPIRY_LOCK_NAMESPACE}, hashtext(${userId})) as unlocked`;
+            return r?.[0]?.unlocked === true;
+          } catch {
+            return false;
+          }
+        },
+      };
+    } catch {
+      activeInProcessUserLocks.delete(userId);
+      return null;
+    }
+  }
+
+  // 3. Live database environment: open dedicated pg.Client for the duration of the critical section
+  if (process.env.DATABASE_URL) {
+    let client: any = null;
+    try {
+      const { Client } = await import("pg");
+      client = new Client({
+        connectionString: process.env.DATABASE_URL,
+        connectionTimeoutMillis: 5000,
+      });
+      client.on("error", (e: any) => {
+        console.warn(
+          "[ExpiryRunner] Per-user lock connection error:",
+          sanitizeErrorMessage(String(e?.message || e))
+        );
+      });
+      await client.connect();
+      const res = await client.query("SELECT pg_try_advisory_lock($1, hashtext($2)) AS locked", [
+        USER_EXPIRY_LOCK_NAMESPACE,
+        userId,
+      ]);
+      const locked = res.rows?.[0]?.locked === true;
+      if (!locked) {
+        activeInProcessUserLocks.delete(userId);
+        await client.end().catch(() => {});
+        return null;
+      }
+      return {
+        userId,
+        release: async () => {
+          activeInProcessUserLocks.delete(userId);
+          try {
+            const r = await client.query("SELECT pg_advisory_unlock($1, hashtext($2)) AS unlocked", [
+              USER_EXPIRY_LOCK_NAMESPACE,
+              userId,
+            ]);
+            return r.rows?.[0]?.unlocked === true;
+          } catch {
+            return false;
+          } finally {
+            await client.end().catch(() => {});
+          }
+        },
+      };
+    } catch (err: any) {
+      activeInProcessUserLocks.delete(userId);
+      if (client) {
+        await client.end().catch(() => {});
+      }
+      if (process.env.NODE_ENV === "test") {
+        return {
+          userId,
+          release: async () => {
+            activeInProcessUserLocks.delete(userId);
+            return true;
+          },
+        };
+      }
+      console.error(
+        "[ExpiryRunner] Per-user advisory lock acquisition failed:",
+        sanitizeErrorMessage(String(err?.message || err))
+      );
+      return null;
+    }
+  }
+
+  // 4. Test mode fallback
+  if (process.env.NODE_ENV === "test") {
+    return {
+      userId,
+      release: async () => {
+        activeInProcessUserLocks.delete(userId);
+        return true;
+      },
+    };
+  }
+
+  activeInProcessUserLocks.delete(userId);
+  return null;
+}
+
+/**
+ * Releases the per-user PostgreSQL advisory lock.
+ * Accepts either a UserLockHandle or a userId string (for backward compatibility).
+ */
+export async function releaseUserExpiryLock(
+  handleOrUserId: UserLockHandle | string,
+  prismaClient: any = prisma
+): Promise<boolean> {
+  if (!handleOrUserId) return true;
+  if (typeof handleOrUserId === "object" && typeof handleOrUserId.release === "function") {
+    return handleOrUserId.release();
+  }
+  const userId = handleOrUserId as string;
+  activeInProcessUserLocks.delete(userId);
+
+  if (prismaClient && prismaClient !== prisma && typeof prismaClient.$queryRaw === "function") {
+    try {
+      const rows: any = await prismaClient.$queryRaw`SELECT pg_advisory_unlock(${USER_EXPIRY_LOCK_NAMESPACE}, hashtext(${userId})) as unlocked`;
+      return rows?.[0]?.unlocked === true;
+    } catch {
+      return false;
+    }
+  }
+
   return true;
 }
 
@@ -357,6 +550,8 @@ export async function runSubscriptionExpiryJob(
     durationMs: 0,
   };
   const errors: Array<{ userId: string; error: string }> = [];
+  let runnerCode: string | undefined;
+  let runnerMessage: string | undefined;
 
   // 1. Acquire Concurrency Advisory Lock (strictly fails closed)
   let lockAcquired = false;
@@ -370,6 +565,7 @@ export async function runSubscriptionExpiryJob(
         message: "Another subscription expiry notification runner is currently active. Concurrency lock held.",
         timestamp: now.toISOString(),
         decision: "DEC-026",
+        deliveryGuarantee: "AT_LEAST_ONCE_EMAIL_EXACTLY_ONCE_IN_APP",
         summary: telemetry,
         errors: [],
       };
@@ -394,7 +590,7 @@ export async function runSubscriptionExpiryJob(
       },
       include: {
         user: {
-          select: { id: true, email: true, name: true, status: true },
+          select: { id: true, email: true, name: true, status: true, membershipExpiresAt: true },
         },
         tier: {
           select: { id: true, name: true, slug: true, isUnlimited: true, accessMode: true },
@@ -409,37 +605,83 @@ export async function runSubscriptionExpiryJob(
     telemetry.checkedCount = candidates.length;
 
     for (const sub of candidates) {
+      let userLockHandle: UserLockHandle | null = null;
       try {
-        const evalResult = evaluateCandidateEligibility(sub, now, alertWindowDays);
+        // 3. Acquire Per-User Advisory Lock to eliminate race conditions between
+        // concurrent background cron runs and interactive student logins.
+        userLockHandle = await acquireUserExpiryLock(sub.userId, db);
+        if (!userLockHandle) {
+          telemetry.skippedCount++;
+          if (targetUserIds && targetUserIds.length === 1) {
+            runnerCode = "USER_LOCKED";
+            runnerMessage = "Candidate is currently locked by a concurrent notification process.";
+          }
+          continue;
+        }
+
+        // 4. Just-In-Time Revalidation under Per-User Lock:
+        // Freshly query database to ensure subscription wasn't cancelled, extended,
+        // or renewed during runner execution.
+        let freshSub: any = null;
+        if (typeof db.subscriptionPeriod.findUnique === "function") {
+          freshSub = await db.subscriptionPeriod.findUnique({
+            where: { id: sub.id },
+            include: {
+              user: {
+                select: { id: true, email: true, name: true, status: true, membershipExpiresAt: true },
+              },
+              tier: {
+                select: { id: true, name: true, slug: true, isUnlimited: true, accessMode: true },
+              },
+              offer: {
+                select: { id: true, name: true },
+              },
+            },
+          });
+        } else {
+          freshSub = sub;
+        }
+
+        if (!freshSub) {
+          telemetry.skippedCount++;
+          continue;
+        }
+
+        // Revalidate eligibility on fresh record
+        const evalResult = evaluateCandidateEligibility(freshSub, now, alertWindowDays);
         if (!evalResult.eligible) {
           telemetry.skippedCount++;
           continue;
         }
 
-        // 3. Early Renewal Guard: If student has a later active subscription period
-        // extending past the alert window, they have already renewed their membership.
+        // 5. Early Renewal Guard: Check if student has a subsequent active subscription period
+        // extending past the alert window, or if their User.membershipExpiresAt extends past it.
         const laterActiveSub = await db.subscriptionPeriod.findFirst({
           where: {
-            userId: sub.userId,
+            userId: freshSub.userId,
             status: "ACTIVE",
             expiresAt: { gt: alertWindowEnd },
           },
           select: { id: true, expiresAt: true },
         });
 
-        if (laterActiveSub) {
+        if (
+          laterActiveSub ||
+          (freshSub.user?.membershipExpiresAt &&
+            freshSub.user.membershipExpiresAt.getTime() > alertWindowEnd.getTime())
+        ) {
           telemetry.skippedCount++;
           telemetry.skippedRenewedCount++;
           continue;
         }
 
-        // 4. Tokenized Expiry Deduplication Check
-        const expTimestamp = sub.expiresAt.getTime();
+        // 6. Tokenized Expiry Deduplication Check
+        const expTimestamp = freshSub.expiresAt.getTime();
         const legacyAlertCutoff = new Date(expTimestamp - 4 * 24 * 60 * 60 * 1000);
 
         const existingAlert = await db.notification.findFirst({
           where: {
-            userId: sub.userId,
+            userId: freshSub.userId,
             type: "ACCOUNT",
             title: "Membership Expiring Soon",
             OR: [
@@ -448,7 +690,7 @@ export async function runSubscriptionExpiryJob(
                 link: "/subscribe",
                 createdAt: {
                   gte: legacyAlertCutoff,
-                  lte: sub.expiresAt,
+                  lte: freshSub.expiresAt,
                 },
               },
             ],
@@ -456,7 +698,7 @@ export async function runSubscriptionExpiryJob(
           orderBy: { createdAt: "desc" },
         });
 
-        const planName = sub.tierNameSnapshot || sub.tier?.name || sub.offerNameSnapshot || "Membership";
+        const planName = freshSub.tierNameSnapshot || freshSub.tier?.name || freshSub.offerNameSnapshot || "Membership";
         const dayText = evalResult.daysRemaining === 1 ? "1 day" : `${evalResult.daysRemaining} days`;
 
         // Case A: Notification already sent and email succeeded, OR legacy notification lacking exp=
@@ -472,31 +714,32 @@ export async function runSubscriptionExpiryJob(
         telemetry.eligibleCount++;
 
         // Case B: In-app notification already exists, but email is pending or failed earlier (Retry Flow)
-        if (existingAlert && (existingAlert.link?.includes("email=failed") || existingAlert.link?.includes("email=pending"))) {
-          let emailSent = !sub.user.email;
-          if (sub.user.email) {
+        if (
+          existingAlert &&
+          (existingAlert.link?.includes("email=failed") || existingAlert.link?.includes("email=pending"))
+        ) {
+          let emailSent = !freshSub.user.email;
+          let providerErr: string | null = null;
+          if (freshSub.user.email) {
             try {
               const emailResult = await dispatchEmail({
-                email: sub.user.email,
-                name: sub.user.name || "Student",
+                email: freshSub.user.email,
+                name: freshSub.user.name || "Student",
                 tierName: planName,
                 daysRemaining: evalResult.daysRemaining,
-                expiresAt: sub.expiresAt,
+                expiresAt: freshSub.expiresAt,
                 renewalUrl: `${getAppUrl()}/subscribe`,
               });
               emailSent = emailResult?.success !== false;
               if (!emailSent) {
-                errors.push({
-                  userId: sub.userId,
-                  error: sanitizeErrorMessage(emailResult?.error || "Email delivery failed via provider"),
-                });
+                providerErr = emailResult?.error || "Email delivery failed via provider";
               }
             } catch (emailErr: any) {
               emailSent = false;
-              errors.push({
-                userId: sub.userId,
-                error: sanitizeErrorMessage(`Email retry error: ${emailErr?.message || "Unknown delivery error"}`),
-              });
+              providerErr =
+                emailErr?.code === "ETIMEDOUT" || emailErr?.message?.includes("timeout")
+                  ? "EMAIL_PROVIDER_TIMEOUT"
+                  : `Email retry error: ${emailErr?.message || "Unknown delivery error"}`;
             }
           }
 
@@ -504,65 +747,74 @@ export async function runSubscriptionExpiryJob(
             await db.notification.update({
               where: { id: existingAlert.id },
               data: {
-                link: formatExpiryNotificationLink(sub.expiresAt, "sent"),
+                link: formatExpiryNotificationLink(freshSub.expiresAt, "sent"),
               },
             });
             telemetry.retriedEmailCount++;
             telemetry.dispatchedCount++;
           } else {
+            await db.notification.update({
+              where: { id: existingAlert.id },
+              data: {
+                link: formatExpiryNotificationLink(freshSub.expiresAt, "failed"),
+              },
+            });
             telemetry.failureCount++;
+            errors.push({
+              userId: freshSub.userId,
+              error: sanitizeErrorMessage(providerErr || "Email retry failed"),
+            });
           }
           continue;
         }
 
         // Case C: First-time notification dispatch for this expiry date
+        // Step 1: Create in-app notification with 'email=pending'
         const initialNotification = await db.notification.create({
           data: {
-            userId: sub.userId,
+            userId: freshSub.userId,
             title: "Membership Expiring Soon",
             message: `Your ${planName} plan expires in ${dayText}. Renew manually anytime to keep your learning streak and membership benefits uninterrupted.`,
             type: "ACCOUNT",
-            link: formatExpiryNotificationLink(sub.expiresAt, "pending"),
+            link: formatExpiryNotificationLink(freshSub.expiresAt, "pending"),
             isPopup: false,
           },
         });
 
-        // 5. External Email Delivery Decoupled from DB Transaction
+        // Step 2: External Email Delivery (Decoupled from DB Transaction)
         let emailDelivered = false;
-        if (sub.user.email) {
+        let dispatchErr: string | null = null;
+        if (freshSub.user.email) {
           try {
             const emailResult = await dispatchEmail({
-              email: sub.user.email,
-              name: sub.user.name || "Student",
+              email: freshSub.user.email,
+              name: freshSub.user.name || "Student",
               tierName: planName,
               daysRemaining: evalResult.daysRemaining,
-              expiresAt: sub.expiresAt,
+              expiresAt: freshSub.expiresAt,
               renewalUrl: `${getAppUrl()}/subscribe`,
             });
             emailDelivered = emailResult?.success !== false;
             if (!emailDelivered) {
-              errors.push({
-                userId: sub.userId,
-                error: sanitizeErrorMessage(emailResult?.error || "Email delivery failed via provider"),
-              });
+              dispatchErr = emailResult?.error || "Email delivery failed via provider";
             }
           } catch (emailErr: any) {
             emailDelivered = false;
-            errors.push({
-              userId: sub.userId,
-              error: sanitizeErrorMessage(`Email dispatch error: ${emailErr?.message || "Unknown delivery error"}`),
-            });
+            dispatchErr =
+              emailErr?.code === "ETIMEDOUT" || emailErr?.message?.includes("timeout")
+                ? "EMAIL_PROVIDER_TIMEOUT"
+                : `Email dispatch error: ${emailErr?.message || "Unknown delivery error"}`;
           }
         } else {
           // If user has no email address configured, in-app notification suffices
           emailDelivered = true;
         }
 
-        // 6. Record Final Notification Outcome State
+        // Step 3: Record Final Notification Outcome State
         await db.notification.update({
           where: { id: initialNotification.id },
           data: {
-            link: formatExpiryNotificationLink(sub.expiresAt, emailDelivered ? "sent" : "failed"),
+            link: formatExpiryNotificationLink(freshSub.expiresAt, emailDelivered ? "sent" : "failed"),
           },
         });
 
@@ -570,6 +822,10 @@ export async function runSubscriptionExpiryJob(
           telemetry.dispatchedCount++;
         } else {
           telemetry.failureCount++;
+          errors.push({
+            userId: freshSub.userId,
+            error: sanitizeErrorMessage(dispatchErr || "Email dispatch failed"),
+          });
         }
       } catch (candidateErr: any) {
         telemetry.failureCount++;
@@ -577,15 +833,22 @@ export async function runSubscriptionExpiryJob(
           userId: sub.userId,
           error: sanitizeErrorMessage(candidateErr?.message || String(candidateErr)),
         });
+      } finally {
+        if (userLockHandle) {
+          await userLockHandle.release();
+        }
       }
     }
 
     telemetry.durationMs = Date.now() - startTime;
 
     return {
-      success: errors.length === 0 && telemetry.failureCount === 0,
+      success: errors.length === 0 && telemetry.failureCount === 0 && !runnerCode,
+      code: runnerCode,
+      message: runnerMessage,
       timestamp: now.toISOString(),
       decision: "DEC-026",
+      deliveryGuarantee: "AT_LEAST_ONCE_EMAIL_EXACTLY_ONCE_IN_APP",
       summary: telemetry,
       errors,
     };

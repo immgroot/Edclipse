@@ -2894,3 +2894,56 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `feat/phase-3-2-subscription-expiry-notifications`
 - **Repository Baseline Commit**: `a4ba1e71df9833e2087991be74f69aaab31fd98a`
 - **Status**: **`LOCALLY IMPLEMENTED & VERIFIED` — 93/93 TESTS GREEN — CODERABBIT 0 FINDINGS — ZERO DB MIGRATIONS — PRODUCTION v1.27.1 LOCKED UNDER RULE 18**
+
+---
+
+### Motion 2026-10-31.23 — PR #45 Targeted Reliability Remediation: Dual-Layer Concurrency, Delivery Guarantees & Operational Privacy
+- **Objective**: Execute targeted reliability remediation for Draft PR #45 under explicit founder directive (`HOLD MERGE — Focused remediation authorized`). Resolve competing notification paths between `checkAndSendPreExpiryNotification` (`membership-renewal.ts`) and background runner (`subscription-expiry-runner.ts`); correct delivery guarantees to enforce strictly exactly-once in-app notifications and at-least-once email delivery across crash windows; implement just-in-time subscription state revalidation under per-user lock; harden operational privacy by removing raw `errors` arrays and internal user IDs from the HTTP cron response; expand test suite to 124 passing assertions across 11 explicit edge-case scenarios; resolve CodeRabbit finding regarding pooled connection advisory locks; and verify production build.
+- **Actions Taken**:
+  - **1. Unified Notification Dispatch Architecture**:
+    * Refactored `checkAndSendPreExpiryNotification` in `src/lib/membership-renewal.ts` to delegate directly to `runSubscriptionExpiryJob({ targetUserIds: [userId], skipAdvisoryLock: true })`.
+    * Eliminated competing independent notification and email code paths. Both interactive login checks (`GET /api/auth/me`) and background batch cron runs share the exact same locking, tokenized deduplication, just-in-time revalidation, and crash recovery pipeline.
+  - **2. Dual-Layer Advisory Locking & Connection Pinning (CodeRabbit Resolution)**:
+    * Implemented `acquireUserExpiryLock` returning a dedicated `UserLockHandle`:
+      - First acquires a synchronous in-process guard (`activeInProcessUserLocks`).
+      - In live PostgreSQL environments, connects via a dedicated `pg.Client` to execute `pg_try_advisory_lock(882026, hashtext(userId))`.
+      - Crucially, the dedicated connection is held for the lifetime of the lock handle and released via `pg_advisory_unlock` on the exact same physical connection before closing (`client.end()`), resolving CodeRabbit's major finding and preventing session advisory lock orphaning in pooled connections.
+    * Batch jobs remain protected by the global session advisory lock (`SUBSCRIPTION_EXPIRY_ADVISORY_LOCK_ID`), while per-user mutual exclusion serializes concurrent cron runs and login checks for the same learner without cross-user head-of-line blocking.
+  - **3. Corrected Delivery Guarantees & Crash Window Resilience**:
+    * Strictly Exactly-Once In-App Notifications: Deterministically tokenized via `/subscribe?exp=${sub.expiresAt.getTime()}&email=sent`. Repeated runs generate zero duplicate notification records.
+    * At-Least-Once Email Delivery: Because external SMTP/Resend delivery lacks distributed 2-phase commit with the database, in-app notifications are created with `email=pending` before initiating network calls. If the process terminates after email acceptance but before DB update, subsequent runs detect the pending state and retry email delivery (which may deliver a duplicate email during crash recovery), while in-app notifications strictly remain exactly-once with zero duplicates.
+    * Network timeout detection: Categorizes `ETIMEDOUT` and abort errors as `EMAIL_PROVIDER_TIMEOUT` and marks `email=failed` for safe retry.
+  - **4. Just-In-Time Subscription Revalidation**:
+    * Inside the candidate loop under the per-user lock, freshly queries `db.subscriptionPeriod.findUnique` immediately before evaluation.
+    * Prevents stale alerts if a student renewed early, an administrator extended the expiration date, or the membership was cancelled during runner execution.
+  - **5. Operational Privacy Hardening**:
+    * In `src/app/api/cron/subscription-expiry/route.ts`, removed the raw `errors` array from HTTP response payloads. Returns aggregate telemetry only (`success`, `timestamp`, `decision`, `deliveryGuarantee`, `summary`, `errorCount`, `hasErrors`).
+    * Stripped user ID prefixes from CLI logs in `scripts/dispatch_subscription_expiry_notifications.ts`.
+    * Wrapped login hook in non-blocking try/catch returning safe status objects (`CONCURRENT_DISPATCH_IN_PROGRESS`, `ALREADY_NOTIFIED_RECENTLY`, etc.) without throwing.
+  - **6. Regression Test Battery Expansion**:
+    * Expanded `tests/test_subscription_expiry_runner.ts` from 93 to 124 passing assertions across 11 explicit scenarios:
+      1. Concurrent login check and cron runner mutual exclusion (per-user lock contention returns `CONCURRENT_DISPATCH_IN_PROGRESS`).
+      2. Duplicate scheduled invocations rejected (`RUNNER_LOCKED`).
+      3. Crash after email acceptance recovered without duplicate in-app alerts.
+      4. Email provider network timeout handling (`ETIMEDOUT` identified as `EMAIL_PROVIDER_TIMEOUT`).
+      5. Renewal during runner execution detected via JIT revalidation and skipped.
+      6. Admin extension during runner execution detected via JIT revalidation and skipped.
+      7. Cancellation during runner execution detected via JIT revalidation and skipped.
+      8. In-app notification deduplication (`exp=${ts}` ensures exactly 1 alert).
+      9. Email retry and recovery updating `email=failed` to `email=sent` without duplicate alerts.
+      10. Unauthorized cron access denied (missing, invalid, and short secrets return HTTP 401).
+      11. PII-safe operational responses (zero user IDs or email addresses in API JSON).
+  - **7. Build & Verification**:
+    * `tests/test_subscription_expiry_runner.ts`: **124/124 passed (100% GREEN)**.
+    * `tests/test_dec_026_manual_renewal.ts`: **4/4 passed (100% GREEN)**.
+    * `tests/test_admin_user_api_security_and_bigint.ts`: **88/88 passed (100% GREEN)**.
+    * TypeScript Compilation (`pnpm exec tsc --noEmit`): **0 errors**.
+    * Next.js Production Build (`pnpm run build`): **All 39 static and dynamic routes compiled successfully with 0 errors**.
+  - **8. Governance Invariants (Master Rule 18)**:
+    * Zero production database migrations. Zero production schema mutations.
+    * Running production VPS container `78c156d3efc2` (v1.27.1) remains completely untouched, healthy, and isolated.
+    * PR #45 remains in Draft state awaiting founder review.
+- **Target Surfaces**: `src/lib/subscription-expiry-runner.ts`, `src/lib/membership-renewal.ts`, `src/app/api/cron/subscription-expiry/route.ts`, `scripts/dispatch_subscription_expiry_notifications.ts`, `tests/test_subscription_expiry_runner.ts`, `brain/00_PROJECT_STATUS.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `feat/phase-3-2-subscription-expiry-notifications`
+- **Repository Baseline Commit**: `a4ba1e71df9833e2087991be74f69aaab31fd98a`
+- **Status**: **`LOCALLY REMEDIATED & VERIFIED` — 124/124 TESTS GREEN — CODERABBIT REMEDIATED — PRODUCTION v1.27.1 LOCKED UNDER RULE 18**

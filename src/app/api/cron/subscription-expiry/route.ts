@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth-server";
 import { hasStaffCapability40 } from "@/lib/permissions/service-4-0";
 import {
   runSubscriptionExpiryJob,
+  getSubscriptionExpiryRunnerOverride,
   timingSafeEqualStr,
   sanitizeErrorMessage,
   ExpiryRunnerResult,
@@ -65,7 +66,10 @@ export async function GET(req: Request) {
   }
 
   try {
-    const result: ExpiryRunnerResult = await runSubscriptionExpiryJob();
+    const testRunner = getSubscriptionExpiryRunnerOverride();
+    const result: ExpiryRunnerResult = testRunner
+      ? await testRunner()
+      : await runSubscriptionExpiryJob();
 
     // Concurrency Lock Contention Handling
     if (result.code === "RUNNER_LOCKED") {
@@ -84,14 +88,16 @@ export async function GET(req: Request) {
     // Distinguish clean completion (HTTP 200) from partial delivery failures (HTTP 207 Multi-Status)
     const statusCode = result.success ? 200 : 207;
 
+    // Operational Privacy: Return aggregate telemetry only; zero internal user IDs or raw provider error payloads
     return NextResponse.json(
       {
         success: result.success,
         timestamp: result.timestamp,
         decision: "DEC-026",
+        deliveryGuarantee: result.deliveryGuarantee || "AT_LEAST_ONCE_EMAIL_EXACTLY_ONCE_IN_APP",
         summary: result.summary,
         errorCount: result.errors.length,
-        errors: result.errors,
+        hasErrors: result.errors.length > 0,
       },
       { status: statusCode }
     );
