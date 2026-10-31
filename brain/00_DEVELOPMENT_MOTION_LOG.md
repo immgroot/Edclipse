@@ -3487,4 +3487,52 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060`
 - **Status**: **`PHASE 4.1 REMEDIATION COMPLETE & VERIFIED` — 196/196 ASSERTIONS GREEN — DRAFT PR #48 UPDATED — STRICT GOVERNANCE HOLD UNDER RULE 18**
 
+---
+
+### Motion 2026-11-01.10: PR #48 Final Rate-Limit Ordering & Concurrency Remediation
+- **Scope & Objectives**: Address Founder Directive on PR #48 (`NO-GO for merge. GO for two targeted corrections`). Resolve Finding 1 (Rate-limit execution sequence and decoupled policy interaction) and Finding 2 (PostgreSQL row-level locking concurrency control).
+- **Target Surfaces**: `src/app/api/webhooks/resend/route.ts`, `src/lib/resend-webhook-service.ts`, `src/lib/rate-limit.ts`, `tests/test_real_postgres_resend_webhooks.ts`, `tests/test_resend_webhook_security.ts`.
+- **Git Branch**: `feat/phase-4-1-resend-webhook-observability`
+- **Actions Taken**:
+  - **1. Finding 1 — Rate-Limit Execution Sequence Correction**:
+    * Implemented the strict 6-step execution sequence mandated by the Founder Directive:
+      1. Step 1: Pre-authentication abuse protection drops IPs with >= 60 unauthenticated failures (`checkUntrustedAbuseLimit`).
+      2. Step 2: Read bounded request body (64 KB ceiling).
+      3. Step 3: Verify cryptographic Svix signature (HMAC-SHA256).
+      4. Step 4: Apply authenticated provider rate limit (600 req/min).
+      5. Step 5: Process webhook transaction (atomic DB transaction with row-level locks).
+      6. Step 6: Return correct processing result (HTTP 200).
+    * Decoupled untrusted failure tracking from authenticated provider allowance: untrusted limit (`webhook:untrusted:${ip}`, 60 req/min) counts unauthenticated/failed requests (forged signatures, missing headers, malformed payloads). Authenticated rate limit (`webhook:resend:auth:${ip}`, 600 req/min) governs verified Resend traffic.
+    * Legitimate provider traffic is NEVER capped at 60 requests/minute; authentic bursts up to 600 req/min succeed without interference.
+    * Zero database writes occur before the authenticated rate-limit decision at Step 4; excess requests are rejected with HTTP 429 (`Retry-After: 30`) with zero database mutations.
+  - **2. Finding 2 — PostgreSQL-Safe Concurrency Control**:
+    * Added PostgreSQL exclusive row-level locking (`SELECT ... FOR UPDATE` via `tx.$queryRaw`) on `EmailDeliveryAttempt` inside interactive `$transaction`.
+    * Added PostgreSQL exclusive row-level locking (`SELECT ... FOR UPDATE` via `tx.$queryRaw`) on parent `Notification` to serialize concurrent updates.
+    * Guaranteed monotonic delivery progression under concurrent execution: serialized transactions re-read committed attempt status; `canTransitionAttemptStatus` prevents regressing from higher rank (e.g. `DELIVERED`) to lower rank (e.g. `SENT`).
+    * Terminal states (`BOUNCED`, `COMPLAINED`) strictly protected against regression from any subsequent events.
+    * Duplicate events handled idempotently via `svixId` unique constraint; concurrent races trigger `P2002`, caught cleanly and returned as `{ duplicate: true, status: 200 }`.
+    * Latest-attempt election serialized via `ORDER BY "attemptNumber" DESC, "createdAt" DESC LIMIT 1`, ensuring parent `Notification` always reflects the true latest attempt.
+    * All mutations encapsulated in single interactive transaction; failed transactions roll back completely with zero partial updates.
+  - **3. Expanded Test Batteries**:
+    * Expanded `tests/test_resend_webhook_security.ts` to **25 scenarios**: added Scenario 23 (pre-auth failure throttle), Scenario 24 (legitimate traffic exceeding 60 req/min), Scenario 25 (authenticated rate-limit rejection with 0 DB writes). Result: **25/25 PASSED (100% green)**.
+    * Authored comprehensive 8-scenario PostgreSQL concurrency battery in `tests/test_real_postgres_resend_webhooks.ts`:
+      1. Concurrent `SENT` and `DELIVERED` events.
+      2. Concurrent `DELIVERED` and `BOUNCED` events.
+      3. Concurrent events for different delivery attempts.
+      4. Duplicate events arriving simultaneously (`Promise.all`).
+      5. Latest-attempt notification synchronization.
+      6. Authenticated rate-limit rejection without database writes.
+      7. Legitimate provider traffic exceeding 60 requests/minute where configured policy permits it.
+      8. Correct HTTP responses after committed webhook processing.
+    * Re-ran Stage B expiry runner regression battery: **174/174 PASSED (100% green)**. Total unit assertions: **199/199 green**.
+    * TypeScript typecheck clean (`pnpm exec tsc --noEmit` exited with 0 errors).
+    * Next.js production build clean (`pnpm run build` exited with code 0).
+  - **4. Governance Boundaries Under Rule 18**:
+    * PR #48 remains strictly in **DRAFT** state. Merge, production deployment, production database migrations, and live Resend webhook activation remain prohibited under Rule 18.
+- **Active Baseline Commit**: `c7c443b95936f87d182427dc3827fe14af4e99a5`
+- **Active Working Branch**: `feat/phase-4-1-resend-webhook-observability`
+- **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060`
+- **Status**: **`PR #48 RATE-LIMIT & CONCURRENCY REMEDIATION COMPLETE` — 199/199 ASSERTIONS GREEN — DRAFT PR #48 READY FOR CI & REVIEW — STRICT GOVERNANCE HOLD UNDER RULE 18**
+
+
 

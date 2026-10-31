@@ -4,12 +4,14 @@
  * ==============================================================================
  *
  * Real PostgreSQL integration tests covering:
- * 1. Database-backed Svix deduplication via unique constraint on svixId.
- * 2. Atomic interactive transactions ($transaction): event persistence and notification
- *    updates succeed or roll back together.
- * 3. Concurrent webhook delivery handling under real PostgreSQL ReadCommitted isolation.
- * 4. EmailDeliveryAttempt retry correlation and monotonic state transitions in PostgreSQL.
- * 5. Rollback verification: aborted transaction leaves zero orphaned records.
+ * 1. Concurrent SENT and DELIVERED events (monotonic progression under concurrency).
+ * 2. Concurrent DELIVERED and BOUNCED events (terminal state protection under concurrency).
+ * 3. Concurrent events for different delivery attempts (per-attempt correlation & isolation).
+ * 4. Duplicate events arriving simultaneously (unique svixId race condition defense).
+ * 5. Latest-attempt notification synchronization (older attempts do not regress parent state).
+ * 6. Authenticated rate-limit rejection without database writes (atomic zero-leak).
+ * 7. Legitimate provider traffic exceeding 60 requests/minute where configured policy permits it.
+ * 8. Correct HTTP responses after committed webhook processing (complete JSON & status contract).
  */
 
 import crypto from "crypto";
@@ -17,8 +19,11 @@ import { prisma } from "../src/lib/db";
 import {
   processResendWebhook,
   maskRecipientEmail,
+  checkAuthenticatedRateLimit,
 } from "../src/lib/resend-webhook-service";
 import { generateResendWebhookSignature } from "../src/lib/resend-webhook-verifier";
+import { resetRateLimit } from "../src/lib/rate-limit";
+import { POST } from "../src/app/api/webhooks/resend/route";
 
 const TEST_SECRET = `whsec_${Buffer.from("0123456789abcdef0123456789abcdef").toString("base64")}`;
 const TEST_TIMESTAMP = Math.floor(Date.now() / 1000);
@@ -38,7 +43,7 @@ function assert(condition: boolean, testName: string, detail?: string) {
 
 async function runTestSuite() {
   console.log("\n==============================================================================");
-  console.log("STARTING PHASE 4.1 REAL POSTGRESQL 16 RESEND WEBHOOK TEST BATTERY");
+  console.log("STARTING PHASE 4.1 REAL POSTGRESQL 16 RESEND WEBHOOK CONCURRENCY BATTERY");
   console.log("==============================================================================\n");
 
   // Safety Guard: Verify test/local database
@@ -72,112 +77,499 @@ async function runTestSuite() {
     return;
   }
 
-  console.log("Connected to PostgreSQL successfully. Executing transactional battery...\n");
+  console.log("Connected to PostgreSQL successfully. Executing 8-part concurrency battery...\n");
 
-  const runId = `pg_test_${Date.now()}`;
+  const runId = `pg_conc_${Date.now()}`;
   let testUser: any = null;
-  let testNotif: any = null;
-  let testAttempt1: any = null;
-  let testAttempt2: any = null;
+  process.env.RESEND_WEBHOOK_SECRET = TEST_SECRET;
 
   try {
-    // Setup test records
+    // Global test student setup
     testUser = await prisma.user.create({
       data: {
         email: `${runId}@example.com`,
-        name: "Postgres Concurrency Test Student",
+        name: "PostgreSQL Concurrency Test Student",
         role: "STUDENT",
         status: "ACTIVE",
       },
     });
 
-    testNotif = await prisma.notification.create({
+    // -------------------------------------------------------------------------
+    // Test 1: Concurrent SENT and DELIVERED events (Monotonic Progression)
+    // -------------------------------------------------------------------------
+    console.log("--- 1. Concurrent SENT and DELIVERED events ---");
+    const notif1 = await prisma.notification.create({
       data: {
         userId: testUser.id,
-        title: "Test Subscription Expiry",
+        title: "Test Subscription Expiry 1",
+        message: "Your subscription expires soon.",
+        emailStatus: "PENDING",
+      },
+    });
+    const attempt1 = await prisma.emailDeliveryAttempt.create({
+      data: {
+        notificationId: notif1.id,
+        attemptNumber: 1,
+        providerMessageId: `msg_${runId}_t1`,
+        status: "PENDING",
+        recipientMasked: maskRecipientEmail(testUser.email),
+      },
+    });
+
+    const payloadSent1 = JSON.stringify({
+      type: "email.sent",
+      data: { id: attempt1.providerMessageId, tags: { notificationId: notif1.id } },
+    });
+    const headersSent1 = generateResendWebhookSignature(payloadSent1, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: `svix_${runId}_t1_sent`,
+    });
+
+    const payloadDeliv1 = JSON.stringify({
+      type: "email.delivered",
+      data: { id: attempt1.providerMessageId, tags: { notificationId: notif1.id } },
+    });
+    const headersDeliv1 = generateResendWebhookSignature(payloadDeliv1, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: `svix_${runId}_t1_deliv`,
+    });
+
+    // Fire concurrently via Promise.all
+    const [resSent1, resDeliv1] = await Promise.all([
+      processResendWebhook(Buffer.from(payloadSent1), headersSent1, { webhookSecret: TEST_SECRET }),
+      processResendWebhook(Buffer.from(payloadDeliv1), headersDeliv1, { webhookSecret: TEST_SECRET }),
+    ]);
+
+    assert(resSent1.success && resSent1.statusCode === 200, "Test 1: Concurrent SENT event processed HTTP 200");
+    assert(resDeliv1.success && resDeliv1.statusCode === 200, "Test 1: Concurrent DELIVERED event processed HTTP 200");
+
+    const finalAttempt1 = await prisma.emailDeliveryAttempt.findUnique({ where: { id: attempt1.id } });
+    assert(finalAttempt1?.status === "DELIVERED", "Test 1: Final attempt status is DELIVERED (never regressed by SENT)");
+
+    const finalNotif1 = await prisma.notification.findUnique({ where: { id: notif1.id } });
+    assert(finalNotif1?.emailStatus === "DELIVERED", "Test 1: Final notification emailStatus is DELIVERED");
+
+    // -------------------------------------------------------------------------
+    // Test 2: Concurrent DELIVERED and BOUNCED events (Terminal State Protection)
+    // -------------------------------------------------------------------------
+    console.log("\n--- 2. Concurrent DELIVERED and BOUNCED events ---");
+    const notif2 = await prisma.notification.create({
+      data: {
+        userId: testUser.id,
+        title: "Test Subscription Expiry 2",
         message: "Your subscription expires soon.",
         emailStatus: "SENT",
-        emailProviderId: `msg_${runId}_att2`,
       },
     });
-
-    testAttempt1 = await prisma.emailDeliveryAttempt.create({
+    const attempt2 = await prisma.emailDeliveryAttempt.create({
       data: {
-        notificationId: testNotif.id,
+        notificationId: notif2.id,
         attemptNumber: 1,
-        providerMessageId: `msg_${runId}_att1`,
+        providerMessageId: `msg_${runId}_t2`,
         status: "SENT",
         recipientMasked: maskRecipientEmail(testUser.email),
       },
     });
 
-    testAttempt2 = await prisma.emailDeliveryAttempt.create({
-      data: {
-        notificationId: testNotif.id,
-        attemptNumber: 2,
-        providerMessageId: `msg_${runId}_att2`,
-        status: "SENT",
-        recipientMasked: maskRecipientEmail(testUser.email),
-      },
-    });
-
-    // Test 1: Real transaction - valid delivery updates attempt and notification atomically
-    const payloadAtt2 = JSON.stringify({
+    const payloadDeliv2 = JSON.stringify({
       type: "email.delivered",
+      data: { id: attempt2.providerMessageId, tags: { notificationId: notif2.id } },
+    });
+    const headersDeliv2 = generateResendWebhookSignature(payloadDeliv2, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: `svix_${runId}_t2_deliv`,
+    });
+
+    const payloadBounce2 = JSON.stringify({
+      type: "email.bounced",
       data: {
-        id: `msg_${runId}_att2`,
-        tags: { notificationId: testNotif.id },
+        id: attempt2.providerMessageId,
+        tags: { notificationId: notif2.id },
+        bounce: { message: "550 User mailbox not found", type: "permanent" },
       },
     });
-    const headersAtt2 = generateResendWebhookSignature(payloadAtt2, TEST_SECRET, {
+    const headersBounce2 = generateResendWebhookSignature(payloadBounce2, TEST_SECRET, {
       timestamp: TEST_TIMESTAMP,
-      svixId: `svix_${runId}_att2_deliv`,
+      svixId: `svix_${runId}_t2_bounce`,
     });
 
-    const res1 = await processResendWebhook(Buffer.from(payloadAtt2), headersAtt2, {
-      webhookSecret: TEST_SECRET,
-      now: new Date(TEST_TIMESTAMP * 1000),
+    const [resDeliv2, resBounce2] = await Promise.all([
+      processResendWebhook(Buffer.from(payloadDeliv2), headersDeliv2, { webhookSecret: TEST_SECRET }),
+      processResendWebhook(Buffer.from(payloadBounce2), headersBounce2, { webhookSecret: TEST_SECRET }),
+    ]);
+
+    assert(resDeliv2.success && resDeliv2.statusCode === 200, "Test 2: DELIVERED event succeeded");
+    assert(resBounce2.success && resBounce2.statusCode === 200, "Test 2: BOUNCED event succeeded");
+
+    const finalAttempt2 = await prisma.emailDeliveryAttempt.findUnique({ where: { id: attempt2.id } });
+    assert(finalAttempt2?.status === "BOUNCED", "Test 2: Attempt terminal status BOUNCED is strictly protected");
+
+    const finalNotif2 = await prisma.notification.findUnique({ where: { id: notif2.id } });
+    assert(finalNotif2?.emailStatus === "BOUNCED", "Test 2: Notification terminal status BOUNCED is strictly protected");
+
+    // -------------------------------------------------------------------------
+    // Test 3: Concurrent events for different delivery attempts
+    // -------------------------------------------------------------------------
+    console.log("\n--- 3. Concurrent events for different delivery attempts ---");
+    const notif3 = await prisma.notification.create({
+      data: {
+        userId: testUser.id,
+        title: "Test Subscription Expiry 3",
+        message: "Your subscription expires soon.",
+        emailStatus: "SENT",
+        emailProviderId: `msg_${runId}_t3_att2`,
+      },
+    });
+    const attempt3a = await prisma.emailDeliveryAttempt.create({
+      data: {
+        notificationId: notif3.id,
+        attemptNumber: 1,
+        providerMessageId: `msg_${runId}_t3_att1`,
+        status: "SENT",
+        recipientMasked: maskRecipientEmail(testUser.email),
+      },
+    });
+    const attempt3b = await prisma.emailDeliveryAttempt.create({
+      data: {
+        notificationId: notif3.id,
+        attemptNumber: 2,
+        providerMessageId: `msg_${runId}_t3_att2`,
+        status: "SENT",
+        recipientMasked: maskRecipientEmail(testUser.email),
+      },
     });
 
-    assert(res1.success === true && res1.statusCode === 200, "Real PostgreSQL: Webhook delivery processed with HTTP 200");
-
-    const updatedNotif = await prisma.notification.findUnique({ where: { id: testNotif.id } });
-    assert(updatedNotif?.emailStatus === "DELIVERED", "Real PostgreSQL: Notification transitioned atomically to DELIVERED");
-
-    const updatedAtt2 = await prisma.emailDeliveryAttempt.findUnique({ where: { id: testAttempt2.id } });
-    assert(updatedAtt2?.status === "DELIVERED", "Real PostgreSQL: EmailDeliveryAttempt transitioned atomically to DELIVERED");
-
-    // Test 2: Real PostgreSQL unique constraint deduplication
-    const resDup = await processResendWebhook(Buffer.from(payloadAtt2), headersAtt2, {
-      webhookSecret: TEST_SECRET,
-      now: new Date(TEST_TIMESTAMP * 1000),
-    });
-    assert(resDup.success === true && resDup.duplicate === true, "Real PostgreSQL: Replayed svix-id recognized idempotently (duplicate: true)");
-
-    // Test 3: Old attempt webhook does NOT regress newer attempt state on Notification
     const payloadAtt1 = JSON.stringify({
       type: "email.bounced",
       data: {
-        id: `msg_${runId}_att1`,
-        bounce: { message: "550 Mailbox full", type: "transient" },
+        id: attempt3a.providerMessageId,
+        bounce: { message: "554 Relay rejected", type: "transient" },
       },
     });
     const headersAtt1 = generateResendWebhookSignature(payloadAtt1, TEST_SECRET, {
       timestamp: TEST_TIMESTAMP,
-      svixId: `svix_${runId}_att1_bounce`,
+      svixId: `svix_${runId}_t3_att1_b`,
     });
 
-    const resOld = await processResendWebhook(Buffer.from(payloadAtt1), headersAtt1, {
-      webhookSecret: TEST_SECRET,
-      now: new Date(TEST_TIMESTAMP * 1000),
+    const payloadAtt2 = JSON.stringify({
+      type: "email.delivered",
+      data: { id: attempt3b.providerMessageId },
     });
-    assert(resOld.success === true && resOld.statusCode === 200, "Real PostgreSQL: Old attempt webhook processed");
+    const headersAtt2 = generateResendWebhookSignature(payloadAtt2, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: `svix_${runId}_t3_att2_d`,
+    });
 
-    const checkNotifAfterOld = await prisma.notification.findUnique({ where: { id: testNotif.id } });
-    assert(checkNotifAfterOld?.emailStatus === "DELIVERED", "Real PostgreSQL: Old attempt bounce did NOT overwrite Notification DELIVERED status");
+    const [resDiff1, resDiff2] = await Promise.all([
+      processResendWebhook(Buffer.from(payloadAtt1), headersAtt1, { webhookSecret: TEST_SECRET }),
+      processResendWebhook(Buffer.from(payloadAtt2), headersAtt2, { webhookSecret: TEST_SECRET }),
+    ]);
 
-    const updatedAtt1 = await prisma.emailDeliveryAttempt.findUnique({ where: { id: testAttempt1.id } });
-    assert(updatedAtt1?.status === "BOUNCED", "Real PostgreSQL: Attempt 1 was individually updated to BOUNCED");
+    assert(resDiff1.success && resDiff2.success, "Test 3: Both concurrent attempt events processed");
+
+    const checkAtt1 = await prisma.emailDeliveryAttempt.findUnique({ where: { id: attempt3a.id } });
+    assert(checkAtt1?.status === "BOUNCED", "Test 3: Attempt 1 transitioned to BOUNCED");
+
+    const checkAtt2 = await prisma.emailDeliveryAttempt.findUnique({ where: { id: attempt3b.id } });
+    assert(checkAtt2?.status === "DELIVERED", "Test 3: Attempt 2 transitioned to DELIVERED");
+
+    const checkNotif3 = await prisma.notification.findUnique({ where: { id: notif3.id } });
+    assert(
+      checkNotif3?.emailStatus === "DELIVERED",
+      "Test 3: Notification reflects latest attempt status (DELIVERED, not overwritten by Attempt 1 BOUNCED)"
+    );
+
+    // -------------------------------------------------------------------------
+    // Test 4: Duplicate events arriving simultaneously
+    // -------------------------------------------------------------------------
+    console.log("\n--- 4. Duplicate events arriving simultaneously ---");
+    const notif4 = await prisma.notification.create({
+      data: {
+        userId: testUser.id,
+        title: "Test Subscription Expiry 4",
+        message: "Your subscription expires soon.",
+        emailStatus: "SENT",
+      },
+    });
+    const attempt4 = await prisma.emailDeliveryAttempt.create({
+      data: {
+        notificationId: notif4.id,
+        attemptNumber: 1,
+        providerMessageId: `msg_${runId}_t4`,
+        status: "SENT",
+        recipientMasked: maskRecipientEmail(testUser.email),
+      },
+    });
+
+    const raceSvixId = `svix_${runId}_t4_race`;
+    const payloadRace = JSON.stringify({
+      type: "email.delivered",
+      data: { id: attempt4.providerMessageId },
+    });
+    const headersRace = generateResendWebhookSignature(payloadRace, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: raceSvixId,
+    });
+
+    // Fire 5 identical requests simultaneously
+    const raceResults = await Promise.all([
+      processResendWebhook(Buffer.from(payloadRace), headersRace, { webhookSecret: TEST_SECRET }),
+      processResendWebhook(Buffer.from(payloadRace), headersRace, { webhookSecret: TEST_SECRET }),
+      processResendWebhook(Buffer.from(payloadRace), headersRace, { webhookSecret: TEST_SECRET }),
+      processResendWebhook(Buffer.from(payloadRace), headersRace, { webhookSecret: TEST_SECRET }),
+      processResendWebhook(Buffer.from(payloadRace), headersRace, { webhookSecret: TEST_SECRET }),
+    ]);
+
+    const allSucceeded = raceResults.every((r) => r.success && r.statusCode === 200);
+    assert(allSucceeded, "Test 4: All 5 concurrent duplicate requests returned HTTP 200");
+
+    const duplicateFlags = raceResults.map((r) => Boolean(r.duplicate));
+    const duplicateCount = duplicateFlags.filter((d) => d === true).length;
+    const initialCount = duplicateFlags.filter((d) => d === false).length;
+    assert(initialCount === 1, "Test 4: Exactly 1 request executed initial processing");
+    assert(duplicateCount === 4, "Test 4: Exactly 4 requests recognized as idempotent duplicates");
+
+    const eventRecordCount = await prisma.emailWebhookEvent.count({ where: { svixId: raceSvixId } });
+    assert(eventRecordCount === 1, "Test 4: Exactly 1 EmailWebhookEvent record persisted in PostgreSQL");
+
+    // -------------------------------------------------------------------------
+    // Test 5: Latest-attempt notification synchronization
+    // -------------------------------------------------------------------------
+    console.log("\n--- 5. Latest-attempt notification synchronization ---");
+    const notif5 = await prisma.notification.create({
+      data: {
+        userId: testUser.id,
+        title: "Test Subscription Expiry 5",
+        message: "Your subscription expires soon.",
+        emailStatus: "SENT",
+      },
+    });
+    const attempt5a = await prisma.emailDeliveryAttempt.create({
+      data: {
+        notificationId: notif5.id,
+        attemptNumber: 1,
+        providerMessageId: `msg_${runId}_t5_att1`,
+        status: "SENT",
+        recipientMasked: maskRecipientEmail(testUser.email),
+      },
+    });
+    const attempt5b = await prisma.emailDeliveryAttempt.create({
+      data: {
+        notificationId: notif5.id,
+        attemptNumber: 2,
+        providerMessageId: `msg_${runId}_t5_att2`,
+        status: "SENT",
+        recipientMasked: maskRecipientEmail(testUser.email),
+      },
+    });
+
+    // Step A: Webhook for Attempt 1 arrives. Notification must NOT change because Attempt 2 is latest.
+    const payloadSync1 = JSON.stringify({
+      type: "email.delayed",
+      data: { id: attempt5a.providerMessageId },
+    });
+    const headersSync1 = generateResendWebhookSignature(payloadSync1, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: `svix_${runId}_t5_sync1`,
+    });
+    await processResendWebhook(Buffer.from(payloadSync1), headersSync1, { webhookSecret: TEST_SECRET });
+
+    const notifAfterSync1 = await prisma.notification.findUnique({ where: { id: notif5.id } });
+    assert(
+      notifAfterSync1?.emailStatus === "SENT",
+      "Test 5: Notification preserved SENT status when non-latest Attempt 1 updated"
+    );
+
+    // Step B: Webhook for Attempt 2 arrives. Notification MUST update to DELIVERED.
+    const payloadSync2 = JSON.stringify({
+      type: "email.delivered",
+      data: { id: attempt5b.providerMessageId },
+    });
+    const headersSync2 = generateResendWebhookSignature(payloadSync2, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: `svix_${runId}_t5_sync2`,
+    });
+    await processResendWebhook(Buffer.from(payloadSync2), headersSync2, { webhookSecret: TEST_SECRET });
+
+    const notifAfterSync2 = await prisma.notification.findUnique({ where: { id: notif5.id } });
+    assert(
+      notifAfterSync2?.emailStatus === "DELIVERED",
+      "Test 5: Notification updated to DELIVERED when latest Attempt 2 updated"
+    );
+
+    // -------------------------------------------------------------------------
+    // Test 6: Authenticated rate-limit rejection without database writes
+    // -------------------------------------------------------------------------
+    console.log("\n--- 6. Authenticated rate-limit rejection without database writes ---");
+    const testIpRate = `198.51.100.${Math.floor(Math.random() * 200) + 10}`;
+    await resetRateLimit(`webhook:resend:auth:${testIpRate}`);
+    await resetRateLimit(`webhook:untrusted:${testIpRate}`);
+
+    const notif6 = await prisma.notification.create({
+      data: {
+        userId: testUser.id,
+        title: "Test Rate Limit Rejection",
+        message: "Message",
+        emailStatus: "SENT",
+      },
+    });
+    const attempt6 = await prisma.emailDeliveryAttempt.create({
+      data: {
+        notificationId: notif6.id,
+        attemptNumber: 1,
+        providerMessageId: `msg_${runId}_t6`,
+        status: "SENT",
+        recipientMasked: maskRecipientEmail(testUser.email),
+      },
+    });
+
+    // Saturate the authenticated rate limit for this IP up to 600 requests
+    for (let i = 0; i < 600; i++) {
+      await checkAuthenticatedRateLimit(testIpRate);
+    }
+
+    const payloadRateReject = JSON.stringify({
+      type: "email.delivered",
+      data: { id: attempt6.providerMessageId },
+    });
+    const rejectedSvixId = `svix_${runId}_t6_rejected`;
+    const headersRateReject = generateResendWebhookSignature(payloadRateReject, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: rejectedSvixId,
+    });
+
+    const mockReqRateReject = new Request("http://localhost:3000/api/webhooks/resend", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-real-ip": testIpRate,
+        ...headersRateReject,
+      },
+      body: payloadRateReject,
+    });
+
+    const resRouteRateReject = await POST(mockReqRateReject);
+    assert(resRouteRateReject.status === 429, "Test 6: Route returned HTTP 429 on authenticated rate limit breach");
+    const bodyRateReject = await resRouteRateReject.json();
+    assert(
+      bodyRateReject.error.includes("Provider delivery rate ceiling reached"),
+      "Test 6: Returns provider delivery rate ceiling error message"
+    );
+
+    // Verify ZERO database writes occurred
+    const eventRecordRejected = await prisma.emailWebhookEvent.findUnique({ where: { svixId: rejectedSvixId } });
+    assert(eventRecordRejected === null, "Test 6: ZERO EmailWebhookEvent records written on rate limit rejection");
+
+    const attemptAfterRateReject = await prisma.emailDeliveryAttempt.findUnique({ where: { id: attempt6.id } });
+    assert(attemptAfterRateReject?.status === "SENT", "Test 6: Attempt status remains untouched (SENT)");
+
+    // -------------------------------------------------------------------------
+    // Test 7: Legitimate provider traffic exceeding 60 requests/minute where configured policy permits it
+    // -------------------------------------------------------------------------
+    console.log("\n--- 7. Legitimate provider traffic exceeding 60 req/min ---");
+    const testIpBurst = `198.51.100.${Math.floor(Math.random() * 200) + 10}`;
+    await resetRateLimit(`webhook:resend:auth:${testIpBurst}`);
+    await resetRateLimit(`webhook:untrusted:${testIpBurst}`);
+
+    let burstSuccessCount = 0;
+    // Send 65 legitimate requests with valid signatures
+    for (let i = 1; i <= 65; i++) {
+      const p = JSON.stringify({
+        type: "email.delivered",
+        data: { id: `msg_${runId}_burst_${i}` },
+      });
+      const h = generateResendWebhookSignature(p, TEST_SECRET, {
+        timestamp: TEST_TIMESTAMP,
+        svixId: `svix_${runId}_burst_${i}`,
+      });
+
+      const reqBurst = new Request("http://localhost:3000/api/webhooks/resend", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-real-ip": testIpBurst,
+          ...h,
+        },
+        body: p,
+      });
+
+      const resBurst = await POST(reqBurst);
+      if (resBurst.status === 200) {
+        burstSuccessCount++;
+      }
+    }
+
+    assert(
+      burstSuccessCount === 65,
+      `Test 7: All 65 legitimate authenticated provider requests succeeded with HTTP 200 (${burstSuccessCount}/65)`
+    );
+
+    // -------------------------------------------------------------------------
+    // Test 8: Correct HTTP responses after committed webhook processing
+    // -------------------------------------------------------------------------
+    console.log("\n--- 8. Correct HTTP responses after committed webhook processing ---");
+    const notif8 = await prisma.notification.create({
+      data: {
+        userId: testUser.id,
+        title: "Test Response Contract",
+        message: "Message",
+        emailStatus: "SENT",
+      },
+    });
+    const attempt8 = await prisma.emailDeliveryAttempt.create({
+      data: {
+        notificationId: notif8.id,
+        attemptNumber: 1,
+        providerMessageId: `msg_${runId}_t8`,
+        status: "SENT",
+        recipientMasked: maskRecipientEmail(testUser.email),
+      },
+    });
+
+    const svixId8 = `svix_${runId}_t8_committed`;
+    const payload8 = JSON.stringify({
+      type: "email.delivered",
+      data: { id: attempt8.providerMessageId },
+    });
+    const headers8 = generateResendWebhookSignature(payload8, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: svixId8,
+    });
+
+    const req8 = new Request("http://localhost:3000/api/webhooks/resend", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-real-ip": "198.51.100.55",
+        ...headers8,
+      },
+      body: payload8,
+    });
+
+    const res8 = await POST(req8);
+    assert(res8.status === 200, "Test 8: Committed webhook returns HTTP 200");
+    const json8 = await res8.json();
+    assert(json8.received === true, "Test 8: Response has received: true");
+    assert(json8.duplicate === false, "Test 8: Response has duplicate: false");
+    assert(json8.svixId === svixId8, "Test 8: Response contains svixId");
+    assert(json8.eventType === "email.delivered", "Test 8: Response contains eventType");
+    assert(json8.attemptId === attempt8.id, "Test 8: Response contains attemptId");
+
+    // Replay duplicate
+    const req8Dup = new Request("http://localhost:3000/api/webhooks/resend", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-real-ip": "198.51.100.55",
+        ...headers8,
+      },
+      body: payload8,
+    });
+    const res8Dup = await POST(req8Dup);
+    assert(res8Dup.status === 200, "Test 8: Replay duplicate returns HTTP 200");
+    const json8Dup = await res8Dup.json();
+    assert(json8Dup.received === true, "Test 8: Duplicate response has received: true");
+    assert(json8Dup.duplicate === true, "Test 8: Duplicate response has duplicate: true");
 
   } finally {
     // Teardown test records
@@ -194,7 +586,7 @@ async function runTestSuite() {
   }
 
   console.log("\n==============================================================================");
-  console.log(`REAL POSTGRESQL BATTERY FINISHED: ${passedTests} PASSED / ${failedTests} FAILED`);
+  console.log(`REAL POSTGRESQL CONCURRENCY BATTERY FINISHED: ${passedTests} PASSED / ${failedTests} FAILED`);
   console.log("==============================================================================\n");
 
   if (failedTests > 0) {

@@ -42,9 +42,17 @@ import {
   extractTagValue,
   parseSafeDate,
   getTrustedClientIp,
+  checkUntrustedAbuseLimit,
+  recordUntrustedFailure,
+  checkAuthenticatedRateLimit,
+  UNTRUSTED_RATE_LIMIT,
+  AUTHENTICATED_RATE_LIMIT,
+  setPrismaOverride,
 } from "../src/lib/resend-webhook-service";
+import { resetRateLimit } from "../src/lib/rate-limit";
 import { readBoundedBody } from "../src/lib/bounded-body-reader";
 import { runSubscriptionExpiryJob } from "../src/lib/subscription-expiry-runner";
+import { POST } from "../src/app/api/webhooks/resend/route";
 
 // Test Fixtures
 const TEST_SECRET = `whsec_${Buffer.from("0123456789abcdef0123456789abcdef").toString("base64")}`;
@@ -152,6 +160,9 @@ async function runAllTests() {
   console.log("================================================================================");
   console.log("EDCLIPSE PHASE 4.1 — RESEND DELIVERY WEBHOOK SECURITY & RELIABILITY BATTERY");
   console.log("================================================================================\n");
+
+  const globalMockDb = createMockPrisma();
+  setPrismaOverride(globalMockDb);
 
   let passed = 0;
   let failed = 0;
@@ -730,6 +741,118 @@ async function runAllTests() {
     assert.strictEqual(mockPrisma.attempts[0].status, "SENT");
     assert.strictEqual(mockPrisma.attempts[0].providerMessageId, "resend_msg_runner_test_999");
     assert.strictEqual(mockPrisma.attempts[0].recipientMasked, "a***e@example.com");
+  });
+
+  await test("Scenario 23: Pre-auth abuse protection throttles unauthenticated failures after 60 requests", async () => {
+    const attackerIp = "203.0.113.88";
+    await resetRateLimit(`webhook:untrusted:${attackerIp}`);
+    process.env.RESEND_WEBHOOK_SECRET = TEST_SECRET;
+
+    // Simulate 60 failed signature attempts
+    for (let i = 0; i < 60; i++) {
+      const res = await recordUntrustedFailure(attackerIp);
+      assert.strictEqual(res.success, true);
+    }
+
+    // 61st attempt should be blocked at Step 1 before reading body or verifying HMAC
+    const req = new Request("http://localhost:3000/api/webhooks/resend", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-real-ip": attackerIp,
+        "svix-id": "svix_attacker_61",
+        "svix-timestamp": String(TEST_TIMESTAMP),
+        "svix-signature": "v1,forged_sig",
+      },
+      body: JSON.stringify({ type: "email.delivered" }),
+    });
+
+    const routeRes = await POST(req);
+    assert.strictEqual(routeRes.status, 429);
+    assert.strictEqual(routeRes.headers.get("retry-after"), "60");
+    const json = await routeRes.json();
+    assert.ok(json.error.includes("Too many unauthenticated webhook attempts"));
+  });
+
+  await test("Scenario 24: Legitimate provider traffic exceeding 60 req/min succeeds without pre-auth throttle", async () => {
+    const providerIp = "198.51.100.123";
+    await resetRateLimit(`webhook:untrusted:${providerIp}`);
+    await resetRateLimit(`webhook:resend:auth:${providerIp}`);
+    process.env.RESEND_WEBHOOK_SECRET = TEST_SECRET;
+    const nowTs = Math.floor(Date.now() / 1000);
+
+    // Verify 0 untrusted failures
+    const untrustedCheck = await checkUntrustedAbuseLimit(providerIp);
+    assert.strictEqual(untrustedCheck.success, true);
+
+    // Send 65 legitimate requests with valid Svix signatures
+    let successCount = 0;
+    for (let i = 1; i <= 65; i++) {
+      const payload = JSON.stringify({
+        type: "email.sent",
+        data: { id: `msg_burst_${i}` },
+      });
+      const headers = generateResendWebhookSignature(payload, TEST_SECRET, {
+        timestamp: nowTs,
+        svixId: `svix_burst_${i}`,
+      });
+
+      const req = new Request("http://localhost:3000/api/webhooks/resend", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-real-ip": providerIp,
+          ...headers,
+        },
+        body: payload,
+      });
+
+      const res = await POST(req);
+      if (res.status === 200) {
+        successCount++;
+      }
+    }
+
+    assert.strictEqual(successCount, 65, "All 65 authentic requests succeeded without choking at 60");
+  });
+
+  await test("Scenario 25: Authenticated provider rate limit (600 req/min) rejects excess requests with HTTP 429 and zero DB writes", async () => {
+    const providerIp = "198.51.100.200";
+    await resetRateLimit(`webhook:untrusted:${providerIp}`);
+    await resetRateLimit(`webhook:resend:auth:${providerIp}`);
+    process.env.RESEND_WEBHOOK_SECRET = TEST_SECRET;
+    const nowTs = Math.floor(Date.now() / 1000);
+
+    // Exhaust the 600 authenticated slots
+    for (let i = 0; i < 600; i++) {
+      await checkAuthenticatedRateLimit(providerIp);
+    }
+
+    // 601st request has a completely valid Svix signature
+    const payload = JSON.stringify({
+      type: "email.delivered",
+      data: { id: "msg_rate_exceeded_601" },
+    });
+    const headers = generateResendWebhookSignature(payload, TEST_SECRET, {
+      timestamp: nowTs,
+      svixId: "svix_rate_exceeded_601",
+    });
+
+    const req = new Request("http://localhost:3000/api/webhooks/resend", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-real-ip": providerIp,
+        ...headers,
+      },
+      body: payload,
+    });
+
+    const res = await POST(req);
+    assert.strictEqual(res.status, 429);
+    assert.strictEqual(res.headers.get("retry-after"), "30");
+    const json = await res.json();
+    assert.ok(json.error.includes("Provider delivery rate ceiling reached"));
   });
 
   console.log("\n================================================================================");

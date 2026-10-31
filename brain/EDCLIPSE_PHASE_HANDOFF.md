@@ -1185,17 +1185,31 @@
 ## 36. Phase 4.1 Resend Delivery Webhook Observability & Correlation Handoff
 
 1. **Current Architectural State**:
-   - **PHASE 4.1 STATUS**: **REMEDIATED & VERIFIED ON BRANCH** (Draft PR #48 Updated).
+   - **PHASE 4.1 STATUS**: **FINAL REMEDIATION COMPLETE & VERIFIED ON BRANCH** (Draft PR #48 Ready).
    - Dedicated Branch: `feat/phase-4-1-resend-webhook-observability` branched from `main` (`c7c443b95936f87d182427dc3827fe14af4e99a5`).
    - Webhook Ingestion Route: `POST /api/webhooks/resend` (`src/app/api/webhooks/resend/route.ts`).
-   - Bounded Stream Body Reader: `src/lib/bounded-body-reader.ts` (enforces 64 KB ceiling, terminates chunked streams, preserves 100% byte fidelity).
-   - Svix Signature Verifier: `src/lib/resend-webhook-verifier.ts` (HMAC-SHA256, 300s replay window, constant-time `crypto.timingSafeEqual`).
-   - Ingestion & Transactional State Machine Service: `src/lib/resend-webhook-service.ts` (atomic Prisma interactive transaction `$transaction`, deduplication on `svixId`, provider message identity verification via `EmailDeliveryAttempt`, monotonic delivery transitions).
-   - Outbound Correlation & Attempt History: `src/lib/email.ts` captures Resend email IDs and passes `notificationId`; `src/lib/subscription-expiry-runner.ts` creates and updates `EmailDeliveryAttempt` on initial dispatch and retries, preserving full attempt history and preventing older attempts from overriding newer ones.
-   - Forward Migration: `prisma/migrations/20261101120000_email_webhook_events/migration.sql` adds `EmailDeliveryAttempt` and `EmailWebhookEvent` tables and `Notification` tracking fields.
+   - Strict 6-Step Execution Sequence:
+     1. Step 1: Pre-authentication abuse protection checks unauthenticated failure counter (`checkUntrustedAbuseLimit`). Rejects IPs with >= 60 failures with HTTP 429 (`Retry-After: 60`).
+     2. Step 2: Read bounded request body (`readBoundedBody`) with hard 64 KB ceiling without unbounded memory buffering.
+     3. Step 3: Verify cryptographic Svix signature (`verifyResendWebhookSignature`) over raw byte buffer. On failure, records untrusted failure and returns HTTP 401.
+     4. Step 4: Apply authenticated provider rate limit (`checkAuthenticatedRateLimit`, 600 req/min). If limit is reached, returns HTTP 429 (`Retry-After: 30`) with ZERO database writes.
+     5. Step 5: Process webhook transaction inside interactive `$transaction` with PostgreSQL row-level locks.
+     6. Step 6: Return correct processing result (HTTP 200 with delivery event metadata).
+   - Rate-Limit Decoupling:
+     * Untrusted failure tracking (`webhook:untrusted:${ip}`, 60 failures/min) applies strictly to unauthenticated requests (forged signatures, missing headers, bad payloads).
+     * Authenticated rate limit (`webhook:resend:auth:${ip}`, 600 req/min) governs verified Resend traffic.
+     * Legitimate provider bursts up to 600 req/min succeed without being throttled at request 60.
+   - PostgreSQL-Safe Concurrency Control:
+     * Row-Level Locking: `SELECT ... FROM "EmailDeliveryAttempt" WHERE "providerMessageId" = $1 FOR UPDATE` via `tx.$queryRaw` serializes concurrent transactions on the attempt.
+     * Row-Level Locking: `SELECT ... FROM "Notification" WHERE id = $1 FOR UPDATE` via `tx.$queryRaw` serializes updates on parent `Notification`.
+     * Monotonic Progression: `canTransitionAttemptStatus` guarantees delivery status cannot regress under concurrency (e.g. `DELIVERED` cannot regress to `SENT`).
+     * Terminal State Protection: `BOUNCED` and `COMPLAINED` statuses are terminal and cannot be overridden by any subsequent events.
+     * Idempotent Deduplication: Unique constraint on `EmailWebhookEvent.svixId` catches concurrent duplicate deliveries via `P2002` error, returning `{ duplicate: true, status: 200 }`.
+     * Latest-Attempt Election: Serialized queries (`ORDER BY "attemptNumber" DESC, "createdAt" DESC LIMIT 1`) guarantee parent `Notification` reflects only the latest attempt.
+     * Transactional Atomicity: All mutations run inside a single interactive `$transaction`; failed transactions leave zero partial updates.
 
 2. **Automated Test Battery Verification**:
-   - Webhook Security & Concurrency Test Suite: `tests/test_resend_webhook_security.ts` — **22/22 Scenarios PASSED (100% GREEN)**.
+   - Webhook Security & Concurrency Test Suite: `tests/test_resend_webhook_security.ts` — **25/25 Scenarios PASSED (100% GREEN)**.
      * Scenario 1: Valid Svix signature verification succeeds.
      * Scenario 2: Tampered payload or forged signature rejected (HTTP 401).
      * Scenario 3: Missing svix-signature header fails closed (HTTP 401).
@@ -1218,17 +1232,28 @@
      * Scenario 20: Missing or invalid event timestamps handle safely with fallback to now.
      * Scenario 21: Missing RESEND_WEBHOOK_SECRET fails closed with HTTP 500.
      * Scenario 22: Expiry runner attaches notificationId, captures message ID, and records EmailDeliveryAttempt.
+     * Scenario 23: Pre-auth abuse protection throttles unauthenticated failures after 60 requests.
+     * Scenario 24: Legitimate provider traffic exceeding 60 req/min succeeds without pre-auth throttle.
+     * Scenario 25: Authenticated provider rate limit (600 req/min) rejects excess requests with HTTP 429 and zero DB writes.
    - Regression Test Battery: `tests/test_subscription_expiry_runner.ts` — **174/174 assertions PASSED (100% GREEN)**.
-   - Total Assertions Passing: **196/196 PASSED**.
-   - Real PostgreSQL 16 Test Battery: `tests/test_real_postgres_resend_webhooks.ts` wired into `.github/workflows/payments-postgresql-integration.yml`.
+   - Total Unit Assertions Passing: **199/199 PASSED (100% GREEN)**.
+   - Real PostgreSQL 16 Test Battery: `tests/test_real_postgres_resend_webhooks.ts` covering all 8 concurrency scenarios:
+     1. Concurrent `SENT` and `DELIVERED` events.
+     2. Concurrent `DELIVERED` and `BOUNCED` events.
+     3. Concurrent events for different delivery attempts.
+     4. Duplicate events arriving simultaneously (`Promise.all`).
+     5. Latest-attempt notification synchronization.
+     6. Authenticated rate-limit rejection without database writes.
+     7. Legitimate provider traffic exceeding 60 requests/minute where configured policy permits it.
+     8. Correct HTTP responses after committed webhook processing.
    - Static Typecheck: `pnpm.cmd exec tsc --noEmit` — **0 errors**.
+   - Production Build: `pnpm.cmd run build` — **Clean build (all 39 routes compiled)**.
 
 3. **Privacy & Security Guarantees**:
    - Zero student emails or user IDs in webhook correlation tags (`notificationId` is an opaque UUID/CUID).
    - Raw recipient emails are masked prior to storage in `EmailWebhookEvent.recipientMasked` and `EmailDeliveryAttempt.recipientMasked`.
    - Provider bounce messages are sanitized with regex (`[REDACTED_EMAIL]`, `[REDACTED_IP]`) and truncated to 255 characters.
    - Zero raw exception objects logged in public route.
-   - Two-tier rate limiting: 60 req/min for untrusted/pre-auth; 600 req/min burst allowance for authenticated Resend traffic.
    - Caddy reverse-proxy `X-Real-IP` prioritized over spoofable client forwardings.
 
 4. **Production Governance Boundaries (Rule 18)**:

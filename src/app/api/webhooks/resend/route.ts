@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
-import { rateLimit } from "@/lib/rate-limit";
 import { readBoundedBody, DEFAULT_MAX_BODY_BYTES } from "@/lib/bounded-body-reader";
-import { processResendWebhook, getTrustedClientIp } from "@/lib/resend-webhook-service";
+import {
+  processResendWebhook,
+  getTrustedClientIp,
+  checkUntrustedAbuseLimit,
+  recordUntrustedFailure,
+  checkAuthenticatedRateLimit,
+} from "@/lib/resend-webhook-service";
+import { verifyResendWebhookSignature } from "@/lib/resend-webhook-verifier";
 
 export const dynamic = "force-dynamic";
 
@@ -9,50 +15,46 @@ export const dynamic = "force-dynamic";
 const MAX_WEBHOOK_PAYLOAD_BYTES = DEFAULT_MAX_BODY_BYTES;
 
 /**
- * Pre-auth rate limit for untrusted client IPs: 60 req/min
- * Mitigates CPU exhaustion attacks on HMAC verification without blocking Resend.
- */
-const UNTRUSTED_RATE_LIMIT = { windowMs: 60 * 1000, max: 60 };
-
-/**
- * Authenticated provider burst allowance: 600 req/min
- * Accommodates high-volume batch delivery events and legitimate provider retry bursts.
- */
-const AUTHENTICATED_RATE_LIMIT = { windowMs: 60 * 1000, max: 600 };
-
-/**
  * POST /api/webhooks/resend
  *
  * Ingests authenticated Resend delivery events (sent, delivered, bounced, complained, delayed).
  *
+ * Execution sequence strictly adhering to Founder Directives:
+ * 1. Apply appropriate pre-authentication abuse protection.
+ * 2. Read the bounded request body (64 KB ceiling).
+ * 3. Verify the Svix cryptographic signature (HMAC-SHA256).
+ * 4. Apply the authenticated provider rate limit (600 req/min).
+ * 5. Process the webhook transaction (atomic DB transaction with row-level locks).
+ * 6. Return the correct processing result.
+ *
  * Defense-in-depth architecture:
- * 1. Perimeter reverse proxy (Caddy / Cloudflare) provides L4/L7 volumetric DDoS defense.
- * 2. Trusted client IP extraction prioritizes Caddy's X-Real-IP header over spoofable forwardings.
- * 3. Pre-auth rate limiting (60 req/min) prevents unauthenticated CPU burn on HMAC hashing.
- * 4. Bounded body reader streams with a hard 64 KB ceiling, immediately cancelling oversized streams
- *    without buffering excess data into memory.
- * 5. Cryptographic Svix HMAC-SHA256 signature verification over raw byte buffer.
- * 6. Authenticated burst allowance (600 req/min) guarantees legitimate Resend batch deliveries and retries succeed.
- * 7. Transactional persistence guarantees atomic deduplication, state progression, and audit logging.
- * 8. Zero PII logging: error logs never output student emails, subjects, secrets, or raw payloads.
+ * - Perimeter reverse proxy (Caddy / Cloudflare) provides L4/L7 volumetric DDoS defense.
+ * - Trusted client IP extraction prioritizes Caddy's X-Real-IP header over spoofable forwardings.
+ * - Pre-auth abuse protection limits unauthenticated failures to 60 req/min, preventing CPU burn on HMAC hashing.
+ * - Authenticated burst allowance (600 req/min) guarantees legitimate Resend batch deliveries and retries succeed.
+ * - Zero database writes occur before the authenticated rate-limit decision.
+ * - PostgreSQL row-level locking (SELECT ... FOR UPDATE) guarantees monotonic delivery status progression.
+ * - Zero PII logging: error logs never output student emails, subjects, secrets, or raw payloads.
  */
 export async function POST(req: Request) {
   try {
     const clientIp = getTrustedClientIp(req);
 
-    // 1. Tier 1: Pre-auth rate limit (prevents unauthenticated DoS floods)
-    const preAuthLimit = await rateLimit(`webhook:preauth:${clientIp}`, UNTRUSTED_RATE_LIMIT);
-    if (!preAuthLimit.success) {
+    // 1. Step 1: Pre-Authentication Abuse Protection
+    // Drops requests from IPs that have already exceeded 60 unauthenticated failures within the window
+    const untrustedCheck = await checkUntrustedAbuseLimit(clientIp);
+    if (!untrustedCheck.success) {
       return NextResponse.json(
-        { error: "Too many webhook requests from this IP. Please retry later." },
+        { error: "Too many unauthenticated webhook attempts. Please retry later." },
         { status: 429, headers: { "Retry-After": "60" } }
       );
     }
 
-    // 2. Bounded body reader (enforces 64 KB ceiling and terminates chunked streams)
+    // 2. Step 2: Read Bounded Request Body (enforces 64 KB ceiling without unbounded memory buffering)
     const bodyResult = await readBoundedBody(req, MAX_WEBHOOK_PAYLOAD_BYTES);
 
     if (bodyResult.error === "PAYLOAD_TOO_LARGE") {
+      await recordUntrustedFailure(clientIp);
       return NextResponse.json(
         { error: `Payload too large. Maximum size is ${MAX_WEBHOOK_PAYLOAD_BYTES} bytes.` },
         { status: 413 }
@@ -60,6 +62,7 @@ export async function POST(req: Request) {
     }
 
     if (bodyResult.error === "EMPTY_BODY" || !bodyResult.rawBody || bodyResult.rawBody.byteLength === 0) {
+      await recordUntrustedFailure(clientIp);
       return NextResponse.json(
         { error: "Empty request payload." },
         { status: 400 }
@@ -67,14 +70,49 @@ export async function POST(req: Request) {
     }
 
     if (bodyResult.error === "READ_ERROR") {
+      await recordUntrustedFailure(clientIp);
       return NextResponse.json(
         { error: "Failed to read request stream." },
         { status: 400 }
       );
     }
 
-    // 3. Process and Authenticate Webhook Transactionally
-    const result = await processResendWebhook(bodyResult.rawBody, req.headers);
+    // 3. Step 3: Verify Cryptographic Svix Signature
+    const secret = process.env.RESEND_WEBHOOK_SECRET;
+    if (!secret) {
+      console.error("[ResendWebhookRoute] RESEND_WEBHOOK_SECRET is not configured.");
+      return NextResponse.json(
+        { error: "Webhook endpoint not configured." },
+        { status: 500 }
+      );
+    }
+
+    const authResult = verifyResendWebhookSignature(bodyResult.rawBody, req.headers, secret);
+    if (!authResult.valid) {
+      // Record unauthenticated failure to increment abuse limiter
+      await recordUntrustedFailure(clientIp);
+      return NextResponse.json(
+        { error: `Invalid webhook signature: ${authResult.reason}` },
+        { status: 401 }
+      );
+    }
+
+    // 4. Step 4: Apply Authenticated Provider Rate Limit (600 req/min)
+    // Only cryptographically verified Resend traffic increments this bucket.
+    // Zero database writes have occurred or will occur if this limit is reached.
+    const authLimit = await checkAuthenticatedRateLimit(clientIp);
+    if (!authLimit.success) {
+      return NextResponse.json(
+        { error: "Provider delivery rate ceiling reached. Please retry later." },
+        { status: 429, headers: { "Retry-After": "30" } }
+      );
+    }
+
+    // 5. Step 5: Process Webhook Transaction (atomic PostgreSQL transaction with row-level locks)
+    const result = await processResendWebhook(bodyResult.rawBody, req.headers, {
+      alreadyVerified: true,
+      svixId: authResult.svixId,
+    });
 
     if (!result.success) {
       return NextResponse.json(
@@ -83,15 +121,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // 4. Tier 2: Post-auth rate limit check for valid provider traffic
-    const postAuthLimit = await rateLimit(`webhook:resend:auth:${clientIp}`, AUTHENTICATED_RATE_LIMIT);
-    if (!postAuthLimit.success) {
-      return NextResponse.json(
-        { error: "Provider delivery rate ceiling reached. Please retry later." },
-        { status: 429, headers: { "Retry-After": "30" } }
-      );
-    }
-
+    // 6. Step 6: Return Correct Processing Result
     return NextResponse.json(
       {
         received: true,

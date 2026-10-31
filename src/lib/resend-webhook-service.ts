@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { rateLimit, checkRateLimit } from "@/lib/rate-limit";
 import { verifyResendWebhookSignature } from "./resend-webhook-verifier";
 
 export interface ResendWebhookEventPayload {
@@ -40,6 +41,53 @@ export interface ProcessWebhookOptions {
   prismaClient?: any;
   now?: Date;
   toleranceSeconds?: number;
+  alreadyVerified?: boolean;
+  svixId?: string;
+}
+
+/**
+ * Pre-auth rate limit for untrusted client IPs: 60 req/min
+ * Mitigates CPU exhaustion attacks on HMAC verification without blocking Resend.
+ */
+export const UNTRUSTED_RATE_LIMIT = { windowMs: 60 * 1000, max: 60 };
+
+/**
+ * Authenticated provider burst allowance: 600 req/min
+ * Accommodates high-volume batch delivery events and legitimate provider retry bursts.
+ */
+export const AUTHENTICATED_RATE_LIMIT = { windowMs: 60 * 1000, max: 600 };
+
+/**
+ * Checks whether an untrusted client IP has exceeded the abuse threshold (60 failures/min).
+ * Non-mutating check: does not increment counters.
+ */
+export async function checkUntrustedAbuseLimit(
+  clientIp: string,
+  options = UNTRUSTED_RATE_LIMIT
+): Promise<{ success: boolean; remaining: number; resetMs: number }> {
+  return await checkRateLimit(`webhook:untrusted:${clientIp}`, options);
+}
+
+/**
+ * Records an unauthenticated failure (invalid signature, missing headers, bad payload) against the client IP.
+ * Increments the failure counter towards the 60 req/min abuse threshold.
+ */
+export async function recordUntrustedFailure(
+  clientIp: string,
+  options = UNTRUSTED_RATE_LIMIT
+): Promise<{ success: boolean; remaining: number; resetMs: number }> {
+  return await rateLimit(`webhook:untrusted:${clientIp}`, options);
+}
+
+/**
+ * Checks and increments the authenticated rate limit for verified Resend provider traffic (600 req/min).
+ * Must ONLY be called after cryptographic signature verification passes.
+ */
+export async function checkAuthenticatedRateLimit(
+  clientIp: string,
+  options = AUTHENTICATED_RATE_LIMIT
+): Promise<{ success: boolean; remaining: number; resetMs: number }> {
+  return await rateLimit(`webhook:resend:auth:${clientIp}`, options);
 }
 
 /**
@@ -197,6 +245,15 @@ export function getTrustedClientIp(req: Request): string {
   return "127.0.0.1";
 }
 
+let defaultPrismaOverride: any = null;
+
+/**
+ * Sets a database client override for test execution environments where default DB connection is absent.
+ */
+export function setPrismaOverride(client: any): void {
+  defaultPrismaOverride = client;
+}
+
 /**
  * Ingests, authenticates, and transactionally processes an authentic Resend webhook payload.
  *
@@ -217,37 +274,51 @@ export async function processResendWebhook(
   headers: Headers | Record<string, string | string[] | undefined>,
   options?: ProcessWebhookOptions
 ): Promise<ProcessWebhookResult> {
-  const db = options?.prismaClient || prisma;
+  const db = options?.prismaClient || defaultPrismaOverride || prisma;
   const secret = options?.webhookSecret || process.env.RESEND_WEBHOOK_SECRET;
-
-  if (!secret) {
-    console.error("[ResendWebhook] RESEND_WEBHOOK_SECRET is not configured.");
-    return {
-      success: false,
-      statusCode: 500,
-      error: "Webhook endpoint not configured.",
-    };
-  }
 
   const now = options?.now || new Date();
   const nowSeconds = Math.floor(now.getTime() / 1000);
 
-  // 1. Cryptographic Authentication
-  const authResult = verifyResendWebhookSignature(rawBody, headers, secret, {
-    now: nowSeconds,
-    toleranceSeconds: options?.toleranceSeconds,
-  });
+  let svixId: string;
 
-  if (!authResult.valid) {
-    console.warn(`[ResendWebhook] Unauthorized webhook call rejected: ${authResult.reason}`);
-    return {
-      success: false,
-      statusCode: 401,
-      error: `Invalid webhook signature: ${authResult.reason}`,
-    };
+  if (options?.alreadyVerified) {
+    if (options.svixId) {
+      svixId = options.svixId;
+    } else {
+      const headerObj =
+        headers instanceof Headers
+          ? Object.fromEntries(headers.entries())
+          : (headers as Record<string, any>);
+      svixId = (headerObj["svix-id"] || headerObj["svix_id"] || "").toString().trim();
+    }
+  } else {
+    if (!secret) {
+      console.error("[ResendWebhook] RESEND_WEBHOOK_SECRET is not configured.");
+      return {
+        success: false,
+        statusCode: 500,
+        error: "Webhook endpoint not configured.",
+      };
+    }
+
+    // 1. Cryptographic Authentication
+    const authResult = verifyResendWebhookSignature(rawBody, headers, secret, {
+      now: nowSeconds,
+      toleranceSeconds: options?.toleranceSeconds,
+    });
+
+    if (!authResult.valid) {
+      console.warn(`[ResendWebhook] Unauthorized webhook call rejected: ${authResult.reason}`);
+      return {
+        success: false,
+        statusCode: 401,
+        error: `Invalid webhook signature: ${authResult.reason}`,
+      };
+    }
+
+    svixId = authResult.svixId!;
   }
-
-  const svixId = authResult.svixId!;
 
   // 2. Parse JSON Payload
   let payload: ResendWebhookEventPayload;
@@ -350,13 +421,40 @@ export async function processResendWebhook(
         };
       }
 
-      // 5. Lookup Recorded Outbound Email Attempt by providerMessageId
+      // 5. Lookup Recorded Outbound Email Attempt by providerMessageId with Row-Level Lock
       let matchedAttempt: any = null;
-      if (typeof tx.emailDeliveryAttempt?.findUnique === "function") {
+      let lockedNotification: any = null;
+
+      if (typeof tx.$queryRaw === "function") {
+        const attemptRows = await tx.$queryRaw<Array<any>>`
+          SELECT id, "notificationId", "attemptNumber", "providerMessageId", status, "recipientMasked", "deliveredAt", "bouncedAt", "bounceReason"
+          FROM "EmailDeliveryAttempt"
+          WHERE "providerMessageId" = ${providerMessageId}
+          FOR UPDATE
+        `;
+        if (attemptRows && attemptRows.length > 0) {
+          matchedAttempt = attemptRows[0];
+
+          // Also acquire exclusive row-level lock on the parent Notification
+          const notifRows = await tx.$queryRaw<Array<any>>`
+            SELECT id, "emailStatus", "emailProviderId", "emailDeliveredAt", "emailBouncedAt", "emailBounceReason", link
+            FROM "Notification"
+            WHERE id = ${matchedAttempt.notificationId}
+            FOR UPDATE
+          `;
+          if (notifRows && notifRows.length > 0) {
+            lockedNotification = notifRows[0];
+            matchedAttempt.notification = lockedNotification;
+          }
+        }
+      } else if (typeof tx.emailDeliveryAttempt?.findUnique === "function") {
         matchedAttempt = await tx.emailDeliveryAttempt.findUnique({
           where: { providerMessageId },
           include: { notification: true },
         });
+        if (matchedAttempt?.notification) {
+          lockedNotification = matchedAttempt.notification;
+        }
       }
 
       // 6. Enforce Identity Verification: Never mutate notification without recorded attempt
@@ -452,43 +550,65 @@ export async function processResendWebhook(
         }
 
         // 9. Synchronize Notification Summary State ONLY IF this attempt is the latest attempt
-        if (typeof tx.emailDeliveryAttempt?.findMany === "function" && typeof tx.notification?.update === "function") {
-          const latestAttempts = await tx.emailDeliveryAttempt.findMany({
-            where: { notificationId: matchedAttempt.notificationId },
-            orderBy: [{ attemptNumber: "desc" }, { createdAt: "desc" }],
-            take: 1,
-          });
+        if (typeof tx.notification?.update === "function") {
+          let isLatestAttempt = true;
 
-          const isLatestAttempt = !latestAttempts.length || latestAttempts[0].id === matchedAttempt.id;
+          if (typeof tx.$queryRaw === "function") {
+            const latestRows = await tx.$queryRaw<Array<any>>`
+              SELECT id, "attemptNumber"
+              FROM "EmailDeliveryAttempt"
+              WHERE "notificationId" = ${matchedAttempt.notificationId}
+              ORDER BY "attemptNumber" DESC, "createdAt" DESC
+              LIMIT 1
+            `;
+            if (latestRows && latestRows.length > 0) {
+              isLatestAttempt = latestRows[0].id === matchedAttempt.id;
+            }
+          } else if (typeof tx.emailDeliveryAttempt?.findMany === "function") {
+            const latestAttempts = await tx.emailDeliveryAttempt.findMany({
+              where: { notificationId: matchedAttempt.notificationId },
+              orderBy: [{ attemptNumber: "desc" }, { createdAt: "desc" }],
+              take: 1,
+            });
+            if (latestAttempts && latestAttempts.length > 0) {
+              isLatestAttempt = latestAttempts[0].id === matchedAttempt.id;
+            }
+          }
 
           if (isLatestAttempt && canTransition) {
-            const notifUpdateData: any = {
-              emailStatus: newAttemptStatus,
-              emailProviderId: providerMessageId,
-            };
+            const currentNotifStatus = lockedNotification?.emailStatus || matchedAttempt.status || "PENDING";
+            const canNotifTransition = canTransitionAttemptStatus(currentNotifStatus, newAttemptStatus);
 
-            if (newAttemptStatus === "DELIVERED") {
-              notifUpdateData.emailDeliveredAt = eventCreatedAt;
-            } else if (newAttemptStatus === "BOUNCED") {
-              notifUpdateData.emailBouncedAt = eventCreatedAt;
-              notifUpdateData.emailBounceReason = sanitizedBounce || bounceType || "Bounced";
+            if (canNotifTransition) {
+              const notifUpdateData: any = {
+                emailStatus: newAttemptStatus,
+                emailProviderId: providerMessageId,
+              };
 
-              // Update notification link token from email=sent to email=failed if applicable
-              if (matchedAttempt.notification?.link && typeof matchedAttempt.notification.link === "string") {
-                if (matchedAttempt.notification.link.includes("email=sent") || matchedAttempt.notification.link.includes("email=pending")) {
-                  notifUpdateData.link = matchedAttempt.notification.link
-                    .replace("email=sent", "email=failed")
-                    .replace("email=pending", "email=failed");
+              if (newAttemptStatus === "DELIVERED") {
+                notifUpdateData.emailDeliveredAt = eventCreatedAt;
+              } else if (newAttemptStatus === "BOUNCED") {
+                notifUpdateData.emailBouncedAt = eventCreatedAt;
+                notifUpdateData.emailBounceReason = sanitizedBounce || bounceType || "Bounced";
+
+                // Update notification link token from email=sent to email=failed if applicable
+                const currentLink = lockedNotification?.link || matchedAttempt.notification?.link;
+                if (currentLink && typeof currentLink === "string") {
+                  if (currentLink.includes("email=sent") || currentLink.includes("email=pending")) {
+                    notifUpdateData.link = currentLink
+                      .replace("email=sent", "email=failed")
+                      .replace("email=pending", "email=failed");
+                  }
                 }
+              } else if (newAttemptStatus === "COMPLAINED") {
+                notifUpdateData.emailBounceReason = "Spam complaint reported";
               }
-            } else if (newAttemptStatus === "COMPLAINED") {
-              notifUpdateData.emailBounceReason = "Spam complaint reported";
-            }
 
-            await tx.notification.update({
-              where: { id: matchedAttempt.notificationId },
-              data: notifUpdateData,
-            });
+              await tx.notification.update({
+                where: { id: matchedAttempt.notificationId },
+                data: notifUpdateData,
+              });
+            }
           }
         }
       }
