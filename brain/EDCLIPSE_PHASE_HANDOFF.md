@@ -890,3 +890,32 @@
    - Zero production database migrations.
    - Zero crontab activations on host.
    - Production deployment remains strictly locked awaiting founder authorization.
+
+---
+
+## 26. Phase 3.2 PR #46 Dry-Run Capability Merge & v1.27.2 Release Baseline
+
+1. **Founder Decision & Merge Execution**:
+   - Founder Decision: `Decision: GO — Squash merge of PR #46 authorized, subject to final checks. Production deployment: NOT AUTHORIZED`.
+   - PR: [PR #46](https://github.com/immgroot/Edclipse/pull/46)
+   - Status: **`SQUASH-MERGED INTO MAIN`**
+   - Squash-Merge Commit SHA: `d9d2809eb04432350b6240334fe50f8a06ae038f`
+   - Post-Merge GitHub Actions CI Run: `41221760064` (Status: `completed`, Conclusion: `success`, 100% GREEN across all 30 steps).
+
+2. **Delivered Dry-Run Architecture & Invariants**:
+   - **Genuine Non-Mutating Simulation**: Passing `dryRun: true` evaluates queries, candidate selection, advisory locking, and deduplication states identically to live runs, while executing **strictly 0 database writes (`notification.create`/`update`) and 0 outbound emails**.
+   - **Multi-Surface Access**: Supported via HTTP endpoint `GET /api/cron/subscription-expiry?dryRun=true` or header `x-dry-run: true` (authentication strictly mandatory), and via CLI worker `--dry-run`.
+   - **141/141 Test Battery**: 17 targeted assertions added to `tests/test_subscription_expiry_runner.ts` covering first-time candidate dry-run, retry candidate dry-run, query parameter, and request header triggers.
+   - **Zero Schema Migrations**: Prisma schema is 100% untouched.
+
+3. **v1.27.2 Release Candidate Readiness**:
+   - Application Baseline Commit: `d9d2809eb04432350b6240334fe50f8a06ae038f`.
+   - Candidate Image Tag: `edclipse-web:candidate-v1.27.2-d9d2809`.
+   - Staged Compose Override: `docker-compose.candidate-v1.27.2.yml`.
+   - Preserved Rollback Image: `edclipse-web:candidate-v1.27.1-cfecf46` (container `78c156d3efc2`).
+
+4. **Production Isolation (Rule 18)**:
+   - Production VPS `169.58.74.10` container `78c156d3efc2` (v1.27.1) untouched, healthy, and isolated.
+   - Zero production database migrations.
+   - Zero crontab activations on host.
+   - Stage A production deployment strictly locked awaiting separate founder cutover authorization.

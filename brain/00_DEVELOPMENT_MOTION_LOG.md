@@ -2984,3 +2984,42 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Squash-Merge Commit SHA**: `c1bac9ae6c26761cae55739f170724da94f1a119`
 - **Post-Merge CI Run ID**: `41217032862` (Status: `completed`, Conclusion: `success`)
 - **Status**: **`MERGED INTO MAIN` — POST-MERGE CI GREEN — PRODUCTION v1.27.1 LOCKED UNDER RULE 18**
+
+---
+
+### Motion 2026-10-31.25 — Edclipse Phase 3.2: PR #46 Dry-Run Capability Merge & v1.27.2 Release Baseline
+- **Objective**: Execute authorized squash-merge of PR #46 into `main` under explicit founder directive (`Decision: GO — Squash merge of PR #46 authorized, subject to final checks. Production deployment: NOT AUTHORIZED`). Verify PR mergeability, head commit SHA match (`5bc1c6d8c721e5c916e1046c29befe262b3f7cf6`), pre-merge CI success (Run `41219197652`), and zero blocking review findings. Mark PR #46 ready for review, squash-merge into `main`, verify post-merge CI on `main`, update Master Rule 17 living documentation, establish the v1.27.2 release baseline, and maintain strict production lock under Rule 18.
+- **Actions Taken**:
+  - **1. Pre-Merge Verification**:
+    * PR #46 head commit confirmed: `5bc1c6d8c721e5c916e1046c29befe262b3f7cf6`.
+    * Target branch confirmed: `main` (mergeable: true, state: clean).
+    * Pre-merge CI confirmed: Run `41219197652` (Payments CI & PostgreSQL 16 Integration) 100% SUCCESS.
+    * CodeRabbit & GitHub reviews: 0 unresolved blocking findings.
+    * Invariant verification: Confirmed dry-run mode performs zero notification writes and zero outbound emails on every execution path; dry-run cannot invoke any secondary dispatch; authentication is mandatory for both normal and dry-run HTTP requests (`isAuthorizedCronCaller` evaluated before parameters); 0 Prisma schema or migration changes.
+  - **2. Authorized Squash-Merge**:
+    * Marked PR #46 ready for review via GitHub GraphQL API.
+    * Executed squash-merge via GitHub REST API with title `feat(subscriptions): add genuine non-mutating dry-run mode to expiry runner (DEC-026) (#46)`.
+    * Squash-merge commit SHA recorded on `main`: `d9d2809eb04432350b6240334fe50f8a06ae038f`.
+  - **3. Post-Merge CI Verification**:
+    * Polled GitHub Actions CI for commit `d9d2809eb04432350b6240334fe50f8a06ae038f` on `main`.
+    * Workflow Run ID: `41221760064` (Payments CI & PostgreSQL 16 Integration).
+    * Conclusion: **`success` (100% GREEN, 30/30 steps passing)**.
+  - **4. Release Baseline & Candidate Reconciled**:
+    * Application source baseline updated to: `d9d2809eb04432350b6240334fe50f8a06ae038f`.
+    * Candidate image tag pinned to: `edclipse-web:candidate-v1.27.2-d9d2809`.
+    * Candidate Compose override updated: `docker-compose.candidate-v1.27.2.yml`.
+    * Complete production-to-release diff reconfirmed against v1.27.1 baseline `cfecf467f64b571916b47cec821f2f59eb9137e5` (exactly 15 files, 0 migrations).
+    * Rollback image target preserved: `edclipse-web:candidate-v1.27.1-cfecf46` (container `78c156d3efc2`).
+  - **5. Production Isolation Preserved (Master Rule 18)**:
+    * Zero production deployments executed.
+    * Zero container builds or restarts on VPS.
+    * Zero production database migrations, backfills, or table writes.
+    * Zero crontab or systemd activations on production VPS (`169.58.74.10`).
+    * Zero live emails dispatched to students.
+    * Zero desktop installer releases generated.
+    * Production v1.27.1 container `78c156d3efc2` remains healthy, active, and fully isolated.
+- **Target Surfaces**: `brain/00_PROJECT_STATUS.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `docker-compose.candidate-v1.27.2.yml`.
+- **Git Branch**: `main`
+- **Squash-Merge Commit SHA**: `d9d2809eb04432350b6240334fe50f8a06ae038f`
+- **Post-Merge CI Run ID**: `41221760064` (Status: `completed`, Conclusion: `success`)
+- **Status**: **`MERGED INTO MAIN` — POST-MERGE CI GREEN — v1.27.2 BASELINE READY — PRODUCTION v1.27.1 LOCKED UNDER RULE 18**
