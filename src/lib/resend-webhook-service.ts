@@ -171,6 +171,33 @@ export function parseSafeDate(rawDate: any, fallback: Date = new Date()): Date {
 }
 
 /**
+ * Resolves the client IP safely behind Caddy reverse proxy.
+ *
+ * In production, Caddy unconditionally sets:
+ *   header_up X-Real-IP {remote_host}
+ *   header_up X-Forwarded-For {remote_host}
+ *
+ * We prioritize X-Real-IP from Caddy to prevent client-supplied X-Forwarded-For spoofing.
+ */
+export function getTrustedClientIp(req: Request): string {
+  const realIp = req.headers.get("x-real-ip");
+  if (realIp && realIp.trim()) {
+    return realIp.trim();
+  }
+
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const parts = forwarded.split(",").map((p) => p.trim()).filter(Boolean);
+    if (parts.length > 0) {
+      // Behind a single proxy, Caddy appends the real remote host as the last element
+      return parts[parts.length - 1];
+    }
+  }
+
+  return "127.0.0.1";
+}
+
+/**
  * Ingests, authenticates, and transactionally processes an authentic Resend webhook payload.
  *
  * Guarantees:

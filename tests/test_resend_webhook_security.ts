@@ -41,9 +41,9 @@ import {
   canTransitionAttemptStatus,
   extractTagValue,
   parseSafeDate,
+  getTrustedClientIp,
 } from "../src/lib/resend-webhook-service";
 import { readBoundedBody } from "../src/lib/bounded-body-reader";
-import { getTrustedClientIp } from "../src/app/api/webhooks/resend/route";
 import { runSubscriptionExpiryJob } from "../src/lib/subscription-expiry-runner";
 
 // Test Fixtures

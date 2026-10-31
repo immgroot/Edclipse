@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { readBoundedBody, DEFAULT_MAX_BODY_BYTES } from "@/lib/bounded-body-reader";
-import { processResendWebhook } from "@/lib/resend-webhook-service";
+import { processResendWebhook, getTrustedClientIp } from "@/lib/resend-webhook-service";
 
 export const dynamic = "force-dynamic";
 
@@ -19,33 +19,6 @@ const UNTRUSTED_RATE_LIMIT = { windowMs: 60 * 1000, max: 60 };
  * Accommodates high-volume batch delivery events and legitimate provider retry bursts.
  */
 const AUTHENTICATED_RATE_LIMIT = { windowMs: 60 * 1000, max: 600 };
-
-/**
- * Resolves the client IP safely behind Caddy reverse proxy.
- *
- * In production, Caddy unconditionally sets:
- *   header_up X-Real-IP {remote_host}
- *   header_up X-Forwarded-For {remote_host}
- *
- * We prioritize X-Real-IP from Caddy to prevent client-supplied X-Forwarded-For spoofing.
- */
-export function getTrustedClientIp(req: Request): string {
-  const realIp = req.headers.get("x-real-ip");
-  if (realIp && realIp.trim()) {
-    return realIp.trim();
-  }
-
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const parts = forwarded.split(",").map((p) => p.trim()).filter(Boolean);
-    if (parts.length > 0) {
-      // Behind a single proxy, Caddy appends the real remote host as the last element
-      return parts[parts.length - 1];
-    }
-  }
-
-  return "127.0.0.1";
-}
 
 /**
  * POST /api/webhooks/resend
