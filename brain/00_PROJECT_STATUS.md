@@ -844,3 +844,39 @@ The following verification gates represent outstanding real-world validation req
    - Actual email transport: Resend API (`RESEND_API_KEY`, `EMAIL_FROM`), confirmed in `src/lib/email.ts` and `.env.production`.
    - Activation plan prepared covering daily 06:00 UTC schedule, secure wrapper script, Resend quota monitoring, circuit breaker response, emergency disable, credential rotation, and advisory lock monitoring.
    - Master Rule 18 Live Activation Lock: Live scheduler activation and live dispatches remain **STRICTLY PROHIBITED** awaiting explicit founder authorization.
+
+---
+
+## 32. v1.27.2 Stage B2: Controlled Production Scheduler Activation (LIVE)
+
+1. **Founder Authorization & Execution Summary**:
+   - Authorized under Founder Directive: `Founder Decision: CONDITIONAL GO — Activate the daily subscription-expiry notification scheduler only after all final gates pass`.
+   - Host VPS: Contabo VPS `169.58.74.10` (`/home/edclipse/Edclipse`).
+   - Active Application Commit: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`.
+   - Active Container ID: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060` (`Up (healthy)`, 0 restarts).
+   - Candidate Image: `edclipse-web:candidate-v1.27.2-71021d9` (`sha256:f8d7e6f02d2e165e87f6cebd6b22049fe129e4eafdd57cb14ca813d8d7edb223`).
+
+2. **Final Pre-Activation Eligibility Verification**:
+   - Final Dry-Run Status: HTTP 200 OK (`dryRun: true`, duration 45ms).
+   - Eligibility Telemetry: 0 checked, 0 eligible, 0 dispatched, 0 retried, 0 failures, 0 errors.
+   - Critical Safety Condition: Confirmed 0 eligible candidates and 0 pending retries prior to scheduler installation.
+   - Database Cryptographic Invariants: 100% matched before and after.
+
+3. **Secure Wrapper Script & Scheduler Specification**:
+   - Wrapper Script: `/home/edclipse/Edclipse/scripts/cron_subscription_expiry.sh` (mode `0700`, owned by `edclipse:edclipse`).
+   - Anti-Overlapping: Enforced via `flock -n /home/edclipse/Edclipse/locks/subscription_expiry_cron.lock`.
+   - Scheduler Timeout: 180 seconds.
+   - Secret Confidentiality: Evaluates `CRON_SECRET` via ephemeral `0600` config file; zero token leakage in `ps`, arguments, or logs.
+   - Outcome-Specific Exit Codes: 0 (HTTP 200), 27 (HTTP 207), 41 (HTTP 401), 49 (HTTP 409), 29 (HTTP 429), 50 (HTTP 5xx).
+   - Crontab Schedule: `0 6 * * *` with `CRON_TZ=UTC` for user `edclipse`. Exactly 1 entry verified.
+   - Duplicate Schedulers: 0 systemd timers.
+
+4. **Zero Immediate Dispatch & Invariants Verified**:
+   - Zero immediate dispatches occurred during installation.
+   - Container health: `healthy`, 0 restarts; public HTTPS health 200.
+   - Database row counts and MD5 hashes: `Notification` 25 rows, `SubscriptionPeriod` 0 rows, `Order` 8 rows, `User` 5 rows, `WalletTransaction` 0 rows. 100% unchanged.
+
+5. **Operational Monitoring & Emergency Shutdown**:
+   - Scheduled Execution: First live dispatch will execute at 06:00 UTC daily.
+   - Operational Logs: Monitored at `/home/edclipse/Edclipse/logs/cron_subscription_expiry.log`.
+   - Surgical Deactivation: `crontab -l | grep -v 'cron_subscription_expiry.sh' | crontab -` (removes only subscription cron, preserving backups and telemetry).

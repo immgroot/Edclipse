@@ -1088,3 +1088,39 @@
 6. **Production Governance & Rule 18 Lock**:
    - **STAGE B2 LIVE SCHEDULER ACTIVATION IS LOCKED**: No crontab jobs, no systemd timers, zero outbound emails.
    - STOPPED for Founder review and directive.
+
+---
+
+## 33. v1.27.2 Stage B2 Live Scheduler Activation Handoff
+
+1. **Production Scheduler State**:
+   - **SCHEDULER STATUS**: **ACTIVE (LIVE)**.
+   - Schedule Cadence: Daily at **06:00 UTC** (`0 6 * * *`, `CRON_TZ=UTC`).
+   - Host User: `edclipse` on Contabo VPS `169.58.74.10`.
+   - Executable Wrapper: `/home/edclipse/Edclipse/scripts/cron_subscription_expiry.sh` (mode `0700`).
+   - Lock File: `/home/edclipse/Edclipse/locks/subscription_expiry_cron.lock`.
+   - Operational Log: `/home/edclipse/Edclipse/logs/cron_subscription_expiry.log` (mode `0600`).
+
+2. **Active Baseline & Container**:
+   - Application SHA: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`.
+   - Container ID: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060` (`Up (healthy)`, 0 restarts).
+   - Candidate Image: `edclipse-web:candidate-v1.27.2-71021d9` (`sha256:f8d7e6f02d2e165e87f6cebd6b22049fe129e4eafdd57cb14ca813d8d7edb223`).
+   - Database Migrations: Exactly 19 applied.
+
+3. **Pre-Activation Safety Verification Results**:
+   - Authenticated dry-run returned HTTP 200 with 0 eligible candidates, 0 retries, and 0 errors.
+   - Zero immediate dispatches occurred during installation.
+   - Database row counts and cryptographic hashes 100% matched: `Notification` 25 rows, `SubscriptionPeriod` 0 rows, `Order` 8 rows, `User` 5 rows.
+
+4. **First Scheduled Execution Monitoring (06:00 UTC)**:
+   - Command to inspect operational logs:
+     `tail -f /home/edclipse/Edclipse/logs/cron_subscription_expiry.log`
+   - Verify Resend API acknowledgment and aggregate dispatch telemetry.
+   - Confirm dual advisory locks (batch lock 918273645 and per-user lock) release cleanly in `finally` blocks.
+   - Confirm zero automated credit card charges or wallet deductions occur (DEC-026).
+
+5. **Surgical Emergency Deactivation Procedure**:
+   - Command to disable subscription cron without disturbing backups or telemetry:
+     `crontab -l | grep -v 'cron_subscription_expiry.sh' | crontab -`
+   - Verification: `crontab -l | grep -i subscription-expiry || echo "DEACTIVATED"`.
+   - Fail-closed secret removal: `sed -i '/^CRON_SECRET=/d' /home/edclipse/Edclipse/.env.production && docker compose -f docker-compose.prod.yml -f docker-compose.candidate-v1.27.2-stage-b.yml up -d --no-deps web`.

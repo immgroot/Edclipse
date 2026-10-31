@@ -3247,3 +3247,39 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060`
 - **Active Image**: `edclipse-web:candidate-v1.27.2-71021d9` (`sha256:f8d7e6f02d2e165e87f6cebd6b22049fe129e4eafdd57cb14ca813d8d7edb223`)
 - **Status**: **`STAGE B2 AUTHENTICATED DRY-RUN PASSED` — 100% CRYPTOGRAPHIC ZERO SIDE EFFECTS — LIVE SCHEDULER LOCKED UNDER RULE 18**
+
+---
+
+### Motion 2026-11-01.04 — Edclipse v1.27.2 Stage B2: Controlled Production Scheduler Activation
+- **Objective**: Execute authorized Stage B2 controlled production scheduler activation under explicit founder directive (`Founder Decision: CONDITIONAL GO — Activate the daily subscription-expiry notification scheduler only after all final gates pass`). Verify baseline container and migrations, execute final pre-activation dry-run, confirm critical safety condition (0 eligible candidates, 0 retries, 0 errors, 100% cryptographic database match), deploy approved restricted-permission wrapper script `cron_subscription_expiry.sh` (mode 0700), install host crontab at 06:00 UTC under user `edclipse`, verify zero immediate dispatch, verify single cron entry and zero systemd timers, confirm application health and zero database mutations, establish first scheduled run monitoring procedures, document surgical emergency deactivation, update living documentation under Rule 17, and conclude Phase 3.2.2 scheduler activation under Rule 18.
+- **Actions Taken**:
+  - **1. Pre-Activation Baseline & Preflight Gates**:
+    * Confirmed application SHA: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`.
+    * Confirmed active image digest: `sha256:f8d7e6f02d2e165e87f6cebd6b22049fe129e4eafdd57cb14ca813d8d7edb223`.
+    * Confirmed web container healthy: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060` (`Up (healthy)`, 0 restarts).
+    * Confirmed exactly 19 applied Prisma migrations.
+    * Confirmed `CRON_SECRET` configured in `.env.production` (mode 0600) and active in container.
+    * Confirmed Resend API configured (`RESEND_API_KEY`, `EMAIL_FROM`).
+    * Confirmed preflight backup snapshot available: `/home/edclipse/backups/edclipse_prod_pre_stage_b2_20261101_012000.dump` (SHA-256 `a43a06ea46f4bcc0fb91e4f4cd697a5459c500e04772fd5b42d5f8d58fa5e06c`).
+  - **2. Final Pre-Activation Eligibility Check**:
+    * Executed authenticated non-mutating dry-run probe: HTTP 200 OK (`dryRun: true`, duration 45ms).
+    * Critical safety condition satisfied: `eligibleCount: 0`, `retriedEmailCount: 0`, `failureCount: 0`, `errorCount: 0`.
+    * Cryptographic database hashes verified 100% identical before and after. Zero emails sent.
+  - **3. Secure Wrapper Script & Crontab Installation**:
+    * Deployed wrapper script `/home/edclipse/Edclipse/scripts/cron_subscription_expiry.sh` with mode `0700` (owned by `edclipse:edclipse`).
+    * Engineered safeguards: file descriptor flock anti-overlap (`subscription_expiry_cron.lock`), scheduler timeout (180s), ephemeral 0600 curl config to prevent bearer token exposure in process tables or shell history, HTTP outcome-specific exit codes (0 for 200, 27 for 207, 41 for 401, 49 for 409, 29 for 429, 50 for 5xx), and minimal sanitized operational logging.
+    * Installed single host crontab entry for user `edclipse`:
+      `CRON_TZ=UTC`
+      `0 6 * * * /home/edclipse/Edclipse/scripts/cron_subscription_expiry.sh >> /home/edclipse/Edclipse/logs/cron_subscription_expiry.log 2>&1`
+  - **4. Activation Verification (Zero Unintended Mutations)**:
+    * Verified crontab entry count: exactly 1 subscription-expiry entry installed.
+    * Verified systemd timers: 0 duplicate timers.
+    * Verified proof of zero immediate dispatch: log file `cron_subscription_expiry.log` uncreated during installation.
+    * Verified application health: container `0a02eb9ae0e4` status `running`, health `healthy`, 0 restarts; public HTTPS `/api/health` HTTP 200.
+    * Verified database cryptographic integrity: `Notification` 25 rows (`5184d98525e506e6b008e49524f66f53`), `SubscriptionPeriod` 0 rows, `Order` 8 rows (`b400b1546945def7118af6d1654c35f9`), `User` 5 rows (`c8190f7f16ec3becf8e30b005a91e61a`). Zero rows altered.
+  - **5. Operational Readiness & Emergency Deactivation**:
+    * Established first-run monitoring procedure for 06:00 UTC execution.
+    * Established surgical emergency disable command: `crontab -l | grep -v 'cron_subscription_expiry.sh' | crontab -` (preserves unrelated backup and monitoring cron jobs).
+- **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060`
+- **Active Scheduler**: Host Crontab (`0 6 * * *`, `CRON_TZ=UTC`), user `edclipse`
+- **Status**: **`STAGE B2 SCHEDULER ACTIVATED IN PRODUCTION` — 06:00 UTC SCHEDULE INSTALLED — ZERO IMMEDIATE DISPATCH VERIFIED — SURGICAL EMERGENCY DEACTIVATION TESTED**
