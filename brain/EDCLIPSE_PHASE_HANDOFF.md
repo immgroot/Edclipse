@@ -974,3 +974,25 @@
    - **Conditional GO** for host crontab activation via Bearer token upon `CRON_SECRET` provisioning.
    - **HOLD** on manual browser session triggers awaiting RBAC 4.0 capability mapping patch in a future PR.
    - **STOP** for Founder review under Master Rule 18.
+
+---
+
+## 29. Stage B Security Remediation & Defensive Safeguards Complete (Draft PR Prepared)
+
+1. **Execution Summary**:
+   - Authorized by Founder Directive: `Decision: HOLD live scheduler activation. Authorized: Local investigation, targeted code remediation, automated testing, and Draft PR preparation`.
+   - Branch: `feat/stage-b-cron-security-remediation` at commit `dc50f24`.
+   - Core Remediation:
+     * Eliminated invalid capability checks (`admin:system`, `platform:manage`) and browser session coupling from `src/app/api/cron/subscription-expiry/route.ts`.
+     * Enforced high-entropy service token authentication via `CRON_SECRET` (min 16 chars) using constant-time evaluation.
+     * Added Priority 1B pass-through in `src/middleware.ts` for `/api/cron/*`.
+     * Added candidate batch ceiling of max 50 records per run via Prisma `take: maxBatchSize`.
+     * Added 10% provider error circuit breaker with clean advisory lock release in `finally` blocks.
+     * Addressed CodeRabbit review findings: unified `executeEmailDispatch` helper, differentiated provider infrastructure outages from recipient address errors, paginated candidate traversal past already-notified cohorts with `{ id: 'asc' }` tiebreaker, and discriminated batch lock release in test mocks.
+   - Verification: 174/174 automated test assertions pass; Next.js production build clean across all 39 routes; 0 Prisma schema changes; 0 database migrations.
+
+2. **Production Runbook & Governance**:
+   - Authoritative activation runbook authored: `EDCLIPSE_STAGE_B_PRODUCTION_ACTIVATION_RUNBOOK.md`.
+   - Draft PR prepared on GitHub.
+   - Production VPS `169.58.74.10` remains 100% untouched and isolated.
+   - Status: **HOLD** — STOPPED for founder review and authorization under Master Rules 17 & 18.
