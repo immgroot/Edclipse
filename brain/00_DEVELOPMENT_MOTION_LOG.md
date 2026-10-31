@@ -3099,3 +3099,45 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Application Baseline Commit**: `d9d2809eb04432350b6240334fe50f8a06ae038f`
 - **Status**: **`STAGE B READ-ONLY AUDIT COMPLETE` — ZERO SIDE EFFECTS VERIFIED — CONDITIONAL GO ON CRON_SECRET PROVISIONING — SCHEDULER LOCKED UNDER RULE 18**
+
+---
+
+### Motion 2026-10-31.28 — Stage B Final Security Remediation & Activation Readiness (Draft PR Prepared)
+- **Objective**: Execute authorized targeted security remediation and defensive operational safeguards for the automated subscription-expiry cron system under explicit founder directive (`Founder Decision: HOLD live scheduler activation. Authorized: Local investigation, targeted code remediation, automated testing, and Draft PR preparation`). Resolve cron authentication architecture, eliminate nonexistent capability checks, enforce high-entropy service token verification, exempt cron route in edge middleware, audit operational safeguards, implement batch limit (50) and 10% provider error circuit breaker, address all CodeRabbit review findings, expand automated test battery, author production activation runbook, and prepare Draft PR on branch `feat/stage-b-cron-security-remediation`.
+- **Actions Taken**:
+  - **1. Service-to-Service Authentication Architecture**:
+    * Eliminated invalid imports `getSession` and `hasStaffCapability40` from `src/app/api/cron/subscription-expiry/route.ts`.
+    * Removed checks for nonexistent capabilities (`admin:system`, `platform:manage`).
+    * Implemented synchronous, fail-closed service-to-service authentication in `isAuthorizedCronCaller` requiring `process.env.CRON_SECRET` (minimum 16 characters).
+    * Rejects all interactive student and staff browser sessions (`Cookie: private_lms_session`) with HTTP 401.
+    * Enforces constant-time comparison via `timingSafeEqualStr` on Bearer tokens and `x-cron-secret` headers.
+    * Fails closed with HTTP 401 on unauthenticated calls even when `dryRun=true` or `x-dry-run: true` is present.
+    * Guarantees zero credential or token length disclosure in responses or logs.
+  - **2. Edge Middleware Priority 1B Routing**:
+    * Added Priority 1B pass-through in `src/middleware.ts` for `/api/cron/*` alongside payment gateway webhooks.
+    * Permits external cron service calls with Bearer tokens to reach route handler without browser session cookies.
+    * Preserves full HTTP 401 / session protection on all other API and platform routes.
+  - **3. Operational Safeguards & CodeRabbit Refinements**:
+    * **Batch Ceiling**: Exported `DEFAULT_MAX_BATCH_SIZE = 50` and applied `take: maxBatchSize` in `src/lib/subscription-expiry-runner.ts`.
+    * **Provider Outage Circuit Breaker**: Exported `DEFAULT_CIRCUIT_BREAKER_FAILURE_RATE = 0.10` and `DEFAULT_CIRCUIT_BREAKER_MIN_ATTEMPTS = 5`.
+    * **Unified Dispatch Helper**: Extracted `executeEmailDispatch` helper in `src/lib/subscription-expiry-runner.ts`, unifying retry (Case B) and first-dispatch (Case C) paths.
+    * **Provider Outage vs Recipient Error Isolation**: Extracted `isProviderLevelFailure` helper; counts only infrastructure failures (timeouts, connection drops, 5xx, 429) toward the circuit breaker; hard bounces and invalid addresses are recorded in telemetry but do not trip the breaker or starve the batch.
+    * **Paginated Traversal & Tiebreaker**: Traverses candidate pool in pages past already-notified cohorts with deterministic `orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }]`, preventing candidate starvation.
+    * **Advisory Lock Release**: Dual-layer mutual exclusion locks (per-user dynamic locks and outer batch advisory lock `882026103122n`) guaranteed released in `finally` blocks upon normal completion, error, or circuit breaker trip.
+    * **Status Code Parity**: Returns HTTP 207 Multi-Status with `code: 'CIRCUIT_BREAKER_TRIPPED'` and explanatory warning message.
+  - **4. Comprehensive Automated Test Battery**:
+    * Expanded test suite from 141 to **174 passing assertions** across 8 sections in `tests/test_subscription_expiry_runner.ts`.
+    * Verified service token authentication, session cookie rejection, dry-run auth gates, middleware pass-through, candidate batch ceiling (50), circuit breaker trips (first-dispatch and retry paths), advisory lock release, and paginated cohort traversal.
+  - **5. Code Quality & Build Verification**:
+    * TypeScript typecheck clean (`pnpm exec tsc --noEmit` exited 0).
+    * Next.js production build clean (`prisma generate && next build` exited 0 across all 39 routes).
+    * CodeRabbit CLI reviews executed: 3 review iterations resolved all critical and major findings (unified dispatch helper, error classification, pagination tiebreaker, mock unlock discrimination).
+  - **6. Production Runbook & Release Governance**:
+    * Authored authoritative activation runbook artifact: `EDCLIPSE_STAGE_B_PRODUCTION_ACTIVATION_RUNBOOK.md`.
+    * Prepared Draft PR on branch `feat/stage-b-cron-security-remediation` at commit `dc50f24`.
+    * Zero production modifications: VPS host `169.58.74.10` untouched, 0 cron jobs, 0 emails dispatched, container `10acf3168d75` stable.
+    * Status: **DRAFT / HOLD** — STOPPED for founder review under Master Rules 17 & 18.
+- **Target Surfaces**: `src/app/api/cron/subscription-expiry/route.ts`, `src/lib/subscription-expiry-runner.ts`, `src/middleware.ts`, `tests/test_subscription_expiry_runner.ts`, `EDCLIPSE_STAGE_B_PRODUCTION_ACTIVATION_RUNBOOK.md`.
+- **Git Branch**: `feat/stage-b-cron-security-remediation`
+- **Head Commit SHA**: `dc50f24`
+- **Status**: **`LOCALLY VERIFIED & DRAFT PR PREPARED` — 174/174 TESTS PASSING — CODE RABBIT CLEAN — PRODUCTION ACTIVATION LOCKED UNDER RULE 18**

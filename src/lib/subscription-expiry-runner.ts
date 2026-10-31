@@ -64,6 +64,15 @@ export const USER_EXPIRY_LOCK_NAMESPACE = 882026;
 
 export const DEFAULT_EXPIRY_ALERT_WINDOW_DAYS = 3;
 
+/** Operational ceiling: Maximum number of candidate subscriptions evaluated per execution run */
+export const DEFAULT_MAX_BATCH_SIZE = 50;
+
+/** Circuit breaker threshold: Abort batch if external email provider failure rate exceeds 10% */
+export const DEFAULT_CIRCUIT_BREAKER_FAILURE_RATE = 0.10;
+
+/** Minimum dispatched attempts before provider failure rate circuit breaker activates */
+export const DEFAULT_CIRCUIT_BREAKER_MIN_ATTEMPTS = 5;
+
 /** In-process mutual exclusion flag to guard against concurrent batch runs in the same runtime */
 let isInProcessRunnerActive = false;
 
@@ -121,6 +130,9 @@ export interface ExpiryRunnerOptions {
   skipAdvisoryLock?: boolean;
   sendEmailFn?: (args: any) => Promise<{ success: boolean; error?: string }>;
   dryRun?: boolean;
+  maxBatchSize?: number;
+  circuitBreakerFailureRate?: number;
+  circuitBreakerMinAttempts?: number;
 }
 
 export type ExpiryAction =
@@ -527,6 +539,89 @@ export function formatExpiryNotificationLink(expiresAt: Date, emailStatus: "sent
 }
 
 /**
+ * Determines if an email delivery error indicates an external provider outage
+ * (e.g. timeouts, connection drops, 5xx server errors, rate limits) versus a
+ * per-recipient address error (e.g. invalid mailbox, hard bounce).
+ */
+export function isProviderLevelFailure(err: any): boolean {
+  if (!err) return false;
+  const code = typeof err === "object" ? err?.code : undefined;
+  const msg = typeof err === "string" ? err : String(err?.message || err?.error || err);
+  if (code === "ETIMEDOUT" || code === "ECONNRESET" || code === "ECONNREFUSED" || code === "ENOTFOUND") {
+    return true;
+  }
+  return /timeout|timed[\s_-]?out|etimedout|econnrefused|econnreset|connection refused|connection reset|\b5\d\d\b|\b429\b|rate limit|service unavailable/i.test(msg);
+}
+
+/**
+ * Evaluates provider failure rate against the circuit breaker threshold.
+ */
+function evaluateCircuitBreaker(
+  attempts: number,
+  failures: number,
+  minAttempts: number,
+  threshold: number
+): { tripped: boolean; message?: string } {
+  if (attempts < minAttempts) {
+    return { tripped: false };
+  }
+  const rate = failures / attempts;
+  if (rate > threshold) {
+    return {
+      tripped: true,
+      message: `Email provider circuit breaker tripped: provider failure rate ${(rate * 100).toFixed(1)}% exceeded ${(threshold * 100).toFixed(1)}% threshold after ${attempts} attempts. Batch aborted early.`,
+    };
+  }
+  return { tripped: false };
+}
+
+interface EmailDispatchAttemptResult {
+  delivered: boolean;
+  isProviderFailure: boolean;
+  errorMessage: string | null;
+}
+
+/**
+ * Dispatches an email notification through the external provider with unified
+ * failure classification (distinguishing provider infrastructure outages from recipient errors).
+ */
+async function executeEmailDispatch(
+  dispatchFn: (args: any) => Promise<{ success: boolean; error?: string }>,
+  args: {
+    email: string;
+    name: string;
+    tierName: string;
+    daysRemaining: number;
+    expiresAt: Date;
+    renewalUrl: string;
+  }
+): Promise<EmailDispatchAttemptResult> {
+  try {
+    const res = await dispatchFn(args);
+    const delivered = res?.success !== false;
+    if (delivered) {
+      return { delivered: true, isProviderFailure: false, errorMessage: null };
+    }
+    const errText = res?.error || "Email delivery failed via provider";
+    return {
+      delivered: false,
+      isProviderFailure: isProviderLevelFailure(errText),
+      errorMessage: errText,
+    };
+  } catch (err: any) {
+    const errText =
+      err?.code === "ETIMEDOUT" || err?.message?.includes("timeout")
+        ? "EMAIL_PROVIDER_TIMEOUT"
+        : `Email delivery error: ${err?.message || "Unknown delivery error"}`;
+    return {
+      delivered: false,
+      isProviderFailure: isProviderLevelFailure(err) || isProviderLevelFailure(errText),
+      errorMessage: errText,
+    };
+  }
+}
+
+/**
  * Executes the complete subscription expiry background notification job.
  * Independent of student website sessions; safe for automated crontab or API invocation.
  */
@@ -540,6 +635,9 @@ export async function runSubscriptionExpiryJob(
   const targetUserIds = options.targetUserIds;
   const dispatchEmail = options.sendEmailFn || sendSubscriptionExpiryEmail;
   const dryRun = Boolean(options.dryRun);
+  const maxBatchSize = options.maxBatchSize ?? DEFAULT_MAX_BATCH_SIZE;
+  const circuitBreakerFailureRate = options.circuitBreakerFailureRate ?? DEFAULT_CIRCUIT_BREAKER_FAILURE_RATE;
+  const circuitBreakerMinAttempts = options.circuitBreakerMinAttempts ?? DEFAULT_CIRCUIT_BREAKER_MIN_ATTEMPTS;
 
   const telemetry: ExpiryRunnerTelemetry = {
     checkedCount: 0,
@@ -578,159 +676,181 @@ export async function runSubscriptionExpiryJob(
   try {
     const alertWindowEnd = new Date(now.getTime() + alertWindowDays * 24 * 60 * 60 * 1000);
 
-    // 2. Query Candidate Active Subscriptions approaching expiry in UTC
-    const candidates = await db.subscriptionPeriod.findMany({
-      where: {
-        status: "ACTIVE",
-        expiresAt: {
-          gt: now,
-          lte: alertWindowEnd,
-        },
-        user: {
-          status: { notIn: ["SUSPENDED", "REJECTED"] },
-        },
-        ...(targetUserIds && targetUserIds.length > 0 ? { userId: { in: targetUserIds } } : {}),
-      },
-      include: {
-        user: {
-          select: { id: true, email: true, name: true, status: true, membershipExpiresAt: true },
-        },
-        tier: {
-          select: { id: true, name: true, slug: true, isUnlimited: true, accessMode: true },
-        },
-        offer: {
-          select: { id: true, name: true },
-        },
-      },
-      orderBy: { expiresAt: "asc" },
-    });
+    // 2. Paginated Query for Candidate Subscriptions approaching expiry in UTC
+    // Paginates past already-notified subscriptions so earlier cohorts never starve later cohorts.
+    let offset = 0;
+    let actionableProcessed = 0;
+    const PAGE_SIZE = maxBatchSize;
+    let providerAttempts = 0;
+    let providerFailures = 0;
+    let circuitBreakerTripped = false;
 
-    telemetry.checkedCount = candidates.length;
-
-    for (const sub of candidates) {
-      let userLockHandle: UserLockHandle | null = null;
-      try {
-        // 3. Acquire Per-User Advisory Lock to eliminate race conditions between
-        // concurrent background cron runs and interactive student logins.
-        userLockHandle = await acquireUserExpiryLock(sub.userId, db);
-        if (!userLockHandle) {
-          telemetry.skippedCount++;
-          if (targetUserIds && targetUserIds.length === 1) {
-            runnerCode = "USER_LOCKED";
-            runnerMessage = "Candidate is currently locked by a concurrent notification process.";
-          }
-          continue;
-        }
-
-        // 4. Just-In-Time Revalidation under Per-User Lock:
-        // Freshly query database to ensure subscription wasn't cancelled, extended,
-        // or renewed during runner execution.
-        let freshSub: any = null;
-        if (typeof db.subscriptionPeriod.findUnique === "function") {
-          freshSub = await db.subscriptionPeriod.findUnique({
-            where: { id: sub.id },
-            include: {
-              user: {
-                select: { id: true, email: true, name: true, status: true, membershipExpiresAt: true },
-              },
-              tier: {
-                select: { id: true, name: true, slug: true, isUnlimited: true, accessMode: true },
-              },
-              offer: {
-                select: { id: true, name: true },
-              },
-            },
-          });
-        } else {
-          freshSub = sub;
-        }
-
-        if (!freshSub) {
-          telemetry.skippedCount++;
-          continue;
-        }
-
-        // Revalidate eligibility on fresh record
-        const evalResult = evaluateCandidateEligibility(freshSub, now, alertWindowDays);
-        if (!evalResult.eligible) {
-          telemetry.skippedCount++;
-          continue;
-        }
-
-        // 5. Early Renewal Guard: Check if student has a subsequent active subscription period
-        // extending past the alert window, or if their User.membershipExpiresAt extends past it.
-        const laterActiveSub = await db.subscriptionPeriod.findFirst({
-          where: {
-            userId: freshSub.userId,
-            status: "ACTIVE",
-            expiresAt: { gt: alertWindowEnd },
+    while (
+      actionableProcessed < maxBatchSize &&
+      !circuitBreakerTripped
+    ) {
+      const pageLimit = PAGE_SIZE;
+      const candidates: SubscriptionCandidate[] = await db.subscriptionPeriod.findMany({
+        where: {
+          status: "ACTIVE",
+          expiresAt: {
+            gt: now,
+            lte: alertWindowEnd,
           },
-          select: { id: true, expiresAt: true },
-        });
-
-        if (
-          laterActiveSub ||
-          (freshSub.user?.membershipExpiresAt &&
-            freshSub.user.membershipExpiresAt.getTime() > alertWindowEnd.getTime())
-        ) {
-          telemetry.skippedCount++;
-          telemetry.skippedRenewedCount++;
-          continue;
-        }
-
-        // 6. Tokenized Expiry Deduplication Check
-        const expTimestamp = freshSub.expiresAt.getTime();
-        const legacyAlertCutoff = new Date(expTimestamp - 4 * 24 * 60 * 60 * 1000);
-
-        const existingAlert = await db.notification.findFirst({
-          where: {
-            userId: freshSub.userId,
-            type: "ACCOUNT",
-            title: "Membership Expiring Soon",
-            OR: [
-              { link: { contains: `exp=${expTimestamp}` } },
-              {
-                link: "/subscribe",
-                createdAt: {
-                  gte: legacyAlertCutoff,
-                  lte: freshSub.expiresAt,
-                },
-              },
-            ],
+          user: {
+            status: { notIn: ["SUSPENDED", "REJECTED"] },
           },
-          orderBy: { createdAt: "desc" },
-        });
+          ...(targetUserIds && targetUserIds.length > 0 ? { userId: { in: targetUserIds } } : {}),
+        },
+        include: {
+          user: {
+            select: { id: true, email: true, name: true, status: true, membershipExpiresAt: true },
+          },
+          tier: {
+            select: { id: true, name: true, slug: true, isUnlimited: true, accessMode: true },
+          },
+          offer: {
+            select: { id: true, name: true },
+          },
+        },
+        orderBy: [{ expiresAt: "asc" }, { id: "asc" }],
+        skip: offset,
+        take: pageLimit,
+      });
 
-        const planName = freshSub.tierNameSnapshot || freshSub.tier?.name || freshSub.offerNameSnapshot || "Membership";
-        const dayText = evalResult.daysRemaining === 1 ? "1 day" : `${evalResult.daysRemaining} days`;
+      if (!candidates || candidates.length === 0) {
+        break;
+      }
 
-        // Case A: Notification already sent and email succeeded, OR legacy notification lacking exp=
-        if (
-          existingAlert &&
-          (existingAlert.link?.includes("email=sent") || !existingAlert.link?.includes("exp="))
-        ) {
-          telemetry.skippedCount++;
-          telemetry.skippedAlreadyNotifiedCount++;
-          continue;
-        }
-
-        telemetry.eligibleCount++;
-
-        // Case B: In-app notification already exists, but email is pending or failed earlier (Retry Flow)
-        if (
-          existingAlert &&
-          (existingAlert.link?.includes("email=failed") || existingAlert.link?.includes("email=pending"))
-        ) {
-          if (dryRun) {
-            telemetry.retriedEmailCount++;
-            telemetry.dispatchedCount++;
+      for (const sub of candidates) {
+        telemetry.checkedCount++;
+        let userLockHandle: UserLockHandle | null = null;
+        try {
+          // 3. Acquire Per-User Advisory Lock to eliminate race conditions between
+          // concurrent background cron runs and interactive student logins.
+          userLockHandle = await acquireUserExpiryLock(sub.userId, db);
+          if (!userLockHandle) {
+            telemetry.skippedCount++;
+            if (targetUserIds && targetUserIds.length === 1) {
+              runnerCode = "USER_LOCKED";
+              runnerMessage = "Candidate is currently locked by a concurrent notification process.";
+            }
             continue;
           }
-          let emailSent = !freshSub.user.email;
-          let providerErr: string | null = null;
-          if (freshSub.user.email) {
-            try {
-              const emailResult = await dispatchEmail({
+
+          // 4. Just-In-Time Revalidation under Per-User Lock:
+          // Freshly query database to ensure subscription wasn't cancelled, extended,
+          // or renewed during runner execution.
+          let freshSub: any = null;
+          if (typeof db.subscriptionPeriod.findUnique === "function") {
+            freshSub = await db.subscriptionPeriod.findUnique({
+              where: { id: sub.id },
+              include: {
+                user: {
+                  select: { id: true, email: true, name: true, status: true, membershipExpiresAt: true },
+                },
+                tier: {
+                  select: { id: true, name: true, slug: true, isUnlimited: true, accessMode: true },
+                },
+                offer: {
+                  select: { id: true, name: true },
+                },
+              },
+            });
+          } else {
+            freshSub = sub;
+          }
+
+          if (!freshSub) {
+            telemetry.skippedCount++;
+            continue;
+          }
+
+          // Revalidate eligibility on fresh record
+          const evalResult = evaluateCandidateEligibility(freshSub, now, alertWindowDays);
+          if (!evalResult.eligible) {
+            telemetry.skippedCount++;
+            continue;
+          }
+
+          // 5. Early Renewal Guard: Check if student has a subsequent active subscription period
+          // extending past the alert window, or if their User.membershipExpiresAt extends past it.
+          const laterActiveSub = await db.subscriptionPeriod.findFirst({
+            where: {
+              userId: freshSub.userId,
+              status: "ACTIVE",
+              expiresAt: { gt: alertWindowEnd },
+            },
+            select: { id: true, expiresAt: true },
+          });
+
+          if (
+            laterActiveSub ||
+            (freshSub.user?.membershipExpiresAt &&
+              freshSub.user.membershipExpiresAt.getTime() > alertWindowEnd.getTime())
+          ) {
+            telemetry.skippedCount++;
+            telemetry.skippedRenewedCount++;
+            continue;
+          }
+
+          // 6. Tokenized Expiry Deduplication Check
+          const expTimestamp = freshSub.expiresAt.getTime();
+          const legacyAlertCutoff = new Date(expTimestamp - 4 * 24 * 60 * 60 * 1000);
+
+          const existingAlert = await db.notification.findFirst({
+            where: {
+              userId: freshSub.userId,
+              type: "ACCOUNT",
+              title: "Membership Expiring Soon",
+              OR: [
+                { link: { contains: `exp=${expTimestamp}` } },
+                {
+                  link: "/subscribe",
+                  createdAt: {
+                    gte: legacyAlertCutoff,
+                    lte: freshSub.expiresAt,
+                  },
+                },
+              ],
+            },
+            orderBy: { createdAt: "desc" },
+          });
+
+          const planName = freshSub.tierNameSnapshot || freshSub.tier?.name || freshSub.offerNameSnapshot || "Membership";
+          const dayText = evalResult.daysRemaining === 1 ? "1 day" : `${evalResult.daysRemaining} days`;
+
+          // Case A: Notification already sent and email succeeded, OR legacy notification lacking exp=
+          if (
+            existingAlert &&
+            (existingAlert.link?.includes("email=sent") || !existingAlert.link?.includes("exp="))
+          ) {
+            telemetry.skippedCount++;
+            telemetry.skippedAlreadyNotifiedCount++;
+            continue;
+          }
+
+          telemetry.eligibleCount++;
+
+          // Case B: In-app notification already exists, but email is pending or failed earlier (Retry Flow)
+          if (
+            existingAlert &&
+            (existingAlert.link?.includes("email=failed") || existingAlert.link?.includes("email=pending"))
+          ) {
+            if (dryRun) {
+              telemetry.retriedEmailCount++;
+              telemetry.dispatchedCount++;
+              actionableProcessed++;
+              if (actionableProcessed >= maxBatchSize) {
+                break;
+              }
+              continue;
+            }
+            let emailSent = !freshSub.user.email;
+            let providerErr: string | null = null;
+            if (freshSub.user.email) {
+              providerAttempts++;
+              const dispatchOutcome = await executeEmailDispatch(dispatchEmail, {
                 email: freshSub.user.email,
                 name: freshSub.user.name || "Student",
                 tierName: planName,
@@ -738,67 +858,81 @@ export async function runSubscriptionExpiryJob(
                 expiresAt: freshSub.expiresAt,
                 renewalUrl: `${getAppUrl()}/subscribe`,
               });
-              emailSent = emailResult?.success !== false;
-              if (!emailSent) {
-                providerErr = emailResult?.error || "Email delivery failed via provider";
+              emailSent = dispatchOutcome.delivered;
+              providerErr = dispatchOutcome.errorMessage;
+              if (dispatchOutcome.isProviderFailure) {
+                providerFailures++;
               }
-            } catch (emailErr: any) {
-              emailSent = false;
-              providerErr =
-                emailErr?.code === "ETIMEDOUT" || emailErr?.message?.includes("timeout")
-                  ? "EMAIL_PROVIDER_TIMEOUT"
-                  : `Email retry error: ${emailErr?.message || "Unknown delivery error"}`;
             }
+
+            if (emailSent) {
+              await db.notification.update({
+                where: { id: existingAlert.id },
+                data: {
+                  link: formatExpiryNotificationLink(freshSub.expiresAt, "sent"),
+                },
+              });
+              telemetry.retriedEmailCount++;
+              telemetry.dispatchedCount++;
+              actionableProcessed++;
+            } else {
+              await db.notification.update({
+                where: { id: existingAlert.id },
+                data: {
+                  link: formatExpiryNotificationLink(freshSub.expiresAt, "failed"),
+                },
+              });
+              telemetry.failureCount++;
+              actionableProcessed++;
+              errors.push({
+                userId: freshSub.userId,
+                error: sanitizeErrorMessage(providerErr || "Email retry failed"),
+              });
+            }
+
+            // Circuit Breaker Evaluation after retry email attempt
+            const cbStatus = evaluateCircuitBreaker(providerAttempts, providerFailures, circuitBreakerMinAttempts, circuitBreakerFailureRate);
+            if (cbStatus.tripped) {
+              runnerCode = "CIRCUIT_BREAKER_TRIPPED";
+              runnerMessage = cbStatus.message;
+              console.warn(`[ExpiryRunner] ${runnerMessage}`);
+              circuitBreakerTripped = true;
+              break;
+            }
+
+            if (actionableProcessed >= maxBatchSize) {
+              break;
+            }
+            continue;
           }
 
-          if (emailSent) {
-            await db.notification.update({
-              where: { id: existingAlert.id },
-              data: {
-                link: formatExpiryNotificationLink(freshSub.expiresAt, "sent"),
-              },
-            });
-            telemetry.retriedEmailCount++;
+          // Case C: First-time notification dispatch for this expiry date
+          if (dryRun) {
             telemetry.dispatchedCount++;
-          } else {
-            await db.notification.update({
-              where: { id: existingAlert.id },
-              data: {
-                link: formatExpiryNotificationLink(freshSub.expiresAt, "failed"),
-              },
-            });
-            telemetry.failureCount++;
-            errors.push({
-              userId: freshSub.userId,
-              error: sanitizeErrorMessage(providerErr || "Email retry failed"),
-            });
+            actionableProcessed++;
+            if (actionableProcessed >= maxBatchSize) {
+              break;
+            }
+            continue;
           }
-          continue;
-        }
+          // Step 1: Create in-app notification with 'email=pending'
+          const initialNotification = await db.notification.create({
+            data: {
+              userId: freshSub.userId,
+              title: "Membership Expiring Soon",
+              message: `Your ${planName} plan expires in ${dayText}. Renew manually anytime to keep your learning streak and membership benefits uninterrupted.`,
+              type: "ACCOUNT",
+              link: formatExpiryNotificationLink(freshSub.expiresAt, "pending"),
+              isPopup: false,
+            },
+          });
 
-        // Case C: First-time notification dispatch for this expiry date
-        if (dryRun) {
-          telemetry.dispatchedCount++;
-          continue;
-        }
-        // Step 1: Create in-app notification with 'email=pending'
-        const initialNotification = await db.notification.create({
-          data: {
-            userId: freshSub.userId,
-            title: "Membership Expiring Soon",
-            message: `Your ${planName} plan expires in ${dayText}. Renew manually anytime to keep your learning streak and membership benefits uninterrupted.`,
-            type: "ACCOUNT",
-            link: formatExpiryNotificationLink(freshSub.expiresAt, "pending"),
-            isPopup: false,
-          },
-        });
-
-        // Step 2: External Email Delivery (Decoupled from DB Transaction)
-        let emailDelivered = false;
-        let dispatchErr: string | null = null;
-        if (freshSub.user.email) {
-          try {
-            const emailResult = await dispatchEmail({
+          // Step 2: External Email Delivery (Decoupled from DB Transaction)
+          let emailDelivered = false;
+          let dispatchErr: string | null = null;
+          if (freshSub.user.email) {
+            providerAttempts++;
+            const dispatchOutcome = await executeEmailDispatch(dispatchEmail, {
               email: freshSub.user.email,
               name: freshSub.user.name || "Student",
               tierName: planName,
@@ -806,52 +940,71 @@ export async function runSubscriptionExpiryJob(
               expiresAt: freshSub.expiresAt,
               renewalUrl: `${getAppUrl()}/subscribe`,
             });
-            emailDelivered = emailResult?.success !== false;
-            if (!emailDelivered) {
-              dispatchErr = emailResult?.error || "Email delivery failed via provider";
+            emailDelivered = dispatchOutcome.delivered;
+            dispatchErr = dispatchOutcome.errorMessage;
+            if (dispatchOutcome.isProviderFailure) {
+              providerFailures++;
             }
-          } catch (emailErr: any) {
-            emailDelivered = false;
-            dispatchErr =
-              emailErr?.code === "ETIMEDOUT" || emailErr?.message?.includes("timeout")
-                ? "EMAIL_PROVIDER_TIMEOUT"
-                : `Email dispatch error: ${emailErr?.message || "Unknown delivery error"}`;
+          } else {
+            // If user has no email address configured, in-app notification suffices
+            emailDelivered = true;
           }
-        } else {
-          // If user has no email address configured, in-app notification suffices
-          emailDelivered = true;
-        }
 
-        // Step 3: Record Final Notification Outcome State
-        await db.notification.update({
-          where: { id: initialNotification.id },
-          data: {
-            link: formatExpiryNotificationLink(freshSub.expiresAt, emailDelivered ? "sent" : "failed"),
-          },
-        });
+          // Step 3: Record Final Notification Outcome State
+          await db.notification.update({
+            where: { id: initialNotification.id },
+            data: {
+              link: formatExpiryNotificationLink(freshSub.expiresAt, emailDelivered ? "sent" : "failed"),
+            },
+          });
 
-        if (emailDelivered) {
-          telemetry.dispatchedCount++;
-        } else {
+          if (emailDelivered) {
+            telemetry.dispatchedCount++;
+            actionableProcessed++;
+          } else {
+            telemetry.failureCount++;
+            actionableProcessed++;
+            errors.push({
+              userId: freshSub.userId,
+              error: sanitizeErrorMessage(dispatchErr || "Email dispatch failed"),
+            });
+          }
+
+          // Circuit Breaker Evaluation after initial dispatch email attempt
+          const cbStatus = evaluateCircuitBreaker(providerAttempts, providerFailures, circuitBreakerMinAttempts, circuitBreakerFailureRate);
+          if (cbStatus.tripped) {
+            runnerCode = "CIRCUIT_BREAKER_TRIPPED";
+            runnerMessage = cbStatus.message;
+            console.warn(`[ExpiryRunner] ${runnerMessage}`);
+            circuitBreakerTripped = true;
+            break;
+          }
+
+          if (actionableProcessed >= maxBatchSize) {
+            break;
+          }
+        } catch (candidateErr: any) {
           telemetry.failureCount++;
           errors.push({
-            userId: freshSub.userId,
-            error: sanitizeErrorMessage(dispatchErr || "Email dispatch failed"),
+            userId: sub.userId,
+            error: sanitizeErrorMessage(candidateErr?.message || String(candidateErr)),
           });
+        } finally {
+          if (userLockHandle) {
+            await userLockHandle.release();
+          }
         }
-      } catch (candidateErr: any) {
-        telemetry.failureCount++;
-        errors.push({
-          userId: sub.userId,
-          error: sanitizeErrorMessage(candidateErr?.message || String(candidateErr)),
-        });
-      } finally {
-        if (userLockHandle) {
-          await userLockHandle.release();
+
+        if (circuitBreakerTripped || actionableProcessed >= maxBatchSize) {
+          break;
         }
       }
-    }
 
+      if (candidates.length < pageLimit || actionableProcessed >= maxBatchSize || circuitBreakerTripped) {
+        break;
+      }
+      offset += candidates.length;
+    }
     telemetry.durationMs = Date.now() - startTime;
 
     return {

@@ -693,3 +693,31 @@ The following verification gates represent outstanding real-world validation req
    - 256-bit cryptographically secure generation & rotation runbook documented.
    - 24-hour initial dispatch safety plan with 10% circuit breaker and 50-batch limit established.
    - Stage B live activation remains strictly locked under Master Rule 18 awaiting Founder Authorization.
+
+---
+
+## 28. Stage B Security Remediation & Defensive Safeguards (DRAFT PR READY)
+
+1. **Founder Directive & Scope**:
+   - Authorized by Founder Directive: `Decision: HOLD live scheduler activation. Authorized: Local investigation, targeted code remediation, automated testing, and Draft PR preparation`.
+   - Production Baseline: Host VPS `169.58.74.10` running container `10acf3168d75` (`candidate-v1.27.2-d9d2809`), 0 restarts, 19 applied migrations, 0 cron jobs, `CRON_SECRET` unconfigured.
+
+2. **Remediation Implementations**:
+   - **Service-to-Service Cron Authentication**: Removed `getSession` and invalid capability checks (`admin:system`, `platform:manage`). Replaced with constant-time `timingSafeEqualStr` verification of `process.env.CRON_SECRET` (min 16 chars). Rejects all interactive student and staff browser sessions with HTTP 401.
+   - **Edge Middleware Exemption**: Added Priority 1B pass-through in `src/middleware.ts` for `/api/cron/*` alongside payment webhooks, deferring authentication to route-level constant-time secret verification without weakening platform protection.
+   - **Operational Safeguards**: Enforced candidate batch ceiling of max 50 records per execution run via Prisma `take: maxBatchSize`. Implemented 10% provider error circuit breaker after minimum 5 attempts with clean lock release in `finally` blocks.
+   - **CodeRabbit Review Refinements**: Extracted shared `executeEmailDispatch` helper; isolated provider infrastructure outages (timeouts, 5xx, 429) from recipient-level address errors; paginated through candidate pool past already-notified cohorts with `orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }]`.
+
+3. **Verification Outcomes**:
+   - **Automated Tests**: 174/174 assertions passing in `tests/test_subscription_expiry_runner.ts` across 8 test suites.
+   - **Typecheck & Build**: TypeScript compilation and Next.js production build (`pnpm run build`) pass with zero errors across all 39 routes.
+   - **Code Review**: CodeRabbit reviews completed with all critical and major findings remediated.
+   - **Database Non-Destructive Invariant**: Zero Prisma schema changes, zero database migrations.
+
+4. **Production Governance & Draft PR Status**:
+   - Branch: `feat/stage-b-cron-security-remediation`
+   - Commit: `dc50f24`
+   - Draft PR: Prepared on GitHub (`https://github.com/immgroot/Edclipse/pull/new/feat/stage-b-cron-security-remediation`).
+   - Runbook: `EDCLIPSE_STAGE_B_PRODUCTION_ACTIVATION_RUNBOOK.md` authored.
+   - Production State: Completely untouched (0 crontab entries, 0 live emails, 0 container restarts).
+   - Release Status: **HOLD** — strictly pending founder review and authorization before merging or deploying.

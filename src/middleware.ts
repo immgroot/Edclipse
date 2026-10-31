@@ -71,6 +71,13 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
+  // PRIORITY 1B: System Cron Service Endpoints
+  // Service-to-service automation must be accessible without student or staff browser login sessions.
+  // Handler route (/api/cron/subscription-expiry) enforces constant-time CRON_SECRET verification.
+  if (pathname.startsWith("/api/cron/")) {
+    return NextResponse.next();
+  }
+
   const session = await getSessionFromRequest(req);
 
   // 3. PRIORITY 2: Student Status Enforcement (Suspended, Pending, Unverified accounts)
