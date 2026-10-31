@@ -1383,6 +1383,104 @@ async function runTestSuite() {
     check("HTTP response payload preserves operational privacy (zero raw userId)", !JSON.stringify(cbHttpJson).includes("usr-cb-fail"));
 
     setSubscriptionExpiryRunnerOverride(null);
+
+    // 8G: Circuit Breaker Evaluation on Retry Path (Case B)
+    // Verify that the breaker evaluates provider outcomes on the retry path as well as the first-dispatch path
+    const mock10RetryCandidates = Array.from({ length: 10 }, (_, i) => generateCandidate(100 + i));
+    let retryAttemptIndex = 0;
+    const retryDispatchedEmails: string[] = [];
+
+    const mockRetryCbDb: any = {
+      $queryRaw: async () => [{ locked: true, unlocked: true }],
+      subscriptionPeriod: {
+        findMany: async () => mock10RetryCandidates,
+        findUnique: async (args: any) => mock10RetryCandidates.find(c => c.id === args.where.id),
+        findFirst: async () => null,
+      },
+      notification: {
+        findFirst: async (args: any) => ({
+          id: `notif-retry-cb-${args.where.userId}`,
+          userId: args.where.userId,
+          type: "ACCOUNT",
+          title: "Membership Expiring Soon",
+          link: `/subscribe?exp=${mock10RetryCandidates[0].expiresAt.getTime()}&email=failed`,
+          createdAt: new Date("2026-11-01T06:00:00.000Z"),
+        }),
+        create: async () => { throw new Error("create should not be called in retry path"); },
+        update: async (args: any) => args.data,
+      },
+    };
+
+    const failingRetryEmailSender = async (args: any) => {
+      retryDispatchedEmails.push(args.email);
+      const isFirst = retryAttemptIndex === 0;
+      retryAttemptIndex++;
+      if (isFirst) {
+        return { success: false, error: "SMTP 550 Mailbox temporarily unavailable" };
+      }
+      return { success: true };
+    };
+
+    const retryCbResult = await runSubscriptionExpiryJob({
+      now: safeguardNow,
+      prismaClient: mockRetryCbDb,
+      sendEmailFn: failingRetryEmailSender,
+      skipAdvisoryLock: true,
+    });
+
+    check("Circuit breaker trips on retry path when provider failure rate exceeds 10% after 5 attempts", retryCbResult.code === "CIRCUIT_BREAKER_TRIPPED");
+    check("Retry path circuit breaker stops attempts at 5 instead of continuing to all 10 candidates", retryDispatchedEmails.length === 5);
+    check("Retry path circuit breaker returns success: false", retryCbResult.success === false);
+
+    // 8H: Paginated Batch Traversal Past Already-Notified Subscriptions
+    // Verifies that a cohort of 50 already-notified candidates does NOT starve subsequent unnotified candidates
+    const alreadyNotified50 = Array.from({ length: 50 }, (_, i) => generateCandidate(200 + i));
+    const unnotified10 = Array.from({ length: 10 }, (_, i) => generateCandidate(300 + i));
+    const combinedPool = [...alreadyNotified50, ...unnotified10];
+    const alreadyNotifiedUserIds = new Set(alreadyNotified50.map(c => c.userId));
+
+    const mockPaginationDb: any = {
+      $queryRaw: async () => [{ locked: true, unlocked: true }],
+      subscriptionPeriod: {
+        findMany: async (args: any) => {
+          const skip = args.skip ?? 0;
+          const limit = args.take ?? combinedPool.length;
+          return combinedPool.slice(skip, skip + limit);
+        },
+        findUnique: async (args: any) => combinedPool.find(c => c.id === args.where.id),
+        findFirst: async () => null,
+      },
+      notification: {
+        findFirst: async (args: any) => {
+          if (alreadyNotifiedUserIds.has(args.where.userId)) {
+            return {
+              id: `notif-sent-${args.where.userId}`,
+              userId: args.where.userId,
+              type: "ACCOUNT",
+              title: "Membership Expiring Soon",
+              link: `/subscribe?exp=${combinedPool[0].expiresAt.getTime()}&email=sent`,
+              createdAt: new Date("2026-11-01T06:00:00.000Z"),
+            };
+          }
+          return null;
+        },
+        create: async (args: any) => ({ id: `notif-pag-${args.data.userId}`, ...args.data }),
+        update: async (args: any) => args.data,
+      },
+    };
+
+    const paginationResult = await runSubscriptionExpiryJob({
+      now: safeguardNow,
+      prismaClient: mockPaginationDb,
+      sendEmailFn: async () => ({ success: true }),
+      skipAdvisoryLock: true,
+      dryRun: true,
+    });
+
+    check("Pagination traverses past 50 already-notified candidates", paginationResult.summary.skippedAlreadyNotifiedCount === 50);
+    check("Pagination successfully reaches and dispatches all 10 unnotified candidates", paginationResult.summary.dispatchedCount === 10);
+    check("Pagination checked total of 60 candidates across pages", paginationResult.summary.checkedCount === 60);
+    check("Pagination job completes with overall success: true", paginationResult.success === true);
   }
 
   // ---------------------------------------------------------------------------
