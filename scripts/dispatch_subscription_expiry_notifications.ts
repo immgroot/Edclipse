@@ -4,46 +4,67 @@
  * ============================================================================
  *
  * Standalone worker designed to be scheduled via Linux Crontab or systemd timer
- * on the VPS host (e.g. `0 9 * * * /usr/bin/node ...`).
+ * on the VPS host (e.g. `0 6 * * * /usr/bin/node ...`).
  *
  * Ensures learners receive T-minus-three-day subscription expiration notifications
  * without requiring the learner to visit or browse the website.
  *
  * Safety Invariants:
- * - Strictly idempotent (max 1 notification per 24 hours).
- * - Zero automatic wallet charges or renewals.
- * - Safely handles unavailable email providers.
+ * - Strictly idempotent (tokenized expiry timestamp; zero duplicate notifications).
+ * - PostgreSQL advisory lock mutual exclusion (single runner across instances).
+ * - Safe retries after transient email delivery failures.
+ * - Zero automatic wallet charges or renewals (DEC-026).
+ * - Zero personal email addresses or credentials logged.
+ * ============================================================================
  */
 
 import { prisma } from "../src/lib/db";
-import { dispatchAllSubscriptionExpiryNotifications } from "../src/lib/membership-renewal";
+import { runSubscriptionExpiryJob, sanitizeErrorMessage } from "../src/lib/subscription-expiry-runner";
 
 async function main() {
   console.log("=================================================================");
   console.log("EDCLIPSE SUBSCRIPTION EXPIRY NOTIFICATION DISPATCHER (DEC-026)");
-  console.log(`Execution started at: ${new Date().toISOString()}`);
+  console.log(`Execution started at: ${new Date().toISOString()} (UTC)`);
   console.log("=================================================================");
 
   try {
-    const result = await dispatchAllSubscriptionExpiryNotifications();
+    const result = await runSubscriptionExpiryJob();
+
+    if (!result.success && result.code === "RUNNER_LOCKED") {
+      console.warn(`[WARN] Concurrency lock active: ${result.message}`);
+      console.warn("Exiting gracefully to prevent concurrent execution conflicts.");
+      process.exit(0);
+    }
 
     console.log(`\nExecution Summary:`);
-    console.log(`- Subscriptions Checked: ${result.checkedCount}`);
-    console.log(`- Notifications Dispatched: ${result.dispatchedCount}`);
-    console.log(`- Already Notified / Skipped: ${result.skippedCount}`);
-    console.log(`- Errors Encountered: ${result.errors.length}`);
+    console.log(`- Subscriptions Checked: ${result.summary.checkedCount}`);
+    console.log(`- Eligible in Alert Window: ${result.summary.eligibleCount}`);
+    console.log(`- Notifications Dispatched: ${result.summary.dispatchedCount}`);
+    console.log(`- Emails Retried: ${result.summary.retriedEmailCount}`);
+    console.log(`- Skipped Total: ${result.summary.skippedCount}`);
+    console.log(`  * Early Renewed: ${result.summary.skippedRenewedCount}`);
+    console.log(`  * Already Notified: ${result.summary.skippedAlreadyNotifiedCount}`);
+    console.log(`- Failures: ${result.summary.failureCount}`);
+    console.log(`- Duration: ${result.summary.durationMs}ms`);
 
     if (result.errors.length > 0) {
-      console.warn("\nErrors detail:");
+      console.warn("\nErrors encountered (redacted user IDs and sanitized error messages):");
       for (const err of result.errors) {
-        console.warn(`  - User ${err.userId}: ${err.error}`);
+        const maskedUserId = err.userId ? `${err.userId.slice(0, 4)}***` : "unknown";
+        const sanitizedErr = sanitizeErrorMessage(err.error);
+        console.warn(`  - User ${maskedUserId}: ${sanitizedErr}`);
       }
+    }
+
+    if (!result.success) {
+      console.error("\nDispatcher completed with partial failures.");
+      process.exit(1);
     }
 
     console.log("\nDispatcher completed successfully.");
     process.exit(0);
-  } catch (err) {
-    console.error("FATAL: Failed to execute subscription expiry dispatcher:", err);
+  } catch (err: any) {
+    console.error("FATAL: Failed to execute subscription expiry dispatcher:", sanitizeErrorMessage(err?.message || String(err)));
     process.exit(1);
   } finally {
     await prisma.$disconnect();

@@ -2,6 +2,12 @@ import { prisma } from "@/lib/db";
 import { ResolvedSubscriptionState } from "@/lib/subscription-resolver";
 import { sendSubscriptionExpiryEmail } from "@/lib/email";
 import { getAppUrl } from "@/lib/app-url";
+import {
+  runSubscriptionExpiryJob,
+  formatExpiryNotificationLink,
+  ExpiryRunnerResult,
+  ExpiryRunnerTelemetry,
+} from "@/lib/subscription-expiry-runner";
 
 /**
  * EDCLIPSE MANUAL RENEWAL & PRE-EXPIRY NOTIFICATION ENGINE (DEC-026)
@@ -57,7 +63,7 @@ export function assertManualRenewalAuthorization(context: {
  * is expiring within the alert window (3 days or fewer remaining).
  *
  * Invariants:
- * - Sends at most once per 24-hour window per user.
+ * - Sends at most once per 24-hour window per user, and tokenized per exact expiration timestamp.
  * - Never modifies wallet balance.
  * - Never executes an automatic renewal.
  */
@@ -81,14 +87,19 @@ export async function checkAndSendPreExpiryNotification(
     return { notificationSent: false, reason: "NOT_IN_ALERT_WINDOW" };
   }
 
-  // Idempotency: Check if a pre-expiry notification was already sent in the last 24 hours
+  // Idempotency: Check if a pre-expiry notification was already sent for this exact
+  // expiration timestamp, or within the last 24-hour window.
+  const expTimestamp = subState.expiresAt.getTime();
   const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   const existingAlert = await prisma.notification.findFirst({
     where: {
       userId,
       type: "ACCOUNT",
       title: "Membership Expiring Soon",
-      createdAt: { gte: twentyFourHoursAgo },
+      OR: [
+        { link: { contains: `exp=${expTimestamp}` } },
+        { createdAt: { gte: twentyFourHoursAgo } },
+      ],
     },
   });
 
@@ -99,25 +110,27 @@ export async function checkAndSendPreExpiryNotification(
   const planName = subState.tierName || "Membership";
   const dayText = daysRemaining === 1 ? "1 day" : `${daysRemaining} days`;
 
-  await prisma.notification.create({
+  // Create in-app notification with pending tokenized link
+  const notification = await prisma.notification.create({
     data: {
       userId,
       title: "Membership Expiring Soon",
       message: `Your ${planName} plan expires in ${dayText}. Renew manually anytime to keep your learning streak and membership benefits uninterrupted.`,
       type: "ACCOUNT",
-      link: "/subscribe",
+      link: formatExpiryNotificationLink(subState.expiresAt, "pending"),
       isPopup: false,
     },
   });
 
   // Also dispatch email alert safely without blocking
+  let emailDelivered = false;
   try {
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { email: true, name: true },
     });
     if (user?.email) {
-      await sendSubscriptionExpiryEmail({
+      const emailRes = await sendSubscriptionExpiryEmail({
         email: user.email,
         name: user.name || "Student",
         tierName: planName,
@@ -125,15 +138,30 @@ export async function checkAndSendPreExpiryNotification(
         expiresAt: subState.expiresAt,
         renewalUrl: `${getAppUrl()}/subscribe`,
       });
+      emailDelivered = emailRes?.success !== false;
+    } else {
+      emailDelivered = true;
     }
   } catch (emailErr) {
     console.error("[ExpiryNotification] Email dispatch failed non-blockingly:", emailErr);
+    emailDelivered = false;
   }
+
+  // Update tokenized notification status
+  await prisma.notification.update({
+    where: { id: notification.id },
+    data: {
+      link: formatExpiryNotificationLink(subState.expiresAt, emailDelivered ? "sent" : "failed"),
+    },
+  });
 
   return { notificationSent: true, reason: "NOTIFICATION_DISPATCHED" };
 }
 
-export interface ExpiryDispatchResult {
+export interface ExpiryDispatchResult extends ExpiryRunnerTelemetry {
+  success: boolean;
+  code?: string;
+  message?: string;
   checkedCount: number;
   dispatchedCount: number;
   skippedCount: number;
@@ -143,84 +171,25 @@ export interface ExpiryDispatchResult {
 /**
  * Scheduled/Administrative batch worker for T-minus-three-day subscription expiry alerts.
  * Operates independently of student website visits.
+ * Backwards-compatible facade that delegates directly to runSubscriptionExpiryJob.
  */
 export async function dispatchAllSubscriptionExpiryNotifications(
   now: Date = new Date(),
   targetUserIds?: string[]
 ): Promise<ExpiryDispatchResult> {
-  const threeDaysFromNow = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
-
-  const expiringSubs = await prisma.subscriptionPeriod.findMany({
-    where: {
-      status: "ACTIVE",
-      expiresAt: {
-        gt: now,
-        lte: threeDaysFromNow,
-      },
-      ...(targetUserIds && targetUserIds.length > 0 ? { userId: { in: targetUserIds } } : {}),
-    },
-    include: {
-      tier: true,
-      offer: true,
-    },
-    orderBy: { expiresAt: "asc" },
+  const jobResult: ExpiryRunnerResult = await runSubscriptionExpiryJob({
+    now,
+    targetUserIds,
   });
 
-  let dispatchedCount = 0;
-  let skippedCount = 0;
-  const errors: Array<{ userId: string; error: string }> = [];
-
-  for (const sub of expiringSubs) {
-    try {
-      // If student already renewed early, their latest active sub expires after threeDaysFromNow
-      const laterSub = await prisma.subscriptionPeriod.findFirst({
-        where: {
-          userId: sub.userId,
-          status: "ACTIVE",
-          expiresAt: { gt: threeDaysFromNow },
-        },
-        select: { id: true },
-      });
-      if (laterSub) {
-        skippedCount++;
-        continue;
-      }
-      const subState: ResolvedSubscriptionState = {
-        hasActiveMembership: true,
-        membershipType: sub.tier?.isUnlimited ? "UNLIMITED" : "NORMAL",
-        expiresAt: sub.expiresAt,
-        startedAt: sub.startedAt,
-        subscriptionId: sub.id,
-        tierId: sub.tierId,
-        tierName: sub.tierNameSnapshot || sub.tier?.name || sub.offerNameSnapshot || "Membership",
-        tierSlug: sub.tier?.slug || null,
-        accessMode: (sub.tier?.accessMode as any) || "SELECTED_COURSE_RULES",
-        offerName: sub.offerNameSnapshot || null,
-        allowance: {
-          total: sub.totalAllowanceSnapshot,
-          used: 0,
-          remaining: sub.totalAllowanceSnapshot,
-          isUnlimited: Boolean(sub.tier?.isUnlimited),
-        },
-        isExpired: false,
-        isCancelled: false,
-      };
-
-      const res = await checkAndSendPreExpiryNotification(sub.userId, subState, now);
-      if (res.notificationSent) {
-        dispatchedCount++;
-      } else {
-        skippedCount++;
-      }
-    } catch (err: any) {
-      errors.push({ userId: sub.userId, error: err?.message || String(err) });
-    }
-  }
-
   return {
-    checkedCount: expiringSubs.length,
-    dispatchedCount,
-    skippedCount,
-    errors,
+    ...jobResult.summary,
+    success: jobResult.success,
+    code: jobResult.code,
+    message: jobResult.message,
+    checkedCount: jobResult.summary.checkedCount,
+    dispatchedCount: jobResult.summary.dispatchedCount,
+    skippedCount: jobResult.summary.skippedCount,
+    errors: jobResult.errors,
   };
 }

@@ -2844,3 +2844,53 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Squash-Merge Commit SHA**: `83453948212a2986cd9ff20a21fc920f89a9181d`
 - **Post-Merge CI Run**: `41205673326` (SUCCESS)
 - **Status**: **`MERGED INTO MAIN` — POST-MERGE CI 100% GREEN (RUN 41205673326) — PRODUCTION v1.27.1 LOCKED UNDER RULE 18**
+
+---
+
+### Motion 2026-10-31.22 — Edclipse Phase 3.2 / Milestone 3.2.2: Automated Subscription Expiry Notifications
+- **Objective**: Execute Milestone 3.2.2 under explicit founder authorization on dedicated development branch `feat/phase-3-2-subscription-expiry-notifications`. Implement an automated, server-side background runner that identifies student subscriptions approaching expiration within the T-3 window in UTC and delivers notifications without requiring learners to visit the website, strictly preserving DEC-001 (fixed allowances) and DEC-026 (manual-only renewals; zero recurring charges; zero automated wallet debits). Enforce single-runner mutual exclusion via dedicated PostgreSQL advisory locking, tokenized idempotency, safe transient email failure retries, constant-time bearer authentication, zero PII logging, and decoupled database transactions. Author operational runbook, verify across 93/93 test assertions, pass CodeRabbit AI review with 0 findings, open Draft PR targeting `main`, and stop for founder review under Master Rules 17 and 18.
+- **Actions Taken**:
+  - **1. Root Cause Resolution**:
+    * Previous architecture in Phase 2.11 coupled pre-expiry notification evaluation to lazy hooks in `GET /api/auth/me`. Active students only triggered evaluations when actively navigating the authenticated web portal. Inactive students approaching expiry without logging in received no warning before access lapsed.
+    * Decoupled notification dispatch into an independent, server-authoritative background runner `runSubscriptionExpiryJob` in `src/lib/subscription-expiry-runner.ts`.
+  - **2. Concurrency & Single-Runner Mutual Exclusion**:
+    * Implemented dual-layer fail-closed mutual exclusion: synchronous in-process active runner flag (`isInProcessRunnerActive`) preventing intra-runtime races, and PostgreSQL session advisory lock (`SUBSCRIPTION_EXPIRY_ADVISORY_LOCK_ID = 882026103122n`).
+    * In production, the advisory lock is acquired on a dedicated `pg.Client` connection, guaranteeing that lock acquisition, runner execution, and release occur on the exact same physical connection rather than drifting across Prisma's connection pool. The dedicated connection is cleanly closed in `finally`.
+    * Fails closed: treats only an explicit `true` return from `pg_try_advisory_lock` as success; concurrent or locked runs return HTTP 409 `RUNNER_LOCKED` without mutating state.
+  - **3. Tokenized Expiry Deduplication & Legacy Compatibility**:
+    * Notifications encode target expiration timestamp in `Notification.link`: `/subscribe?exp=${sub.expiresAt.getTime()}&email=sent`.
+    * Guarantees deterministic idempotency across repeated hourly or daily cron executions while naturally permitting new notifications if an administrator extends the subscription or the student renews early to a new expiration timestamp.
+    * Recognizes legacy notifications lacking `exp=` (from prior releases) and skips them cleanly to prevent duplicate dispatch.
+  - **4. Early Renewal & Admin Extension Resiliency**:
+    * Detects subsequent active subscription periods extending beyond the alert window (`expiresAt > alertWindowEnd`) and skips the candidate as already renewed.
+    * When a subscription is extended to a new date, a notification for the extended date is dispatched without conflict.
+  - **5. Safe Retry on Email Delivery Failure**:
+    * If external email dispatch fails, the in-app notification record is preserved with link `/subscribe?exp=${ts}&email=failed`.
+    * Subsequent cron executions detect `email=failed` or `email=pending` and retry ONLY the email without creating duplicate in-app notification records, updating the link to `email=sent` upon successful email dispatch.
+    * Users without configured email addresses are treated as complete without failing or looping.
+    * Detects non-throwing email provider failures (`emailResult?.success !== false` and `failureCount === 0`).
+  - **6. Security Controls & Zero PII Defense**:
+    * Constant-time string comparison (`timingSafeEqualStr`) for `Authorization: Bearer <CRON_SECRET>` or `x-cron-secret` (minimum 16 characters required).
+    * Staff session capability support for `admin:system` or `platform:manage`.
+    * `sanitizeErrorMessage` strips email addresses matching regex `[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+` and replaces them with `[REDACTED_EMAIL]` in all telemetry responses, error logs, and CLI output.
+    * External SMTP / Resend email network calls are NEVER wrapped in Prisma database transactions, eliminating connection pool starvation and database deadlocks.
+  - **7. Protected HTTP Cron Endpoint & CLI Worker**:
+    * `GET /api/cron/subscription-expiry` (`src/app/api/cron/subscription-expiry/route.ts`): Authenticated cron endpoint returning HTTP 200 on complete success, HTTP 207 (Multi-Status) on partial delivery failures, and HTTP 409 on advisory lock contention.
+    * `scripts/dispatch_subscription_expiry_notifications.ts`: Standalone CLI worker for systemd timers or crontab execution with masked user IDs (`usr-***`) and sanitized error output.
+  - **8. Automated Verification & Testing Batteries (100% Green)**:
+    * `tests/test_subscription_expiry_runner.ts`: **93/93 assertions passed (100% GREEN)**.
+    * `tests/test_dec_026_manual_renewal.ts`: **4/4 passed (100% GREEN)**.
+    * `tests/test_admin_user_api_security_and_bigint.ts`: **88/88 passed (100% GREEN)**.
+    * TypeScript Compilation (`pnpm exec tsc --noEmit`): **0 errors**.
+    * Next.js Production Build (`pnpm run build`): **All 39 static and dynamic routes compiled successfully with 0 errors**.
+  - **9. CodeRabbit AI Review Remediation**:
+    * Remediated all 3 review findings: (1) handled users without email in retry flow to prevent infinite failure loops; (2) implemented dedicated `pg.Client` for session advisory lock to eliminate Prisma connection-pool drift; (3) synchronously set in-process guard to prevent check-then-act races.
+    * Re-run completed: **"Review completed, 0 findings across all 8 reviewed files (100% clean)"**.
+  - **10. Operational Runbook & Production Invariants Preserved**:
+    * Authored [`EDCLIPSE_SUBSCRIPTION_EXPIRY_NOTIFICATIONS_RUNBOOK.md`](file:///C:/Users/omarm/.gemini/antigravity/brain/0c638420-58e7-4f04-a1a2-e85394836adb/EDCLIPSE_SUBSCRIPTION_EXPIRY_NOTIFICATIONS_RUNBOOK.md) specifying scheduling frequency (`0 6 * * *` UTC), crontab/systemd configurations, environment variables, monitoring, and recovery procedures.
+    * **Zero Schema Mutations**: `prisma/schema.prisma` is completely untouched. Zero database migrations.
+    * **Production Isolation (Rule 18)**: Running production VPS container `78c156d3efc2` (v1.27.1) remains completely untouched, healthy, and isolated. Zero cron jobs or systemd units installed on production host. Stopped awaiting founder review.
+- **Target Surfaces**: `src/lib/subscription-expiry-runner.ts`, `src/lib/membership-renewal.ts`, `src/app/api/cron/subscription-expiry/route.ts`, `scripts/dispatch_subscription_expiry_notifications.ts`, `tests/test_subscription_expiry_runner.ts`, `package.json`, `pnpm-lock.yaml`, `brain/00_PROJECT_STATUS.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `feat/phase-3-2-subscription-expiry-notifications`
+- **Repository Baseline Commit**: `a4ba1e71df9833e2087991be74f69aaab31fd98a`
+- **Status**: **`LOCALLY IMPLEMENTED & VERIFIED` — 93/93 TESTS GREEN — CODERABBIT 0 FINDINGS — ZERO DB MIGRATIONS — PRODUCTION v1.27.1 LOCKED UNDER RULE 18**
