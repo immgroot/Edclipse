@@ -1124,3 +1124,34 @@
      `crontab -l | grep -v 'cron_subscription_expiry.sh' | crontab -`
    - Verification: `crontab -l | grep -i subscription-expiry || echo "DEACTIVATED"`.
    - Fail-closed secret removal: `sed -i '/^CRON_SECRET=/d' /home/edclipse/Edclipse/.env.production && docker compose -f docker-compose.prod.yml -f docker-compose.candidate-v1.27.2-stage-b.yml up -d --no-deps web`.
+
+---
+
+## 34. v1.27.2 Stage B2 Wrapper Reliability & First Run Verification Handoff
+
+1. **Current Production State**:
+   - **SCHEDULER STATUS**: **ACTIVE & HARDENED**.
+   - Crontab Entry: `CRON_TZ=UTC` / `0 6 * * * /home/edclipse/Edclipse/scripts/cron_subscription_expiry.sh >> /home/edclipse/Edclipse/logs/cron_subscription_expiry.log 2>&1`.
+   - Host User: `edclipse` on Contabo VPS `169.58.74.10`.
+   - Active Application Commit: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`.
+   - Container ID: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060` (`Up (healthy)`, 0 restarts).
+   - First Scheduled Execution Time: **06:00 UTC on Sunday, Nov 1, 2026** (~9 hours away).
+
+2. **Hardened Wrapper Architecture**:
+   - Script: `/home/edclipse/Edclipse/scripts/cron_subscription_expiry.sh` (mode `0700`).
+   - Ephemeral Directory: `TMP_WORK_DIR` created via `mktemp -d` (mode `0700`), files mode `0600`.
+   - Traps: `EXIT`, `INT`, `TERM`, `HUP` guarantee atomic `rm -rf "$TMP_WORK_DIR"` under all termination scenarios.
+   - Outcome-Specific Exit Codes: 0 (HTTP 200), 27 (HTTP 207), 41 (HTTP 401), 49 (HTTP 409), 29 (HTTP 429), 50 (HTTP 5xx), 1 (Transport/Curl Error).
+   - Test Evidence: 7/7 tests passing in `tests/test_cron_wrapper_isolated.sh`.
+
+3. **First Scheduled Execution Monitoring Checklist (06:00 UTC)**:
+   - Command to tail operational log:
+     `tail -f /home/edclipse/Edclipse/logs/cron_subscription_expiry.log`
+   - With 0 eligible candidates, expected entry is:
+     `[2026-11-01 06:00:0X UTC] [SUCCESS] HTTP 200 - {"success":true,"timestamp":"...","decision":"DEC-026","summary":{"checkedCount":0,"eligibleCount":0,"dispatchedCount":0,"failureCount":0}}`
+   - Confirm dual advisory locks release cleanly.
+   - Confirm zero outbound emails sent (as eligible count is 0).
+   - Separate verification note: actual student email delivery remains unverified until a legitimate expiring membership exists in production.
+
+4. **Surgical Emergency Deactivation**:
+   - Command: `crontab -l | grep -v 'cron_subscription_expiry.sh' | crontab -` (removes only subscription cron, preserving database backups and soak telemetry).

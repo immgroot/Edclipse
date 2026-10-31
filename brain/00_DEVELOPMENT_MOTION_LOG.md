@@ -3283,3 +3283,37 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060`
 - **Active Scheduler**: Host Crontab (`0 6 * * *`, `CRON_TZ=UTC`), user `edclipse`
 - **Status**: **`STAGE B2 SCHEDULER ACTIVATED IN PRODUCTION` — 06:00 UTC SCHEDULE INSTALLED — ZERO IMMEDIATE DISPATCH VERIFIED — SURGICAL EMERGENCY DEACTIVATION TESTED**
+
+---
+
+### Motion 2026-11-01.05 — Edclipse v1.27.2 Stage B2: First Scheduled Run Verification & Wrapper Reliability Hardening
+- **Objective**: Execute authorized Stage B2 scheduler monitoring and narrowly scoped wrapper reliability hardening under explicit founder directive (`Founder Decision: GO — Read-only monitoring and narrowly scoped wrapper hardening. No additional live dispatch, application deployment, or scheduler installation authorized`). Inspect actual scheduler status, confirm 06:00 UTC scheduled run timing, harden wrapper script with robust shell traps and temporary directory cleanup across normal exits, timeouts, and signals, develop isolated test suite verifying zero credential/file leakage, execute tests on VPS, synchronize hardened wrapper without altering cron schedule, verify application health and zero database mutations, update living documentation under Rule 17, and maintain Rule 18 operational lock.
+- **Actions Taken**:
+  - **1. Scheduler Timing & Status Inspection**:
+    * Verified current host time on VPS: `Sat Oct 31 20:55:42 UTC 2026` (`21:55:42 CET`).
+    * Confirmed that the first scheduled 06:00 UTC execution has NOT yet occurred (scheduled for `Sun Nov 1 06:00:00 UTC 2026`, ~9 hours in the future).
+    * Confirmed log directory `/home/edclipse/Edclipse/logs/` contains zero log files (proof of zero unintended immediate dispatch during installation).
+    * Preserved existing cron schedule line: `CRON_TZ=UTC` / `0 6 * * * /home/edclipse/Edclipse/scripts/cron_subscription_expiry.sh >> /home/edclipse/Edclipse/logs/cron_subscription_expiry.log 2>&1`.
+  - **2. Wrapper Reliability & Cleanup Hardening**:
+    * Created focused branch `fix/cron-wrapper-trap-cleanup`.
+    * Hardened `scripts/cron_subscription_expiry.sh`:
+      - Created isolated temporary working directory: `TMP_WORK_DIR=$(mktemp -d /tmp/edclipse_cron_work_XXXXXX)` with `umask 077` and `chmod 700`.
+      - Nested credential config (`curl.cfg`) and response body (`resp.json`) with explicit `chmod 600`.
+      - Attached shell traps to `EXIT`, `INT` (SIGINT), `TERM` (SIGTERM), and `HUP` (SIGHUP) via `cleanup()` and `handle_signal()` functions.
+      - Enforced atomic directory removal via `rm -rf "$TMP_WORK_DIR"` under all termination scenarios (normal finish, curl timeout, SIGTERM kill, script error).
+      - Added `set +e` / `set -e` around curl to explicitly differentiate curl transport failures (exit status != 0 or HTTP 000) from application HTTP codes (200, 207, 401, 409, 429, 5xx), logging `[TRANSPORT-ERROR]` and exiting code 1.
+      - Guaranteed zero credential disclosure in logs or process arguments.
+  - **3. Isolated Test Suite & Verification**:
+    * Authored `tests/test_cron_wrapper_isolated.sh` covering 7 test scenarios (syntax, missing env, short secret, flock contention, transport failure cleanup, SIGTERM trap cleanup, log credential secrecy).
+    * Executed test suite on VPS: 7/7 tests PASSED (100% green). Verified zero orphaned temporary files in `/tmp` after transport errors and SIGTERM interruption.
+    * Pushed branch `fix/cron-wrapper-trap-cleanup` to `origin` at commit `89dfcf6`.
+    * Fast-forward merged `fix/cron-wrapper-trap-cleanup` into `main`.
+    * Synchronized hardened wrapper to VPS `/home/edclipse/Edclipse/scripts/cron_subscription_expiry.sh` (mode `0700`).
+  - **4. Production Health & Data Invariants**:
+    * Active container: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060` (`Up (healthy)`, 0 restarts, uptime ~37 min).
+    * Public HTTPS health check: HTTP 200 OK (`database: connected`).
+    * Database row counts and cryptographic hashes 100% matched: `Notification` 25 rows (`5184d98525e506e6b008e49524f66f53`), `SubscriptionPeriod` 0 rows, `Order` 8 rows (`b400b1546945def7118af6d1654c35f9`), `User` 5 rows (`c8190f7f16ec3becf8e30b005a91e61a`).
+- **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060`
+- **Active Scheduler**: Host Crontab (`0 6 * * *`, `CRON_TZ=UTC`), user `edclipse`
+- **Hardened Wrapper**: `/home/edclipse/Edclipse/scripts/cron_subscription_expiry.sh` (mode `0700`, trap-based cleanup)
+- **Status**: **`STAGE B2 WRAPPER HARDENED & VERIFIED` — 7/7 ISOLATED TESTS PASSED — ZERO TEMPORARY LEAKS — FIRST SCHEDULED RUN SCHEDULED FOR 06:00 UTC**

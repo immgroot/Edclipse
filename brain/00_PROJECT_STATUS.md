@@ -880,3 +880,32 @@ The following verification gates represent outstanding real-world validation req
    - Scheduled Execution: First live dispatch will execute at 06:00 UTC daily.
    - Operational Logs: Monitored at `/home/edclipse/Edclipse/logs/cron_subscription_expiry.log`.
    - Surgical Deactivation: `crontab -l | grep -v 'cron_subscription_expiry.sh' | crontab -` (removes only subscription cron, preserving backups and telemetry).
+
+---
+
+## 33. v1.27.2 Stage B2: First Scheduled Run Verification & Wrapper Reliability Hardening (COMPLETE)
+
+1. **Founder Authorization & Execution Summary**:
+   - Authorized under Founder Directive: `Founder Decision: GO — Read-only monitoring and narrowly scoped wrapper hardening. No additional live dispatch, application deployment, or scheduler installation authorized`.
+   - Host VPS: Contabo VPS `169.58.74.10` (`/home/edclipse/Edclipse`).
+   - Active Application Commit: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`.
+   - Active Container ID: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060` (`Up (healthy)`, 0 restarts).
+
+2. **Scheduler Status & Execution Timing**:
+   - Verified system clock on VPS: current time is ~21:00 UTC on Sat Oct 31, 2026.
+   - The first daily 06:00 UTC scheduled run has NOT yet occurred; it is scheduled for `Sun Nov 1 06:00:00 UTC 2026` (~9 hours away).
+   - Confirmed proof of zero immediate dispatch during registration: `/home/edclipse/Edclipse/logs/` contains zero files.
+   - Preserved existing cron schedule line: `CRON_TZ=UTC` / `0 6 * * * /home/edclipse/Edclipse/scripts/cron_subscription_expiry.sh >> /home/edclipse/Edclipse/logs/cron_subscription_expiry.log 2>&1`.
+
+3. **Wrapper Reliability & Trap Cleanup Hardening**:
+   - Developed in focused branch `fix/cron-wrapper-trap-cleanup` (commit `89dfcf6`), merged to `main`.
+   - Wrapped credentials in dedicated ephemeral directory `TMP_WORK_DIR` (mode `0700`) containing inner config files (mode `0600`).
+   - Attached signal traps to `EXIT`, `INT`, `TERM`, and `HUP` guaranteeing atomic `rm -rf "$TMP_WORK_DIR"` under normal exit, timeouts, errors, and signal terminations.
+   - Differentiated transport errors (exit code 1, `[TRANSPORT-ERROR]`) from application HTTP codes (200, 207, 401, 409, 429, 5xx).
+   - Verified 7/7 automated tests in `tests/test_cron_wrapper_isolated.sh` with zero leaked files.
+   - Synchronized production wrapper to VPS `/home/edclipse/Edclipse/scripts/cron_subscription_expiry.sh` (mode `0700`).
+
+4. **Production Health & Data Invariants**:
+   - Container health: `running`, `healthy`, 0 restarts. Public HTTPS health check: HTTP 200 OK.
+   - Database row counts and cryptographic hashes 100% matched: `Notification` 25 rows (`5184d98525e506e6b008e49524f66f53`), `SubscriptionPeriod` 0 rows, `Order` 8 rows, `User` 5 rows.
+   - Outbound emails: 0 sent. Schedulers: exactly 1 cron job, 0 systemd timers.
