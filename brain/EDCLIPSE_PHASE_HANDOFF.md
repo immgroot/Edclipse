@@ -1,10 +1,10 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `d9d2809eb04432350b6240334fe50f8a06ae038f` (`origin/main`, PR #46 Squash-Merged; Application Baseline `d9d2809`)
-**Active Working Branch**: `main` (Head `c462dfa704bd5558d39ce709a11df1c7b14b7cee`; v1.27.2 STAGE A ACTIVE on Production VPS)
-**Current Milestone**: Phase 3.2 v1.27.2 Stage A Controlled Production Deployment COMPLETE
-**Status**: **`v1.27.2 STAGE A PRODUCTION CUTOVER EXECUTED (CONTAINER 10acf3168d75, ~3s DOWNTIME, 100% 6-GATE PRODUCTION ACCEPTANCE GREEN); WEB CSP HARDENED (ZERO 'UNSAFE-EVAL'); NEXT.JS 15.5.28 ACTIVE; DRY-RUN & T-3 NOTIFICATION RUNNER DEPLOYED; STAGE B SCHEDULER LOCKED UNDER RULE 18`**
-**Last Synchronized**: 2026-10-30  
+**Current Baseline Commit**: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb` (`origin/main`, PR #47 Squash-Merged; Application Baseline `71021d9`)
+**Active Working Branch**: `main` (Head `c7c443b95936f87d182427dc3827fe14af4e99a5`; v1.27.2 STAGE B2 ACTIVE on Production VPS)
+**Current Milestone**: Phase 3.2 v1.27.2 Stage B2 Controlled Scheduler Activation COMPLETE & OPERATIONALLY VERIFIED
+**Status**: **`v1.27.2 STAGE B2 PRODUCTION SCHEDULER ACTIVATED (CONTAINER 0a02eb9ae0e4, 0 RESTARTS, 100% HEALTHY); CRONTAB REGISTERED AT 06:00 UTC; HARDENED WRAPPER (89dfcf6) DEPLOYED; PHASE 3.2 INFRASTRUCTURE OPERATIONALLY VERIFIED; PHASE 4.0 ARCHITECTURE PLANNING COMPLETE; GOVERNANCE STOP UNDER RULE 18`**
+**Last Synchronized**: 2026-11-01  
 
 ---
 
@@ -1179,3 +1179,51 @@
      * Transition focus to Phase 4.0: Production Learner Onboarding & Storefront Scaling.
      * Implement optional webhook telemetry reception for Resend bounce and delivery tracking.
      * Monitor production logs post-06:00 UTC autonomously.
+
+---
+
+## 36. Phase 4.1 Resend Delivery Webhook Observability & Correlation Handoff
+
+1. **Current Architectural State**:
+   - **PHASE 4.1 STATUS**: **LOCALLY IMPLEMENTED & VERIFIED** (Draft PR Prepared).
+   - Dedicated Branch: `feat/phase-4-1-resend-webhook-observability` branched from `main` (`c7c443b95936f87d182427dc3827fe14af4e99a5`).
+   - Webhook Ingestion Route: `POST /api/webhooks/resend` (`src/app/api/webhooks/resend/route.ts`).
+   - Svix Signature Verifier: `src/lib/resend-webhook-verifier.ts` (HMAC-SHA256, 300s replay window, constant-time `crypto.timingSafeEqual`).
+   - Ingestion & State Machine Service: `src/lib/resend-webhook-service.ts` (masked PII logging, monotonic status ranking, atomic `svixId` deduplication).
+   - Outbound Correlation: `src/lib/email.ts` captures Resend email IDs and attaches opaque `notificationId` metadata tag; `src/lib/subscription-expiry-runner.ts` persists `emailProviderId` and status to `Notification`.
+   - Forward Migration: `prisma/migrations/20261101120000_email_webhook_events/migration.sql` adds `EmailWebhookEvent` table and `Notification` tracking fields.
+
+2. **Automated Test Battery Verification**:
+   - Webhook Security Test Suite: `tests/test_resend_webhook_security.ts` — **15/15 Scenarios PASSED (100% GREEN)**.
+     * Scenario 1: Missing Svix headers rejected with HTTP 400.
+     * Scenario 2: Invalid Svix secret configuration fails closed with HTTP 500.
+     * Scenario 3: Forged Svix signature rejected with HTTP 401.
+     * Scenario 4: Wrong secret signature rejected with HTTP 401.
+     * Scenario 5: Tampered payload rejected with HTTP 401.
+     * Scenario 6: Stale timestamp (> 300s) rejected with HTTP 401.
+     * Scenario 7: Future timestamp (> 300s) rejected with HTTP 401.
+     * Scenario 8: Valid signature accepted with HTTP 200.
+     * Scenario 9: Oversized payload (> 64 KB) rejected with HTTP 413.
+     * Scenario 10: Masked recipient email stored without student PII.
+     * Scenario 11: Monotonic state machine prevents out-of-order delivery state regression.
+     * Scenario 12: Replay attack with duplicate `svixId` handled idempotently without error.
+     * Scenario 13: Uncorrelated webhook handled safely without crashing.
+     * Scenario 14: Rate limiting threshold enforces HTTP 429.
+     * Scenario 15: Full end-to-end correlation from outbound dispatch to webhook delivery.
+   - Regression Test Battery: `tests/test_subscription_expiry_runner.ts` — **174/174 assertions PASSED (100% GREEN)**.
+   - Static Typecheck: `pnpm.cmd exec tsc --noEmit` — **0 errors**.
+
+3. **Privacy & Security Guarantees**:
+   - Zero student emails or user IDs in webhook correlation tags (`notificationId` is an opaque UUID/CUID).
+   - Raw recipient emails are masked prior to storage in `EmailWebhookEvent.recipientMasked`.
+   - Monotonic state hierarchy: `BOUNCED` / `COMPLAINED` [3] > `DELIVERED` [2] > `SENT` / `DELAYED` [1] > `PENDING` [0]. Late-arriving `email.sent` webhooks cannot overwrite terminal delivery states.
+   - Rate limit of 300 req/min per IP prevents DoS amplification.
+   - 64 KB request body limit prevents memory exhaustion.
+
+4. **Production Governance Boundaries (Rule 18)**:
+   - PR Status: **DRAFT ONLY** (`feat/phase-4-1-resend-webhook-observability` &rarr; `main`).
+   - Merge: **STRICTLY PROHIBITED** until explicit founder authorization.
+   - Production Deployment: **STRICTLY PROHIBITED**.
+   - Database Migration on VPS: **STRICTLY PROHIBITED**.
+   - Resend Live Webhook Activation: **STRICTLY PROHIBITED** until application deployment is complete.
+

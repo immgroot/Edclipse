@@ -6,50 +6,72 @@ export interface EmailPayload {
   subject: string;
   html: string;
   text: string;
+  tags?: Array<{ name: string; value: string }>;
+  headers?: Record<string, string>;
 }
 
 /**
  * Pluggable email delivery abstraction for Edclipse.
  * In development / CI or without an external mail provider key,
- * logs formatted output to console and returns success.
+ * logs formatted output to console and returns success with synthetic message ID.
  * In production, seamlessly integrates with Resend or SMTP when configured.
  */
-export async function sendEmail({ to, subject, html, text }: EmailPayload): Promise<{ success: boolean; error?: string }> {
+export async function sendEmail({
+  to,
+  subject,
+  html,
+  text,
+  tags,
+  headers,
+}: EmailPayload): Promise<{ success: boolean; id?: string; error?: string }> {
   try {
     // 1. Production Resend integration if RESEND_API_KEY is present
     if (process.env.RESEND_API_KEY) {
+      const resendBody: any = {
+        from: process.env.EMAIL_FROM || "Edclipse <onboarding@resend.dev>",
+        to,
+        subject,
+        html,
+        text,
+      };
+
+      if (tags && tags.length > 0) {
+        resendBody.tags = tags;
+      }
+      if (headers) {
+        resendBody.headers = headers;
+      }
+
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          from: process.env.EMAIL_FROM || "Edclipse <onboarding@resend.dev>",
-          to,
-          subject,
-          html,
-          text,
-        }),
+        body: JSON.stringify(resendBody),
       });
 
+      const resData = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        console.error("[Email] Resend API error:", errorData);
+        console.error("[Email] Resend API error:", resData);
         return { success: false, error: "Failed to send email via provider." };
       }
-      return { success: true };
+      return { success: true, id: resData?.id };
     }
 
     // 2. Fallback / Development / Testing logging
+    const mockId = `mock_${crypto.randomUUID()}`;
     console.log(`\n==================================================`);
     console.log(`[EDCLIPSE EMAIL SERVICE]`);
+    console.log(`ID: ${mockId}`);
     console.log(`To: ${to}`);
     console.log(`Subject: ${subject}`);
+    if (tags && tags.length > 0) console.log(`Tags: ${JSON.stringify(tags)}`);
     console.log(`Text:\n${text}`);
     console.log(`==================================================\n`);
 
-    return { success: true };
+    return { success: true, id: mockId };
   } catch (err: any) {
     console.error("[Email] Delivery failure:", err);
     return { success: false, error: err?.message || "Email delivery failed." };
@@ -586,6 +608,7 @@ export async function sendSubscriptionExpiryEmail({
   daysRemaining,
   expiresAt,
   renewalUrl,
+  notificationId,
 }: {
   email: string;
   name: string;
@@ -593,7 +616,8 @@ export async function sendSubscriptionExpiryEmail({
   daysRemaining: number;
   expiresAt: Date;
   renewalUrl?: string;
-}): Promise<{ success: boolean; error?: string }> {
+  notificationId?: string;
+}): Promise<{ success: boolean; id?: string; error?: string }> {
   const targetUrl = renewalUrl || `${getAppUrl()}/subscribe`;
   const dayText = daysRemaining === 1 ? "1 day" : `${daysRemaining} days`;
   const subject = `Your ${tierName} membership expires in ${dayText} — Edclipse`;

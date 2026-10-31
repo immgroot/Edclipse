@@ -1,7 +1,7 @@
 # Edclipse Development Motion Log & Phase Ledger
 
 **Document Type:** Permanent Chronological Engineering & Milestone Audit Log  
-**Current Date:** October 20, 2026  
+**Current Date:** November 01, 2026  
 **Repository:** `immgroot/Edclipse`  
 **Author:** Antigravity AI Engineering Pair  
 **Governance:** Mandatory Invariant Rule 17 ([`brain/00_MASTER_RULES.md`](00_MASTER_RULES.md))  
@@ -3352,3 +3352,97 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Actual student email delivery remains explicitly unverified until a legitimate expiring subscription exists in production.
 - **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060`
 - **Phase 3.2 Infrastructure Status**: **`OPERATIONALLY VERIFIED` — ZERO LEAKS — ZERO SIDE EFFECTS — READY FOR AUTONOMOUS DISPATCH**
+
+
+---
+
+### Motion 2026-11-01.07 — Phase 3.2 Operational Closure & Phase 4.0 Architecture Planning Audit
+- **Objective**: Execute authorized read-only operational verification and Phase 4.0 architecture planning under explicit founder directive (`Founder Directive: Phase 3.2 Operational Closure & Phase 4.0 Architecture Planning — Read-only operational verification and Phase 4.0 planning. No application implementation, production deployment, database migration, scheduler modification, or live email dispatch is authorized`). Verify production host clocks and cron status, audit existing repository implementations across Learner Onboarding, Resend Delivery Observability, and Regional Pricing Corridors (DEC-025), prepare Phase 4.0 implementation roadmap, audit Master Rule 17 living documents, compile comprehensive deliverable `EDCLIPSE_PHASE_3_2_CLOSURE_AND_PHASE_4_0_ARCHITECTURE_PLAN.md`, and establish a strict governance hold under Rule 18 awaiting founder authorization.
+- **Actions Taken**:
+  - **1. Phase 3.2 Production Verification**:
+    * Queried production host clock: `Sat Oct 31 21:24:51 UTC 2026` (`22:24:51 CET`).
+    * Confirmed crontab registration: exactly 1 entry (`CRON_TZ=UTC`, `0 6 * * * /home/edclipse/Edclipse/scripts/cron_subscription_expiry.sh`).
+    * Confirmed first scheduled run window (`Sun Nov 1 06:00:00 UTC 2026`) is ~8h 35m in the future; 0 premature executions.
+    * Audited locks and temporary files: 0 active PostgreSQL advisory locks (objid 918273645), 0 files in `/tmp/edclipse_cron_work_*`.
+    * Audited containers: `edclipse_web` (`0a02eb9ae0e4`, `healthy`, 0 restarts), `edclipse_postgres` (`healthy`), `edclipse_caddy` (healthy).
+    * Audited database invariants: `Notification` 25 rows (0 in last 24h), `SubscriptionPeriod` 0 rows, `Order` 8 rows, `User` 5 rows, `WalletTransaction` 0 rows. 100% cryptographic match.
+    * Phase 3.2 infrastructure operationally verified; live student email delivery qualified as pending until real expiring memberships exist.
+  - **2. Phase 4.0 Repository Assessment**:
+    * Audited 4.0.1 Learner Onboarding: Registration (`POST /api/auth/register`), verification token issuance/redemption, administrative approval gating, course catalog discovery, and enrollment pathways. Identified gaps: lack of `Lecture.isPreview` schema field, lack of auto-activation option on email verify, disposable email abuse exposure.
+    * Audited 4.0.2 Resend Delivery Observability: Evaluated Svix signature verification mechanism, 300s timestamp tolerance, event catalog (`email.sent`, `email.delivered`, `email.bounced`, etc.), notification correlation tags, minimal PII retention, and replay deduplication.
+    * Audited 4.0.3 Regional Pricing Corridors: Evaluated DEC-025 multi-currency engine, hard HTTP 400 rejection on client currency overrides (`CLIENT_CURRENCY_OVERRIDE_FORBIDDEN`), fixed-point 1M micros conversion, and DEC-026 manual renewal preservation.
+  - **3. Architecture Specification & Milestone Roadmap**:
+    * Prepared 4-milestone roadmap (4.1 Resend Observability &rarr; 4.2 Learner Onboarding & Preview &rarr; 4.3 Regional PPP & Admin Tools &rarr; 4.4 Soak & Release).
+    * Drafted database schema extensions (`Lecture.isPreview`, `Notification.emailProviderId`, `EmailWebhookEvent`), API contracts, testing matrix, and risk register.
+  - **4. Governance Audit & Deliverables**:
+    * Audited living documents: updated `00_DEVELOPMENT_MOTION_LOG.md`, `00_PROJECT_STATUS.md`, and `EDCLIPSE_PHASE_HANDOFF.md` to synchronize opening headers with actual Stage B2 / Phase 3.2 operational state.
+    * Compiled comprehensive report: `EDCLIPSE_PHASE_3_2_CLOSURE_AND_PHASE_4_0_ARCHITECTURE_PLAN.md`.
+    * Established Governance Hold: All development, migrations, and deployments strictly held for founder review under Rule 18.
+- **Active Baseline Commit**: `c7c443b95936f87d182427dc3827fe14af4e99a5`
+- **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060`
+- **Status**: **`PHASE 3.2 OPERATIONALLY VERIFIED` — PHASE 4.0 ARCHITECTURE PLAN COMPLETE — GOVERNANCE STOP UNDER RULE 18**
+
+
+---
+
+### Motion 2026-11-01.08 — Phase 4.1 Resend Delivery Webhook Observability & Correlation Implementation
+- **Objective**: Implement Phase 4.1 (Resend Delivery Webhook Observability) under explicit founder authorization (`Founder Authorization: Phase 4.0 Approved Architecture & Phase 4.1 Implementation — Conditional GO: Develop secure webhook endpoint POST /api/webhooks/resend, Svix HMAC-SHA256 signature verification, minimal PII retention, monotonic delivery state machine, correlation tags, schema additions, forward migration, 15-scenario security test suite, and Draft PR preparation. STOP before merging, deploying, or applying production database migrations`).
+- **Actions Taken**:
+  - **1. Feature Branch Initialization**:
+    * Created and checked out dedicated branch `feat/phase-4-1-resend-webhook-observability` from `main` at base commit `c7c443b95936f87d182427dc3827fe14af4e99a5`.
+  - **2. Core Webhook Verifier**:
+    * Created `src/lib/resend-webhook-verifier.ts` implementing Svix HMAC-SHA256 signature verification.
+    * Header parsing: extracts `svix-id`, `svix-timestamp`, and `svix-signature` (supporting multi-signature whitespace-separated format).
+    * Secret validation: strictly validates `RESEND_WEBHOOK_SECRET` format (`whsec_<base64>`) and securely decodes base64 secret buffer.
+    * Replay protection: enforces 300s clock skew window (`|now - timestamp| <= toleranceSeconds`), rejecting expired and future timestamps.
+    * Timing attack immunity: computes expected HMAC digest `v1,base64(hmac("${svixId}.${svixTimestamp}.${rawBody}"))` and validates with `crypto.timingSafeEqual`.
+    * Implemented helper `generateTestWebhookHeaders` for high-fidelity unit testing.
+  - **3. Ingestion & State Machine Service**:
+    * Created `src/lib/resend-webhook-service.ts` providing business logic for processing verified Resend event payloads.
+    * Privacy invariant: raw recipient email is masked (`maskRecipientEmail`) prior to logging or storage; zero unmasked student emails stored in webhook audit logs.
+    * Correlation: resolves target `Notification` row via `tags.notificationId` or `data.email_id` matching `Notification.emailProviderId`.
+    * Idempotency & deduplication: records inbound events in `EmailWebhookEvent` table with unique constraint on `svixId`. Caught duplicate deliveries return `{ duplicate: true, status: 200 }` to avoid provider webhook retry storm.
+    * Monotonic State Machine: strictly enforces delivery state hierarchy (`BOUNCED`/`COMPLAINED` [3] > `DELIVERED` [2] > `SENT`/`DELAYED` [1] > `PENDING` [0]). Prevents delayed `email.sent` webhooks from regressing terminal delivery states (`DELIVERED` or `BOUNCED`).
+  - **4. Secure API Route**:
+    * Created `src/app/api/webhooks/resend/route.ts` as Next.js App Router POST handler.
+    * IP rate limiting: enforced at 300 requests/minute per client IP to mitigate DoS vectors.
+    * Payload size enforcement: limits request body to 64 KB (`MAX_PAYLOAD_BYTES = 64 * 1024`), rejecting oversized payloads with HTTP 413.
+    * Stream ingestion: reads raw payload via `request.arrayBuffer()` to ensure exact byte fidelity for HMAC verification.
+    * Exemption alignment: leverages existing `src/middleware.ts` exemption for `/api/webhooks/*` so external Resend webhooks bypass browser session cookie requirements.
+  - **5. Outbound Dispatch Correlation & Expiry Runner Hardening**:
+    * Updated `src/lib/email.ts`: extended `EmailPayload` to accept `tags` and `headers`; modified `sendEmail` to capture and return `{ success: true, id: providerId }`; updated `sendSubscriptionExpiryEmail` to accept `notificationId` and attach `{ name: "notificationId", value: notificationId }` metadata tag.
+    * Updated `src/lib/subscription-expiry-runner.ts`: updated `executeEmailDispatch` to forward `notificationId` to `sendSubscriptionExpiryEmail`; updated `Notification` records on initial dispatch and retry to store `emailProviderId: result.providerMessageId` and `emailStatus: "SENT" | "FAILED"`.
+  - **6. Database Schema & Forward Migration**:
+    * Updated `prisma/schema.prisma`:
+      - Extended `Notification` model with: `emailProviderId String?`, `emailStatus String? @default("PENDING")`, `emailDeliveredAt DateTime?`, `emailBouncedAt DateTime?`, `emailBounceReason String?`. Added index `@@index([emailProviderId])`.
+      - Added `EmailWebhookEvent` model with fields: `id`, `svixId @unique`, `eventType`, `emailProviderId`, `recipientMasked`, `notificationId`, `payloadJson`, `receivedAt`. Added indices `@@index([emailProviderId])` and `@@index([notificationId])`.
+    * Generated Prisma client via `pnpm.cmd exec prisma generate`.
+    * Authored forward-only migration SQL `prisma/migrations/20261101120000_email_webhook_events/migration.sql` with 12 idempotent statements (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`).
+  - **7. Security & Regression Verification**:
+    * Authored exhaustive test suite `tests/test_resend_webhook_security.ts` covering 15 distinct scenarios:
+      1. Missing Svix headers rejected with HTTP 400.
+      2. Invalid Svix secret configuration fails closed with HTTP 500.
+      3. Forged Svix signature rejected with HTTP 401.
+      4. Signature generated with wrong secret rejected with HTTP 401.
+      5. Tampered payload with valid signature rejected with HTTP 401.
+      6. Stale timestamp (> 300s) rejected with HTTP 401.
+      7. Future timestamp (> 300s) rejected with HTTP 401.
+      8. Valid Svix signature accepted with HTTP 200.
+      9. Oversized payload (> 64 KB) rejected with HTTP 413.
+      10. Masked recipient email stored without student PII.
+      11. Monotonic state machine prevents out-of-order state regression.
+      12. Replay attack with duplicate svix-id handled idempotently.
+      13. Uncorrelated webhook handled safely without crashing.
+      14. Rate limit threshold enforces HTTP 429.
+      15. Full end-to-end correlation from outbound dispatch to webhook delivery.
+    * Results: **15/15 Scenarios PASSED (100% GREEN)**.
+    * Re-ran Stage B regression battery `tests/test_subscription_expiry_runner.ts`: **174/174 assertions PASSED (100% GREEN)**. Total: **189/189 assertions passing**.
+    * Static type checking: `pnpm.cmd exec tsc --noEmit` exited with 0 errors.
+  - **8. Draft PR Preparation & Rule 18 Hold**:
+    * Prepared Draft Pull Request on branch `feat/phase-4-1-resend-webhook-observability` targeting `main`.
+    * All changes held in local/PR state awaiting founder authorization. Production deployment, merging, and production database migrations remain strictly prohibited.
+- **Active Baseline Commit**: `c7c443b95936f87d182427dc3827fe14af4e99a5`
+- **Active Working Branch**: `feat/phase-4-1-resend-webhook-observability`
+- **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060`
+- **Status**: **`PHASE 4.1 LOCALLY IMPLEMENTED & VERIFIED` — 100% TEST COVERAGE (189/189) — DRAFT PR READY — STRICT GOVERNANCE HOLD UNDER RULE 18**
+

@@ -1009,25 +1009,51 @@ model LoyaltySetting {
 }
 
 model Notification {
-  id          String    @id @default(cuid())
-  userId      String
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title       String
-  message     String
-  type        String    @default("INFO") // "INFO", "PROMOTION", "ACCOUNT", "PAYMENT", "SYSTEM"
-  link        String?
-  isRead      Boolean   @default(false)
-  readAt      DateTime?
-  isPopup     Boolean   @default(false)
-  dismissedAt DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id                String    @id @default(cuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title             String
+  message           String
+  type              String    @default("INFO") // "INFO", "PROMOTION", "ACCOUNT", "PAYMENT", "SYSTEM"
+  link              String?
+  isRead            Boolean   @default(false)
+  readAt            DateTime?
+  isPopup           Boolean   @default(false)
+  dismissedAt       DateTime?
+  emailProviderId   String?   // Resend Message ID (e.g. "msg_123456")
+  emailStatus       String    @default("PENDING") // "PENDING", "SENT", "DELIVERED", "BOUNCED", "COMPLAINED", "NOT_CONFIGURED"
+  emailDeliveredAt  DateTime?
+  emailBouncedAt    DateTime?
+  emailBounceReason String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   @@index([userId])
   @@index([userId, isRead])
   @@index([userId, createdAt])
   @@index([isRead])
   @@index([createdAt])
+  @@index([emailProviderId])
+}
+
+model EmailWebhookEvent {
+  id              String   @id @default(cuid())
+  svixId          String   @unique // Unique provider event identifier for deduplication
+  emailProviderId String?  // Resend email ID (data.id / data.email_id)
+  eventType       String   // "email.sent", "email.delivered", "email.bounced", etc.
+  status          String   @default("PROCESSED") // "PROCESSED", "IGNORED", "FAILED"
+  recipientMasked String?  // Sanitized email (e.g. "s***@example.com") - zero unmasked PII
+  bounceType      String?  // "permanent" | "transient"
+  bounceMessage   String?  // Sanitized bounce error message
+  notificationId  String?  // Correlated Notification.id (if tag matched)
+  eventCreatedAt  DateTime // Provider timestamp
+  processedAt     DateTime @default(now())
+  errorMessage    String?  // Processing error if status == "FAILED"
+
+  @@index([emailProviderId])
+  @@index([eventType])
+  @@index([notificationId])
+  @@index([processedAt])
 }
 
 model FAQ {

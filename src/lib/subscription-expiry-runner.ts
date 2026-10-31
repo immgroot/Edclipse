@@ -579,6 +579,7 @@ interface EmailDispatchAttemptResult {
   delivered: boolean;
   isProviderFailure: boolean;
   errorMessage: string | null;
+  providerMessageId?: string | null;
 }
 
 /**
@@ -586,7 +587,7 @@ interface EmailDispatchAttemptResult {
  * failure classification (distinguishing provider infrastructure outages from recipient errors).
  */
 async function executeEmailDispatch(
-  dispatchFn: (args: any) => Promise<{ success: boolean; error?: string }>,
+  dispatchFn: (args: any) => Promise<{ success: boolean; id?: string; error?: string }>,
   args: {
     email: string;
     name: string;
@@ -594,19 +595,26 @@ async function executeEmailDispatch(
     daysRemaining: number;
     expiresAt: Date;
     renewalUrl: string;
+    notificationId?: string;
   }
 ): Promise<EmailDispatchAttemptResult> {
   try {
     const res = await dispatchFn(args);
     const delivered = res?.success !== false;
     if (delivered) {
-      return { delivered: true, isProviderFailure: false, errorMessage: null };
+      return {
+        delivered: true,
+        isProviderFailure: false,
+        errorMessage: null,
+        providerMessageId: (res as any)?.id || null,
+      };
     }
     const errText = res?.error || "Email delivery failed via provider";
     return {
       delivered: false,
       isProviderFailure: isProviderLevelFailure(errText),
       errorMessage: errText,
+      providerMessageId: null,
     };
   } catch (err: any) {
     const errText =
@@ -617,6 +625,7 @@ async function executeEmailDispatch(
       delivered: false,
       isProviderFailure: isProviderLevelFailure(err) || isProviderLevelFailure(errText),
       errorMessage: errText,
+      providerMessageId: null,
     };
   }
 }
@@ -848,19 +857,21 @@ export async function runSubscriptionExpiryJob(
             }
             let emailSent = !freshSub.user.email;
             let providerErr: string | null = null;
+            let retryDispatchOutcome: EmailDispatchAttemptResult | null = null;
             if (freshSub.user.email) {
               providerAttempts++;
-              const dispatchOutcome = await executeEmailDispatch(dispatchEmail, {
+              retryDispatchOutcome = await executeEmailDispatch(dispatchEmail, {
                 email: freshSub.user.email,
                 name: freshSub.user.name || "Student",
                 tierName: planName,
                 daysRemaining: evalResult.daysRemaining,
                 expiresAt: freshSub.expiresAt,
                 renewalUrl: `${getAppUrl()}/subscribe`,
+                notificationId: existingAlert.id,
               });
-              emailSent = dispatchOutcome.delivered;
-              providerErr = dispatchOutcome.errorMessage;
-              if (dispatchOutcome.isProviderFailure) {
+              emailSent = retryDispatchOutcome.delivered;
+              providerErr = retryDispatchOutcome.errorMessage;
+              if (retryDispatchOutcome.isProviderFailure) {
                 providerFailures++;
               }
             }
@@ -870,6 +881,8 @@ export async function runSubscriptionExpiryJob(
                 where: { id: existingAlert.id },
                 data: {
                   link: formatExpiryNotificationLink(freshSub.expiresAt, "sent"),
+                  emailStatus: "SENT",
+                  ...(retryDispatchOutcome?.providerMessageId ? { emailProviderId: retryDispatchOutcome.providerMessageId } : {}),
                 },
               });
               telemetry.retriedEmailCount++;
@@ -880,6 +893,7 @@ export async function runSubscriptionExpiryJob(
                 where: { id: existingAlert.id },
                 data: {
                   link: formatExpiryNotificationLink(freshSub.expiresAt, "failed"),
+                  emailStatus: "FAILED",
                 },
               });
               telemetry.failureCount++;
@@ -930,19 +944,21 @@ export async function runSubscriptionExpiryJob(
           // Step 2: External Email Delivery (Decoupled from DB Transaction)
           let emailDelivered = false;
           let dispatchErr: string | null = null;
+          let initialDispatchOutcome: EmailDispatchAttemptResult | null = null;
           if (freshSub.user.email) {
             providerAttempts++;
-            const dispatchOutcome = await executeEmailDispatch(dispatchEmail, {
+            initialDispatchOutcome = await executeEmailDispatch(dispatchEmail, {
               email: freshSub.user.email,
               name: freshSub.user.name || "Student",
               tierName: planName,
               daysRemaining: evalResult.daysRemaining,
               expiresAt: freshSub.expiresAt,
               renewalUrl: `${getAppUrl()}/subscribe`,
+              notificationId: initialNotification.id,
             });
-            emailDelivered = dispatchOutcome.delivered;
-            dispatchErr = dispatchOutcome.errorMessage;
-            if (dispatchOutcome.isProviderFailure) {
+            emailDelivered = initialDispatchOutcome.delivered;
+            dispatchErr = initialDispatchOutcome.errorMessage;
+            if (initialDispatchOutcome.isProviderFailure) {
               providerFailures++;
             }
           } else {
@@ -955,6 +971,8 @@ export async function runSubscriptionExpiryJob(
             where: { id: initialNotification.id },
             data: {
               link: formatExpiryNotificationLink(freshSub.expiresAt, emailDelivered ? "sent" : "failed"),
+              emailStatus: emailDelivered ? "SENT" : "FAILED",
+              ...(initialDispatchOutcome?.providerMessageId ? { emailProviderId: initialDispatchOutcome.providerMessageId } : {}),
             },
           });
 
