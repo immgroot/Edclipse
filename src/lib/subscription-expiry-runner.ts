@@ -539,6 +539,43 @@ export function formatExpiryNotificationLink(expiresAt: Date, emailStatus: "sent
 }
 
 /**
+ * Determines if an email delivery error indicates an external provider outage
+ * (e.g. timeouts, connection drops, 5xx server errors, rate limits) versus a
+ * per-recipient address error (e.g. invalid mailbox, hard bounce).
+ */
+export function isProviderLevelFailure(err: any): boolean {
+  if (!err) return false;
+  const code = typeof err === "object" ? err?.code : undefined;
+  const msg = typeof err === "string" ? err : String(err?.message || err?.error || err);
+  if (code === "ETIMEDOUT" || code === "ECONNRESET" || code === "ECONNREFUSED" || code === "ENOTFOUND") {
+    return true;
+  }
+  return /timeout|connection refused|connection reset|\b500\b|\b502\b|\b503\b|\b504\b|\b429\b|rate limit|service unavailable|provider timeout/i.test(msg);
+}
+
+/**
+ * Evaluates provider failure rate against the circuit breaker threshold.
+ */
+function evaluateCircuitBreaker(
+  attempts: number,
+  failures: number,
+  minAttempts: number,
+  threshold: number
+): { tripped: boolean; message?: string } {
+  if (attempts < minAttempts) {
+    return { tripped: false };
+  }
+  const rate = failures / attempts;
+  if (rate > threshold) {
+    return {
+      tripped: true,
+      message: `Email provider circuit breaker tripped: provider failure rate ${(rate * 100).toFixed(1)}% exceeded ${(threshold * 100).toFixed(1)}% threshold after ${attempts} attempts. Batch aborted early.`,
+    };
+  }
+  return { tripped: false };
+}
+
+/**
  * Executes the complete subscription expiry background notification job.
  * Independent of student website sessions; safe for automated crontab or API invocation.
  */
@@ -598,17 +635,15 @@ export async function runSubscriptionExpiryJob(
     let offset = 0;
     let actionableProcessed = 0;
     const PAGE_SIZE = maxBatchSize;
-    const MAX_SCAN_LIMIT = maxBatchSize * 10; // Defensive ceiling: examine at most 500 records per run
     let providerAttempts = 0;
     let providerFailures = 0;
     let circuitBreakerTripped = false;
 
     while (
       actionableProcessed < maxBatchSize &&
-      telemetry.checkedCount < MAX_SCAN_LIMIT &&
       !circuitBreakerTripped
     ) {
-      const pageLimit = Math.min(PAGE_SIZE, MAX_SCAN_LIMIT - telemetry.checkedCount);
+      const pageLimit = PAGE_SIZE;
       const candidates: SubscriptionCandidate[] = await db.subscriptionPeriod.findMany({
         where: {
           status: "ACTIVE",
@@ -632,7 +667,7 @@ export async function runSubscriptionExpiryJob(
             select: { id: true, name: true },
           },
         },
-        orderBy: { expiresAt: "asc" },
+        orderBy: [{ expiresAt: "asc" }, { id: "asc" }],
         skip: offset,
         take: pageLimit,
       });
@@ -819,15 +854,13 @@ export async function runSubscriptionExpiryJob(
             }
 
             // Circuit Breaker Evaluation after retry email attempt
-            if (providerAttempts >= circuitBreakerMinAttempts) {
-              const failureRate = providerFailures / providerAttempts;
-              if (failureRate > circuitBreakerFailureRate) {
-                runnerCode = "CIRCUIT_BREAKER_TRIPPED";
-                runnerMessage = `Email provider circuit breaker tripped: failure rate ${(failureRate * 100).toFixed(1)}% exceeded ${(circuitBreakerFailureRate * 100).toFixed(1)}% threshold after ${providerAttempts} attempts. Batch aborted early.`;
-                console.warn(`[ExpiryRunner] ${runnerMessage}`);
-                circuitBreakerTripped = true;
-                break;
-              }
+            const cbStatus = evaluateCircuitBreaker(providerAttempts, providerFailures, circuitBreakerMinAttempts, circuitBreakerFailureRate);
+            if (cbStatus.tripped) {
+              runnerCode = "CIRCUIT_BREAKER_TRIPPED";
+              runnerMessage = cbStatus.message;
+              console.warn(`[ExpiryRunner] ${runnerMessage}`);
+              circuitBreakerTripped = true;
+              break;
             }
 
             if (actionableProcessed >= maxBatchSize) {
@@ -910,15 +943,13 @@ export async function runSubscriptionExpiryJob(
           }
 
           // Circuit Breaker Evaluation after initial dispatch email attempt
-          if (providerAttempts >= circuitBreakerMinAttempts) {
-            const failureRate = providerFailures / providerAttempts;
-            if (failureRate > circuitBreakerFailureRate) {
-              runnerCode = "CIRCUIT_BREAKER_TRIPPED";
-              runnerMessage = `Email provider circuit breaker tripped: failure rate ${(failureRate * 100).toFixed(1)}% exceeded ${(circuitBreakerFailureRate * 100).toFixed(1)}% threshold after ${providerAttempts} attempts. Batch aborted early.`;
-              console.warn(`[ExpiryRunner] ${runnerMessage}`);
-              circuitBreakerTripped = true;
-              break;
-            }
+          const cbStatus = evaluateCircuitBreaker(providerAttempts, providerFailures, circuitBreakerMinAttempts, circuitBreakerFailureRate);
+          if (cbStatus.tripped) {
+            runnerCode = "CIRCUIT_BREAKER_TRIPPED";
+            runnerMessage = cbStatus.message;
+            console.warn(`[ExpiryRunner] ${runnerMessage}`);
+            circuitBreakerTripped = true;
+            break;
           }
 
           if (actionableProcessed >= maxBatchSize) {

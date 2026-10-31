@@ -1275,7 +1275,7 @@ async function runTestSuite() {
       const isFirst = attemptIndex === 0;
       attemptIndex++;
       if (isFirst) {
-        return { success: false, error: "SMTP 550 Mailbox temporarily unavailable" };
+        return { success: false, error: "ETIMEDOUT: Connection timed out to SMTP mail provider" };
       }
       return { success: true };
     };
@@ -1297,13 +1297,15 @@ async function runTestSuite() {
     // Verify that the batch advisory lock is cleanly released when circuit breaker trips
     const lockStatus = { released: false };
     const mockAdvisoryLockDb: any = {
-      $queryRaw: async (query: any) => {
+      $queryRaw: async (query: any, ...values: any[]) => {
         const text = String(query);
         if (text.includes("pg_try_advisory_lock")) {
           return [{ locked: true }];
         }
         if (text.includes("pg_advisory_unlock")) {
-          lockStatus.released = true;
+          if (values.length === 1 && values[0] === SUBSCRIPTION_EXPIRY_ADVISORY_LOCK_ID) {
+            lockStatus.released = true;
+          }
           return [{ unlocked: true }];
         }
         return [];
@@ -1416,7 +1418,7 @@ async function runTestSuite() {
       const isFirst = retryAttemptIndex === 0;
       retryAttemptIndex++;
       if (isFirst) {
-        return { success: false, error: "SMTP 550 Mailbox temporarily unavailable" };
+        return { success: false, error: "503 Service Unavailable: Resend SMTP gateway error" };
       }
       return { success: true };
     };
