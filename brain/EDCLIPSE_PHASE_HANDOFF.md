@@ -730,3 +730,52 @@
    - CodeRabbit review executed and remediated to **0 findings (100% clean)**.
    - Post-merge GitHub Actions CI Run `41117508771` completed with **100% SUCCESS**.
    - Production VPS environment running v1.27.0 untouched; zero database migrations or backfills; production deployment locked under Rule 18.
+
+
+## 22. Phase 3.2 / Milestone 3.2.1 — Security Patch & Content Security Policy (CSP) Hardening
+
+1. **Development Authorization & Scope**:
+   - Authorized by Founder Directive following v1.27.1 production release and assessment roadmap.
+   - Dedicated feature branch: `feat/phase-3-2-security-patch-and-csp-hardening`.
+   - Baseline: Repository commit `cc9358c003143c53ac74ad7b65f0bc4518690486`, running production v1.27.1 container `78c156d3efc2`.
+
+2. **Next.js Security Maintenance & Supply Chain Hardening**:
+   - Analyzed installed Next.js version: `15.5.26`.
+   - Assessed vulnerabilities:
+     * `GHSA-4jqv-mc3x-m676` / `GHSA-mcj8-r9mp-w47p`: Next.js SSG/ISR cache poisoning leading to cross-user content substitution and persistent DoS (vulnerable `<15.5.27`, patched `>=15.5.27`).
+     * `GHSA-2464-fhr4-w9xw`: Unauthenticated Remote Code Execution in Image Optimization API when SVG files are used (vulnerable `<=15.5.27`, patched `>=15.5.28`).
+   - Upgraded Next.js in `package.json` to patched stable `15.5.28` (latest 15.5.x patch release), strictly avoiding Next.js 16 to preserve App Router stability and React 19 compatibility.
+   - Resolved 10 nested supply-chain advisories via `pnpm-workspace.yaml` overrides for `postcss: ^8.5.32` and `postcss-selector-parser: ^6.1.5`.
+
+3. **Web Content Security Policy (CSP) Hardening (`next.config.mjs`)**:
+   - Removed `'unsafe-eval'` from `script-src` in production:
+     `script-src 'self' 'unsafe-inline'`
+   - Retained `'unsafe-eval'` exclusively in local development (`process.env.NODE_ENV !== "production"`) for Fast Refresh and webpack eval source maps.
+   - Confirmed strict containment across all directives: `default-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-src` strictly locked to Bunny Stream and Google Docs.
+
+4. **Tauri Desktop Content Security Policy (`tauri.conf.json`)**:
+   - Located active desktop security configuration in `apps/edclipse-desktop/src-tauri/tauri.conf.json`.
+   - Replaced permissive `"csp": null` with restrictive production CSP:
+     `default-src 'self' ipc: tauri: http://ipc.localhost tauri://localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: asset: tauri: blob:; font-src 'self' data: asset: tauri:; media-src 'self' asset: tauri: blob: https:; frame-src 'self' https://docs.google.com https://player.mediadelivery.net https://iframe.mediadelivery.net https://*.mediadelivery.net https://video.bunnycdn.com; connect-src 'self' ipc: tauri: http://ipc.localhost tauri://localhost http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:* https://edclipse.com https://*.edclipse.com https://video.bunnycdn.com https://*.mediadelivery.net;`
+   - Incorporated CodeRabbit review recommendations: explicitly permitted `http://ipc.localhost` and `tauri://localhost` in `default-src` and `connect-src` to guarantee unblocked Tauri v2 native IPC commands (transcription, cancellation, subtitle import/export).
+   - Zero remote origin wildcards in `script-src` (locked to `'self'`).
+
+5. **Desktop Typings & Build Alignment**:
+   - Pruned unused lucide-react imports (`Upload`, `Clock`, `Eye`, `Layers`) in `apps/edclipse-desktop/src/views/SubtitleStudioView.tsx`, aliased unused `models` prop, and aligned Badge variant to `"warning"` instead of non-existent `"secondary"`.
+   - Corrected test mock typing in `apps/edclipse-desktop/src/test/subtitle-translation.test.tsx` to match canonical `@edclipse/contracts` (`DesktopSession` device and capabilities, `WorkspaceVideoContext.assetId`).
+   - Desktop build `tsc && vite build`: **2,033 modules transformed, 0 errors, 0 warnings**.
+
+6. **Verification & Testing Results**:
+   - Desktop Vitest: **19/19 files passed, 214/214 tests passed (100% GREEN)**.
+   - Next.js Production Build (`npm run build`): **All 39 static and dynamic routes compiled successfully with Next.js 15.5.28 with 0 errors**.
+   - Admin User API Security & BigInt (`tests/test_admin_user_api_security_and_bigint.ts`): **88/88 passed (100% GREEN)**.
+   - Dark-Only Theme & Regional Pricing (`tests/test_dark_theme_and_regional_pricing_verification.ts`): **38/38 passed (100% GREEN)**.
+   - Financial Integrity & Regional Pricing (`tests/test_pricing_and_financial_integrity.ts`): **28/28 passed (100% GREEN)**.
+   - Theme Initialization & Accessibility (`tests/test_theme_initialization_and_persistence.ts`): **25/25 passed (100% GREEN)**.
+   - UI Theme Consistency Hardening (`tests/test_ui_theme_consistency_hardening.ts`): **43/43 passed (100% GREEN)**.
+   - CodeRabbit Review: **No new findings ✔ (0 warnings, 0 errors across all 7 reviewed files)**.
+
+7. **Governance Invariants Preserved**:
+   - Running production VPS container `78c156d3efc2` (v1.27.1) untouched, healthy, and isolated.
+   - Zero database migrations or backfills. Zero schema changes.
+   - Windows desktop installer release and live Bunny Stream caption syncing remain strictly locked under Master Rule 18.
