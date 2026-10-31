@@ -1023,3 +1023,32 @@
 4. **Production Governance & Lock Status**:
    - Production Host: Contabo VPS `169.58.74.10` remains completely untouched in container `10acf3168d75` (`v1.27.2-d9d2809`).
    - Deployment & Activation Status: **LOCKED UNDER RULE 18** — STOPPED for founder review and directive.
+
+---
+
+## 31. v1.27.2 Stage B1 Controlled Production Deployment Handoff
+
+1. **Deployment Summary & Provenance**:
+   - Founder Directive: `Founder Decision: GO — Stage B1 deployment authorized, conditional on mandatory preflight verification. Stage B2 secret provisioning, live dispatch, and scheduler activation remain NOT AUTHORIZED`.
+   - Application Baseline Deployed: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`.
+   - Verified Documentation Head: `6692791a71c2eeee9227c71a6042e5d33cf39b1b` on `origin/main`.
+   - Host VPS: Contabo VPS `169.58.74.10` (`/home/edclipse/Edclipse`).
+   - Built Image Tag: `edclipse-web:candidate-v1.27.2-71021d9`.
+   - Built Image Manifest Digest: `sha256:f8d7e6f02d2e165e87f6cebd6b22049fe129e4eafdd57cb14ca813d8d7edb223`.
+   - Active Production Container: `fdedae61ff6db30bfb4f2010479b994370d3807f8721dfd26ff83d89f3da5c0e` (`Up (healthy)`, 0 restarts).
+   - Preflight Database Backup: `/home/edclipse/backups/edclipse_prod_pre_stage_b1_20261031_194436.dump` (verified, 475,028 bytes, SHA-256 `ddacd200a45a6d058de445f7170b81145fbf8e85eede1497b7d4e82b39d53880`).
+
+2. **Acceptance Test Battery Verification**:
+   - Application Health: Container running, healthy, 0 restarts; public HTTPS `/api/health` 200 with database `connected`.
+   - Cron Route Security: Fails closed on all unauthorized probes (GET, POST, query dry-run, header dry-run, student session, staff session, unconfigured bearer token) with HTTP 401.
+   - Security & Regression: CSP excludes `'unsafe-eval'`; security headers enforced; Admin API returns HTTP 200 with BigInt serialization; currency arbitrage rejected with HTTP 400.
+   - Data & Operational Invariants: 0 crontab entries, 0 systemd timers, `Notification` table preserved at exactly 25 rows (zero database mutations), 0 emails sent, 0 critical runtime exceptions.
+
+3. **Rollback Readiness**:
+   - Immediate container rollback target: `candidate-v1.27.2-d9d2809` (Stage A image, preserved on VPS disk).
+   - Base release rollback target: `candidate-v1.27.1-cfecf46` (v1.27.1 baseline, preserved on VPS disk).
+   - Rollback scripts: `/home/edclipse/Edclipse/scripts/rollback_v1_27_2_to_v1_27_1.sh` and Compose overrides ready.
+
+4. **Production Governance & Rule 18 Lock**:
+   - **STAGE B2 SCHEDULER ACTIVATION IS LOCKED**: No crontab jobs, no systemd timers, no `CRON_SECRET` provisioned, zero outbound emails.
+   - STOPPED for Founder review and directive.

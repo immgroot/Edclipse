@@ -756,3 +756,33 @@ The following verification gates represent outstanding real-world validation req
 5. **Production Governance & Lock (Rule 18)**:
    - Production deployment and scheduler activation remain strictly on **HOLD** awaiting explicit founder authorization.
    - Zero production modifications, zero secret provisioning on VPS, zero crontab activations.
+
+---
+
+## 30. v1.27.2 Stage B1: Controlled Production Security Patch Deployment (COMPLETE)
+
+1. **Founder Authorization & Execution Summary**:
+   - Authorized under Founder Directive: `Founder Decision: GO — Stage B1 deployment authorized, conditional on mandatory preflight verification. Stage B2 secret provisioning, live dispatch, and scheduler activation remain NOT AUTHORIZED`.
+   - Production Host: Contabo VPS `169.58.74.10` (`/home/edclipse/Edclipse`).
+   - Approved Application Source SHA: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`.
+   - Verified Documentation SHA: `6692791a71c2eeee9227c71a6042e5d33cf39b1b` on `origin/main`.
+   - Candidate Image Built: `edclipse-web:candidate-v1.27.2-71021d9` (Manifest Digest: `sha256:f8d7e6f02d2e165e87f6cebd6b22049fe129e4eafdd57cb14ca813d8d7edb223`).
+   - Active Production Container: `fdedae61ff6db30bfb4f2010479b994370d3807f8721dfd26ff83d89f3da5c0e` (Status: `running`, Health: `healthy`, Restarts: `0`).
+
+2. **Preflight Gates & Safety Invariants**:
+   - Resolved Documentation SHA Discrepancy: Verified authoritative head on `origin/main` is `6692791a71c2eeee9227c71a6042e5d33cf39b1b`.
+   - Database Migrations: Confirmed exactly 19 applied migrations, 0 failed migrations in `edclipse_prod`.
+   - Production Database Backup: Created verified preflight dump `/home/edclipse/backups/edclipse_prod_pre_stage_b1_20261031_194436.dump` (SHA-256 `ddacd200a45a6d058de445f7170b81145fbf8e85eede1497b7d4e82b39d53880`, 475,028 bytes, 641 TOC items, WAL LSN `0/93636E8`, permissions `chmod 600`).
+   - System Capacity: 22GB free disk space (78% utilization), 5866MB free memory (6652MB available).
+   - Baseline Invariants: Prior container `10acf3168d75` running `candidate-v1.27.2-d9d2809`; 0 crontab entries, 0 systemd timers, `CRON_SECRET` unconfigured in `.env.production`.
+   - Rollback Preservation: Preserved `candidate-v1.27.2-d9d2809` (Stage A) and `candidate-v1.27.1-cfecf46` (v1.27.1 baseline) on VPS disk.
+
+3. **Production Acceptance Battery (100% Pass Rate across 4 Categories)**:
+   - **Category 1 (Application Health & Connectivity)**: Public HTTPS and container-native `/api/health` return HTTP 200 with database status `connected`. Container status `running`, health `healthy`, zero restart loops.
+   - **Category 2 (Cron Security & Fail-Closed Isolation)**: Unauthenticated GET returns HTTP 401, unauthenticated POST returns HTTP 401, dry-run without secret returns HTTP 401, `x-dry-run` header without secret returns HTTP 401, staff browser session alone returns HTTP 401, student browser session alone returns HTTP 401, unconfigured `CRON_SECRET` with arbitrary bearer token returns HTTP 401. Fail-closed architecture verified.
+   - **Category 3 (Regression & Security Header Verification)**: Production CSP strictly excludes `'unsafe-eval'`; security headers (`nosniff`, `SAMEORIGIN`, `HSTS`, suppressed `x-powered-by`) enforced; Admin API returns HTTP 200 with safe BigInt TOTP serialization; regional currency arbitrage client override strictly rejected with HTTP 400 (`CLIENT_CURRENCY_OVERRIDE_FORBIDDEN`).
+   - **Category 4 (Notification Safety & Invariants)**: Host crontab scheduler: 0 jobs; systemd timers: 0 active timers; `Notification` table preserved at exactly 25 rows (zero mutations); `Order` table: 8 rows; `SubscriptionPeriod`: 0 rows; container logs: zero critical exceptions; zero outbound emails sent.
+
+4. **Master Rule 18 Stage B2 Lock**:
+   - Stage B2 secret provisioning (`CRON_SECRET`), crontab scheduler activation, and live email dispatches remain **STRICTLY PROHIBITED** awaiting separate founder authorization.
+   - Production deployment is complete, hardened, and verified.

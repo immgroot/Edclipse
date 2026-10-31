@@ -3178,3 +3178,31 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Application Baseline Commit**: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`
 - **Status**: **`MERGED INTO MAIN` — POST-MERGE CI GREEN (RUN 41233694013) — CANDIDATE IMAGE SPEC v1.27.2-71021d9 READY — PRODUCTION LOCKED UNDER RULE 18**
+
+---
+
+### Motion 2026-11-01.02 — Edclipse v1.27.2 Stage B1: Controlled Production Security Patch Deployment
+- **Objective**: Execute authorized Stage B1 controlled production deployment of application baseline `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb` under explicit founder directive (`Founder Decision: GO — Stage B1 deployment authorized, conditional on mandatory preflight verification. Stage B2 secret provisioning, live dispatch, and scheduler activation remain NOT AUTHORIZED`). Verify preflight gates, build candidate image `edclipse-web:candidate-v1.27.2-71021d9`, execute container recreation via Compose, run 4-category acceptance test battery, confirm fail-closed cron isolation, verify zero database mutations and zero emails sent, update living documentation under Rule 17, and maintain strict Stage B2 lock under Rule 18.
+- **Actions Taken**:
+  - **1. Preflight Gates Execution**:
+    * Resolved documentation SHA discrepancy: verified authoritative documentation commit on `origin/main` is `6692791a71c2eeee9227c71a6042e5d33cf39b1b`.
+    * Confirmed database migrations: 19 applied, 0 failed.
+    * Created fresh restricted-access database backup: `edclipse_prod_pre_stage_b1_20261031_194436.dump` (SHA-256 `ddacd200a45a6d058de445f7170b81145fbf8e85eede1497b7d4e82b39d53880`, 475,028 bytes, 641 TOC items, WAL LSN `0/93636E8`).
+    * Confirmed disk space: 22GB free (78% used), memory: 5866MB free / 6652MB available.
+    * Recorded baseline container `10acf3168d75` running `candidate-v1.27.2-d9d2809`.
+    * Confirmed 0 active crons, 0 systemd timers, `CRON_SECRET` completely absent from `.env.production` and web container environment.
+    * Verified rollback images: `candidate-v1.27.2-d9d2809` (Stage A) and `candidate-v1.27.1-cfecf46` (v1.27.1 baseline) preserved.
+  - **2. Candidate Container Build & Cutover**:
+    * Checked out approved application commit `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb` on VPS.
+    * Built candidate container image: `edclipse-web:candidate-v1.27.2-71021d9` (Manifest Digest: `sha256:f8d7e6f02d2e165e87f6cebd6b22049fe129e4eafdd57cb14ca813d8d7edb223`).
+    * Staged Compose override `/home/edclipse/Edclipse/docker-compose.candidate-v1.27.2-stage-b.yml`.
+    * Executed cutover via `scripts/execute_v1_27_2_stage_b1_cutover.sh` in ~3s.
+    * Recreated web container: `fdedae61ff6db30bfb4f2010479b994370d3807f8721dfd26ff83d89f3da5c0e` (status `running`, health `healthy`, 0 restarts).
+  - **3. Production Acceptance Battery (100% Success)**:
+    * Application Health: Public HTTPS and container-native `/api/health` returned HTTP 200 with database `connected`.
+    * Cron Security & Fail-Closed Isolation: Unauthenticated GET returns HTTP 401, unauthenticated POST returns HTTP 401, dry-run without secret returns HTTP 401, `x-dry-run` header without secret returns HTTP 401, staff browser session alone returns HTTP 401, student browser session alone returns HTTP 401, unconfigured `CRON_SECRET` arbitrary token returns HTTP 401.
+    * Regressions & Security Headers: Production CSP strictly excludes `'unsafe-eval'`; security headers (`nosniff`, `SAMEORIGIN`, `HSTS`, suppressed `x-powered-by`) enforced; Admin API returns HTTP 200 with safe BigInt TOTP serialization; regional currency arbitrage override strictly rejected with HTTP 400.
+    * Notification Safety & Invariants: Host crontab scheduler: 0 jobs; systemd timers: 0; `Notification` table: exactly 25 rows (zero mutations); `Order` table: exactly 8 rows; `SubscriptionPeriod`: 0 rows; container logs: 0 critical exceptions; zero emails sent.
+- **Active Container ID**: `fdedae61ff6db30bfb4f2010479b994370d3807f8721dfd26ff83d89f3da5c0e`
+- **Active Image**: `edclipse-web:candidate-v1.27.2-71021d9` (`sha256:f8d7e6f02d2e165e87f6cebd6b22049fe129e4eafdd57cb14ca813d8d7edb223`)
+- **Status**: **`STAGE B1 SECURITY PATCH DEPLOYED TO PRODUCTION` — 100% ACCEPTANCE BATTERY PASSED — STAGE B2 SCHEDULER LOCKED UNDER RULE 18**
