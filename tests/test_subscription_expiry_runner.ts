@@ -39,6 +39,8 @@
  */
 
 import assert from "node:assert";
+import { NextRequest } from "next/server";
+import { middleware } from "../src/middleware";
 import {
   evaluateCandidateEligibility,
   formatExpiryNotificationLink,
@@ -53,6 +55,9 @@ import {
   SUBSCRIPTION_EXPIRY_ADVISORY_LOCK_ID,
   USER_EXPIRY_LOCK_NAMESPACE,
   setSubscriptionExpiryRunnerOverride,
+  DEFAULT_MAX_BATCH_SIZE,
+  DEFAULT_CIRCUIT_BREAKER_FAILURE_RATE,
+  DEFAULT_CIRCUIT_BREAKER_MIN_ATTEMPTS,
 } from "../src/lib/subscription-expiry-runner";
 import {
   getSubscriptionRenewalPolicy,
@@ -932,6 +937,89 @@ async function runTestSuite() {
 
     // Reset test override
     setSubscriptionExpiryRunnerOverride(null);
+
+    // 6F: x-cron-secret Header Authentication (service-to-service)
+    const headerSecretReq = new Request("http://localhost:3000/api/cron/subscription-expiry", {
+      method: "GET",
+      headers: {
+        "x-cron-secret": TEST_CRON_SECRET,
+      },
+    });
+    setSubscriptionExpiryRunnerOverride(async () => ({
+      success: true,
+      timestamp: new Date().toISOString(),
+      decision: "DEC-026",
+      deliveryGuarantee: "AT_LEAST_ONCE_EMAIL_EXACTLY_ONCE_IN_APP",
+      summary: {
+        checkedCount: 1,
+        eligibleCount: 1,
+        dispatchedCount: 1,
+        retriedEmailCount: 0,
+        skippedCount: 0,
+        skippedRenewedCount: 0,
+        skippedAlreadyNotifiedCount: 0,
+        failureCount: 0,
+        durationMs: 10,
+      },
+      errors: [],
+    }));
+    const headerSecretRes = await GET(headerSecretReq);
+    check("x-cron-secret header authentication succeeds with HTTP 200", headerSecretRes.status === 200);
+    setSubscriptionExpiryRunnerOverride(null);
+
+    // 6G: Interactive Student Session Cookie ALONE is strictly rejected (HTTP 401)
+    const studentCookieReq = new Request("http://localhost:3000/api/cron/subscription-expiry", {
+      method: "GET",
+      headers: {
+        cookie: "private_lms_session=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiJzdHVkZW50LTEyMyIsInJvbGUiOiJTVFVERU5UIn0.signature",
+      },
+    });
+    const studentCookieRes = await GET(studentCookieReq);
+    check("Student browser session cookie alone is strictly rejected with HTTP 401", studentCookieRes.status === 401);
+
+    // 6H: Staff/Admin Session Cookie ALONE is strictly rejected (HTTP 401)
+    const staffCookieReq = new Request("http://localhost:3000/api/cron/subscription-expiry", {
+      method: "GET",
+      headers: {
+        cookie: "private_lms_session=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiJhZG1pbi00NTYiLCJyb2xlIjoiRk9VTkRFUiJ9.signature",
+      },
+    });
+    const staffCookieRes = await GET(staffCookieReq);
+    check("Staff browser session cookie alone is strictly rejected with HTTP 401", staffCookieRes.status === 401);
+
+    // 6I: Unauthenticated request with ?dryRun=true is strictly rejected (HTTP 401)
+    const unauthDryRunQueryReq = new Request("http://localhost:3000/api/cron/subscription-expiry?dryRun=true", {
+      method: "GET",
+    });
+    const unauthDryRunQueryRes = await GET(unauthDryRunQueryReq);
+    check("Unauthenticated request with ?dryRun=true receives HTTP 401", unauthDryRunQueryRes.status === 401);
+
+    // 6J: Unauthenticated request with x-dry-run header is strictly rejected (HTTP 401)
+    const unauthDryRunHeaderReq = new Request("http://localhost:3000/api/cron/subscription-expiry", {
+      method: "GET",
+      headers: {
+        "x-dry-run": "true",
+      },
+    });
+    const unauthDryRunHeaderRes = await GET(unauthDryRunHeaderReq);
+    check("Unauthenticated request with x-dry-run: true receives HTTP 401", unauthDryRunHeaderRes.status === 401);
+
+    // 6K: Middleware Priority 1B — Allows /api/cron/* service requests through without browser session
+    const cronMiddlewareReq = new NextRequest("http://localhost:3000/api/cron/subscription-expiry", {
+      method: "GET",
+      headers: {
+        authorization: `Bearer ${TEST_CRON_SECRET}`,
+      },
+    });
+    const cronMiddlewareRes = await middleware(cronMiddlewareReq);
+    check("Middleware passes /api/cron/* service calls through to route handler", cronMiddlewareRes.status === 200 && !cronMiddlewareRes.headers.get("location"));
+
+    // 6L: Middleware still protects other unauthenticated /api routes with HTTP 401
+    const protectedApiMiddlewareReq = new NextRequest("http://localhost:3000/api/user/profile", {
+      method: "GET",
+    });
+    const protectedApiMiddlewareRes = await middleware(protectedApiMiddlewareReq);
+    check("Middleware preserves HTTP 401 protection on non-cron unauthenticated API routes", protectedApiMiddlewareRes.status === 401);
   }
 
   // ---------------------------------------------------------------------------
@@ -1094,6 +1182,205 @@ async function runTestSuite() {
     check("HTTP x-dry-run header returns HTTP 200", dryRunHeaderRes.status === 200);
     const dryRunHeaderJson = await dryRunHeaderRes.json();
     check("HTTP header response indicates dryRun: true", dryRunHeaderJson.dryRun === true);
+
+    setSubscriptionExpiryRunnerOverride(null);
+  }
+
+  // ---------------------------------------------------------------------------
+  // SECTION 8: OPERATIONAL SAFEGUARDS (BATCH LIMIT & CIRCUIT BREAKER)
+  // ---------------------------------------------------------------------------
+  console.log("\n--- 8. Operational Safeguards: Batch Limit & Provider Circuit Breaker ---");
+  {
+    const safeguardNow = new Date("2026-11-01T12:00:00.000Z");
+
+    // 8A: Exported Constants
+    check("DEFAULT_MAX_BATCH_SIZE is exported and equals 50", DEFAULT_MAX_BATCH_SIZE === 50);
+    check("DEFAULT_CIRCUIT_BREAKER_FAILURE_RATE is exported and equals 0.10 (10%)", DEFAULT_CIRCUIT_BREAKER_FAILURE_RATE === 0.10);
+    check("DEFAULT_CIRCUIT_BREAKER_MIN_ATTEMPTS is exported and equals 5", DEFAULT_CIRCUIT_BREAKER_MIN_ATTEMPTS === 5);
+
+    // 8B: Candidate Batch Ceiling Enforcement (take: maxBatchSize = 50)
+    let passedQueryArgs: any = null;
+    const generateCandidate = (idx: number) => ({
+      id: `sub-batch-${idx}`,
+      userId: `usr-batch-${idx}`,
+      status: "ACTIVE",
+      startedAt: new Date("2026-10-01T12:00:00.000Z"),
+      expiresAt: new Date("2026-11-03T12:00:00.000Z"),
+      tierNameSnapshot: "Batch Tier",
+      user: {
+        id: `usr-batch-${idx}`,
+        email: `batch${idx}@example.com`,
+        name: `Student ${idx}`,
+        status: "ACTIVE",
+        membershipExpiresAt: new Date("2026-11-03T12:00:00.000Z"),
+      },
+    });
+
+    const mockPoolOf60 = Array.from({ length: 60 }, (_, i) => generateCandidate(i));
+
+    const mockBatchDb: any = {
+      $queryRaw: async () => [{ locked: true, unlocked: true }],
+      subscriptionPeriod: {
+        findMany: async (args: any) => {
+          passedQueryArgs = args;
+          const limit = args.take ?? mockPoolOf60.length;
+          return mockPoolOf60.slice(0, limit);
+        },
+        findUnique: async (args: any) => mockPoolOf60.find(c => c.id === args.where.id),
+        findFirst: async () => null,
+      },
+      notification: {
+        findFirst: async () => null,
+        create: async (args: any) => ({ id: "notif-batch", ...args.data }),
+        update: async (args: any) => args.data,
+      },
+    };
+
+    const batchResult = await runSubscriptionExpiryJob({
+      now: safeguardNow,
+      prismaClient: mockBatchDb,
+      sendEmailFn: async () => ({ success: true }),
+      skipAdvisoryLock: true,
+      dryRun: true,
+    });
+
+    check("Query passes take: 50 (DEFAULT_MAX_BATCH_SIZE)", passedQueryArgs?.take === 50);
+    check("Batch ceiling restricts candidates checked to 50", batchResult.summary.checkedCount === 50);
+    check("Batch ceiling restricts candidates dispatched to 50", batchResult.summary.dispatchedCount === 50);
+
+    // 8C: Circuit Breaker Trips when Provider Failure Rate > 10% after >= 5 attempts
+    // Generate 10 candidates. Candidate 0 fails, candidates 1..4 succeed.
+    // At candidate 4 (attempt 5): totalAttempts = 5, failures = 1 (1/5 = 20% > 10%).
+    // Circuit breaker trips and breaks loop! Candidates 5..9 are never processed.
+    let dispatchedUserIds: string[] = [];
+    const mock10Candidates = Array.from({ length: 10 }, (_, i) => generateCandidate(i));
+
+    const mockCircuitBreakerDb: any = {
+      $queryRaw: async () => [{ locked: true, unlocked: true }],
+      subscriptionPeriod: {
+        findMany: async () => mock10Candidates,
+        findUnique: async (args: any) => mock10Candidates.find(c => c.id === args.where.id),
+        findFirst: async () => null,
+      },
+      notification: {
+        findFirst: async () => null,
+        create: async (args: any) => ({ id: `notif-cb-${args.data.userId}`, ...args.data }),
+        update: async (args: any) => args.data,
+      },
+    };
+
+    let attemptIndex = 0;
+    const failingEmailSender = async (args: any) => {
+      dispatchedUserIds.push(args.email);
+      const isFirst = attemptIndex === 0;
+      attemptIndex++;
+      if (isFirst) {
+        return { success: false, error: "SMTP 550 Mailbox temporarily unavailable" };
+      }
+      return { success: true };
+    };
+
+    const cbResult = await runSubscriptionExpiryJob({
+      now: safeguardNow,
+      prismaClient: mockCircuitBreakerDb,
+      sendEmailFn: failingEmailSender,
+      skipAdvisoryLock: true,
+    });
+
+    check("Circuit breaker tripped when failure rate exceeds 10% after 5 attempts", cbResult.code === "CIRCUIT_BREAKER_TRIPPED");
+    check("Circuit breaker run returns success: false", cbResult.success === false);
+    check("Circuit breaker message documents failure rate and threshold", Boolean(cbResult.message?.includes("circuit breaker tripped") && cbResult.message?.includes("20.0%")));
+    check("Circuit breaker aborted loop early (dispatched 4, failed 1)", cbResult.summary.dispatchedCount === 4 && cbResult.summary.failureCount === 1);
+    check("Total attempts stopped at 5 instead of continuing to all 10 candidates", dispatchedUserIds.length === 5);
+
+    // 8D: Advisory Lock Release Verification after Circuit Breaker Trip
+    // Verify that the batch advisory lock is cleanly released when circuit breaker trips
+    const lockStatus = { released: false };
+    const mockAdvisoryLockDb: any = {
+      $queryRaw: async (query: any) => {
+        const text = String(query);
+        if (text.includes("pg_try_advisory_lock")) {
+          return [{ locked: true }];
+        }
+        if (text.includes("pg_advisory_unlock")) {
+          lockStatus.released = true;
+          return [{ unlocked: true }];
+        }
+        return [];
+      },
+      subscriptionPeriod: {
+        findMany: async () => mock10Candidates,
+        findUnique: async (args: any) => mock10Candidates.find(c => c.id === args.where.id),
+        findFirst: async () => null,
+      },
+      notification: {
+        findFirst: async () => null,
+        create: async (args: any) => ({ id: "notif-lock-cb", ...args.data }),
+        update: async (args: any) => args.data,
+      },
+    };
+
+    attemptIndex = 0;
+    await runSubscriptionExpiryJob({
+      now: safeguardNow,
+      prismaClient: mockAdvisoryLockDb,
+      sendEmailFn: failingEmailSender,
+      skipAdvisoryLock: false, // Do NOT skip advisory lock!
+    });
+
+    check("Batch advisory lock is cleanly released when circuit breaker trips", lockStatus.released === true);
+
+    // 8E: Circuit Breaker Does NOT Trip when Failure Rate <= 10%
+    const successfulEmailSender = async () => ({ success: true });
+    const cleanCbResult = await runSubscriptionExpiryJob({
+      now: safeguardNow,
+      prismaClient: mockCircuitBreakerDb,
+      sendEmailFn: successfulEmailSender,
+      skipAdvisoryLock: true,
+    });
+
+    check("Circuit breaker does not trip when provider has 0% failures", cleanCbResult.code === undefined);
+    check("Clean run processes all 10 candidates successfully", cleanCbResult.summary.dispatchedCount === 10);
+    check("Clean run reports success: true", cleanCbResult.success === true);
+
+    // 8F: HTTP API Endpoint Returns HTTP 207 Multi-Status with Code when Circuit Breaker Trips
+    const SEC8_CRON_SECRET = "edclipse_cron_test_auth_secret_minimum_16_chars";
+    process.env.CRON_SECRET = SEC8_CRON_SECRET;
+
+    const cbHttpReq = new Request("http://localhost:3000/api/cron/subscription-expiry", {
+      method: "GET",
+      headers: {
+        authorization: `Bearer ${SEC8_CRON_SECRET}`,
+      },
+    });
+
+    setSubscriptionExpiryRunnerOverride(async () => ({
+      success: false,
+      code: "CIRCUIT_BREAKER_TRIPPED",
+      message: "Email provider circuit breaker tripped: failure rate 20.0% exceeded 10.0% threshold after 5 attempts. Batch aborted early.",
+      timestamp: new Date().toISOString(),
+      decision: "DEC-026",
+      deliveryGuarantee: "AT_LEAST_ONCE_EMAIL_EXACTLY_ONCE_IN_APP",
+      summary: {
+        checkedCount: 10,
+        eligibleCount: 5,
+        dispatchedCount: 4,
+        retriedEmailCount: 0,
+        skippedCount: 0,
+        skippedRenewedCount: 0,
+        skippedAlreadyNotifiedCount: 0,
+        failureCount: 1,
+        durationMs: 45,
+      },
+      errors: [{ userId: "usr-cb-fail", error: "SMTP 550 Mailbox temporarily unavailable" }],
+    }));
+
+    const cbHttpRes = await GET(cbHttpReq);
+    check("HTTP cron endpoint returns HTTP 207 Multi-Status on circuit breaker trip", cbHttpRes.status === 207);
+    const cbHttpJson = await cbHttpRes.json();
+    check("HTTP response payload includes code: CIRCUIT_BREAKER_TRIPPED", cbHttpJson.code === "CIRCUIT_BREAKER_TRIPPED");
+    check("HTTP response payload includes circuit breaker warning message", Boolean(cbHttpJson.message?.includes("circuit breaker tripped")));
+    check("HTTP response payload preserves operational privacy (zero raw userId)", !JSON.stringify(cbHttpJson).includes("usr-cb-fail"));
 
     setSubscriptionExpiryRunnerOverride(null);
   }

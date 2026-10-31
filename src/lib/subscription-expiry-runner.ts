@@ -64,6 +64,15 @@ export const USER_EXPIRY_LOCK_NAMESPACE = 882026;
 
 export const DEFAULT_EXPIRY_ALERT_WINDOW_DAYS = 3;
 
+/** Operational ceiling: Maximum number of candidate subscriptions evaluated per execution run */
+export const DEFAULT_MAX_BATCH_SIZE = 50;
+
+/** Circuit breaker threshold: Abort batch if external email provider failure rate exceeds 10% */
+export const DEFAULT_CIRCUIT_BREAKER_FAILURE_RATE = 0.10;
+
+/** Minimum dispatched attempts before provider failure rate circuit breaker activates */
+export const DEFAULT_CIRCUIT_BREAKER_MIN_ATTEMPTS = 5;
+
 /** In-process mutual exclusion flag to guard against concurrent batch runs in the same runtime */
 let isInProcessRunnerActive = false;
 
@@ -121,6 +130,9 @@ export interface ExpiryRunnerOptions {
   skipAdvisoryLock?: boolean;
   sendEmailFn?: (args: any) => Promise<{ success: boolean; error?: string }>;
   dryRun?: boolean;
+  maxBatchSize?: number;
+  circuitBreakerFailureRate?: number;
+  circuitBreakerMinAttempts?: number;
 }
 
 export type ExpiryAction =
@@ -540,6 +552,9 @@ export async function runSubscriptionExpiryJob(
   const targetUserIds = options.targetUserIds;
   const dispatchEmail = options.sendEmailFn || sendSubscriptionExpiryEmail;
   const dryRun = Boolean(options.dryRun);
+  const maxBatchSize = options.maxBatchSize ?? DEFAULT_MAX_BATCH_SIZE;
+  const circuitBreakerFailureRate = options.circuitBreakerFailureRate ?? DEFAULT_CIRCUIT_BREAKER_FAILURE_RATE;
+  const circuitBreakerMinAttempts = options.circuitBreakerMinAttempts ?? DEFAULT_CIRCUIT_BREAKER_MIN_ATTEMPTS;
 
   const telemetry: ExpiryRunnerTelemetry = {
     checkedCount: 0,
@@ -603,6 +618,7 @@ export async function runSubscriptionExpiryJob(
         },
       },
       orderBy: { expiresAt: "asc" },
+      take: maxBatchSize,
     });
 
     telemetry.checkedCount = candidates.length;
@@ -848,6 +864,20 @@ export async function runSubscriptionExpiryJob(
       } finally {
         if (userLockHandle) {
           await userLockHandle.release();
+        }
+      }
+
+      // Operational Safeguard: Provider Error Circuit Breaker
+      // If external email provider failures exceed 10% after minimum 5 attempts,
+      // abort batch early to prevent cascading failures and email provider rate-limit penalties.
+      const totalAttempts = telemetry.dispatchedCount + telemetry.failureCount;
+      if (totalAttempts >= circuitBreakerMinAttempts) {
+        const failureRate = telemetry.failureCount / totalAttempts;
+        if (failureRate > circuitBreakerFailureRate) {
+          runnerCode = "CIRCUIT_BREAKER_TRIPPED";
+          runnerMessage = `Email provider circuit breaker tripped: failure rate ${(failureRate * 100).toFixed(1)}% exceeded ${(circuitBreakerFailureRate * 100).toFixed(1)}% threshold after ${totalAttempts} attempts. Batch aborted early.`;
+          console.warn(`[ExpiryRunner] ${runnerMessage}`);
+          break;
         }
       }
     }
