@@ -1,6 +1,5 @@
-import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { SubtitleStudioView, TARGET_LANGUAGES } from "../views/SubtitleStudioView";
 import { parseSubtitleFile, translateCues } from "../services/tauri";
 import { SubtitleCue, DesktopSession, WorkspaceVideoContext } from "../types";
@@ -29,15 +28,27 @@ const MOCK_SESSION: DesktopSession = {
     email: "instructor@edclipse.com",
     name: "Dr. Lead Instructor",
     role: "STAFF",
-    capabilities: ["content.curriculum.subtitles.manage", "content.curriculum.view"],
+    isSuperAdmin: false,
   },
+  device: {
+    id: "device-test-01",
+    label: "Dev Desktop Test",
+    status: "ACTIVE",
+    registeredAt: new Date().toISOString(),
+    lastSeenAt: new Date().toISOString(),
+  },
+  capabilities: {
+    "content.curriculum.subtitles.manage": true,
+    "content.curriculum.view": true,
+  },
+  isSimulated: false,
 };
 
 const MOCK_WORKSPACE_VIDEO: WorkspaceVideoContext = {
+  assetId: "asset_media_01",
   title: "001 Teaser - Hacking Windows 11 & Accessing the Webcam",
   lectureId: "lec_ethical_hacking_teaser_01",
   lectureTitle: "Course Teaser & Webcam Exploit",
-  courseId: "course_ethical_hacking_01",
   courseTitle: "Learn Ethical Hacking From Scratch",
   folderId: "folder_media_01",
 };

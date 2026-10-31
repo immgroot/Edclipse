@@ -24,7 +24,7 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self' ipc: tauri: http://ipc.localhost tauri://localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: asset: tauri: blob:; font-src 'self' data: asset: tauri:; media-src 'self' asset: tauri: blob: https:; frame-src 'self' https://docs.google.com https://player.mediadelivery.net https://iframe.mediadelivery.net https://*.mediadelivery.net https://video.bunnycdn.com; connect-src 'self' ipc: tauri: http://ipc.localhost tauri://localhost http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:* https://edclipse.com https://*.edclipse.com https://video.bunnycdn.com https://*.mediadelivery.net;"
     }
   },
   "bundle": {

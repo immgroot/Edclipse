@@ -2787,3 +2787,49 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Application Baseline Commit**: `cfecf467f64b571916b47cec821f2f59eb9137e5`
 - **Documentation Head SHA**: `5a74a846ed4c75a9f8b597ecdfde2f6529e82b6e`
 - **Status**: **`DEPLOYED` — v1.27.1 ACTIVE ON PRODUCTION VPS (`169.58.74.10`, CONTAINER `78c156d3efc2`) — 100% 6-GATE LIVE VERIFICATION PASSED (RULE 18 COMPLIANT)**
+
+
+---
+
+### Motion 2026-10-31.21 — Edclipse Phase 3.2 / Milestone 3.2.1: Security Patch & Content Security Policy (CSP) Hardening
+- **Objective**: Execute Milestone 3.2.1 under explicit founder authorization on dedicated feature branch `feat/phase-3-2-security-patch-and-csp-hardening`. Upgrade Next.js within the stable 15.x line to eliminate critical/moderate advisories (GHSA-4jqv-mc3x-m676, GHSA-mcj8-r9mp-w47p cache poisoning, and GHSA-2464-fhr4-w9xw Image Optimization RCE), remove `'unsafe-eval'` from Web CSP in production, define restrictive Content Security Policy for Tauri Desktop Control Center (`tauri.conf.json`), resolve desktop typing and build errors, verify across full test batteries and CodeRabbit AI review, open Draft PR targeting `main`, and stop for founder review under Master Rules 17 and 18.
+- **Actions Taken**:
+  - **1. Next.js Security Maintenance & Dependency Upgrades**:
+    * Inspected lockfile and verified installed Next.js version: `15.5.26`.
+    * Audited vulnerabilities: `GHSA-mcj8-r9mp-w47p` (SSG/ISR cache poisoning, patched in `>=15.5.27`) and `GHSA-2464-fhr4-w9xw` (Unauthenticated Remote Code Execution in Image Optimization API when SVG files are used, patched in `>=15.5.28`).
+    * Upgraded Next.js in `package.json` to patched stable `15.5.28` (latest 15.5.x release, completely avoiding breaking Next.js 16 migrations).
+    * Upgraded `postcss` to `8.5.32` and configured workspace overrides in `pnpm-workspace.yaml` for `postcss: ^8.5.32` and `postcss-selector-parser: ^6.1.5`, eliminating 10 nested supply-chain vulnerabilities.
+    * Regenerated `pnpm-lock.yaml` and Prisma Client v6.19.3.
+  - **2. Web Content Security Policy Hardening (`next.config.mjs`)**:
+    * Hardened `script-src` directive: strictly eliminated `'unsafe-eval'` in production builds and production runtime: `script-src 'self' 'unsafe-inline'`.
+    * Retained `'unsafe-eval'` exclusively in local development (`process.env.NODE_ENV !== "production"`) to prevent hot-module replacement and Fast Refresh breakage.
+    * Preserved all restrictive directives: `default-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-src` strictly scoped to Bunny Stream and Google Docs.
+  - **3. Tauri Desktop Content Security Policy Hardening (`tauri.conf.json`)**:
+    * Located active configuration at `apps/edclipse-desktop/src-tauri/tauri.conf.json`.
+    * Replaced permissive `"csp": null` with restrictive production CSP tailored to Tauri IPC, local media, embedded Python sidecar, auth PKCE loopback, and Bunny Stream CDN:
+      `default-src 'self' ipc: tauri: http://ipc.localhost tauri://localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: asset: tauri: blob:; font-src 'self' data: asset: tauri:; media-src 'self' asset: tauri: blob: https:; frame-src 'self' https://docs.google.com https://player.mediadelivery.net https://iframe.mediadelivery.net https://*.mediadelivery.net https://video.bunnycdn.com; connect-src 'self' ipc: tauri: http://ipc.localhost tauri://localhost http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:* https://edclipse.com https://*.edclipse.com https://video.bunnycdn.com https://*.mediadelivery.net;`
+    * Incorporated CodeRabbit review feedback: explicitly allowed `http://ipc.localhost` and `tauri://localhost` in `default-src` and `connect-src` to ensure native Tauri v2 IPC commands operate reliably across transcription, cancellation, and export.
+    * Zero remote origin wildcards permitted in `script-src` (locked strictly to `'self'`).
+  - **4. Desktop TypeScript Compilation & Typings Parity**:
+    * Resolved typing discrepancies in `apps/edclipse-desktop/src/views/SubtitleStudioView.tsx`: pruned unused imports (`Upload`, `Clock`, `Eye`, `Layers`), aliased unused `models` prop, and aligned Badge variant to `"warning"` instead of non-existent `"secondary"`.
+    * Corrected mock data types in `apps/edclipse-desktop/src/test/subtitle-translation.test.tsx` to match canonical `@edclipse/contracts` (`DesktopSession` device and capabilities fields, `WorkspaceVideoContext.assetId`).
+    * Built desktop application cleanly via `tsc && vite build`: transformed 2,033 modules, 0 TypeScript errors, 0 Vite warnings.
+  - **5. Automated Testing & Verification Batteries**:
+    * `npm --prefix apps/edclipse-desktop test`: **19 test files passed, 214 tests passed (100% GREEN)**.
+    * Root Next.js production build (`npm run build`): **All 39 static and dynamic routes compiled successfully with Next.js 15.5.28 with 0 errors**.
+    * Admin User API Security & BigInt test (`tests/test_admin_user_api_security_and_bigint.ts`): **88/88 passed (100% GREEN)**.
+    * Dark-Only Theme & Regional Pricing test (`tests/test_dark_theme_and_regional_pricing_verification.ts`): **38/38 passed (100% GREEN)**.
+    * Financial Integrity & Regional Pricing test (`tests/test_pricing_and_financial_integrity.ts`): **28/28 passed (100% GREEN)**.
+    * Theme Initialization & Accessibility test (`tests/test_theme_initialization_and_persistence.ts`): **25/25 passed (100% GREEN)**.
+    * UI Theme Consistency Hardening test (`tests/test_ui_theme_consistency_hardening.ts`): **43/43 passed (100% GREEN)**.
+  - **6. CodeRabbit AI Review**:
+    * Executed `coderabbit review --uncommitted`. Initial findings: (1) add `http://ipc.localhost` to desktop CSP for Tauri v2 IPC; (2) keep `'unsafe-eval'` development-only. Both findings remediated and verified.
+    * Re-run completed: **"No new findings ✔" (0 warnings, 0 errors across all 7 reviewed files)**.
+  - **7. Governance & Invariants Preserved**:
+    * Running production VPS container `78c156d3efc2` (v1.27.1) remains completely untouched, healthy, and isolated.
+    * Zero database migrations or backfills. Zero schema changes.
+    * Windows desktop installer release and live Bunny Stream caption syncing remain strictly locked under Master Rule 18.
+- **Target Surfaces**: `next.config.mjs`, `apps/edclipse-desktop/src-tauri/tauri.conf.json`, `apps/edclipse-desktop/src/views/SubtitleStudioView.tsx`, `apps/edclipse-desktop/src/test/subtitle-translation.test.tsx`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `brain/00_PROJECT_STATUS.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `feat/phase-3-2-security-patch-and-csp-hardening`
+- **Repository Baseline Commit**: `cc9358c003143c53ac74ad7b65f0bc4518690486`
+- **Status**: **`LOCALLY VERIFIED` — ALL TESTS PASSING (214 DESKTOP + 222 WEB ASSERTIONS) — CODERABBIT CLEAN — READY FOR COMMIT, PUSH & DRAFT PR**

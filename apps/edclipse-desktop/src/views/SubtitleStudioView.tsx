@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
-  Upload,
   FileVideo,
   FileAudio,
   Play,
@@ -9,7 +8,6 @@ import {
   Download,
   Plus,
   Trash2,
-  Clock,
   Sliders,
   X,
   UploadCloud,
@@ -23,8 +21,6 @@ import {
   Globe,
   FileUp,
   RefreshCw,
-  Eye,
-  Layers,
 } from "lucide-react";
 import {
   HardwareInfo,
@@ -97,7 +93,7 @@ export interface SubtitleStudioViewProps {
 
 export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
   hardware,
-  models,
+  models: _models,
   onAddHistory,
   session,
   onSessionUpdate,
@@ -1278,7 +1274,7 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
                   </Badge>
                 )}
                 {translatedCues.length > 0 && (
-                  <Badge variant="secondary" className="border-amber-500/40 text-amber-600 dark:text-amber-400">
+                  <Badge variant="warning" className="border-amber-500/40 text-amber-600 dark:text-amber-400">
                     Translated: {targetLanguage.toUpperCase()} ({translatedCues.length} Cues)
                   </Badge>
                 )}
