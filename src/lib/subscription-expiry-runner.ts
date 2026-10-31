@@ -110,6 +110,7 @@ export interface ExpiryRunnerResult {
   deliveryGuarantee: "AT_LEAST_ONCE_EMAIL_EXACTLY_ONCE_IN_APP";
   summary: ExpiryRunnerTelemetry;
   errors: Array<{ userId: string; error: string }>;
+  dryRun?: boolean;
 }
 
 export interface ExpiryRunnerOptions {
@@ -119,6 +120,7 @@ export interface ExpiryRunnerOptions {
   prismaClient?: any;
   skipAdvisoryLock?: boolean;
   sendEmailFn?: (args: any) => Promise<{ success: boolean; error?: string }>;
+  dryRun?: boolean;
 }
 
 export type ExpiryAction =
@@ -537,6 +539,7 @@ export async function runSubscriptionExpiryJob(
   const db = options.prismaClient || prisma;
   const targetUserIds = options.targetUserIds;
   const dispatchEmail = options.sendEmailFn || sendSubscriptionExpiryEmail;
+  const dryRun = Boolean(options.dryRun);
 
   const telemetry: ExpiryRunnerTelemetry = {
     checkedCount: 0,
@@ -718,6 +721,11 @@ export async function runSubscriptionExpiryJob(
           existingAlert &&
           (existingAlert.link?.includes("email=failed") || existingAlert.link?.includes("email=pending"))
         ) {
+          if (dryRun) {
+            telemetry.retriedEmailCount++;
+            telemetry.dispatchedCount++;
+            continue;
+          }
           let emailSent = !freshSub.user.email;
           let providerErr: string | null = null;
           if (freshSub.user.email) {
@@ -769,6 +777,10 @@ export async function runSubscriptionExpiryJob(
         }
 
         // Case C: First-time notification dispatch for this expiry date
+        if (dryRun) {
+          telemetry.dispatchedCount++;
+          continue;
+        }
         // Step 1: Create in-app notification with 'email=pending'
         const initialNotification = await db.notification.create({
           data: {
@@ -851,6 +863,7 @@ export async function runSubscriptionExpiryJob(
       deliveryGuarantee: "AT_LEAST_ONCE_EMAIL_EXACTLY_ONCE_IN_APP",
       summary: telemetry,
       errors,
+      ...(dryRun ? { dryRun: true } : {}),
     };
   } finally {
     if (lockAcquired && !options.skipAdvisoryLock) {

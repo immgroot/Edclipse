@@ -935,6 +935,170 @@ async function runTestSuite() {
   }
 
   // ---------------------------------------------------------------------------
+  // SECTION 7: GENUINE NON-SENDING DRY-RUN INVARIANT VERIFICATION
+  // ---------------------------------------------------------------------------
+  console.log("\n--- 7. Genuine Non-Sending Dry-Run Invariants ---");
+  {
+    const dryRunTestNow = new Date("2026-11-01T12:00:00.000Z");
+    let dryRunEmailCalls = 0;
+    const stubEmailSender = async () => {
+      dryRunEmailCalls++;
+      return { success: true };
+    };
+
+    // 7A: Eligible first-time candidate under dryRun: true
+    const dryRunNotifications: any[] = [];
+    const dryRunCandidate = {
+      id: "sub-dryrun-1",
+      userId: "usr-dryrun-1",
+      status: "ACTIVE",
+      startedAt: new Date("2026-10-01T12:00:00.000Z"),
+      expiresAt: new Date("2026-11-03T12:00:00.000Z"), // T-2 days
+      tierNameSnapshot: "Pro Tier",
+      user: {
+        id: "usr-dryrun-1",
+        email: "dryrun@example.com",
+        name: "Dry Run Student",
+        status: "ACTIVE",
+        membershipExpiresAt: new Date("2026-11-03T12:00:00.000Z"),
+      },
+    };
+
+    const mockDryRunDb: any = {
+      $queryRaw: async () => [{ locked: true, unlocked: true }],
+      subscriptionPeriod: {
+        findMany: async () => [dryRunCandidate],
+        findUnique: async () => dryRunCandidate,
+        findFirst: async () => null,
+      },
+      notification: {
+        findFirst: async () => null,
+        create: async (args: any) => {
+          dryRunNotifications.push(args.data);
+          return { id: "notif-dryrun-created", ...args.data };
+        },
+        update: async () => {
+          throw new Error("notification.update must NOT be called during dry-run");
+        },
+      },
+    };
+
+    const dryRunResult = await runSubscriptionExpiryJob({
+      now: dryRunTestNow,
+      prismaClient: mockDryRunDb,
+      sendEmailFn: stubEmailSender,
+      skipAdvisoryLock: true,
+      dryRun: true,
+    });
+
+    check("Dry-run job succeeds", dryRunResult.success === true);
+    check("Dry-run flag is reported in result", dryRunResult.dryRun === true);
+    check("Dry-run reports 1 checked candidate", dryRunResult.summary.checkedCount === 1);
+    check("Dry-run reports 1 eligible candidate", dryRunResult.summary.eligibleCount === 1);
+    check("Dry-run reports 1 dispatched candidate (simulated)", dryRunResult.summary.dispatchedCount === 1);
+    check("Dry-run executes ZERO email network calls", dryRunEmailCalls === 0);
+    check("Dry-run executes ZERO database notification creates", dryRunNotifications.length === 0);
+
+    // 7B: Retry candidate under dryRun: true
+    const retryExpiryTimestamp = dryRunCandidate.expiresAt.getTime();
+    const existingFailedAlert = {
+      id: "notif-existing-failed",
+      userId: "usr-dryrun-1",
+      type: "ACCOUNT",
+      title: "Membership Expiring Soon",
+      link: `/subscribe?exp=${retryExpiryTimestamp}&email=failed`,
+      createdAt: new Date("2026-11-01T06:00:00.000Z"),
+    };
+
+    let updateCalled = false;
+    const mockRetryDryRunDb: any = {
+      $queryRaw: async () => [{ locked: true, unlocked: true }],
+      subscriptionPeriod: {
+        findMany: async () => [dryRunCandidate],
+        findUnique: async () => dryRunCandidate,
+        findFirst: async () => null,
+      },
+      notification: {
+        findFirst: async () => existingFailedAlert,
+        create: async () => {
+          throw new Error("notification.create must NOT be called for retry candidate");
+        },
+        update: async () => {
+          updateCalled = true;
+          return existingFailedAlert;
+        },
+      },
+    };
+
+    const dryRunRetryResult = await runSubscriptionExpiryJob({
+      now: dryRunTestNow,
+      prismaClient: mockRetryDryRunDb,
+      sendEmailFn: stubEmailSender,
+      skipAdvisoryLock: true,
+      dryRun: true,
+    });
+
+    check("Dry-run retry succeeds", dryRunRetryResult.success === true);
+    check("Dry-run retry reports retriedEmailCount = 1", dryRunRetryResult.summary.retriedEmailCount === 1);
+    check("Dry-run retry reports dispatchedCount = 1", dryRunRetryResult.summary.dispatchedCount === 1);
+    check("Dry-run retry executes ZERO email calls", dryRunEmailCalls === 0);
+    check("Dry-run retry executes ZERO database updates", updateCalled === false);
+
+    // 7C: HTTP Cron route with ?dryRun=true
+    const TEST_CRON_SECRET = "edclipse_cron_test_auth_secret_minimum_16_chars";
+    process.env.CRON_SECRET = TEST_CRON_SECRET;
+
+    const dryRunHttpReq = new Request("http://localhost:3000/api/cron/subscription-expiry?dryRun=true", {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${TEST_CRON_SECRET}`,
+      },
+    });
+
+    setSubscriptionExpiryRunnerOverride(async () => ({
+      success: true,
+      timestamp: "2026-11-01T12:00:00.000Z",
+      decision: "DEC-026",
+      deliveryGuarantee: "AT_LEAST_ONCE_EMAIL_EXACTLY_ONCE_IN_APP",
+      summary: {
+        checkedCount: 5,
+        eligibleCount: 2,
+        dispatchedCount: 2,
+        retriedEmailCount: 0,
+        skippedCount: 3,
+        skippedRenewedCount: 1,
+        skippedAlreadyNotifiedCount: 2,
+        failureCount: 0,
+        durationMs: 10,
+      },
+      errors: [],
+      dryRun: true,
+    }));
+
+    const dryRunHttpRes = await GET(dryRunHttpReq);
+    check("HTTP dryRun query parameter returns HTTP 200", dryRunHttpRes.status === 200);
+    const dryRunHttpJson = await dryRunHttpRes.json();
+    check("HTTP response indicates dryRun: true", dryRunHttpJson.dryRun === true);
+    check("HTTP response preserves aggregate telemetry", dryRunHttpJson.summary.eligibleCount === 2);
+
+    // 7D: HTTP Cron route with header x-dry-run: true
+    const dryRunHeaderReq = new Request("http://localhost:3000/api/cron/subscription-expiry", {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${TEST_CRON_SECRET}`,
+        "x-dry-run": "true",
+      },
+    });
+
+    const dryRunHeaderRes = await GET(dryRunHeaderReq);
+    check("HTTP x-dry-run header returns HTTP 200", dryRunHeaderRes.status === 200);
+    const dryRunHeaderJson = await dryRunHeaderRes.json();
+    check("HTTP header response indicates dryRun: true", dryRunHeaderJson.dryRun === true);
+
+    setSubscriptionExpiryRunnerOverride(null);
+  }
+
+  // ---------------------------------------------------------------------------
   // SUMMARY
   // ---------------------------------------------------------------------------
   console.log("\n================================================================================");

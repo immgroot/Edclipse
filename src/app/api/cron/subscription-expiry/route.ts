@@ -66,10 +66,15 @@ export async function GET(req: Request) {
   }
 
   try {
+    const { searchParams } = new URL(req.url);
+    const dryRunParam = searchParams.get("dryRun");
+    const dryRunHeader = req.headers.get("x-dry-run");
+    const dryRun = dryRunParam === "true" || dryRunHeader === "true";
+
     const testRunner = getSubscriptionExpiryRunnerOverride();
     const result: ExpiryRunnerResult = testRunner
       ? await testRunner()
-      : await runSubscriptionExpiryJob();
+      : await runSubscriptionExpiryJob({ dryRun });
 
     // Concurrency Lock Contention Handling
     if (result.code === "RUNNER_LOCKED") {
@@ -98,6 +103,7 @@ export async function GET(req: Request) {
         summary: result.summary,
         errorCount: result.errors.length,
         hasErrors: result.errors.length > 0,
+        ...(result.dryRun ? { dryRun: true } : {}),
       },
       { status: statusCode }
     );

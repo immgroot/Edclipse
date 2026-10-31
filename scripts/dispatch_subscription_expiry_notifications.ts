@@ -15,6 +15,7 @@
  * - Safe retries after transient email delivery failures.
  * - Zero automatic wallet charges or renewals (DEC-026).
  * - Zero personal email addresses or credentials logged.
+ * - Non-mutating simulation support via `--dry-run`.
  * ============================================================================
  */
 
@@ -22,13 +23,18 @@ import { prisma } from "../src/lib/db";
 import { runSubscriptionExpiryJob, sanitizeErrorMessage } from "../src/lib/subscription-expiry-runner";
 
 async function main() {
+  const dryRun = process.argv.includes("--dry-run");
+
   console.log("=================================================================");
   console.log("EDCLIPSE SUBSCRIPTION EXPIRY NOTIFICATION DISPATCHER (DEC-026)");
+  if (dryRun) {
+    console.log("MODE: [DRY-RUN] Simulation only — ZERO database mutations, ZERO outbound emails.");
+  }
   console.log(`Execution started at: ${new Date().toISOString()} (UTC)`);
   console.log("=================================================================");
 
   try {
-    const result = await runSubscriptionExpiryJob();
+    const result = await runSubscriptionExpiryJob({ dryRun });
 
     if (!result.success && result.code === "RUNNER_LOCKED") {
       console.warn(`[WARN] Concurrency lock active: ${result.message}`);
@@ -60,7 +66,11 @@ async function main() {
       process.exit(1);
     }
 
-    console.log("\nDispatcher completed successfully.");
+    if (dryRun) {
+      console.log("\n[DRY-RUN] Dispatcher simulation completed. Zero database writes or emails performed.");
+    } else {
+      console.log("\nDispatcher completed successfully.");
+    }
     process.exit(0);
   } catch (err: any) {
     console.error("FATAL: Failed to execute subscription expiry dispatcher:", sanitizeErrorMessage(err?.message || String(err)));
