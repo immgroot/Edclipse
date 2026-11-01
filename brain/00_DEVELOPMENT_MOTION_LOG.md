@@ -3578,6 +3578,40 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060`
 - **Status**: **`PR #48 ATTEMPT LIFECYCLE & NOTIFICATION SYNC REMEDIATION COMPLETE` — 205/205 ASSERTIONS GREEN — DRAFT PR #48 READY FOR FINAL VERIFICATION — STRICT GOVERNANCE HOLD UNDER RULE 18**
 
+---
+
+### Motion 2026-11-01.12: Phase 4.1 PR #48 Squash Merge & Post-Merge Baseline Verification
+- **Scope & Objectives**: Execute authorized squash merge of PR #48 into `main` under explicit Founder Directive (`Decision: GO — Squash merge PR #48 into main. Authorization is strictly limited to the GitHub repository merge and associated documentation verification`). Complete pre-merge checks, mark PR ready for review, squash merge PR #48, verify squash commit SHA, update local `main`, verify post-merge CI Run #41256632510, verify production VPS integrity (zero mutations), synchronize living documentation under Rule 17, and enforce strict Rule 18 hold (merged, NOT deployed).
+- **Target Surfaces**: GitHub PR #48, local `main` branch, `brain/00_PROJECT_STATUS.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Pre-Merge Verification**:
+  * Head SHA confirmed unchanged: `7c9d720cc781a2289c40f4b72f0c423a5b6d59ba`.
+  * Base SHA confirmed: `c7c443b95936f87d182427dc3827fe14af4e99a5` (`main`).
+  * Mergeable status: `clean`, zero merge conflicts.
+  * Required GitHub Actions checks: Automated CI Run #41255932828 successful (32/32 steps passed).
+  * CodeRabbit review: completed, 0 inline review comments, 0 blocking findings.
+  * PR scope: exactly 16 files changed, strictly containing approved Phase 4.1 implementation, migrations, tests, and documentation.
+- **Actions Taken**:
+  - **1. Squash Merge Execution**:
+    * Marked PR #48 ready for review via GitHub GraphQL mutation `markPullRequestReadyForReview`.
+    * Executed squash merge via GitHub REST API (`PUT /repos/immgroot/Edclipse/pulls/48/merge`) with approved commit title `feat(email): Phase 4.1 secure Resend delivery observability (#48)` and enforced SHA `7c9d720cc781a2289c40f4b72f0c423a5b6d59ba`.
+    * API returned HTTP 200: `{"sha":"76dd4eb39cadbf17a7efda8f34ce2be0341de3f8","merged":true,"message":"Pull Request successfully merged"}`.
+    * PR #48 is merged and closed.
+  - **2. Local Repository Synchronization**:
+    * Switched to `main` and executed fast-forward pull from `origin/main` (`c7c443b..76dd4eb`).
+    * Confirmed local `main` HEAD points to `76dd4eb39cadbf17a7efda8f34ce2be0341de3f8`.
+    * Confirmed all 16 files present and identical.
+  - **3. Post-Merge CI & Production Verification**:
+    * Monitored post-merge GitHub Actions Run [#41256632510](https://github.com/immgroot/Edclipse/actions/runs/41256632510) on `main`: **COMPLETED / SUCCESS (100% GREEN across all 32 steps)**.
+    * Verified production VPS container: `0a02eb9ae0e4` (`edclipse-web:candidate-v1.27.2-71021d9`, Up 4+ hours, healthy). Zero deployments triggered.
+    * Verified production database migrations: exactly 19 applied migrations (`_prisma_migrations` count 19). Forward migration `20261101120000_email_webhook_events` has NOT been executed on production.
+    * Verified zero live Resend webhook registrations.
+  - **4. Master Rule 18 Invariant (Merged, NOT Deployed)**:
+    * Phase 4.1 is **MERGED TO MAIN, NOT DEPLOYED**. Production deployment, production database migrations, Resend dashboard webhook registration, live email testing, and Phase 4.2 implementation remain strictly unauthorized under Master Rule 18.
+- **Active Release Baseline Commit**: `76dd4eb39cadbf17a7efda8f34ce2be0341de3f8` (`main`)
+- **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060` (v1.27.2 Stage B2)
+- **Status**: **`PHASE 4.1 PR #48 SQUASH MERGE COMPLETE & VERIFIED` — POST-MERGE CI RUN #41256632510 100% GREEN — MERGED, NOT DEPLOYED — STRICT GOVERNANCE HOLD UNDER RULE 18**
+
+
 
 
 
