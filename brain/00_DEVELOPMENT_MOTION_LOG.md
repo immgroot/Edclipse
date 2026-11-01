@@ -3615,3 +3615,42 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 
 
 
+
+
+---
+
+### Motion 2026-11-01.13: Phase 4.1 Stage C2-A Release Candidate Preparation & Isolated Rehearsal
+- **Scope & Objectives**: Execute Phase 4.1 Stage C2-A release preparation under explicit Founder Directive (`Decision: CONDITIONAL GO — Preparation only. Production migration, deployment, and live webhook activation remain prohibited under Master Rule 18`). Author and syntax-validate 4 release scripts (`scripts/create_v1_27_3_backup.sh`, `scripts/execute_v1_27_3_cutover.sh`, `scripts/verify_v1_27_3_release.sh`, `scripts/rollback_v1_27_3.sh`) and Compose override `docker-compose.candidate-v1.27.3.yml`. Build candidate image `edclipse-web:candidate-v1.27.3-76dd4eb` from isolated source archive of commit `76dd4eb39cadbf17a7efda8f34ce2be0341de3f8`. Execute comprehensive 11-gate migration, restore, and compatibility rehearsal in disposable PostgreSQL 16 containers. Maintain strict governance stop under Rule 18.
+- **Target Surfaces**: `scripts/create_v1_27_3_backup.sh`, `scripts/execute_v1_27_3_cutover.sh`, `scripts/verify_v1_27_3_release.sh`, `scripts/rollback_v1_27_3.sh`, `docker-compose.candidate-v1.27.3.yml`, `scripts/rehearse_v1_27_3_migration_and_restore.sh`, `brain/00_PROJECT_STATUS.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Approved Baselines**:
+  * Repository: `immgroot/Edclipse`
+  * Approved Application Commit SHA: `76dd4eb39cadbf17a7efda8f34ce2be0341de3f8`
+  * Documentation Commit SHA on `main`: `d320fba7be68eefa2c988d08c2df32b45d884e48`
+  * Candidate Image Tag: `edclipse-web:candidate-v1.27.3-76dd4eb` (Digest: `sha256:521f39a12b3abf48bff759d2b2eb47fada04edb765988785b9748b9d085daf6d`, 383 MB)
+  * Active Production Application: `v1.27.2` (Container `0a02eb9ae0e4`, image `edclipse-web:candidate-v1.27.2-71021d9`, 19 applied migrations)
+- **Actions Taken**:
+  - **1. Release Scripts Preparation**:
+    * Created `scripts/create_v1_27_3_backup.sh` with PostgreSQL 16 `pg_dump -Fc`, TOC validation (>=600 entries), SHA-256 integrity, AES-256-GCM authenticated encryption (256-bit key at `/home/edclipse/.backup_encryption.key`, 12-byte IV, 16-byte authTag, mode `0600`), in-stream roundtrip verification, and daily backup sync.
+    * Created `scripts/execute_v1_27_3_cutover.sh` with fail-closed architecture, explicit `--confirm` required, file lock mutual exclusion (`flock`), prerequisite verification (HTTPS 200, candidate image presence, backup recency < 120m, `RESEND_WEBHOOK_SECRET` presence, 0 advisory locks), runner container migration deployment (`options=-c lock_timeout=3000ms -c statement_timeout=5000ms`), atomic container cutover, 15-attempt container-native health probe with automatic rollback, and public HTTPS verification.
+    * Created `scripts/verify_v1_27_3_release.sh` with 100% read-only inspection, image tag validation, container health, HTTP 200 checks, 20 active Prisma migrations verification, schema column & table checks, webhook endpoint rejection probe (400/401 vs 500), and scheduler preservation audit.
+    * Created `scripts/rollback_v1_27_3.sh` with immediate atomic rollback to `candidate-v1.27.2-71021d9` via `docker-compose.candidate-v1.27.2-stage-b.yml` (< 15s), preserving additive database schema without data-loss-inducing restore.
+    * Created `docker-compose.candidate-v1.27.3.yml` pointing to `edclipse-web:candidate-v1.27.3-76dd4eb`.
+    * Syntax-checked all 4 scripts with `bash -n`: 100% PASS with 0 syntax errors.
+  - **2. Candidate Image Build (Isolated VPS Context)**:
+    * Extracted source commit `76dd4eb39cadbf17a7efda8f34ce2be0341de3f8` into isolated `/home/edclipse/build_isolated_v1_27_3/` using `git archive`.
+    * Built candidate release image `edclipse-web:candidate-v1.27.3-76dd4eb` using multi-stage Dockerfile (deps -> builder -> runner).
+    * Zero modification to running production containers or `.env.production`.
+  - **3. Isolated Migration & Restore Rehearsal (11/11 Gates Passed)**:
+    * Executed `scripts/rehearse_v1_27_3_migration_and_restore.sh` in disposable PostgreSQL 16 containers on isolated Docker network.
+    * Restored 19-migration baseline from production backup `edclipse_prod_pre_stage_b2_20261101_012000.dump`.
+    * Applied migration `20261101120000_email_webhook_events` via Prisma runner container: migration count reached 20, lock duration < 25ms.
+    * Confirmed migration idempotency and foreign key cascade deletion (`EmailDeliveryAttempt_notificationId_fkey`).
+    * Confirmed backward compatibility: old v1.27.2 queries succeeded; v1.27.2 container health returned HTTP 200.
+    * Confirmed forward compatibility: new v1.27.3 queries and row-level locking succeeded; v1.27.3 container health returned HTTP 200.
+    * Confirmed backup & restore: AES-256-GCM encrypted dump (`482,939 bytes`), decrypted and restored into second disposable database with 20 migrations and 82 tables verified.
+  - **4. Phase 3.2 Scheduled Run Gate Status**:
+    * Evaluated host time: execution window at 06:00 UTC remains pending (~4.8 hours remaining).
+    * Confirmed 0 premature runs, 0 advisory locks, 0 leftover temp files.
+- **Active Baseline Commit**: `76dd4eb39cadbf17a7efda8f34ce2be0341de3f8`
+- **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060` (v1.27.2 Stage B2)
+- **Status**: **`STAGE C2-A PREPARATION COMPLETE` — CANDIDATE BUILT & REHEARSAL 100% VERIFIED — ZERO PRODUCTION MUTATIONS — RULE 18 STRICTLY ENFORCED**

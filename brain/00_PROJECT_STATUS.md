@@ -1,8 +1,8 @@
 # Authoritative Master Project Status — EDCLIPSE
 
 **Production Commit SHA:** `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb` (v1.27.2 Stage B1/B2 Security Patch & Scheduler Activated on Production VPS; Candidate Image `edclipse-web:candidate-v1.27.2-71021d9` [`sha256:f8d7e6f0...`] in Container `0a02eb9ae0e4` Active; Switchover ~3s; Public HTTPS 200 OK; Next.js 15.5.28; Host crontab registered at 06:00 UTC with hardened wrapper `cron_subscription_expiry.sh` [`89dfcf6`]; Phase 3.2 infrastructure operationally verified; live student email delivery qualified as pending until expiring memberships exist)
-**Latest main Commit SHA:** `c7c443b95936f87d182427dc3827fe14af4e99a5` (docs(governance): record Phase 3.2 final read-only verification, zero-leak audit, and milestone completion)
-**Active Branch:** `main` (v1.27.2 Stage B2 Active; Host Scheduler Installed; Phase 3.2 Operationally Verified; Phase 4.0 Architecture Planning Complete)
+**Latest main Commit SHA:** `d320fba7be68eefa2c988d08c2df32b45d884e48` (docs(governance): record Phase 4.1 Stage C1 release preflight verification and baseline synchronization)
+**Active Branch:** `main` (v1.27.2 Stage B2 Active; Phase 4.1 Candidate `edclipse-web:candidate-v1.27.3-76dd4eb` Built & Rehearsal Verified; Stage C2-A Complete; Rule 18 Hold)
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)  
 
