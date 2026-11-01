@@ -1188,6 +1188,12 @@
    - **PHASE 4.1 STATUS**: **FINAL REMEDIATION COMPLETE & VERIFIED ON BRANCH** (Draft PR #48 Ready).
    - Dedicated Branch: `feat/phase-4-1-resend-webhook-observability` branched from `main` (`c7c443b95936f87d182427dc3827fe14af4e99a5`).
    - Webhook Ingestion Route: `POST /api/webhooks/resend` (`src/app/api/webhooks/resend/route.ts`).
+   - Attempt vs Notification Summary Progression Separation:
+     * `EmailDeliveryAttempt` represents physical outbound delivery attempts. Terminal states (`BOUNCED`, `COMPLAINED`) on individual attempts are strictly protected and immutable (`canTransitionAttemptStatus`).
+     * `Notification` summary updates reflect the authoritative latest attempt (`ORDER BY "attemptNumber" DESC, "createdAt" DESC LIMIT 1`).
+     * When a newer delivery attempt (e.g. Attempt #2) becomes authoritative, its status (`DELIVERED`, `SENT`, `FAILED`) replaces the parent summary without being blocked by older attempt terminal statuses.
+     * Newer successful attempts restore notification links (`email=sent`) and clear bounce details; failures update links (`email=failed`).
+     * Late webhooks referencing an older attempt (e.g. Attempt #1) update only the older attempt record (if valid) and never regress or overwrite the parent `Notification`.
    - Strict 6-Step Execution Sequence:
      1. Step 1: Pre-authentication abuse protection checks unauthenticated failure counter (`checkUntrustedAbuseLimit`). Rejects IPs with >= 60 failures with HTTP 429 (`Retry-After: 60`).
      2. Step 2: Read bounded request body (`readBoundedBody`) with hard 64 KB ceiling without unbounded memory buffering.
@@ -1209,7 +1215,7 @@
      * Transactional Atomicity: All mutations run inside a single interactive `$transaction`; failed transactions leave zero partial updates.
 
 2. **Automated Test Battery Verification**:
-   - Webhook Security & Concurrency Test Suite: `tests/test_resend_webhook_security.ts` — **25/25 Scenarios PASSED (100% GREEN)**.
+   - Webhook Security & Concurrency Test Suite: `tests/test_resend_webhook_security.ts` — **31/31 Scenarios PASSED (100% GREEN)**.
      * Scenario 1: Valid Svix signature verification succeeds.
      * Scenario 2: Tampered payload or forged signature rejected (HTTP 401).
      * Scenario 3: Missing svix-signature header fails closed (HTTP 401).
@@ -1235,14 +1241,20 @@
      * Scenario 23: Pre-auth abuse protection throttles unauthenticated failures after 60 requests.
      * Scenario 24: Legitimate provider traffic exceeding 60 req/min succeeds without pre-auth throttle.
      * Scenario 25: Authenticated provider rate limit (600 req/min) rejects excess requests with HTTP 429 and zero DB writes.
+     * Scenario 26 (Test 1): Attempt #1 BOUNCED -> Attempt #2 DELIVERED replaces parent summary with DELIVERED.
+     * Scenario 27 (Test 2): Attempt #1 COMPLAINED -> Attempt #2 SENT replaces parent summary with SENT.
+     * Scenario 28 (Test 3): Attempt #1 DELIVERED -> Attempt #2 FAILED -> Notification reflects latest-attempt policy (FAILED).
+     * Scenario 29 (Test 4): Late webhook from Attempt #1 must not overwrite Attempt #2.
+     * Scenario 30 (Test 5): Concurrent events preserve correct latest-attempt selection.
+     * Scenario 31 (Test 6): Duplicate events remain idempotent under sequential and concurrent replay.
    - Regression Test Battery: `tests/test_subscription_expiry_runner.ts` — **174/174 assertions PASSED (100% GREEN)**.
-   - Total Unit Assertions Passing: **199/199 PASSED (100% GREEN)**.
-   - Real PostgreSQL 16 Test Battery: `tests/test_real_postgres_resend_webhooks.ts` covering all 8 concurrency scenarios:
+   - Total Unit Assertions Passing: **205/205 PASSED (100% GREEN)**.
+   - Real PostgreSQL 16 Test Battery: `tests/test_real_postgres_resend_webhooks.ts` covering all 8 concurrency and multi-attempt scenarios:
      1. Concurrent `SENT` and `DELIVERED` events.
      2. Concurrent `DELIVERED` and `BOUNCED` events.
      3. Concurrent events for different delivery attempts.
      4. Duplicate events arriving simultaneously (`Promise.all`).
-     5. Latest-attempt notification synchronization.
+     5. Latest-attempt notification synchronization & attempt isolation (Tests 5A, 5B, 5C, 5D).
      6. Authenticated rate-limit rejection without database writes.
      7. Legitimate provider traffic exceeding 60 requests/minute where configured policy permits it.
      8. Correct HTTP responses after committed webhook processing.

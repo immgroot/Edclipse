@@ -333,68 +333,226 @@ async function runTestSuite() {
     assert(eventRecordCount === 1, "Test 4: Exactly 1 EmailWebhookEvent record persisted in PostgreSQL");
 
     // -------------------------------------------------------------------------
-    // Test 5: Latest-attempt notification synchronization
+    // Test 5: Latest-attempt notification synchronization & attempt isolation
     // -------------------------------------------------------------------------
-    console.log("\n--- 5. Latest-attempt notification synchronization ---");
-    const notif5 = await prisma.notification.create({
+    console.log("\n--- 5. Latest-attempt notification synchronization & attempt isolation ---");
+
+    // 5A (Test 1): Attempt #1 BOUNCED -> Attempt #2 DELIVERED -> Notification DELIVERED
+    console.log("  - 5A: Attempt #1 BOUNCED -> Attempt #2 DELIVERED -> Notification DELIVERED");
+    const notif5A = await prisma.notification.create({
       data: {
         userId: testUser.id,
-        title: "Test Subscription Expiry 5",
+        title: "Test Sync 5A",
         message: "Your subscription expires soon.",
         emailStatus: "SENT",
+        emailProviderId: `msg_${runId}_t5a_att1`,
+        link: "/subscribe?exp=123&email=sent",
       },
     });
-    const attempt5a = await prisma.emailDeliveryAttempt.create({
+    const attempt5A_1 = await prisma.emailDeliveryAttempt.create({
       data: {
-        notificationId: notif5.id,
+        notificationId: notif5A.id,
         attemptNumber: 1,
-        providerMessageId: `msg_${runId}_t5_att1`,
+        providerMessageId: `msg_${runId}_t5a_att1`,
         status: "SENT",
         recipientMasked: maskRecipientEmail(testUser.email),
       },
     });
-    const attempt5b = await prisma.emailDeliveryAttempt.create({
+
+    // Ingest bounce for Attempt 1
+    const pBounce5A = JSON.stringify({
+      type: "email.bounced",
+      data: { id: attempt5A_1.providerMessageId, bounce: { message: "550 Mailbox not found" } },
+    });
+    const hBounce5A = generateResendWebhookSignature(pBounce5A, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: `svix_${runId}_t5a_b1`,
+    });
+    await processResendWebhook(Buffer.from(pBounce5A), hBounce5A, {
+      webhookSecret: TEST_SECRET,
+      now: new Date(TEST_TIMESTAMP * 1000),
+    });
+
+    const notifAfterBounce = await prisma.notification.findUnique({ where: { id: notif5A.id } });
+    assert(notifAfterBounce?.emailStatus === "BOUNCED", "Test 5A: Notification updated to BOUNCED from Attempt 1");
+    assert(notifAfterBounce?.link?.includes("email=failed") === true, "Test 5A: Notification link updated to email=failed");
+
+    // Create and deliver Attempt 2
+    const attempt5A_2 = await prisma.emailDeliveryAttempt.create({
       data: {
-        notificationId: notif5.id,
+        notificationId: notif5A.id,
         attemptNumber: 2,
-        providerMessageId: `msg_${runId}_t5_att2`,
+        providerMessageId: `msg_${runId}_t5a_att2`,
+        status: "PENDING",
+        recipientMasked: maskRecipientEmail(testUser.email),
+      },
+    });
+    const pDeliv5A = JSON.stringify({
+      type: "email.delivered",
+      data: { id: attempt5A_2.providerMessageId },
+    });
+    const hDeliv5A = generateResendWebhookSignature(pDeliv5A, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: `svix_${runId}_t5a_d2`,
+    });
+    await processResendWebhook(Buffer.from(pDeliv5A), hDeliv5A, {
+      webhookSecret: TEST_SECRET,
+      now: new Date(TEST_TIMESTAMP * 1000),
+    });
+
+    const finalAtt1_5A = await prisma.emailDeliveryAttempt.findUnique({ where: { id: attempt5A_1.id } });
+    const finalAtt2_5A = await prisma.emailDeliveryAttempt.findUnique({ where: { id: attempt5A_2.id } });
+    const finalNotif_5A = await prisma.notification.findUnique({ where: { id: notif5A.id } });
+
+    assert(finalAtt1_5A?.status === "BOUNCED", "Test 5A: Attempt 1 terminal status remains BOUNCED");
+    assert(finalAtt2_5A?.status === "DELIVERED", "Test 5A: Attempt 2 status is DELIVERED");
+    assert(
+      finalNotif_5A?.emailStatus === "DELIVERED",
+      "Test 5A: Notification summary updated to DELIVERED (superseding Attempt 1 terminal BOUNCED)"
+    );
+    assert(finalNotif_5A?.link?.includes("email=sent") === true, "Test 5A: Notification link restored to email=sent");
+
+    // 5B (Test 2): Attempt #1 COMPLAINED -> Attempt #2 SENT -> Notification SENT
+    console.log("  - 5B: Attempt #1 COMPLAINED -> Attempt #2 SENT -> Notification SENT");
+    const notif5B = await prisma.notification.create({
+      data: {
+        userId: testUser.id,
+        title: "Test Sync 5B",
+        message: "Your subscription expires soon.",
+        emailStatus: "SENT",
+        emailProviderId: `msg_${runId}_t5b_att1`,
+        link: "/subscribe?exp=123&email=sent",
+      },
+    });
+    const attempt5B_1 = await prisma.emailDeliveryAttempt.create({
+      data: {
+        notificationId: notif5B.id,
+        attemptNumber: 1,
+        providerMessageId: `msg_${runId}_t5b_att1`,
         status: "SENT",
         recipientMasked: maskRecipientEmail(testUser.email),
       },
     });
 
-    // Step A: Webhook for Attempt 1 arrives. Notification must NOT change because Attempt 2 is latest.
-    const payloadSync1 = JSON.stringify({
-      type: "email.delayed",
-      data: { id: attempt5a.providerMessageId },
+    const pComp5B = JSON.stringify({
+      type: "email.complained",
+      data: { id: attempt5B_1.providerMessageId },
     });
-    const headersSync1 = generateResendWebhookSignature(payloadSync1, TEST_SECRET, {
+    const hComp5B = generateResendWebhookSignature(pComp5B, TEST_SECRET, {
       timestamp: TEST_TIMESTAMP,
-      svixId: `svix_${runId}_t5_sync1`,
+      svixId: `svix_${runId}_t5b_c1`,
     });
-    await processResendWebhook(Buffer.from(payloadSync1), headersSync1, { webhookSecret: TEST_SECRET });
+    await processResendWebhook(Buffer.from(pComp5B), hComp5B, {
+      webhookSecret: TEST_SECRET,
+      now: new Date(TEST_TIMESTAMP * 1000),
+    });
 
-    const notifAfterSync1 = await prisma.notification.findUnique({ where: { id: notif5.id } });
+    const attempt5B_2 = await prisma.emailDeliveryAttempt.create({
+      data: {
+        notificationId: notif5B.id,
+        attemptNumber: 2,
+        providerMessageId: `msg_${runId}_t5b_att2`,
+        status: "PENDING",
+        recipientMasked: maskRecipientEmail(testUser.email),
+      },
+    });
+    const pSent5B = JSON.stringify({
+      type: "email.sent",
+      data: { id: attempt5B_2.providerMessageId },
+    });
+    const hSent5B = generateResendWebhookSignature(pSent5B, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: `svix_${runId}_t5b_s2`,
+    });
+    await processResendWebhook(Buffer.from(pSent5B), hSent5B, {
+      webhookSecret: TEST_SECRET,
+      now: new Date(TEST_TIMESTAMP * 1000),
+    });
+
+    const finalAtt1_5B = await prisma.emailDeliveryAttempt.findUnique({ where: { id: attempt5B_1.id } });
+    const finalAtt2_5B = await prisma.emailDeliveryAttempt.findUnique({ where: { id: attempt5B_2.id } });
+    const finalNotif_5B = await prisma.notification.findUnique({ where: { id: notif5B.id } });
+
+    assert(finalAtt1_5B?.status === "COMPLAINED", "Test 5B: Attempt 1 remains COMPLAINED");
+    assert(finalAtt2_5B?.status === "SENT", "Test 5B: Attempt 2 is SENT");
+    assert(finalNotif_5B?.emailStatus === "SENT", "Test 5B: Notification summary is SENT");
+
+    // 5C (Test 3): Attempt #1 DELIVERED -> Attempt #2 FAILED -> Notification reflects latest attempt policy (FAILED)
+    console.log("  - 5C: Attempt #1 DELIVERED -> Attempt #2 FAILED -> Notification FAILED");
+    const notif5C = await prisma.notification.create({
+      data: {
+        userId: testUser.id,
+        title: "Test Sync 5C",
+        message: "Your subscription expires soon.",
+        emailStatus: "DELIVERED",
+        emailProviderId: `msg_${runId}_t5c_att1`,
+        link: "/subscribe?exp=123&email=sent",
+      },
+    });
+    const attempt5C_1 = await prisma.emailDeliveryAttempt.create({
+      data: {
+        notificationId: notif5C.id,
+        attemptNumber: 1,
+        providerMessageId: `msg_${runId}_t5c_att1`,
+        status: "DELIVERED",
+        recipientMasked: maskRecipientEmail(testUser.email),
+      },
+    });
+    const attempt5C_2 = await prisma.emailDeliveryAttempt.create({
+      data: {
+        notificationId: notif5C.id,
+        attemptNumber: 2,
+        providerMessageId: `msg_${runId}_t5c_att2`,
+        status: "PENDING",
+        recipientMasked: maskRecipientEmail(testUser.email),
+      },
+    });
+
+    const pFail5C = JSON.stringify({
+      type: "email.failed",
+      data: { id: attempt5C_2.providerMessageId, bounce: { message: "Internal delivery error" } },
+    });
+    const hFail5C = generateResendWebhookSignature(pFail5C, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: `svix_${runId}_t5c_f2`,
+    });
+    await processResendWebhook(Buffer.from(pFail5C), hFail5C, {
+      webhookSecret: TEST_SECRET,
+      now: new Date(TEST_TIMESTAMP * 1000),
+    });
+
+    const finalAtt1_5C = await prisma.emailDeliveryAttempt.findUnique({ where: { id: attempt5C_1.id } });
+    const finalAtt2_5C = await prisma.emailDeliveryAttempt.findUnique({ where: { id: attempt5C_2.id } });
+    const finalNotif_5C = await prisma.notification.findUnique({ where: { id: notif5C.id } });
+
+    assert(finalAtt1_5C?.status === "DELIVERED", "Test 5C: Attempt 1 remains DELIVERED");
+    assert(finalAtt2_5C?.status === "FAILED", "Test 5C: Attempt 2 transitioned to FAILED");
+    assert(finalNotif_5C?.emailStatus === "FAILED", "Test 5C: Notification summary reflects latest attempt FAILED");
+    assert(finalNotif_5C?.link?.includes("email=failed") === true, "Test 5C: Link updated to email=failed");
+
+    // 5D (Test 4): Late webhook from Attempt #1 must not overwrite Attempt #2
+    console.log("  - 5D: Late webhook from Attempt #1 does not overwrite Attempt #2");
+    const pLate5D = JSON.stringify({
+      type: "email.bounced",
+      data: { id: attempt5C_1.providerMessageId, bounce: { message: "Late bounce" } },
+    });
+    const hLate5D = generateResendWebhookSignature(pLate5D, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: `svix_${runId}_t5d_late`,
+    });
+    await processResendWebhook(Buffer.from(pLate5D), hLate5D, {
+      webhookSecret: TEST_SECRET,
+      now: new Date(TEST_TIMESTAMP * 1000),
+    });
+
+    const notifAfterLate = await prisma.notification.findUnique({ where: { id: notif5C.id } });
     assert(
-      notifAfterSync1?.emailStatus === "SENT",
-      "Test 5: Notification preserved SENT status when non-latest Attempt 1 updated"
+      notifAfterLate?.emailProviderId === attempt5C_2.providerMessageId,
+      "Test 5D: Notification providerId remains Attempt 2 (not overwritten by late Attempt 1)"
     );
-
-    // Step B: Webhook for Attempt 2 arrives. Notification MUST update to DELIVERED.
-    const payloadSync2 = JSON.stringify({
-      type: "email.delivered",
-      data: { id: attempt5b.providerMessageId },
-    });
-    const headersSync2 = generateResendWebhookSignature(payloadSync2, TEST_SECRET, {
-      timestamp: TEST_TIMESTAMP,
-      svixId: `svix_${runId}_t5_sync2`,
-    });
-    await processResendWebhook(Buffer.from(payloadSync2), headersSync2, { webhookSecret: TEST_SECRET });
-
-    const notifAfterSync2 = await prisma.notification.findUnique({ where: { id: notif5.id } });
     assert(
-      notifAfterSync2?.emailStatus === "DELIVERED",
-      "Test 5: Notification updated to DELIVERED when latest Attempt 2 updated"
+      notifAfterLate?.emailStatus === "FAILED",
+      "Test 5D: Notification emailStatus remains latest attempt status (FAILED)"
     );
 
     // -------------------------------------------------------------------------

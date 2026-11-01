@@ -3534,5 +3534,50 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060`
 - **Status**: **`PR #48 RATE-LIMIT & CONCURRENCY REMEDIATION COMPLETE` — 199/199 ASSERTIONS GREEN — DRAFT PR #48 READY FOR CI & REVIEW — STRICT GOVERNANCE HOLD UNDER RULE 18**
 
+---
+
+### Motion 2026-11-01.11: PR #48 Attempt Lifecycle & Notification Summary Separation Remediation
+- **Scope & Objectives**: Address Founder Directive on PR #48 (`Decision: GO for one final targeted correction. NO-GO for merge until verified`). Separate individual email-attempt status progression from parent notification summary synchronization. Protect individual attempt terminal states (`BOUNCED`, `COMPLAINED`) while allowing an authoritative newer delivery attempt (e.g. Attempt #2) to update or replace the summary on `Notification`. Preserve PostgreSQL row-level locking (`SELECT ... FOR UPDATE`), transaction boundaries, and the authorized DEC-026 retry policy.
+- **Target Surfaces**: `src/lib/resend-webhook-service.ts`, `tests/test_real_postgres_resend_webhooks.ts`, `tests/test_resend_webhook_security.ts`.
+- **Git Branch**: `feat/phase-4-1-resend-webhook-observability`
+- **Actions Taken**:
+  - **1. Attempt vs Notification Summary Progression Separation**:
+    * In `src/lib/resend-webhook-service.ts`:
+      - Decoupled `EmailDeliveryAttempt` physical delivery lifecycle from `Notification` aggregate entity summary.
+      - Individual attempts strictly enforce monotonic terminal progression: once an attempt enters `BOUNCED` or `COMPLAINED`, its own status can never be modified or regressed (`canTransitionAttemptStatus(matchedAttempt.status, newAttemptStatus)`).
+      - Added support for `email.failed` webhook event in `mapEventToDeliveryStatus`, mapping to `FAILED`.
+      - Parent `Notification` summary synchronization is evaluated strictly when the processed event belongs to the latest attempt (`ORDER BY attemptNumber DESC, createdAt DESC LIMIT 1`).
+      - When a newer delivery attempt (e.g. Attempt #2) becomes authoritative, its status (`DELIVERED`, `SENT`, `FAILED`, etc.) replaces the parent `Notification` summary without being evaluated against the older attempt's status machine.
+      - On newer attempt success (`DELIVERED` or `SENT`): resets `emailBounceReason = null`, `emailBouncedAt = null`, and updates `link` from `email=failed` or `email=pending` to `email=sent`.
+      - On newer attempt failure (`BOUNCED`, `COMPLAINED`, `FAILED`): sets bounce/failure details and updates `link` to `email=failed`.
+      - Out-of-order or late webhooks referencing an older attempt (e.g. Attempt #1) update only that older attempt record (if valid) and NEVER overwrite or regress the parent `Notification` summary.
+  - **2. Concurrency & Transactional Invariants**:
+    * Preserved PostgreSQL exclusive row-level locking (`SELECT ... FOR UPDATE` via `tx.$queryRaw`) on both `EmailDeliveryAttempt` and `Notification` inside interactive `$transaction`.
+    * Guaranteed that concurrent webhooks for different attempts or identical attempts serialize cleanly, with the latest attempt always winning parent summary representation.
+    * Duplicate events remain strictly idempotent via `svixId` uniqueness and `P2002` constraint handling.
+  - **3. Policy Review & DEC-026 Preservation**:
+    * Reviewed bounce/complaint suppression vs retry authorization.
+    * In accordance with the founder directive, preserved existing authorized manual renewal retry policies in `src/lib/subscription-expiry-runner.ts` (retries triggered only for `email=failed` or `email=pending`) with zero introduction of unauthorized automated email loops or recurring billing mutations.
+  - **4. Exhaustive Verification Battery**:
+    * Expanded `tests/test_resend_webhook_security.ts` to **31 comprehensive scenarios**, explicitly exercising all 6 mandated test flows:
+      - Scenario 26 (Test 1): Attempt #1 BOUNCED &rarr; Attempt #2 DELIVERED &rarr; Notification DELIVERED (replaces older terminal summary on Notification while preserving Attempt #1 BOUNCED).
+      - Scenario 27 (Test 2): Attempt #1 COMPLAINED &rarr; Attempt #2 SENT &rarr; Notification SENT.
+      - Scenario 28 (Test 3): Attempt #1 DELIVERED &rarr; Attempt #2 FAILED &rarr; Notification reflects latest-attempt policy (FAILED with `email=failed`).
+      - Scenario 29 (Test 4): Late webhook from Attempt #1 does not overwrite Attempt #2.
+      - Scenario 30 (Test 5): Concurrent events preserve correct latest-attempt selection.
+      - Scenario 31 (Test 6): Duplicate events remain idempotent under sequential and concurrent replay.
+      - Result: **31/31 PASSED (100% green)**.
+    * Updated real PostgreSQL 16 test suite in `tests/test_real_postgres_resend_webhooks.ts` with dedicated tests for all 6 required flows (Tests 5A, 5B, 5C, 5D, 3, 4).
+    * Re-ran Stage B regression battery `tests/test_subscription_expiry_runner.ts`: **174/174 PASSED (100% green)**. Total assertions: **205/205 green**.
+    * TypeScript typecheck clean (`pnpm exec tsc --noEmit` exited with 0 errors).
+    * Next.js production build clean (`pnpm run build` exited with code 0).
+  - **5. Master Rule 18 Boundary**:
+    * PR #48 remains strictly in **DRAFT** state. Merge, production deployment, production database migrations, and live Resend webhook activation remain prohibited under Rule 18.
+- **Active Baseline Commit**: `c7c443b95936f87d182427dc3827fe14af4e99a5`
+- **Active Working Branch**: `feat/phase-4-1-resend-webhook-observability`
+- **Active Container ID**: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060`
+- **Status**: **`PR #48 ATTEMPT LIFECYCLE & NOTIFICATION SYNC REMEDIATION COMPLETE` — 205/205 ASSERTIONS GREEN — DRAFT PR #48 READY FOR FINAL VERIFICATION — STRICT GOVERNANCE HOLD UNDER RULE 18**
+
+
 
 

@@ -855,6 +855,403 @@ async function runAllTests() {
     assert.ok(json.error.includes("Provider delivery rate ceiling reached"));
   });
 
+  await test("Scenario 26 (Test 1): Attempt #1 BOUNCED -> Attempt #2 DELIVERED replaces parent summary with DELIVERED", async () => {
+    const mockPrisma = createMockPrisma();
+    process.env.RESEND_WEBHOOK_SECRET = TEST_SECRET;
+
+    // 1. Initial notification with Attempt 1 in SENT
+    mockPrisma.notifications.push({
+      id: "notif_26",
+      userId: "user_26",
+      title: "Expiring Soon",
+      message: "Please renew",
+      emailStatus: "SENT",
+      emailProviderId: "msg_26_att1",
+      link: "/subscribe?exp=123&email=sent",
+    });
+    mockPrisma.attempts.push({
+      id: "att_26_1",
+      notificationId: "notif_26",
+      attemptNumber: 1,
+      providerMessageId: "msg_26_att1",
+      status: "SENT",
+      recipientMasked: "s***@example.com",
+    });
+
+    // 2. Ingest BOUNCED for Attempt 1
+    const bouncePayload = JSON.stringify({
+      type: "email.bounced",
+      data: {
+        id: "msg_26_att1",
+        bounce: { message: "550 Mailbox does not exist", type: "permanent" },
+      },
+    });
+    const bounceHeaders = generateResendWebhookSignature(bouncePayload, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: "svix_26_bounce1",
+    });
+    const bounceRes = await processResendWebhook(Buffer.from(bouncePayload), bounceHeaders, {
+      prismaClient: mockPrisma,
+      webhookSecret: TEST_SECRET,
+      now: new Date(TEST_TIMESTAMP * 1000),
+    });
+    assert.strictEqual(bounceRes.success, true);
+    assert.strictEqual(mockPrisma.attempts[0].status, "BOUNCED");
+    assert.strictEqual(mockPrisma.notifications[0].emailStatus, "BOUNCED");
+    assert.ok(mockPrisma.notifications[0].link.includes("email=failed"));
+
+    // 3. System dispatches Attempt 2 (retry)
+    mockPrisma.attempts.push({
+      id: "att_26_2",
+      notificationId: "notif_26",
+      attemptNumber: 2,
+      providerMessageId: "msg_26_att2",
+      status: "PENDING",
+      recipientMasked: "s***@example.com",
+    });
+
+    // 4. Ingest DELIVERED for Attempt 2
+    const delivPayload = JSON.stringify({
+      type: "email.delivered",
+      data: { id: "msg_26_att2" },
+    });
+    const delivHeaders = generateResendWebhookSignature(delivPayload, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: "svix_26_deliv2",
+    });
+    const delivRes = await processResendWebhook(Buffer.from(delivPayload), delivHeaders, {
+      prismaClient: mockPrisma,
+      webhookSecret: TEST_SECRET,
+      now: new Date(TEST_TIMESTAMP * 1000),
+    });
+    assert.strictEqual(delivRes.success, true);
+
+    // Attempt 1 terminal status must remain BOUNCED
+    assert.strictEqual(mockPrisma.attempts[0].status, "BOUNCED", "Attempt 1 terminal status protected");
+    // Attempt 2 status must be DELIVERED
+    assert.strictEqual(mockPrisma.attempts[1].status, "DELIVERED", "Attempt 2 is DELIVERED");
+    // Notification summary must be DELIVERED (replaces older Attempt 1 terminal summary)
+    assert.strictEqual(mockPrisma.notifications[0].emailStatus, "DELIVERED", "Notification reflects Attempt 2 DELIVERED");
+    assert.strictEqual(mockPrisma.notifications[0].emailProviderId, "msg_26_att2");
+    assert.strictEqual(mockPrisma.notifications[0].emailBounceReason, null);
+    assert.ok(mockPrisma.notifications[0].link.includes("email=sent"), "Link restored to email=sent");
+  });
+
+  await test("Scenario 27 (Test 2): Attempt #1 COMPLAINED -> Attempt #2 SENT replaces parent summary with SENT", async () => {
+    const mockPrisma = createMockPrisma();
+    process.env.RESEND_WEBHOOK_SECRET = TEST_SECRET;
+
+    mockPrisma.notifications.push({
+      id: "notif_27",
+      userId: "user_27",
+      title: "Expiring Soon",
+      message: "Please renew",
+      emailStatus: "SENT",
+      emailProviderId: "msg_27_att1",
+      link: "/subscribe?exp=123&email=sent",
+    });
+    mockPrisma.attempts.push({
+      id: "att_27_1",
+      notificationId: "notif_27",
+      attemptNumber: 1,
+      providerMessageId: "msg_27_att1",
+      status: "SENT",
+      recipientMasked: "s***@example.com",
+    });
+
+    // Ingest COMPLAINED for Attempt 1
+    const complaintPayload = JSON.stringify({
+      type: "email.complained",
+      data: { id: "msg_27_att1" },
+    });
+    const complaintHeaders = generateResendWebhookSignature(complaintPayload, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: "svix_27_complaint1",
+    });
+    const compRes = await processResendWebhook(Buffer.from(complaintPayload), complaintHeaders, {
+      prismaClient: mockPrisma,
+      webhookSecret: TEST_SECRET,
+      now: new Date(TEST_TIMESTAMP * 1000),
+    });
+    assert.strictEqual(compRes.success, true);
+    assert.strictEqual(mockPrisma.attempts[0].status, "COMPLAINED");
+    assert.strictEqual(mockPrisma.notifications[0].emailStatus, "COMPLAINED");
+
+    // Attempt 2 created and transitions to SENT
+    mockPrisma.attempts.push({
+      id: "att_27_2",
+      notificationId: "notif_27",
+      attemptNumber: 2,
+      providerMessageId: "msg_27_att2",
+      status: "PENDING",
+      recipientMasked: "s***@example.com",
+    });
+
+    const sentPayload = JSON.stringify({
+      type: "email.sent",
+      data: { id: "msg_27_att2" },
+    });
+    const sentHeaders = generateResendWebhookSignature(sentPayload, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: "svix_27_sent2",
+    });
+    const sentRes = await processResendWebhook(Buffer.from(sentPayload), sentHeaders, {
+      prismaClient: mockPrisma,
+      webhookSecret: TEST_SECRET,
+      now: new Date(TEST_TIMESTAMP * 1000),
+    });
+    assert.strictEqual(sentRes.success, true);
+
+    assert.strictEqual(mockPrisma.attempts[0].status, "COMPLAINED", "Attempt 1 remains COMPLAINED");
+    assert.strictEqual(mockPrisma.attempts[1].status, "SENT", "Attempt 2 is SENT");
+    assert.strictEqual(mockPrisma.notifications[0].emailStatus, "SENT", "Notification summary is SENT");
+    assert.strictEqual(mockPrisma.notifications[0].emailProviderId, "msg_27_att2");
+  });
+
+  await test("Scenario 28 (Test 3): Attempt #1 DELIVERED -> Attempt #2 FAILED -> Notification reflects latest-attempt policy (FAILED)", async () => {
+    const mockPrisma = createMockPrisma();
+    process.env.RESEND_WEBHOOK_SECRET = TEST_SECRET;
+
+    // 1. Initial state: Attempt 1 DELIVERED
+    mockPrisma.notifications.push({
+      id: "notif_28",
+      userId: "user_28",
+      title: "Expiring Soon",
+      message: "Please renew",
+      emailStatus: "DELIVERED",
+      emailProviderId: "msg_28_att1",
+      link: "/subscribe?exp=123&email=sent",
+    });
+    mockPrisma.attempts.push({
+      id: "att_28_1",
+      notificationId: "notif_28",
+      attemptNumber: 1,
+      providerMessageId: "msg_28_att1",
+      status: "DELIVERED",
+      recipientMasked: "s***@example.com",
+    });
+
+    // 2. Retry or follow-up attempt 2 created
+    mockPrisma.attempts.push({
+      id: "att_28_2",
+      notificationId: "notif_28",
+      attemptNumber: 2,
+      providerMessageId: "msg_28_att2",
+      status: "PENDING",
+      recipientMasked: "s***@example.com",
+    });
+
+    // 3. Ingest email.failed event for Attempt 2
+    const failPayload = JSON.stringify({
+      type: "email.failed",
+      data: {
+        id: "msg_28_att2",
+        bounce: { message: "Internal mail provider routing failure", type: "system" },
+      },
+    });
+    const failHeaders = generateResendWebhookSignature(failPayload, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: "svix_28_fail2",
+    });
+    const failRes = await processResendWebhook(Buffer.from(failPayload), failHeaders, {
+      prismaClient: mockPrisma,
+      webhookSecret: TEST_SECRET,
+      now: new Date(TEST_TIMESTAMP * 1000),
+    });
+    assert.strictEqual(failRes.success, true);
+
+    // Attempt 1 retains its own DELIVERED status
+    assert.strictEqual(mockPrisma.attempts[0].status, "DELIVERED", "Attempt 1 remains DELIVERED");
+    // Attempt 2 transitioned to FAILED
+    assert.strictEqual(mockPrisma.attempts[1].status, "FAILED", "Attempt 2 is FAILED");
+    // Notification summary reflects latest attempt (FAILED) and updates link token to email=failed
+    assert.strictEqual(mockPrisma.notifications[0].emailStatus, "FAILED", "Notification reflects Attempt 2 FAILED");
+    assert.strictEqual(mockPrisma.notifications[0].emailProviderId, "msg_28_att2");
+    assert.ok(mockPrisma.notifications[0].link.includes("email=failed"), "Notification link set to email=failed");
+  });
+
+  await test("Scenario 29 (Test 4): Late webhook from Attempt #1 must not overwrite Attempt #2", async () => {
+    const mockPrisma = createMockPrisma();
+    process.env.RESEND_WEBHOOK_SECRET = TEST_SECRET;
+
+    mockPrisma.notifications.push({
+      id: "notif_29",
+      userId: "user_29",
+      title: "Expiring Soon",
+      message: "Please renew",
+      emailStatus: "DELIVERED",
+      emailProviderId: "msg_29_att2",
+      link: "/subscribe?exp=123&email=sent",
+    });
+    mockPrisma.attempts.push(
+      {
+        id: "att_29_1",
+        notificationId: "notif_29",
+        attemptNumber: 1,
+        providerMessageId: "msg_29_att1",
+        status: "SENT",
+        recipientMasked: "s***@example.com",
+      },
+      {
+        id: "att_29_2",
+        notificationId: "notif_29",
+        attemptNumber: 2,
+        providerMessageId: "msg_29_att2",
+        status: "DELIVERED",
+        recipientMasked: "s***@example.com",
+      }
+    );
+
+    // Late bounce arrives for Attempt 1
+    const lateBouncePayload = JSON.stringify({
+      type: "email.bounced",
+      data: {
+        id: "msg_29_att1",
+        bounce: { message: "Delayed DNS failure", type: "transient" },
+      },
+    });
+    const lateBounceHeaders = generateResendWebhookSignature(lateBouncePayload, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: "svix_29_late_bounce",
+    });
+    const lateRes = await processResendWebhook(Buffer.from(lateBouncePayload), lateBounceHeaders, {
+      prismaClient: mockPrisma,
+      webhookSecret: TEST_SECRET,
+      now: new Date(TEST_TIMESTAMP * 1000),
+    });
+    assert.strictEqual(lateRes.success, true);
+
+    // Attempt 1 updated to BOUNCED
+    assert.strictEqual(mockPrisma.attempts[0].status, "BOUNCED");
+    // Notification MUST NOT be overwritten by late Attempt 1 event
+    assert.strictEqual(mockPrisma.notifications[0].emailStatus, "DELIVERED");
+    assert.strictEqual(mockPrisma.notifications[0].emailProviderId, "msg_29_att2");
+  });
+
+  await test("Scenario 30 (Test 5): Concurrent events preserve correct latest-attempt selection", async () => {
+    const mockPrisma = createMockPrisma();
+    process.env.RESEND_WEBHOOK_SECRET = TEST_SECRET;
+
+    mockPrisma.notifications.push({
+      id: "notif_30",
+      userId: "user_30",
+      title: "Expiring Soon",
+      message: "Please renew",
+      emailStatus: "SENT",
+      emailProviderId: "msg_30_att2",
+      link: "/subscribe?exp=123&email=sent",
+    });
+    mockPrisma.attempts.push(
+      {
+        id: "att_30_1",
+        notificationId: "notif_30",
+        attemptNumber: 1,
+        providerMessageId: "msg_30_att1",
+        status: "SENT",
+        recipientMasked: "s***@example.com",
+      },
+      {
+        id: "att_30_2",
+        notificationId: "notif_30",
+        attemptNumber: 2,
+        providerMessageId: "msg_30_att2",
+        status: "SENT",
+        recipientMasked: "s***@example.com",
+      }
+    );
+
+    // Concurrent events for Attempt 1 (BOUNCED) and Attempt 2 (DELIVERED)
+    const p1 = JSON.stringify({
+      type: "email.bounced",
+      data: { id: "msg_30_att1", bounce: { message: "Mailbox not found" } },
+    });
+    const h1 = generateResendWebhookSignature(p1, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: "svix_30_att1",
+    });
+
+    const p2 = JSON.stringify({
+      type: "email.delivered",
+      data: { id: "msg_30_att2" },
+    });
+    const h2 = generateResendWebhookSignature(p2, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: "svix_30_att2",
+    });
+
+    const [r1, r2] = await Promise.all([
+      processResendWebhook(Buffer.from(p1), h1, {
+        prismaClient: mockPrisma,
+        webhookSecret: TEST_SECRET,
+        now: new Date(TEST_TIMESTAMP * 1000),
+      }),
+      processResendWebhook(Buffer.from(p2), h2, {
+        prismaClient: mockPrisma,
+        webhookSecret: TEST_SECRET,
+        now: new Date(TEST_TIMESTAMP * 1000),
+      }),
+    ]);
+
+    assert.strictEqual(r1.success, true);
+    assert.strictEqual(r2.success, true);
+    assert.strictEqual(mockPrisma.attempts[0].status, "BOUNCED");
+    assert.strictEqual(mockPrisma.attempts[1].status, "DELIVERED");
+    assert.strictEqual(mockPrisma.notifications[0].emailStatus, "DELIVERED", "Notification preserves latest attempt DELIVERED");
+  });
+
+  await test("Scenario 31 (Test 6): Duplicate events remain idempotent", async () => {
+    const mockPrisma = createMockPrisma();
+    process.env.RESEND_WEBHOOK_SECRET = TEST_SECRET;
+
+    mockPrisma.notifications.push({
+      id: "notif_31",
+      userId: "user_31",
+      title: "Expiring Soon",
+      message: "Please renew",
+      emailStatus: "SENT",
+      emailProviderId: "msg_31_att1",
+      link: "/subscribe?exp=123&email=sent",
+    });
+    mockPrisma.attempts.push({
+      id: "att_31_1",
+      notificationId: "notif_31",
+      attemptNumber: 1,
+      providerMessageId: "msg_31_att1",
+      status: "SENT",
+      recipientMasked: "s***@example.com",
+    });
+
+    const payload = JSON.stringify({
+      type: "email.delivered",
+      data: { id: "msg_31_att1" },
+    });
+    const headers = generateResendWebhookSignature(payload, TEST_SECRET, {
+      timestamp: TEST_TIMESTAMP,
+      svixId: "svix_31_idempotent",
+    });
+
+    // First delivery
+    const res1 = await processResendWebhook(Buffer.from(payload), headers, {
+      prismaClient: mockPrisma,
+      webhookSecret: TEST_SECRET,
+      now: new Date(TEST_TIMESTAMP * 1000),
+    });
+    assert.strictEqual(res1.success, true);
+    assert.strictEqual(res1.duplicate, undefined);
+    assert.strictEqual(mockPrisma.notifications[0].emailStatus, "DELIVERED");
+
+    // Second delivery (duplicate replay)
+    const res2 = await processResendWebhook(Buffer.from(payload), headers, {
+      prismaClient: mockPrisma,
+      webhookSecret: TEST_SECRET,
+      now: new Date(TEST_TIMESTAMP * 1000),
+    });
+    assert.strictEqual(res2.success, true);
+    assert.strictEqual(res2.duplicate, true);
+    assert.strictEqual(mockPrisma.events.length, 1, "Exactly one event persisted in DB");
+    assert.strictEqual(mockPrisma.notifications[0].emailStatus, "DELIVERED");
+  });
+
   console.log("\n================================================================================");
   console.log(`TEST RESULTS: ${passed} PASSED / ${failed} FAILED (${passed + failed} TOTAL)`);
   console.log("================================================================================");

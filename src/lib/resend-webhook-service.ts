@@ -204,6 +204,8 @@ export function mapEventToDeliveryStatus(eventType: string): string | null {
       return "BOUNCED";
     case "email.complained":
       return "COMPLAINED";
+    case "email.failed":
+      return "FAILED";
     default:
       return null;
   }
@@ -540,6 +542,8 @@ export async function processResendWebhook(
             attemptUpdateData.bounceReason = sanitizedBounce || bounceType || "Bounced";
           } else if (newAttemptStatus === "COMPLAINED") {
             attemptUpdateData.bounceReason = "Spam complaint reported";
+          } else if (newAttemptStatus === "FAILED") {
+            attemptUpdateData.bounceReason = sanitizedBounce || bounceType || "Delivery failed";
           }
 
           await tx.emailDeliveryAttempt.update({
@@ -550,6 +554,8 @@ export async function processResendWebhook(
         }
 
         // 9. Synchronize Notification Summary State ONLY IF this attempt is the latest attempt
+        // When a newer delivery attempt becomes authoritative, its status is allowed to replace
+        // the summary of an older attempt (including an older terminal status like BOUNCED/COMPLAINED).
         if (typeof tx.notification?.update === "function") {
           let isLatestAttempt = true;
 
@@ -576,39 +582,73 @@ export async function processResendWebhook(
           }
 
           if (isLatestAttempt && canTransition) {
-            const currentNotifStatus = lockedNotification?.emailStatus || matchedAttempt.status || "PENDING";
-            const canNotifTransition = canTransitionAttemptStatus(currentNotifStatus, newAttemptStatus);
+            const currentLink = lockedNotification?.link || matchedAttempt.notification?.link;
+            const notifUpdateData: any = {
+              emailStatus: newAttemptStatus,
+              emailProviderId: providerMessageId,
+            };
 
-            if (canNotifTransition) {
-              const notifUpdateData: any = {
-                emailStatus: newAttemptStatus,
-                emailProviderId: providerMessageId,
-              };
+            if (newAttemptStatus === "DELIVERED") {
+              notifUpdateData.emailDeliveredAt = eventCreatedAt;
+              notifUpdateData.emailBouncedAt = null;
+              notifUpdateData.emailBounceReason = null;
 
-              if (newAttemptStatus === "DELIVERED") {
-                notifUpdateData.emailDeliveredAt = eventCreatedAt;
-              } else if (newAttemptStatus === "BOUNCED") {
-                notifUpdateData.emailBouncedAt = eventCreatedAt;
-                notifUpdateData.emailBounceReason = sanitizedBounce || bounceType || "Bounced";
-
-                // Update notification link token from email=sent to email=failed if applicable
-                const currentLink = lockedNotification?.link || matchedAttempt.notification?.link;
-                if (currentLink && typeof currentLink === "string") {
-                  if (currentLink.includes("email=sent") || currentLink.includes("email=pending")) {
-                    notifUpdateData.link = currentLink
-                      .replace("email=sent", "email=failed")
-                      .replace("email=pending", "email=failed");
-                  }
+              // Restore active link state from failed/pending to sent upon successful delivery
+              if (currentLink && typeof currentLink === "string") {
+                if (currentLink.includes("email=failed") || currentLink.includes("email=pending")) {
+                  notifUpdateData.link = currentLink
+                    .replace("email=failed", "email=sent")
+                    .replace("email=pending", "email=sent");
                 }
-              } else if (newAttemptStatus === "COMPLAINED") {
-                notifUpdateData.emailBounceReason = "Spam complaint reported";
               }
+            } else if (newAttemptStatus === "SENT") {
+              notifUpdateData.emailBouncedAt = null;
+              notifUpdateData.emailBounceReason = null;
 
-              await tx.notification.update({
-                where: { id: matchedAttempt.notificationId },
-                data: notifUpdateData,
-              });
+              if (currentLink && typeof currentLink === "string") {
+                if (currentLink.includes("email=failed") || currentLink.includes("email=pending")) {
+                  notifUpdateData.link = currentLink
+                    .replace("email=failed", "email=sent")
+                    .replace("email=pending", "email=sent");
+                }
+              }
+            } else if (newAttemptStatus === "BOUNCED") {
+              notifUpdateData.emailBouncedAt = eventCreatedAt;
+              notifUpdateData.emailBounceReason = sanitizedBounce || bounceType || "Bounced";
+
+              // Update notification link token from email=sent/pending to email=failed
+              if (currentLink && typeof currentLink === "string") {
+                if (currentLink.includes("email=sent") || currentLink.includes("email=pending")) {
+                  notifUpdateData.link = currentLink
+                    .replace("email=sent", "email=failed")
+                    .replace("email=pending", "email=failed");
+                }
+              }
+            } else if (newAttemptStatus === "COMPLAINED") {
+              notifUpdateData.emailBounceReason = "Spam complaint reported";
+
+              if (currentLink && typeof currentLink === "string") {
+                if (currentLink.includes("email=sent") || currentLink.includes("email=pending")) {
+                  notifUpdateData.link = currentLink
+                    .replace("email=sent", "email=failed")
+                    .replace("email=pending", "email=failed");
+                }
+              }
+            } else if (newAttemptStatus === "FAILED") {
+              notifUpdateData.emailBounceReason = sanitizedBounce || bounceType || "Delivery failed";
+              if (currentLink && typeof currentLink === "string") {
+                if (currentLink.includes("email=sent") || currentLink.includes("email=pending")) {
+                  notifUpdateData.link = currentLink
+                    .replace("email=sent", "email=failed")
+                    .replace("email=pending", "email=failed");
+                }
+              }
             }
+
+            await tx.notification.update({
+              where: { id: matchedAttempt.notificationId },
+              data: notifUpdateData,
+            });
           }
         }
       }
