@@ -49,6 +49,7 @@ import { prisma } from "@/lib/db";
 import { sendSubscriptionExpiryEmail } from "@/lib/email";
 import { getAppUrl } from "@/lib/app-url";
 import { ResolvedSubscriptionState } from "@/lib/subscription-resolver";
+import { maskRecipientEmail, sanitizeBounceMessage } from "@/lib/resend-webhook-service";
 
 /**
  * 64-bit integer constant for PostgreSQL batch runner advisory locking.
@@ -579,6 +580,7 @@ interface EmailDispatchAttemptResult {
   delivered: boolean;
   isProviderFailure: boolean;
   errorMessage: string | null;
+  providerMessageId?: string | null;
 }
 
 /**
@@ -586,7 +588,7 @@ interface EmailDispatchAttemptResult {
  * failure classification (distinguishing provider infrastructure outages from recipient errors).
  */
 async function executeEmailDispatch(
-  dispatchFn: (args: any) => Promise<{ success: boolean; error?: string }>,
+  dispatchFn: (args: any) => Promise<{ success: boolean; id?: string; error?: string }>,
   args: {
     email: string;
     name: string;
@@ -594,19 +596,26 @@ async function executeEmailDispatch(
     daysRemaining: number;
     expiresAt: Date;
     renewalUrl: string;
+    notificationId?: string;
   }
 ): Promise<EmailDispatchAttemptResult> {
   try {
     const res = await dispatchFn(args);
     const delivered = res?.success !== false;
     if (delivered) {
-      return { delivered: true, isProviderFailure: false, errorMessage: null };
+      return {
+        delivered: true,
+        isProviderFailure: false,
+        errorMessage: null,
+        providerMessageId: (res as any)?.id || null,
+      };
     }
     const errText = res?.error || "Email delivery failed via provider";
     return {
       delivered: false,
       isProviderFailure: isProviderLevelFailure(errText),
       errorMessage: errText,
+      providerMessageId: null,
     };
   } catch (err: any) {
     const errText =
@@ -617,6 +626,7 @@ async function executeEmailDispatch(
       delivered: false,
       isProviderFailure: isProviderLevelFailure(err) || isProviderLevelFailure(errText),
       errorMessage: errText,
+      providerMessageId: null,
     };
   }
 }
@@ -848,20 +858,52 @@ export async function runSubscriptionExpiryJob(
             }
             let emailSent = !freshSub.user.email;
             let providerErr: string | null = null;
+            let retryDispatchOutcome: EmailDispatchAttemptResult | null = null;
+            let retryAttemptRecord: any = null;
+
             if (freshSub.user.email) {
+              if (typeof db.emailDeliveryAttempt?.findMany === "function" && typeof db.emailDeliveryAttempt?.create === "function") {
+                const prevAttempts = await db.emailDeliveryAttempt.findMany({
+                  where: { notificationId: existingAlert.id },
+                  orderBy: [{ attemptNumber: "desc" }],
+                  take: 1,
+                });
+                const nextAttemptNum = (prevAttempts[0]?.attemptNumber || 1) + 1;
+                retryAttemptRecord = await db.emailDeliveryAttempt.create({
+                  data: {
+                    notificationId: existingAlert.id,
+                    attemptNumber: nextAttemptNum,
+                    recipientMasked: maskRecipientEmail(freshSub.user.email),
+                    status: "PENDING",
+                  },
+                });
+              }
+
               providerAttempts++;
-              const dispatchOutcome = await executeEmailDispatch(dispatchEmail, {
+              retryDispatchOutcome = await executeEmailDispatch(dispatchEmail, {
                 email: freshSub.user.email,
                 name: freshSub.user.name || "Student",
                 tierName: planName,
                 daysRemaining: evalResult.daysRemaining,
                 expiresAt: freshSub.expiresAt,
                 renewalUrl: `${getAppUrl()}/subscribe`,
+                notificationId: existingAlert.id,
               });
-              emailSent = dispatchOutcome.delivered;
-              providerErr = dispatchOutcome.errorMessage;
-              if (dispatchOutcome.isProviderFailure) {
+              emailSent = retryDispatchOutcome.delivered;
+              providerErr = retryDispatchOutcome.errorMessage;
+              if (retryDispatchOutcome.isProviderFailure) {
                 providerFailures++;
+              }
+
+              if (retryAttemptRecord && typeof db.emailDeliveryAttempt?.update === "function") {
+                await db.emailDeliveryAttempt.update({
+                  where: { id: retryAttemptRecord.id },
+                  data: {
+                    status: emailSent ? "SENT" : "FAILED",
+                    providerMessageId: retryDispatchOutcome.providerMessageId || null,
+                    bounceReason: !emailSent ? sanitizeBounceMessage(providerErr) : null,
+                  },
+                });
               }
             }
 
@@ -870,6 +912,8 @@ export async function runSubscriptionExpiryJob(
                 where: { id: existingAlert.id },
                 data: {
                   link: formatExpiryNotificationLink(freshSub.expiresAt, "sent"),
+                  emailStatus: "SENT",
+                  ...(retryDispatchOutcome?.providerMessageId ? { emailProviderId: retryDispatchOutcome.providerMessageId } : {}),
                 },
               });
               telemetry.retriedEmailCount++;
@@ -880,6 +924,7 @@ export async function runSubscriptionExpiryJob(
                 where: { id: existingAlert.id },
                 data: {
                   link: formatExpiryNotificationLink(freshSub.expiresAt, "failed"),
+                  emailStatus: "FAILED",
                 },
               });
               telemetry.failureCount++;
@@ -930,20 +975,46 @@ export async function runSubscriptionExpiryJob(
           // Step 2: External Email Delivery (Decoupled from DB Transaction)
           let emailDelivered = false;
           let dispatchErr: string | null = null;
+          let initialDispatchOutcome: EmailDispatchAttemptResult | null = null;
+          let initialAttemptRecord: any = null;
+
           if (freshSub.user.email) {
+            if (typeof db.emailDeliveryAttempt?.create === "function") {
+              initialAttemptRecord = await db.emailDeliveryAttempt.create({
+                data: {
+                  notificationId: initialNotification.id,
+                  attemptNumber: 1,
+                  recipientMasked: maskRecipientEmail(freshSub.user.email),
+                  status: "PENDING",
+                },
+              });
+            }
+
             providerAttempts++;
-            const dispatchOutcome = await executeEmailDispatch(dispatchEmail, {
+            initialDispatchOutcome = await executeEmailDispatch(dispatchEmail, {
               email: freshSub.user.email,
               name: freshSub.user.name || "Student",
               tierName: planName,
               daysRemaining: evalResult.daysRemaining,
               expiresAt: freshSub.expiresAt,
               renewalUrl: `${getAppUrl()}/subscribe`,
+              notificationId: initialNotification.id,
             });
-            emailDelivered = dispatchOutcome.delivered;
-            dispatchErr = dispatchOutcome.errorMessage;
-            if (dispatchOutcome.isProviderFailure) {
+            emailDelivered = initialDispatchOutcome.delivered;
+            dispatchErr = initialDispatchOutcome.errorMessage;
+            if (initialDispatchOutcome.isProviderFailure) {
               providerFailures++;
+            }
+
+            if (initialAttemptRecord && typeof db.emailDeliveryAttempt?.update === "function") {
+              await db.emailDeliveryAttempt.update({
+                where: { id: initialAttemptRecord.id },
+                data: {
+                  status: emailDelivered ? "SENT" : "FAILED",
+                  providerMessageId: initialDispatchOutcome.providerMessageId || null,
+                  bounceReason: !emailDelivered ? sanitizeBounceMessage(dispatchErr) : null,
+                },
+              });
             }
           } else {
             // If user has no email address configured, in-app notification suffices
@@ -955,6 +1026,8 @@ export async function runSubscriptionExpiryJob(
             where: { id: initialNotification.id },
             data: {
               link: formatExpiryNotificationLink(freshSub.expiresAt, emailDelivered ? "sent" : "failed"),
+              emailStatus: emailDelivered ? "SENT" : "FAILED",
+              ...(initialDispatchOutcome?.providerMessageId ? { emailProviderId: initialDispatchOutcome.providerMessageId } : {}),
             },
           });
 

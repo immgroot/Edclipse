@@ -1,10 +1,10 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `d9d2809eb04432350b6240334fe50f8a06ae038f` (`origin/main`, PR #46 Squash-Merged; Application Baseline `d9d2809`)
-**Active Working Branch**: `main` (Head `c462dfa704bd5558d39ce709a11df1c7b14b7cee`; v1.27.2 STAGE A ACTIVE on Production VPS)
-**Current Milestone**: Phase 3.2 v1.27.2 Stage A Controlled Production Deployment COMPLETE
-**Status**: **`v1.27.2 STAGE A PRODUCTION CUTOVER EXECUTED (CONTAINER 10acf3168d75, ~3s DOWNTIME, 100% 6-GATE PRODUCTION ACCEPTANCE GREEN); WEB CSP HARDENED (ZERO 'UNSAFE-EVAL'); NEXT.JS 15.5.28 ACTIVE; DRY-RUN & T-3 NOTIFICATION RUNNER DEPLOYED; STAGE B SCHEDULER LOCKED UNDER RULE 18`**
-**Last Synchronized**: 2026-10-30  
+**Current Baseline Commit**: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb` (`origin/main`, PR #47 Squash-Merged; Application Baseline `71021d9`)
+**Active Working Branch**: `main` (Head `c7c443b95936f87d182427dc3827fe14af4e99a5`; v1.27.2 STAGE B2 ACTIVE on Production VPS)
+**Current Milestone**: Phase 3.2 v1.27.2 Stage B2 Controlled Scheduler Activation COMPLETE & OPERATIONALLY VERIFIED
+**Status**: **`v1.27.2 STAGE B2 PRODUCTION SCHEDULER ACTIVATED (CONTAINER 0a02eb9ae0e4, 0 RESTARTS, 100% HEALTHY); CRONTAB REGISTERED AT 06:00 UTC; HARDENED WRAPPER (89dfcf6) DEPLOYED; PHASE 3.2 INFRASTRUCTURE OPERATIONALLY VERIFIED; PHASE 4.0 ARCHITECTURE PLANNING COMPLETE; GOVERNANCE STOP UNDER RULE 18`**
+**Last Synchronized**: 2026-11-01  
 
 ---
 
@@ -1179,3 +1179,99 @@
      * Transition focus to Phase 4.0: Production Learner Onboarding & Storefront Scaling.
      * Implement optional webhook telemetry reception for Resend bounce and delivery tracking.
      * Monitor production logs post-06:00 UTC autonomously.
+
+---
+
+## 36. Phase 4.1 Resend Delivery Webhook Observability & Correlation Handoff
+
+1. **Current Architectural State**:
+   - **PHASE 4.1 STATUS**: **FINAL REMEDIATION COMPLETE & VERIFIED ON BRANCH** (Draft PR #48 Ready).
+   - Dedicated Branch: `feat/phase-4-1-resend-webhook-observability` branched from `main` (`c7c443b95936f87d182427dc3827fe14af4e99a5`).
+   - Webhook Ingestion Route: `POST /api/webhooks/resend` (`src/app/api/webhooks/resend/route.ts`).
+   - Attempt vs Notification Summary Progression Separation:
+     * `EmailDeliveryAttempt` represents physical outbound delivery attempts. Terminal states (`BOUNCED`, `COMPLAINED`) on individual attempts are strictly protected and immutable (`canTransitionAttemptStatus`).
+     * `Notification` summary updates reflect the authoritative latest attempt (`ORDER BY "attemptNumber" DESC, "createdAt" DESC LIMIT 1`).
+     * When a newer delivery attempt (e.g. Attempt #2) becomes authoritative, its status (`DELIVERED`, `SENT`, `FAILED`) replaces the parent summary without being blocked by older attempt terminal statuses.
+     * Newer successful attempts restore notification links (`email=sent`) and clear bounce details; failures update links (`email=failed`).
+     * Late webhooks referencing an older attempt (e.g. Attempt #1) update only the older attempt record (if valid) and never regress or overwrite the parent `Notification`.
+   - Strict 6-Step Execution Sequence:
+     1. Step 1: Pre-authentication abuse protection checks unauthenticated failure counter (`checkUntrustedAbuseLimit`). Rejects IPs with >= 60 failures with HTTP 429 (`Retry-After: 60`).
+     2. Step 2: Read bounded request body (`readBoundedBody`) with hard 64 KB ceiling without unbounded memory buffering.
+     3. Step 3: Verify cryptographic Svix signature (`verifyResendWebhookSignature`) over raw byte buffer. On failure, records untrusted failure and returns HTTP 401.
+     4. Step 4: Apply authenticated provider rate limit (`checkAuthenticatedRateLimit`, 600 req/min). If limit is reached, returns HTTP 429 (`Retry-After: 30`) with ZERO database writes.
+     5. Step 5: Process webhook transaction inside interactive `$transaction` with PostgreSQL row-level locks.
+     6. Step 6: Return correct processing result (HTTP 200 with delivery event metadata).
+   - Rate-Limit Decoupling:
+     * Untrusted failure tracking (`webhook:untrusted:${ip}`, 60 failures/min) applies strictly to unauthenticated requests (forged signatures, missing headers, bad payloads).
+     * Authenticated rate limit (`webhook:resend:auth:${ip}`, 600 req/min) governs verified Resend traffic.
+     * Legitimate provider bursts up to 600 req/min succeed without being throttled at request 60.
+   - PostgreSQL-Safe Concurrency Control:
+     * Row-Level Locking: `SELECT ... FROM "EmailDeliveryAttempt" WHERE "providerMessageId" = $1 FOR UPDATE` via `tx.$queryRaw` serializes concurrent transactions on the attempt.
+     * Row-Level Locking: `SELECT ... FROM "Notification" WHERE id = $1 FOR UPDATE` via `tx.$queryRaw` serializes updates on parent `Notification`.
+     * Monotonic Progression: `canTransitionAttemptStatus` guarantees delivery status cannot regress under concurrency (e.g. `DELIVERED` cannot regress to `SENT`).
+     * Terminal State Protection: `BOUNCED` and `COMPLAINED` statuses are terminal and cannot be overridden by any subsequent events.
+     * Idempotent Deduplication: Unique constraint on `EmailWebhookEvent.svixId` catches concurrent duplicate deliveries via `P2002` error, returning `{ duplicate: true, status: 200 }`.
+     * Latest-Attempt Election: Serialized queries (`ORDER BY "attemptNumber" DESC, "createdAt" DESC LIMIT 1`) guarantee parent `Notification` reflects only the latest attempt.
+     * Transactional Atomicity: All mutations run inside a single interactive `$transaction`; failed transactions leave zero partial updates.
+
+2. **Automated Test Battery Verification**:
+   - Webhook Security & Concurrency Test Suite: `tests/test_resend_webhook_security.ts` — **31/31 Scenarios PASSED (100% GREEN)**.
+     * Scenario 1: Valid Svix signature verification succeeds.
+     * Scenario 2: Tampered payload or forged signature rejected (HTTP 401).
+     * Scenario 3: Missing svix-signature header fails closed (HTTP 401).
+     * Scenario 4: Expired timestamp (> 300s) fails freshness check.
+     * Scenario 5: Future timestamp (> 300s) fails freshness check.
+     * Scenario 6: Replay attack beyond tolerance window blocked.
+     * Scenario 7: Concurrent duplicate deliveries handle race conditions via unique constraint (P2002).
+     * Scenario 8: Malformed JSON payload returns HTTP 400.
+     * Scenario 9: Missing provider message ID handled gracefully without mutating attempts.
+     * Scenario 10: Unknown event type recorded safely as IGNORED without crash.
+     * Scenario 11: Monotonic delivery state machine validates permitted transitions.
+     * Scenario 12: Database failure in transaction returns retryable HTTP 500.
+     * Scenario 13: Unrecorded providerMessageId is not trusted; notification remains unmutated.
+     * Scenario 14: Tag-attempt mismatch is rejected as CORRELATION_MISMATCH.
+     * Scenario 15: Old-attempt events arriving after a retry do not overwrite newer attempt states on Notification.
+     * Scenario 16: Bounded body reader rejects oversized payload (> 64 KB) with PAYLOAD_TOO_LARGE.
+     * Scenario 17: Bounded body reader handles stream without Content-Length, halting immediately upon ceiling breach.
+     * Scenario 18: Trusted IP extraction prioritizes Caddy X-Real-IP over spoofed X-Forwarded-For.
+     * Scenario 19: Provider bounce sanitization strips raw student emails, server IPs, and limits length.
+     * Scenario 20: Missing or invalid event timestamps handle safely with fallback to now.
+     * Scenario 21: Missing RESEND_WEBHOOK_SECRET fails closed with HTTP 500.
+     * Scenario 22: Expiry runner attaches notificationId, captures message ID, and records EmailDeliveryAttempt.
+     * Scenario 23: Pre-auth abuse protection throttles unauthenticated failures after 60 requests.
+     * Scenario 24: Legitimate provider traffic exceeding 60 req/min succeeds without pre-auth throttle.
+     * Scenario 25: Authenticated provider rate limit (600 req/min) rejects excess requests with HTTP 429 and zero DB writes.
+     * Scenario 26 (Test 1): Attempt #1 BOUNCED -> Attempt #2 DELIVERED replaces parent summary with DELIVERED.
+     * Scenario 27 (Test 2): Attempt #1 COMPLAINED -> Attempt #2 SENT replaces parent summary with SENT.
+     * Scenario 28 (Test 3): Attempt #1 DELIVERED -> Attempt #2 FAILED -> Notification reflects latest-attempt policy (FAILED).
+     * Scenario 29 (Test 4): Late webhook from Attempt #1 must not overwrite Attempt #2.
+     * Scenario 30 (Test 5): Concurrent events preserve correct latest-attempt selection.
+     * Scenario 31 (Test 6): Duplicate events remain idempotent under sequential and concurrent replay.
+   - Regression Test Battery: `tests/test_subscription_expiry_runner.ts` — **174/174 assertions PASSED (100% GREEN)**.
+   - Total Unit Assertions Passing: **205/205 PASSED (100% GREEN)**.
+   - Real PostgreSQL 16 Test Battery: `tests/test_real_postgres_resend_webhooks.ts` covering all 8 concurrency and multi-attempt scenarios:
+     1. Concurrent `SENT` and `DELIVERED` events.
+     2. Concurrent `DELIVERED` and `BOUNCED` events.
+     3. Concurrent events for different delivery attempts.
+     4. Duplicate events arriving simultaneously (`Promise.all`).
+     5. Latest-attempt notification synchronization & attempt isolation (Tests 5A, 5B, 5C, 5D).
+     6. Authenticated rate-limit rejection without database writes.
+     7. Legitimate provider traffic exceeding 60 requests/minute where configured policy permits it.
+     8. Correct HTTP responses after committed webhook processing.
+   - Static Typecheck: `pnpm.cmd exec tsc --noEmit` — **0 errors**.
+   - Production Build: `pnpm.cmd run build` — **Clean build (all 39 routes compiled)**.
+
+3. **Privacy & Security Guarantees**:
+   - Zero student emails or user IDs in webhook correlation tags (`notificationId` is an opaque UUID/CUID).
+   - Raw recipient emails are masked prior to storage in `EmailWebhookEvent.recipientMasked` and `EmailDeliveryAttempt.recipientMasked`.
+   - Provider bounce messages are sanitized with regex (`[REDACTED_EMAIL]`, `[REDACTED_IP]`) and truncated to 255 characters.
+   - Zero raw exception objects logged in public route.
+   - Caddy reverse-proxy `X-Real-IP` prioritized over spoofable client forwardings.
+
+4. **Production Governance Boundaries (Rule 18)**:
+   - PR Status: **DRAFT ONLY** ([PR #48](https://github.com/immgroot/Edclipse/pull/48)).
+   - Merge: **STRICTLY PROHIBITED** until explicit founder authorization.
+   - Production Deployment: **STRICTLY PROHIBITED**.
+   - Database Migration on VPS: **STRICTLY PROHIBITED**.
+   - Resend Live Webhook Activation: **STRICTLY PROHIBITED** until application deployment is complete.
+

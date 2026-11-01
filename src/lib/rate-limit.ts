@@ -42,7 +42,7 @@ export function getClientIp(req: Request): string {
 
 /**
  * Checks rate limit for a given key (e.g. `login:${ip}`).
- * Returns `{ success: boolean, remaining: number, resetMs: number }`.
+ * Increments the request counter and returns `{ success: boolean, remaining: number, resetMs: number }`.
  */
 export async function rateLimit(
   key: string,
@@ -76,6 +76,63 @@ export async function rateLimit(
     remaining,
     resetMs: options.windowMs,
   };
+}
+
+/**
+ * Checks rate limit for a given key without incrementing the counter.
+ * Returns `{ success: boolean, remaining: number, resetMs: number }`.
+ */
+export async function checkRateLimit(
+  key: string,
+  options: RateLimitOptions = { windowMs: 60000, max: 20 }
+): Promise<{ success: boolean; remaining: number; resetMs: number }> {
+  const now = Date.now();
+  const windowStart = now - options.windowMs;
+
+  if (!memoryStore[key]) {
+    return {
+      success: true,
+      remaining: options.max,
+      resetMs: options.windowMs,
+    };
+  }
+
+  const activeTimestamps = memoryStore[key].filter((timestamp) => timestamp > windowStart);
+  memoryStore[key] = activeTimestamps;
+
+  if (activeTimestamps.length >= options.max) {
+    const oldest = activeTimestamps[0] || now;
+    const resetMs = Math.max(0, oldest + options.windowMs - now);
+    return {
+      success: false,
+      remaining: 0,
+      resetMs,
+    };
+  }
+
+  return {
+    success: true,
+    remaining: Math.max(0, options.max - activeTimestamps.length),
+    resetMs: options.windowMs,
+  };
+}
+
+/**
+ * Resets rate limit for a given key or all keys matching a prefix.
+ * Primarily used for isolated test suites and administrative quota resets.
+ */
+export async function resetRateLimit(keyOrPrefix?: string): Promise<void> {
+  if (!keyOrPrefix) {
+    for (const k of Object.keys(memoryStore)) {
+      delete memoryStore[k];
+    }
+    return;
+  }
+  for (const k of Object.keys(memoryStore)) {
+    if (k === keyOrPrefix || k.startsWith(keyOrPrefix)) {
+      delete memoryStore[k];
+    }
+  }
 }
 
 // Preconfigured rate limit tiers
