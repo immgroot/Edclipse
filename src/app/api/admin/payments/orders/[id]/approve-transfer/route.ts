@@ -116,6 +116,13 @@ export async function POST(
       );
     }
 
+    const reconciliationLineId =
+      typeof body.reconciliationLineId === "string" && body.reconciliationLineId.trim()
+        ? body.reconciliationLineId.trim()
+        : typeof body.lineId === "string" && body.lineId.trim()
+        ? body.lineId.trim()
+        : null;
+
     const suppliedBankAccountId =
       typeof body.bankAccountId === "string" && body.bankAccountId.trim()
         ? body.bankAccountId.trim()
@@ -139,6 +146,57 @@ export async function POST(
       } catch (lockErr: any) {
         if (!isNonPostgresTestMockError(lockErr)) {
           throw lockErr;
+        }
+      }
+
+      // 0. Reconciliation Line Verification & Row Lock (if line provided)
+      let reconciliationLine: any = null;
+      if (reconciliationLineId) {
+        try {
+          await tx.$queryRaw`SELECT id FROM "PaymentReconciliationLine" WHERE id = ${reconciliationLineId} FOR UPDATE`;
+        } catch (lockErr: any) {
+          if (!isNonPostgresTestMockError(lockErr)) {
+            throw lockErr;
+          }
+        }
+
+        reconciliationLine = await tx.paymentReconciliationLine.findUnique({
+          where: { id: reconciliationLineId },
+        });
+
+        if (!reconciliationLine) {
+          throw {
+            code: "RECONCILIATION_LINE_NOT_FOUND",
+            message: `Reconciliation line "${reconciliationLineId}" was not found.`,
+          };
+        }
+
+        if (reconciliationLine.status === "SETTLED" || reconciliationLine.settledAt !== null) {
+          throw {
+            code: "RECONCILIATION_LINE_ALREADY_SETTLED",
+            message: `Reconciliation line "${reconciliationLineId}" has already been used to settle a payment and cannot be reused.`,
+          };
+        }
+
+        if (reconciliationLine.direction !== "CREDIT") {
+          throw {
+            code: "INVALID_RECONCILIATION_LINE_DIRECTION",
+            message: `Cannot settle an order against a ${reconciliationLine.direction} statement line. Only CREDIT lines are eligible for settlement.`,
+          };
+        }
+
+        if (reconciliationLine.currency.toUpperCase() !== settledCurrency) {
+          throw {
+            code: "RECONCILIATION_CURRENCY_MISMATCH",
+            message: `Reconciliation line currency "${reconciliationLine.currency}" does not match settled currency "${settledCurrency}".`,
+          };
+        }
+
+        if (reconciliationLine.amountMinor !== BigInt(settledAmountMinor)) {
+          throw {
+            code: "RECONCILIATION_AMOUNT_MISMATCH",
+            message: `Reconciliation line amount (${reconciliationLine.amountMinor.toString()} minor units) does not match settled amount (${settledAmountMinor} minor units).`,
+          };
         }
       }
 
@@ -426,6 +484,27 @@ export async function POST(
         });
       }
 
+      // 9b. Update PaymentReconciliationLine if line was supplied
+      if (reconciliationLine) {
+        await tx.paymentReconciliationLine.update({
+          where: { id: reconciliationLine.id },
+          data: {
+            status: "SETTLED",
+            suggestedOrderId: lockedOrder.id,
+            suggestedPaymentAttemptId: attempt.id,
+            settledByUserId: auth.user.id,
+            settledAt: now,
+          },
+        });
+
+        await tx.paymentReconciliationBatch.update({
+          where: { id: reconciliationLine.batchId },
+          data: {
+            settledCount: { increment: 1 },
+          },
+        });
+      }
+
       // 10. Notify Student
       await tx.notification.create({
         data: {
@@ -456,6 +535,8 @@ export async function POST(
           bankAccountId: verifiedBankAccountId,
           attemptId: attempt.id,
           staffNotes,
+          reconciliationLineId: reconciliationLine ? reconciliationLine.id : null,
+          reconciliationBatchId: reconciliationLine ? reconciliationLine.batchId : null,
         },
       });
 
@@ -481,8 +562,12 @@ export async function POST(
     const status =
       err.code === "SELF_APPROVAL_FORBIDDEN"
         ? 403
-        : err.code === "DUPLICATE_SETTLEMENT_REFERENCE"
+        : err.code === "DUPLICATE_SETTLEMENT_REFERENCE" ||
+          err.code === "RECONCILIATION_LINE_ALREADY_SETTLED"
         ? 409
+        : err.code === "ORDER_NOT_FOUND" ||
+          err.code === "RECONCILIATION_LINE_NOT_FOUND"
+        ? 404
         : 400;
     return NextResponse.json(
       { error: err.message || "Failed to approve bank transfer.", code: err.code || "APPROVAL_FAILED" },
