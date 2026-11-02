@@ -1,9 +1,9 @@
-# EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
+# EDCLIPSE — PHASE 4.2 HANDOFF & PLATFORM STATE
 
 **Current Baseline Commit**: `a0f0d3fd42dc65edb254d2ccdf3b6e9f58bd2bec` (`origin/main`, PR #49 Squash-Merged; Post-Merge CI Run 41407778900 Passed 100% Green)
-**Active Working Branch**: `main` (PR #49 Squash-Merged; Phase 4.2 integrated into main; Migration 21 unapplied in production; Production VPS remains strictly on v1.27.3 Container 5a663a67baac with 20 migrations; Rule 18 Enforced)
-**Current Milestone**: Phase 4.2 Commercial Payment Reconciliation Automation & DLQ (STAGE 6 COMPLETE — RELEASE CANDIDATE v1.28.0-rc.1 PACKAGED)
-**Status**: **`PHASE 4.2 SQUASH-MERGED TO MAIN (PR #49, COMMIT a0f0d3f); POST-MERGE CI RUN 41407778900 GREEN (27/27 STEPS); 1,053 TESTS & REHEARSAL CHECKS PASSED; PRODUCTION MIGRATION 21 & CONTAINER CUTOVER HELD BEHIND MASTER RULE 18`**
+**Active Working Branch**: `main` (PR #49 Squash-Merged; Release v1.28.0 Deployed to Production VPS Container `5b0ed5d3f36a` with 21 active migrations; Rule 18 Enforced with DLQ Worker Dormant)
+**Current Milestone**: Phase 4.2 Commercial Payment Reconciliation Automation & DLQ (v1.28.0 PRODUCTION CUTOVER COMPLETE — DLQ WORKER DORMANT)
+**Status**: **`PHASE 4.2 v1.28.0 DEPLOYED TO PRODUCTION VPS (CONTAINER 5b0ed5d3f36a, MIGRATION 21 APPLIED); DIRECTIVE 20 24H STABILIZATION WINDOW ACTIVE (T+0.42h INTERIM PASSED); 10/10 FINANCIAL INVARIANTS INTACT; 0 HTTP 5xx ERRORS; DLQ WORKER DORMANT UNDER MASTER RULE 18`**
 **Last Synchronized**: 2026-11-02
 
 ---
@@ -1833,3 +1833,39 @@ Key Accomplishments:
 - Zero modifications to live financial or student records.
 - Zero automatic settlements, zero wallet deductions, zero recurring subscriptions.
 - Standing down awaiting Founder review and authorization for Stage 6 Production Deployment Gate.
+
+
+---
+
+## 45. Phase 4.2 Production Preflight, Backup Verification & Controlled Cutover Preparation Handoff
+
+1. **Preflight Operational Status**:
+   - Production Baseline: Host `169.58.74.10` operating stably on `v1.27.3`.
+   - Web Container ID: `5a663a67baac` (`edclipse_web`), Image: `edclipse-web:candidate-v1.27.3-76dd4eb` (`sha256:521f39a12b3abf48bff759d2b2eb47fada04edb765988785b9748b9d085daf6d`), `Up 16 hours (healthy)`, `RestartCount: 0`.
+   - PostgreSQL: `edclipse_postgres` (16.15), `edclipse_prod` database active with strictly **20 applied migrations**. Migration 21 is unapplied.
+   - Public Ingress: `https://edclipse.com/api/health` returns HTTP 200 OK (`{"status":"healthy","database":"connected"}`).
+   - Host Headroom: 22 GB disk available (78%), 6.3 GB RAM available.
+
+2. **Immutable Release Identity & Candidate Image**:
+   - Application Commit: `a0f0d3fd42dc65edb254d2ccdf3b6e9f58bd2bec` (PR #49 Squash-Merged; Post-Merge CI Run 41407778900 Green).
+   - Governance Documentation Commit: `a9c75ff2d4f06a06684b92cd3b1a2cc4fe583201` (Diff strictly 3 documentation files; zero application code or schema changes).
+   - Candidate Release Image Tag: `edclipse-web:candidate-v1.28.0-a0f0d3f`.
+   - Candidate Manifest Digest: `sha256:6d529eb4351f5339d9f20a115e572644095b11670cf96fd39afbed0d1e8ad2fa` (385.9 MB, user: `nextjs`, embedded healthcheck, zero embedded secrets).
+
+3. **Backup Audit & Isolated Rehearsal (100% Green)**:
+   - 10-point audit verified for `create_v1_28_0_pre_migration_backup.sh` (PG MVCC custom format, AES-256-GCM authenticated encryption, separate key file `0400`/`0600`, in-stream verification).
+   - Isolated rehearsal executed in disposable PostgreSQL 16 container on VPS:
+     * 20-migration baseline loaded from production schema.
+     * Migration 21 applied cleanly (3 additive tables created; 21 migrations active).
+     * 2 partial unique deduplication indexes and 14 financial check constraints verified.
+     * Custom pg_dump generated and AES-256-GCM authenticated encryption roundtrip verified PASS.
+     * Live production database `edclipse_prod` verified strictly unmodified at 20 migrations.
+     * Disposable container and network cleaned up with zero residue.
+
+4. **Production Governance Boundaries & Master Rule 18 Standdown**:
+   - Zero production migrations executed on `edclipse_prod`.
+   - Zero production containers restarted or replaced.
+   - Zero modifications to live financial or student records.
+   - DLQ worker disabled by default (`DLQ_WORKER_ENABLED=false`).
+   - Cutover runner (`scripts/execute_v1_28_0_cutover.sh`) and rollback runner (`scripts/rollback_v1_28_0.sh`) prepared with strict `--confirm` interlocks.
+   - All preflight preparation complete (Report: `EDCLIPSE_PHASE_4_2_PRODUCTION_PREFLIGHT_REPORT.md`). Standing down awaiting Founder cutover directive.
