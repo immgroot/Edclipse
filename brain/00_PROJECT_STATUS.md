@@ -1,8 +1,9 @@
 # Authoritative Master Project Status — EDCLIPSE
 
 **Production Commit SHA:** `a0f0d3fd42dc65edb254d2ccdf3b6e9f58bd2bec` (v1.28.0 Deployed on Production VPS; Candidate Image `edclipse-web:candidate-v1.28.0-a0f0d3f` [`sha256:6d529eb4351f5339d9f20a115e572644095b11670cf96fd39afbed0d1e8ad2fa`] in Container `5b0ed5d3f36a` Active; Public HTTPS 200 OK; Next.js 15.5.28; Prisma Migration 21 [`20261102000000_payment_reconciliation_and_dlq`] Applied; Exactly 21 Migrations Active; 85 Public Tables; Zero Orphaned Keys; 58/58 Release Verification Checks 100% Green; Zero Business Mutations; DLQ Worker Strictly Dormant [`DLQ_WORKER_ENABLED=false`]; Phase 4.2 DEPLOYED Under Rules 17 & 18)
-**Latest main Commit SHA:** `a0f0d3fd42dc65edb254d2ccdf3b6e9f58bd2bec` (feat(payments): Phase 4.2 commercial payment reconciliation and DLQ [#49]; Post-Merge CI Run 41407778900 PASSED 100% GREEN)
-**Active Branch:** `main` (PR #49 Squash-Merged; Release v1.28.0 Deployed to Container `5b0ed5d3f36a`; 21 active migrations; Directive 20 24h Stabilization Window Active [T+0.42h Interim Passed]; Rule 18 Enforced with DLQ Worker Dormant)
+**Latest main Commit SHA:** `057a296e74e93fb1d9edc090352f88bf2740d04b` (fix(payments): enforce transactional prohibition on DLQ terminal-to-terminal state transitions [#50]; Post-Merge CI Run 41456695921 PASSED 100% GREEN)
+**Security Patch Status:** **v1.28.1 FINAL PRODUCTION AUTHORIZATION PACKAGE COMPLETE** (Candidate image `edclipse-web:candidate-v1.28.1-057a296` [`sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`]; Isolated PG16 rehearsal passed 5/5; 99/99 regression tests green; Cutover package `EDCLIPSE_PHASE_4_2_V1_28_1_FINAL_PRODUCTION_AUTHORIZATION_PACKAGE.md` staged; Production deployment strictly held under Rule 18)
+**Active Branch:** `main` (Tracking origin/main at `057a296`; Release v1.28.0 Deployed to Container `5b0ed5d3f36a`; 21 active migrations; Directive 25 24h Stabilization Window Active [T+5.68h Verified Healthy]; Rule 18 Enforced with DLQ Worker Dormant)
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)
 

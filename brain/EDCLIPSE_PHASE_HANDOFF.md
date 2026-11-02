@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 4.2 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `a0f0d3fd42dc65edb254d2ccdf3b6e9f58bd2bec` (`origin/main`, PR #49 Squash-Merged; Post-Merge CI Run 41407778900 Passed 100% Green)
-**Active Working Branch**: `main` (PR #49 Squash-Merged; Release v1.28.0 Deployed to Production VPS Container `5b0ed5d3f36a` with 21 active migrations; Rule 18 Enforced with DLQ Worker Dormant)
-**Current Milestone**: Phase 4.2 Commercial Payment Reconciliation Automation & DLQ (v1.28.0 PRODUCTION CUTOVER COMPLETE — DLQ WORKER DORMANT)
-**Status**: **`PHASE 4.2 v1.28.0 DEPLOYED TO PRODUCTION VPS (CONTAINER 5b0ed5d3f36a, MIGRATION 21 APPLIED); DIRECTIVE 20 24H STABILIZATION WINDOW ACTIVE (T+0.42h INTERIM PASSED); 10/10 FINANCIAL INVARIANTS INTACT; 0 HTTP 5xx ERRORS; DLQ WORKER DORMANT UNDER MASTER RULE 18`**
+**Current Baseline Commit**: `057a296e74e93fb1d9edc090352f88bf2740d04b` (`origin/main`, PR #50 Squash-Merged; Post-Merge CI Run 41456695921 Passed 100% Green)
+**Active Working Branch**: `main` (Release v1.28.0 Deployed to Container `5b0ed5d3f36a`; Candidate v1.28.1 Final Authorization Package Staged; 21 Active Migrations; Rule 18 Enforced with DLQ Worker Dormant)
+**Current Milestone**: Phase 4.2 Commercial Payment Reconciliation Automation & DLQ (v1.28.1 FINAL PRODUCTION AUTHORIZATION PACKAGE STAGED — PRODUCTION DEPLOYMENT HELD UNDER MASTER RULE 18)
+**Status**: **`PHASE 4.2 v1.28.0 DEPLOYED TO PRODUCTION VPS (CONTAINER 5b0ed5d3f36a, MIGRATION 21 APPLIED); v1.28.1 FINAL AUTHORIZATION PACKAGE COMPLETE (IMAGE edclipse-web:candidate-v1.28.1-057a296, REHEARSAL 100% GREEN); 24H STABILIZATION WINDOW ACTIVE (T+5.68h VERIFIED HEALTHY); 10/10 FINANCIAL INVARIANTS INTACT; 0 HTTP 5xx ERRORS; DLQ WORKER DORMANT UNDER MASTER RULE 18`**
 **Last Synchronized**: 2026-11-02
 
 ---
