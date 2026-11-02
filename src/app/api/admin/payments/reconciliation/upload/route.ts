@@ -122,9 +122,17 @@ export async function POST(req: Request) {
       filename.toLowerCase().endsWith(".mt940") ||
       (fileContent.includes(":20:") && fileContent.includes(":25:"));
 
-    const accountCurrency = (["USD", "PKR", "INR"].includes(bankAccount.currency.toUpperCase())
-      ? bankAccount.currency.toUpperCase()
-      : "PKR") as AllowedStatementCurrency;
+    const upperCurrency = bankAccount.currency.toUpperCase();
+    if (!["USD", "PKR", "INR"].includes(upperCurrency)) {
+      return NextResponse.json(
+        {
+          error: `Bank account currency "${bankAccount.currency}" is not supported for automated statement reconciliation. Supported currencies: USD, PKR, INR.`,
+          code: "UNSUPPORTED_BANK_ACCOUNT_CURRENCY",
+        },
+        { status: 400 }
+      );
+    }
+    const accountCurrency = upperCurrency as AllowedStatementCurrency;
 
     let parsedBatch: ParsedStatementResult;
     try {
@@ -330,7 +338,7 @@ export async function POST(req: Request) {
       });
 
       return finalBatch;
-    });
+    }, { maxWait: 10000, timeout: 30000 });
 
     const summaryDTO: ReconciliationBatchSummaryDTO = {
       id: savedBatch.id,

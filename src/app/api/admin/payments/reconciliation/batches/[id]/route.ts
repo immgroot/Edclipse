@@ -33,6 +33,7 @@ export async function GET(
 
     const lineStatus = searchParams.get("status") || undefined;
     const direction = searchParams.get("direction") || undefined;
+    const tier = searchParams.get("tier") || undefined;
 
     const batch = await prisma.paymentReconciliationBatch.findUnique({
       where: { id },
@@ -56,6 +57,9 @@ export async function GET(
     if (direction && direction !== "ALL") {
       lineWhere.direction = direction;
     }
+    if (tier && tier !== "ALL") {
+      lineWhere.fingerprintType = tier;
+    }
 
     const [totalLinesCount, rawLines] = await Promise.all([
       prisma.paymentReconciliationLine.count({ where: lineWhere }),
@@ -70,6 +74,12 @@ export async function GET(
               orderNumber: true,
               amountMinor: true,
               user: { select: { name: true, email: true } },
+              paymentAttempts: {
+                where: { provider: "MANUAL_BANK_TRANSFER" },
+                orderBy: { attemptNumber: "desc" },
+                take: 1,
+                select: { receiptKey: true },
+              },
             },
           },
         },
@@ -134,6 +144,7 @@ export async function GET(
         suggestedOrderAmountMinor: l.suggestedOrder?.amountMinor || null,
         suggestedOrderCustomerName: l.suggestedOrder?.user?.name || null,
         suggestedPaymentAttemptId: l.suggestedPaymentAttemptId,
+        suggestedReceiptKey: l.suggestedOrder?.paymentAttempts?.[0]?.receiptKey || null,
         matchConfidence: l.matchConfidence,
         matchReasons,
         status: l.status as any,
@@ -144,6 +155,7 @@ export async function GET(
       };
     });
 
+    const totalPages = Math.ceil(totalLinesCount / limit) || 1;
     const response: ReconciliationBatchDetailResponseDTO = {
       success: true,
       batch: batchSummary,
@@ -151,7 +163,13 @@ export async function GET(
       totalLinesCount,
       page,
       limit,
-      totalPages: Math.ceil(totalLinesCount / limit) || 1,
+      totalPages,
+      pagination: {
+        page,
+        limit,
+        total: totalLinesCount,
+        totalPages,
+      },
     };
 
     return NextResponse.json(response);

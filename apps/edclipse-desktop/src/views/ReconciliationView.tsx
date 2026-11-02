@@ -115,6 +115,9 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
         page: currentPage,
         limit: 15,
       });
+      if (session?.user?.id !== currentUserIdRef.current) {
+        return;
+      }
       if (res.success) {
         setBatches(res.batches || []);
         if (res.pagination) {
@@ -168,6 +171,9 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
         status: statusFilter,
         limit: 50,
       });
+      if (session?.user?.id !== currentUserIdRef.current) {
+        return;
+      }
       if (res.success) {
         setActiveBatch(res.batch);
         setBatchLines(res.lines || []);
@@ -250,6 +256,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
         settledAmountMinor: Number(reviewingLine.amountMinor),
         settledCurrency: reviewingLine.currency.toUpperCase(),
         settlementReference: settlementRef.trim(),
+        receiptKey: reviewingLine.suggestedReceiptKey || undefined,
         staffNotes: staffNotes.trim() || undefined,
       });
 

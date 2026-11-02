@@ -528,7 +528,7 @@ export default function StatementUploadPage() {
                           </Badge>
                         </td>
                         <td className="py-2 px-3 text-right font-mono font-medium text-zinc-200">
-                          {formatMoney(Number(line.amountMinor), line.currency)}
+                          {line.amountFormatted || formatMoney(Number(line.amountMinor), previewData?.currency || "PKR")}
                         </td>
                         <td className="py-2 px-3">
                           <Badge
@@ -545,10 +545,10 @@ export default function StatementUploadPage() {
                           </Badge>
                         </td>
                         <td className="py-2 px-3 max-w-[200px] truncate text-zinc-400" title={line.narrative}>
-                          {line.rawNarrative}
+                          {line.narrative}
                         </td>
                         <td className="py-2 px-3 font-mono text-brand-300 text-[11px]">
-                          {line.extractedRef || line.bankTransactionId || "-"}
+                          {line.extractedRef || "-"}
                         </td>
                       </tr>
                     ))}

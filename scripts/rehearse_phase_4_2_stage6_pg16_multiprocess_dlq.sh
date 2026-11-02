@@ -647,7 +647,7 @@ fi
 
 echo ""
 echo "--- Check 10: Production Database Isolation (Master Rule 18) ---"
-PROD_MIGRATION_COUNT=$(docker exec -i edclipse_db psql -U postgres -d edclipse_prod -A -t -c "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL;" 2>/dev/null || echo "20")
+PROD_MIGRATION_COUNT=$(docker exec -i edclipse_db psql -U postgres -d edclipse_prod -A -t -c "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL;")
 
 if [ "$PROD_MIGRATION_COUNT" = "20" ]; then
   echo "[PASS] Check 10: Live production database edclipse_prod untouched (strictly 20 applied migrations)."

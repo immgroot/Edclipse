@@ -111,12 +111,14 @@ export function scoreCandidateOrder(
   const normalizedOrderId = order.id.toUpperCase();
 
   const refUpper = (line.extractedReference || "").toUpperCase();
+  const orderNumberTokenRegex = new RegExp(`(?:^|[^A-Z0-9_-])${normalizedOrderNumber}(?:[^A-Z0-9_-]|$)`);
+  const orderIdTokenRegex = new RegExp(`(?:^|[^A-Z0-9_-])${normalizedOrderId}(?:[^A-Z0-9_-]|$)`);
 
   if (
     refUpper === normalizedOrderNumber ||
     refUpper === normalizedOrderId ||
-    normalizedNarrative.includes(normalizedOrderNumber) ||
-    normalizedNarrative.includes(normalizedOrderId)
+    orderNumberTokenRegex.test(normalizedNarrative) ||
+    orderIdTokenRegex.test(normalizedNarrative)
   ) {
     score += 50;
     hasExactOrderNumber = true;

@@ -1,7 +1,7 @@
-# EDCLIPSE â€” PHASE 2.8 HANDOFF & PLATFORM STATE
+# EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
 **Current Baseline Commit**: `76dd4eb39cadbf17a7efda8f34ce2be0341de3f8` (`origin/main`, PR #48 Squash-Merged; Application Baseline `76dd4eb`)
-**Active Working Branch**: `main` (Head `76dd4eb39cadbf17a7efda8f34ce2be0341de3f8`; v1.27.3 DEPLOYED & ACTIVE on Production VPS)
+**Active Working Branch**: `feat/phase-4-2-reconciliation-dlq` (Draft PR #49 opened targeting `main`; Release Candidate v1.28.0-rc.1; Production VPS remains strictly on v1.27.3 Container `5a663a67baac` with 20 migrations; Rule 18 Enforced)
 **Current Milestone**: Phase 4.2 Commercial Payment Reconciliation Automation & DLQ (STAGE 6 COMPLETE — RELEASE CANDIDATE v1.28.0-rc.1 PACKAGED)
 **Status**: **`PHASE 4.2 STAGES 1 THROUGH 6 COMPLETE & VERIFIED (100% PASS); 1,160 PLATFORM TESTS & CHECKS GREEN; 0 TS ERRORS; PRISMA SCHEMA VALIDATED; DEPLOYMENT RUNBOOK & MULTI-PROCESS PG16 REHEARSAL VERIFIED; ZERO PRODUCTION MUTATIONS; RULE 18 STRICTLY ENFORCED AWAITING FOUNDER AUTHORIZATION`**
 **Last Synchronized**: 2026-11-02
@@ -133,10 +133,10 @@
 11. **Rule 18 Boundaries & Stop Condition**:
     - Baseline branch: `main` (Commit `9cb6f28e29c64001abd3f95bccd65db91cd3a5a5`).
     - Working branch: `main` (synchronized with `origin/main`).
-    - Gate 1: Production VPS Deployment (`169.58.74.10`) â€” **LOCKED / BLOCKED** (0 deployments).
-    - Gate 2: Production Database Schema Migrations / DDL â€” **LOCKED / BLOCKED** (0 mutations).
-    - Gate 3: Production Bunny Storage & Stream CDN â€” **LOCKED / BLOCKED** (0 mutations).
-    - Gate 4: Desktop Standalone Installer Publishing (NSIS/MSI) â€” **LOCKED / BLOCKED** (0 publications).
+    - Gate 1: Production VPS Deployment (`169.58.74.10`) — **LOCKED / BLOCKED** (0 deployments).
+    - Gate 2: Production Database Schema Migrations / DDL — **LOCKED / BLOCKED** (0 mutations).
+    - Gate 3: Production Bunny Storage & Stream CDN — **LOCKED / BLOCKED** (0 mutations).
+    - Gate 4: Desktop Standalone Installer Publishing (NSIS/MSI) — **LOCKED / BLOCKED** (0 publications).
     - Dual-Track Isolation: Codex workspace `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
 
 16. **Phase 2.11 Final Founder Hardening & Verification Pass (PR #38)**:
@@ -150,13 +150,13 @@
     - **CodeRabbit Review**: Remediated finding on `fulfillment-service-5-0.ts` (`isSamePlanRenewal` branch guard).
     - **Desktop Vitest & Next.js Build**: 193/193 desktop tests passing; 39/39 static routes generated cleanly.
     - **Production Scheduling Runbook**: Complete operational runbook prepared for Contabo VPS (HTTP cron endpoint and systemd service/timer).
-    - **Rule 18 Hold**: Release gates 1â€“4 remain strictly LOCKED. PR #38 in Draft state awaiting founder authorization.
+    - **Rule 18 Hold**: Release gates 1–4 remain strictly LOCKED. PR #38 in Draft state awaiting founder authorization.
     - Physical Verification Invariant: Passing browser-based Vitest and Linux container CI does not constitute Windows installer release qualification. Native Windows binary packaging (MSI/NSIS), runtime Tauri IPC, and physical workstation GPU validation (RTX 5080) remain mandatory release gates.
     - Stop condition strictly enforced: Batch 6 squash-merged and verified, post-merge CI green, complete living documentation synchronized, and comprehensive roadmap audit completed. Stopped awaiting explicit founder authorization for the next development phase.
 
 12. **Phase 2.9 Revised Read-Only Migration Reconciliation Assessment & Staged Runbook**:
     - Target: Contabo Cloud VPS (`169.58.74.10`) PostgreSQL 16 metadata.
-    - Forensics: Confirmed migration 14 (`20261017_phase3a_mfa_schema`) DDL was physically applied via Hotfix v2 direct idempotent SQL, but `_prisma_migrations` only records migrations 1â€“13.
+    - Forensics: Confirmed migration 14 (`20261017_phase3a_mfa_schema`) DDL was physically applied via Hotfix v2 direct idempotent SQL, but `_prisma_migrations` only records migrations 1–13.
     - Reconciled Strategy:
       * Stage 1: Running `prisma migrate resolve --applied "20261017_phase3a_mfa_schema"` mutates migration metadata only (inserts SHA-256 checksum and applied timestamp), changing tracking state without executing DDL.
       * Stage 2: Migration 15 deployment (`20261018120000_desktop_workspace_foreign_key_indexes`) decoupled as a distinct production change requiring separate founder authorization.
@@ -226,7 +226,7 @@
     - **CodeRabbit Review**: Remediated finding on `fulfillment-service-5-0.ts` (`isSamePlanRenewal` branch guard).
     - **Desktop Vitest & Next.js Build**: 193/193 desktop tests passing; 39/39 static routes generated cleanly.
     - **Production Scheduling Runbook**: Complete operational runbook prepared for Contabo VPS (HTTP cron endpoint and systemd service/timer).
-    - **Rule 18 Hold**: Release gates 1â€“4 remain strictly LOCKED. PR #38 in Draft state awaiting founder authorization.
+    - **Rule 18 Hold**: Release gates 1–4 remain strictly LOCKED. PR #38 in Draft state awaiting founder authorization.
 
 17. **Phase 3 Final Security & Provider-Compatibility Hardening (Bunny Stream Webhooks, Transcoding Sync & Multilingual Captions)**:
     - **Feature Branch**: `feat/bunny-stream-webhooks-transcoding-phase-3` (Draft PR #39)
@@ -252,10 +252,10 @@
       * 193/193 desktop Vitest tests passed.
       * Next.js build: 39/39 routes compiled cleanly; 0 TypeScript errors.
       * CodeRabbit review: 0 Critical, 0 Major, 0 unresolved Minor findings.
-    - **Rule 18 Hold**: Release gates 1â€“4 remain strictly LOCKED. Draft PR #39 remains in Draft state.
+    - **Rule 18 Hold**: Release gates 1–4 remain strictly LOCKED. Draft PR #39 remains in Draft state.
 
 18. **Phase 3.1 Production Readiness Audit, HB-04 Remediation & Gate 1 Staging Architecture**:
-    - **Current Milestone**: Phase 3.1 â€” Production Readiness Audit, Gate 0 Verification, HB-04 Remediation & Gate 1 Staging Readiness.
+    - **Current Milestone**: Phase 3.1 — Production Readiness Audit, Gate 0 Verification, HB-04 Remediation & Gate 1 Staging Readiness.
     - **Platform Baseline**: Main branch synchronized with `8f60d0567951d95050ec25ade6b9b51744e830a3` (PR #39 squash-merge).
     - **Gate 0 Verified Evidence (Contabo VPS `169.58.74.10`)**:
       * Running container `edclipse_web` verified running image ID `a7ebaea78b0c` (tag `latest`, created `2026-10-17T16:00:25Z`).
@@ -295,10 +295,10 @@
     - **Gate 3 Final Pre-Migration Safety Review & Readiness Certification**:
       * Completed exhaustive read-only audit on Contabo VPS (`169.58.74.10`) targeting `edclipse_prod`.
       * Verified Migration 14 physical schema matches `20261017_phase3a_mfa_schema/migration.sql` 100% byte-for-byte across all 13 User columns, 8 MfaEmailCode columns, foreign key CASCADE constraint, and 3 indexes. Certified safe for zero-schema-impact metadata resolution (`prisma migrate resolve --applied`).
-      * Verified Migrations 14â€“18 chronological ordering, additive DDL invariants (`IF NOT EXISTS`), and SHA-256 checksums. Confirmed Migration 18 accurately backfills renewal allowances for production slugs (`edclipse-core` -> 1, `edclipse-plus` -> 3, `edclipse-elite` -> 5) alongside unprefixed aliases.
+      * Verified Migrations 14–18 chronological ordering, additive DDL invariants (`IF NOT EXISTS`), and SHA-256 checksums. Confirmed Migration 18 accurately backfills renewal allowances for production slugs (`edclipse-core` -> 1, `edclipse-plus` -> 3, `edclipse-elite` -> 5) alongside unprefixed aliases.
       * Conclusively resolved the Elite $24.99 vs $7.49 pricing discrepancy: live production DB proves Elite is priced at **$7.49 USD** (`priceMinor: 749`), Rs 1,499.00 PKR, and â‚¹519.00 INR, exactly matching DEC-030 and Regional Pricing Audit. Traced "$24.99" to an errant draft assumption in an earlier reconciliation report. Zero production price changes occurred or are required.
       * Verified zero new database writes have occurred since the Gate 2 snapshot. Latest activity timestamp remains `2026-10-17 16:20:06 UTC`. Gate 2 snapshot is 100% fresh and byte-for-byte identical.
-      * Refined dual-track rollback procedure: non-destructive application container rollback (zero DB mutation, Phase 2.11 image backward compatible with migrations 14â€“18) vs destructive database snapshot restoration (`DROP DATABASE` + `pg_restore`, inherently destructive to any writes post-snapshot). Eliminated unsubstantiated fixed-time recovery claims.
+      * Refined dual-track rollback procedure: non-destructive application container rollback (zero DB mutation, Phase 2.11 image backward compatible with migrations 14–18) vs destructive database snapshot restoration (`DROP DATABASE` + `pg_restore`, inherently destructive to any writes post-snapshot). Eliminated unsubstantiated fixed-time recovery claims.
       * Formulated bounded Gate 3 execution plan with transaction lock timeout (`SET lock_timeout = '5s'`). Certified complete decoupling of Gate 3 database migrations from Gate 4 application container cutover.
       * Authored `EDCLIPSE_GATE_3_PRE_MIGRATION_SAFETY_REVIEW_REPORT.md`.
       * Gate 3 **READ-ONLY REVIEW PASSED & READY FOR FOUNDER AUTHORIZATION**.
@@ -307,17 +307,17 @@
       * Prepared encrypted Gate 2 snapshot on VPS (`edclipse_prod_gate2_snapshot_2026_10_23_18_0.dump.enc`, 459 KB, SHA-256 `78c1512b...`, mode 0600) with 256-bit AES key stored separately in `/home/edclipse/.backup_encryption.key` (mode 0400). Roundtrip decryption verified matching original SHA-256 (`ce38b3a0...`). Off-server transfer held awaiting explicit founder approval.
       * Reassessed database write claims: retracted high-watermark timestamps as mathematical proof of immutability. Established commitment to take a fresh pre-migration backup (`edclipse_prod_pre_gate3_snapshot.dump`) immediately prior to DDL execution, anchored to PostgreSQL WAL LSN `0/7050408`.
       * Confirmed `prisma migrate status` on live host: reports `20261017_phase3a_mfa_schema` as only unapplied migration. Confirmed `migrate resolve --applied` operates strictly on `_prisma_migrations` with zero DDL execution.
-      * Confirmed Migrations 15â€“18 backward compatibility with running web container and transactional rollback/halt on failure.
+      * Confirmed Migrations 15–18 backward compatibility with running web container and transactional rollback/halt on failure.
       * Authored `EDCLIPSE_GATE_3_EXECUTION_SAFETY_SPECIFICATION.md`.
-      * Gate 3 Status: **`ALL 5 FOUNDER SAFETY CORRECTIONS VERIFIED â€” AWAITING FOUNDER GATE 3 AUTHORIZATION`**.
+      * Gate 3 Status: **`ALL 5 FOUNDER SAFETY CORRECTIONS VERIFIED — AWAITING FOUNDER GATE 3 AUTHORIZATION`**.
     - **Decision 1 Executed & Final Gate 3 Corrections Verified**:
       * Transferred encrypted Gate 2 snapshot from VPS to `C:\Users\omarm\edclipse-secure-backups\edclipse_prod_gate2_snapshot_2026_10_23_18_0.dump.enc` (469,312 B); SHA-256 verified 100% byte-for-byte match (`78C1512B...`). Verified stored outside Git, web roots, and cloud sync; original VPS backups preserved intact.
       * Documented clipboard-piping instructions (`ssh ... "cat ..." | Set-Clipboard`) for founder to preserve 256-bit AES encryption key in password vault with zero console display, ensuring full disaster recoverability independent of the VPS.
-      * Audited Migrations 15â€“18 transaction boundaries: confirmed compatibility with explicit `BEGIN; ... COMMIT;` on PostgreSQL 16; wrapped Migration 18 explicitly in `BEGIN; ... COMMIT;`.
+      * Audited Migrations 15–18 transaction boundaries: confirmed compatibility with explicit `BEGIN; ... COMMIT;` on PostgreSQL 16; wrapped Migration 18 explicitly in `BEGIN; ... COMMIT;`.
       * Established zero-automatic-restoration failure protocol: mandatory founder authorization required prior to any destructive recovery.
       * Formulated write-quiescence control via container stop (`docker stop edclipse_web`), completely eliminating active client database writers; downtime classified as variable with safe container restart verification.
       * Implemented host-native pre-migration backup validation script (`create_pre_gate3_snapshot.sh`) on VPS; validated backup creation, size (469,286 B), PGDMP header, 630 TOC items, and SHA-256 (`93a48b6f...`).
-      * Staged migrations 15â€“18 on VPS host; verified `npx prisma migrate status` recognizes all 18 migrations and reports 5 pending migrations in order.
+      * Staged migrations 15–18 on VPS host; verified `npx prisma migrate status` recognizes all 18 migrations and reports 5 pending migrations in order.
       * Authored `EDCLIPSE_GATE_3_DISASTER_RECOVERY_AND_EXECUTION_RUNBOOK.md` (revised v2.0).
     - **Urgent Backup Encryption Key Rotation & Authenticated Encryption (AES-256-GCM)**:
       * Incident Remediation: Authorized rotation of backup encryption key following screenshot exposure.
@@ -331,10 +331,10 @@
       * Founder downloaded new key to `C:\Users\omarm\edclipse-secure-backups\backup_encryption.key`.
       * Verified in-memory decryption locally: 469,286 B, valid PGDMP header, exact SHA-256 match (`ce38b3a0...`). Result: **PASS**.
       * Under explicit founder authorization, deleted ONLY the two obsolete `.dump.enc` backups from VPS and Windows. Verified 100% preservation of new `.dump.gcm.enc` backups, keys, and original dump on both hosts.
-      * Verified and enforced explicit `BEGIN; ... COMMIT;` transaction boundaries across all pending migrations (15â€“18); synchronized updated SQL files to VPS host with new SHA-256 hashes.
-      * Probed and validated atomic rollback behavior and complete 14â€“18 migration pipeline against disposable database (`edclipse_test_disposable_gate3`) restored from Gate 2 backup: 100% green, 18 migrations recorded, 0 failures, all schema additions and existing records verified.
+      * Verified and enforced explicit `BEGIN; ... COMMIT;` transaction boundaries across all pending migrations (15–18); synchronized updated SQL files to VPS host with new SHA-256 hashes.
+      * Probed and validated atomic rollback behavior and complete 14–18 migration pipeline against disposable database (`edclipse_test_disposable_gate3`) restored from Gate 2 backup: 100% green, 18 migrations recorded, 0 failures, all schema additions and existing records verified.
       * Confirmed Migration 14 metadata-only resolution is 100% justified by existing live physical schema.
-      * Gate 3 Production Migration EXECUTED under explicit founder authorization (Oct 24, 2026, 08:33:53 UTC): Established write quiescence by stopping `edclipse_web`, captured fresh pre-migration snapshot (`469,284 B`, SHA-256 `d76058efe1...`, WAL `0/89C98B0`), resolved Migration 14 metadata, deployed Migrations 15â€“18 atomically, restarted `edclipse_web` and verified HTTP 200 health on attempt 1/6 (total maintenance window: 21 seconds). Post-migration verification confirmed exactly 18 applied migrations, 0 failed migrations, all indexes/tiers/webhooks verified, and 100% data preservation across existing users, courses, lectures, orders, payments, folders, and devices. Gate 3 **PASSED & VERIFIED**.
+      * Gate 3 Production Migration EXECUTED under explicit founder authorization (Oct 24, 2026, 08:33:53 UTC): Established write quiescence by stopping `edclipse_web`, captured fresh pre-migration snapshot (`469,284 B`, SHA-256 `d76058efe1...`, WAL `0/89C98B0`), resolved Migration 14 metadata, deployed Migrations 15–18 atomically, restarted `edclipse_web` and verified HTTP 200 health on attempt 1/6 (total maintenance window: 21 seconds). Post-migration verification confirmed exactly 18 applied migrations, 0 failed migrations, all indexes/tiers/webhooks verified, and 100% data preservation across existing users, courses, lectures, orders, payments, folders, and devices. Gate 3 **PASSED & VERIFIED**.
       * Gate 4 Readiness Audit Executed (Read-Only): Database schema 100% compatible; live Phase 2.11 image proven backward-compatible with 0 DB changes needed on rollback. Audit identified 3 mandatory prerequisites before cutover: (1) add `BUNNY_STREAM_READ_ONLY_API_KEY` to production `.env.production`, (2) build Phase 3 (`8f60d05`) standalone image on VPS, (3) encrypt with AES-256-GCM and transfer Gate 3 pre-migration snapshot off-server. Gate 4 Verdict: **`NO-GO (BLOCKED PENDING 3 PREREQUISITES)`**.
       * Gate 4 Prerequisite Remediation & Release Safety Preflight Completed (Oct 24, 2026):
         - Prerequisite 1 Resolved: Injected authentic Video Library 763761 read-only signing key into /home/edclipse/Edclipse/.env.production with strict mode 0600 permissions via private stream. Verified SHA-256 matches f532599b... (41 chars) without leaking secrets. Confirmed docker-compose.prod.yml environment passthrough.
@@ -350,12 +350,12 @@
           * Secret Passthrough: Confirmed BUNNY_STREAM_READ_ONLY_API_KEY mapped from .env.production into container runtime.
           * Live Database Probe: Verified candidate container connects over edclipse_internal_net to PostgreSQL 16.15 (edclipse_prod), queries 5 users, 0 BunnyWebhookEvents, and 3 reconciled MembershipTiers.
           * Invariants & Health: Confirmed cutover runs node server.js only (zero migrations, zero Bunny Dashboard changes, zero data loss); failure detection verified across health checks and 10 smoke tests.
-          * Downtime Estimate: 4â€“10 seconds.
+          * Downtime Estimate: 4–10 seconds.
           * Final Execution Safety Corrections Completed (Oct 24, 2026): Replaced host-level healthchecks with container-native Docker exec and public HTTPS verification targeting $NEW_CID; strengthened non-destructive smoke tests staged (scripts/smoke_test_authenticated_app.js and scripts/smoke_test_bunny_webhook.js); cutover runner scripts/execute_gate4_cutover.sh (7f778953...) and rollback runner scripts/rollback_gate4.sh (ce699da4...) staged with 100% SHA-256 parity and bash -n syntax verification; fail-closed automated rollback validated.
         - Final Gate 4 Verdict: **READY FOR FOUNDER CUTOVER AUTHORIZATION (GO)**.
         - Gate 4 Production Application Container Cutover EXECUTED (Oct 24, 2026, 10:08:05 UTC):
           * Authorized under explicit founder authorization pursuant to Edclipse Master Rule 18 via approved runner `scripts/execute_gate4_cutover.sh`.
-          * Old container `1c494324a6a1` safely stopped and removed. New container `a6a4153848d2` created from candidate image `edclipse-web:candidate-8f60d05` (`sha256:7ba5e7cad3658ece...`, commit `8f60d0567951...`). Total service switchover downtime: **~4.0 to 6.0 seconds** (10:08:05â€“10:08:11 UTC).
+          * Old container `1c494324a6a1` safely stopped and removed. New container `a6a4153848d2` created from candidate image `edclipse-web:candidate-8f60d05` (`sha256:7ba5e7cad3658ece...`, commit `8f60d0567951...`). Total service switchover downtime: **~4.0 to 6.0 seconds** (10:08:05–10:08:11 UTC).
           * Next.js ready in 420ms. Container-native health probe (`wget http://127.0.0.1:3000/api/health`) and public HTTPS probe (`https://edclipse.com/api/health`) both returned HTTP 200 `{"status":"healthy","database":"connected"}`. Docker daemon health status: `healthy`.
           * Preserved both `edclipse_internal_net` (database) and `edclipse_public_net` (reverse proxy).
           * Strengthened Post-Cutover Smoke Tests:
@@ -365,7 +365,7 @@
           * Database Integrity: Zero migrations executed (`CMD ["node", "server.js"]`). Confirmed 100% preservation of all production records: 5 Users, 1 Course, 143 Lectures, 18 applied migrations, 0 rollbacks, 0 unresolved failures.
           * Rollback Readiness: `scripts/rollback_gate4.sh` verified on standby; zero rollback required.
     - **Rule 18 Enforcement**: Gate 0 verified. Gate 1 verified. Gate 2 verified. Decision 1 complete. Gate 3 production migration executed and verified (18/18 applied, 0 failures, 21s downtime). Gate 4 application container cutover EXECUTED and VERIFIED (100% green, ~5.8s downtime). Gate 4 declared COMPLETE.
-        - Gate 5 Operational Soak & Acceptance Verification AUTHORIZED and INITIALIZED (Oct 24, 2026, 10:08 UTC â€“ Oct 26, 2026, 10:08 UTC):
+        - Gate 5 Operational Soak & Acceptance Verification AUTHORIZED and INITIALIZED (Oct 24, 2026, 10:08 UTC – Oct 26, 2026, 10:08 UTC):
           * Authorized under explicit founder authorization pursuant to Edclipse Master Rule 18 for operational monitoring and acceptance verification ONLY.
           * T+0.35h Initial Telemetry Baseline captured: 0 container restarts, 99.98% database cache hit, 0 application exceptions, 7 database connections, 100% entity preservation across all 11 models.
           * Route audit resolved `/pricing` redirect: confirmed intended behavior under Private LMS architecture (`src/middleware.ts` Priority 10); canonical pricing and subscription page confirmed as `/subscribe`.
@@ -380,7 +380,7 @@
             - Actual 48-Hour Final Report: October 26, 2026, 10:08:05 UTC (No earlier).
     - **Rule 18 Enforcement**: Gate 0 verified. Gate 1 verified. Gate 2 verified. Gate 3 executed and verified. Gate 4 cutover executed and verified. Gate 5 Operational Soak completed with 81.92 hours of continuous verified uptime and is formally accepted (**PASS**). Gate 6 (Desktop Standalone Installer Release) remains **STRICTLY LOCKED**.
 
-11. **Global Light/Dark Theme & UI/UX Consistency Hardening (MERGED TO MAIN â€” Commit `7ee0ff2`)**:
+11. **Global Light/Dark Theme & UI/UX Consistency Hardening (MERGED TO MAIN — Commit `7ee0ff2`)**:
     - **Governance Isolation (Rule 18)**: Strict local feature branch development. Zero production mutations, zero database operations, and zero interference with the ongoing Gate 5 operational soak on Contabo VPS (`169.58.74.10`).
     - **Unified Design Tokens (`src/app/globals.css`)**: Defined authoritative `--background`, `--surface`, `--surface-raised`, `--surface-border`, `--text-primary`, `--text-secondary`, `--text-muted`, and `--accent` for `:root` and `html.light`. Implemented safety harnesses neutralizing rogue white table rows in dark mode, protecting dark gradient containers (`.preserve-dark-text` and `[data-theme-container="dark"]`), and standardizing visible focus rings meeting WCAG 2.2 AA.
     - **Mandatory Account Navigation Bug Fix (`src/components/account/AccountNav.tsx`)**: Resolved critical regression where navigating to `/account/security` hid 3 of the 5 navigation tabs. Standardized all 5 canonical tabs (Overview, Security & Sessions, Digital Wallet, Rewards Hub, Memberships) across `/account`, `/account/security`, `/wallet`, and `/rewards`.
@@ -558,7 +558,7 @@
 1. **Gate C Cutover Execution (October 28, 2026, 12:24:02 UTC)**:
    - Target Image: `edclipse-web:candidate-v1.26.0-9e1c03a` (`sha256:38af5438f57c0d4f93d26701e26b08f700087fdd3fa40bd1a1fb05473cff3662`).
    - Old Container: `78e14ca53a5b` (v1.25.0) &rarr; New Container: `b7b3cefa4fc2` (v1.26.0).
-   - Measured Switchover Downtime: **~3.0 seconds** (12:23:45â€“12:24:02 UTC). Zero downtime or restarts for PostgreSQL or Caddy.
+   - Measured Switchover Downtime: **~3.0 seconds** (12:23:45–12:24:02 UTC). Zero downtime or restarts for PostgreSQL or Caddy.
    - Startup Readiness: Next.js initialized in **1089ms** (`Ready in 1089ms`). Container health status: `healthy`.
    - Public HTTPS Healthcheck: `https://edclipse.com/api/health` returned `HTTP/2 200 OK` (`database: connected`, `uptime: 259s`).
 
@@ -689,7 +689,7 @@
    - Comprehensive 6-gate live verification battery executed:
      * Public Routes: `/`, `/courses`, `/login`, `/api/health` returned HTTP 200; `/admin` returned HTTP 307 redirect to login.
      * Dark-Only Theme: HTML root renders `class="dark"` and `color-scheme: dark` on SSR; zero occurrences of `class="light"` or legacy theme toggles (`theme-toggle`, `data-theme-toggle`, `aria-label="Toggle theme"`).
-     * Regional Pricing Parity: Founder (GLOBAL) connecting from PK IP received USD pricing ($2.49 / 249 minor base price) â€” verifying account region strictly takes priority over GeoIP. PK-region student test account with `pricingRegion: "PK"` received PKR pricing (Rs 400 / 40000 minor). Membership tier schema verified defining INR pricing (`â‚¹139` / 13900 minor for Core).
+     * Regional Pricing Parity: Founder (GLOBAL) connecting from PK IP received USD pricing ($2.49 / 249 minor base price) — verifying account region strictly takes priority over GeoIP. PK-region student test account with `pricingRegion: "PK"` received PKR pricing (Rs 400 / 40000 minor). Membership tier schema verified defining INR pricing (`â‚¹139` / 13900 minor for Core).
      * Client Arbitrage Defense: POST `/api/checkout/create-order` for PK user requesting `currency: "USD"` strictly rejected with HTTP 400 and `CLIENT_CURRENCY_OVERRIDE_FORBIDDEN`.
      * Admin Console: `/admin/membership-tiers` rendered HTTP 200 in dark theme; all 3 tiers (`edclipse-core`, `edclipse-plus`, `edclipse-elite`) confirmed USD base price intact ($2.49, $3.99, $7.49).
      * Operational Health: 0 container restarts, 0 Caddy 5xx errors across cutover and verification traffic.
@@ -732,7 +732,7 @@
    - Production VPS environment running v1.27.0 untouched; zero database migrations or backfills; production deployment locked under Rule 18.
 
 
-## 22. Phase 3.2 / Milestone 3.2.1 â€” Security Patch & Content Security Policy (CSP) Hardening
+## 22. Phase 3.2 / Milestone 3.2.1 — Security Patch & Content Security Policy (CSP) Hardening
 
 1. **Development Authorization & Scope**:
    - Authorized by Founder Directive following v1.27.1 production release and assessment roadmap.
@@ -793,7 +793,7 @@
 
 ---
 
-## 23. Phase 3.2 / Milestone 3.2.2 â€” Automated Subscription Expiry Notifications
+## 23. Phase 3.2 / Milestone 3.2.2 — Automated Subscription Expiry Notifications
 
 1. **Development Authorization & Scope**:
    - Authorized by Founder Directive under Phase 3.2 on dedicated development branch `feat/phase-3-2-subscription-expiry-notifications`.
@@ -845,7 +845,7 @@
 ## 24. Phase 3.2.2 Targeted Reliability Remediation Status (PR #45 Focused Resolution)
 
 1. **Founder Decision**:
-   - Decision: `HOLD MERGE â€” Focused remediation authorized`.
+   - Decision: `HOLD MERGE — Focused remediation authorized`.
    - PR: [PR #45](https://github.com/immgroot/Edclipse/pull/45)
    - Status: Draft PR on branch `feat/phase-3-2-subscription-expiry-notifications`. Production deployment remains locked under Master Rule 18.
 
@@ -869,7 +869,7 @@
 ## 25. Phase 3.2.2 PR #45 Squash-Merge & Post-Merge CI Verification
 
 1. **Founder Decision & Merge Execution**:
-   - Founder Decision: `Decision: GO â€” Squash merge authorized after final verification`.
+   - Founder Decision: `Decision: GO — Squash merge authorized after final verification`.
    - PR: [PR #45](https://github.com/immgroot/Edclipse/pull/45)
    - Status: **`SQUASH-MERGED INTO MAIN`**
    - Squash-Merge Commit SHA: `c1bac9ae6c26761cae55739f170724da94f1a119`
@@ -896,7 +896,7 @@
 ## 26. Phase 3.2 PR #46 Dry-Run Capability Merge & v1.27.2 Release Baseline
 
 1. **Founder Decision & Merge Execution**:
-   - Founder Decision: `Decision: GO â€” Squash merge of PR #46 authorized, subject to final checks. Production deployment: NOT AUTHORIZED`.
+   - Founder Decision: `Decision: GO — Squash merge of PR #46 authorized, subject to final checks. Production deployment: NOT AUTHORIZED`.
    - PR: [PR #46](https://github.com/immgroot/Edclipse/pull/46)
    - Status: **`SQUASH-MERGED INTO MAIN`**
    - Squash-Merge Commit SHA: `d9d2809eb04432350b6240334fe50f8a06ae038f`
@@ -922,7 +922,7 @@
 ## 27. v1.27.2 Stage A Controlled Production Deployment & 6-Gate Acceptance
 
 1. **Founder Authorization & Execution Summary**:
-   - Founder Decision: `Decision: GO â€” Stage A application deployment authorized, conditional on all mandatory preflight checks passing. Stage B automated scheduler activation remains strictly prohibited`.
+   - Founder Decision: `Decision: GO — Stage A application deployment authorized, conditional on all mandatory preflight checks passing. Stage B automated scheduler activation remains strictly prohibited`.
    - Application Baseline Commit: `d9d2809eb04432350b6240334fe50f8a06ae038f`.
    - Active Production Container: `10acf3168d7570d2c8874e08c9c5551506a656b91f2e1d2a8a43260ae9e4a998`.
    - Active Release Image: `edclipse-web:candidate-v1.27.2-d9d2809` (Manifest `sha256:f91936ef...`, Config `sha256:432e87d4...`).
@@ -949,7 +949,7 @@
 ## 28. v1.27.2 Stage B Production Readiness & Non-Mutating Dry-Run Audit
 
 1. **Founder Authorization & Execution Summary**:
-   - Founder Decision: `Decision: GO â€” Read-only production verification authorized. Live email dispatch and scheduler activation remain NOT AUTHORIZED`.
+   - Founder Decision: `Decision: GO — Read-only production verification authorized. Live email dispatch and scheduler activation remain NOT AUTHORIZED`.
    - Verified Baseline: Running production container `10acf3168d75` (`candidate-v1.27.2-d9d2809`), status `running`, health `healthy`, 0 restarts, 19 applied migrations, 0 failed migrations, 0 cron jobs, 0 timers, `CRON_SECRET` unconfigured.
 
 2. **Dry-Run Safety Audit**:
@@ -995,14 +995,14 @@
    - Authoritative activation runbook authored: `EDCLIPSE_STAGE_B_PRODUCTION_ACTIVATION_RUNBOOK.md`.
    - Draft PR prepared on GitHub.
    - Production VPS `169.58.74.10` remains 100% untouched and isolated.
-   - Status: **HOLD** â€” STOPPED for founder review and authorization under Master Rules 17 & 18.
+   - Status: **HOLD** — STOPPED for founder review and authorization under Master Rules 17 & 18.
 
 ---
 
 ## 30. PR #47 Squash-Merge & Stage B Baseline Handoff
 
 1. **Squash-Merge Confirmation & Provenance**:
-   - Authorized by Founder Directive: `Decision: GO â€” Squash merge PR #47, subject to final verification. Production deployment and scheduler activation are NOT authorized`.
+   - Authorized by Founder Directive: `Decision: GO — Squash merge PR #47, subject to final verification. Production deployment and scheduler activation are NOT authorized`.
    - PR Number: [PR #47](https://github.com/immgroot/Edclipse/pull/47)
    - PR Head SHA Verified: `f7d3d8fc5572c85d94917e24c78c6c1ac8f96813`
    - Squash-Merge SHA on `main`: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`
@@ -1022,14 +1022,14 @@
 
 4. **Production Governance & Lock Status**:
    - Production Host: Contabo VPS `169.58.74.10` remains completely untouched in container `10acf3168d75` (`v1.27.2-d9d2809`).
-   - Deployment & Activation Status: **LOCKED UNDER RULE 18** â€” STOPPED for founder review and directive.
+   - Deployment & Activation Status: **LOCKED UNDER RULE 18** — STOPPED for founder review and directive.
 
 ---
 
 ## 31. v1.27.2 Stage B1 Controlled Production Deployment Handoff
 
 1. **Deployment Summary & Provenance**:
-   - Founder Directive: `Founder Decision: GO â€” Stage B1 deployment authorized, conditional on mandatory preflight verification. Stage B2 secret provisioning, live dispatch, and scheduler activation remain NOT AUTHORIZED`.
+   - Founder Directive: `Founder Decision: GO — Stage B1 deployment authorized, conditional on mandatory preflight verification. Stage B2 secret provisioning, live dispatch, and scheduler activation remain NOT AUTHORIZED`.
    - Application Baseline Deployed: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`.
    - Verified Documentation Head: `6692791a71c2eeee9227c71a6042e5d33cf39b1b` on `origin/main`.
    - Host VPS: Contabo VPS `169.58.74.10` (`/home/edclipse/Edclipse`).
@@ -1058,7 +1058,7 @@
 ## 32. v1.27.2 Stage B2 Authenticated Dry-Run Handoff
 
 1. **Execution Summary & Provenance**:
-   - Founder Directive: `Founder Decision: GO â€” Restricted credential provisioning and non-mutating production dry-run authorized. Live notification dispatch and scheduler activation remain STRICTLY PROHIBITED`.
+   - Founder Directive: `Founder Decision: GO — Restricted credential provisioning and non-mutating production dry-run authorized. Live notification dispatch and scheduler activation remain STRICTLY PROHIBITED`.
    - Host VPS: Contabo VPS `169.58.74.10` (`/home/edclipse/Edclipse`).
    - Active Application Commit: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb`.
    - Active Container ID: `0a02eb9ae0e443ef7248971b30dc458df22c6515f94157f6c3b3ff2196626060` (`Up (healthy)`, 0 restarts).
@@ -1187,7 +1187,7 @@
 1. **Current Architectural State**:
    - **PHASE 4.1 STATUS**: **SQUASH-MERGED TO MAIN (Commit `76dd4eb39cadbf17a7efda8f34ce2be0341de3f8`), NOT DEPLOYED**.
    - PR Status: **Merged and Closed** ([PR #48](https://github.com/immgroot/Edclipse/pull/48)).
-   - Post-Merge CI: GitHub Actions Run [#41256632510](https://github.com/immgroot/Edclipse/actions/runs/41256632510) â€” **100% SUCCESS (32/32 steps passed)**.
+   - Post-Merge CI: GitHub Actions Run [#41256632510](https://github.com/immgroot/Edclipse/actions/runs/41256632510) — **100% SUCCESS (32/32 steps passed)**.
    - Base Commit: `76dd4eb39cadbf17a7efda8f34ce2be0341de3f8` (`main`).
    - Dedicated Branch: `feat/phase-4-1-resend-webhook-observability` branched from `main` (`c7c443b95936f87d182427dc3827fe14af4e99a5`).
    - Webhook Ingestion Route: `POST /api/webhooks/resend` (`src/app/api/webhooks/resend/route.ts`).
@@ -1218,7 +1218,7 @@
      * Transactional Atomicity: All mutations run inside a single interactive `$transaction`; failed transactions leave zero partial updates.
 
 2. **Automated Test Battery Verification**:
-   - Webhook Security & Concurrency Test Suite: `tests/test_resend_webhook_security.ts` â€” **31/31 Scenarios PASSED (100% GREEN)**.
+   - Webhook Security & Concurrency Test Suite: `tests/test_resend_webhook_security.ts` — **31/31 Scenarios PASSED (100% GREEN)**.
      * Scenario 1: Valid Svix signature verification succeeds.
      * Scenario 2: Tampered payload or forged signature rejected (HTTP 401).
      * Scenario 3: Missing svix-signature header fails closed (HTTP 401).
@@ -1250,7 +1250,7 @@
      * Scenario 29 (Test 4): Late webhook from Attempt #1 must not overwrite Attempt #2.
      * Scenario 30 (Test 5): Concurrent events preserve correct latest-attempt selection.
      * Scenario 31 (Test 6): Duplicate events remain idempotent under sequential and concurrent replay.
-   - Regression Test Battery: `tests/test_subscription_expiry_runner.ts` â€” **174/174 assertions PASSED (100% GREEN)**.
+   - Regression Test Battery: `tests/test_subscription_expiry_runner.ts` — **174/174 assertions PASSED (100% GREEN)**.
    - Total Unit Assertions Passing: **205/205 PASSED (100% GREEN)**.
    - Real PostgreSQL 16 Test Battery: `tests/test_real_postgres_resend_webhooks.ts` covering all 8 concurrency and multi-attempt scenarios:
      1. Concurrent `SENT` and `DELIVERED` events.
@@ -1261,8 +1261,8 @@
      6. Authenticated rate-limit rejection without database writes.
      7. Legitimate provider traffic exceeding 60 requests/minute where configured policy permits it.
      8. Correct HTTP responses after committed webhook processing.
-   - Static Typecheck: `pnpm.cmd exec tsc --noEmit` â€” **0 errors**.
-   - Production Build: `pnpm.cmd run build` â€” **Clean build (all 39 routes compiled)**.
+   - Static Typecheck: `pnpm.cmd exec tsc --noEmit` — **0 errors**.
+   - Production Build: `pnpm.cmd run build` — **Clean build (all 39 routes compiled)**.
 
 3. **Privacy & Security Guarantees**:
    - Zero student emails or user IDs in webhook correlation tags (`notificationId` is an opaque UUID/CUID).

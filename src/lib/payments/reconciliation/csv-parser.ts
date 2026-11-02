@@ -163,19 +163,25 @@ export function parseDecimalSafeAmountMinor(raw: string): bigint {
     throw new Error("Amount must be a non-empty string.");
   }
 
-  // Strip whitespace and currency symbols
-  let cleaned = raw.trim().replace(/[$€£₹Rs\s]/gi, "");
+  // Strip currency prefixes and symbols safely
+  let cleaned = raw
+    .trim()
+    .replace(/^(?:PKR|USD|INR|EUR|GBP|Rs\.?)\s*/i, "")
+    .replace(/[$€£₹\s]/g, "");
 
   if (!cleaned) {
     throw new Error("Amount cannot be empty after stripping symbols.");
   }
 
-  // Check for negative sign
+  // Check for negative sign or DR/CR suffix
   let isNegative = false;
   if (cleaned.startsWith("-") || cleaned.startsWith("(")) {
     isNegative = true;
     cleaned = cleaned.replace(/^[-()]+|[-()]+$/g, "").trim();
-  } else if (cleaned.endsWith("CR") || cleaned.endsWith("DR")) {
+  } else if (/[CD]R$/i.test(cleaned)) {
+    if (/DR$/i.test(cleaned)) {
+      isNegative = true;
+    }
     cleaned = cleaned.replace(/[CD]R$/i, "").trim();
   }
 

@@ -199,6 +199,8 @@ export interface ReconciliationLineDTO {
   suggestedOrderAmountMinor?: number | null;
   suggestedOrderCustomerName?: string | null;
   suggestedPaymentAttemptId: string | null;
+  suggestedReceiptKey?: string | null;
+  suggestedOrderCurrency?: string | null;
   matchConfidence: number | null; // 0 to 100 percentage score
   matchReasons: string[];
   status: ReconciliationLineStatus;
@@ -249,6 +251,12 @@ export interface ReconciliationBatchDetailResponseDTO {
   page: number;
   limit: number;
   totalPages: number;
+  pagination?: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
   error?: string;
   code?: string;
 }
@@ -361,6 +369,8 @@ export interface AdvisoryMatchResultDTO {
   suggestedOrderId: string | null;
   suggestedOrderNumber?: string | null;
   suggestedPaymentAttemptId: string | null;
+  suggestedReceiptKey?: string | null;
+  suggestedOrderCurrency?: string | null;
   confidenceScore: number; // 0 to 100
   confidenceBand: MatchConfidenceBand;
   matchReasons: MatchReasonCode[];

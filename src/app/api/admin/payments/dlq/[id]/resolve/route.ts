@@ -22,7 +22,12 @@ export async function POST(
 
     const { id } = await props.params;
     const body = await req.json().catch(() => ({}));
-    const notes = typeof body.notes === "string" ? body.notes.trim() : "";
+    const notes =
+      typeof body.resolutionNotes === "string" && body.resolutionNotes.trim()
+        ? body.resolutionNotes.trim()
+        : typeof body.notes === "string" && body.notes.trim()
+        ? body.notes.trim()
+        : "";
 
     if (!notes) {
       return NextResponse.json(

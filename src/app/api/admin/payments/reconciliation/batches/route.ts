@@ -80,6 +80,12 @@ export async function GET(req: Request) {
       page,
       limit,
       totalPages: Math.ceil(totalCount / limit) || 1,
+      pagination: {
+        page,
+        limit,
+        total: totalCount,
+        totalPages: Math.ceil(totalCount / limit) || 1,
+      },
     });
   } catch (err: any) {
     console.error("[Reconciliation Batches List] Error:", err);

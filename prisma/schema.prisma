@@ -1985,6 +1985,7 @@ model PaymentReconciliationBatch {
   updatedAt           DateTime                    @updatedAt
 
   @@index([bankAccountId, createdAt])
+  @@index([uploadedByUserId])
   @@index([fileChecksum])
   @@index([status])
 }

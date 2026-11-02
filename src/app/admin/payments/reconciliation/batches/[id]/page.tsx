@@ -282,10 +282,12 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
             >
               <option value="ALL">All Review Statuses</option>
               <option value="SUGGESTED">SUGGESTED MATCH</option>
+              <option value="MANUALLY_MATCHED">MANUALLY MATCHED</option>
               <option value="SETTLED">SETTLED</option>
               <option value="UNMATCHED">UNMATCHED</option>
+              <option value="DUPLICATE">DUPLICATE</option>
               <option value="AMBIGUOUS_DUPLICATE">AMBIGUOUS DUPLICATE</option>
-              <option value="DISMISSED">DISMISSED</option>
+              <option value="IGNORED">IGNORED</option>
             </select>
           </div>
 

@@ -181,6 +181,16 @@ export class DLQWorker {
       return { jobId, outcome: "QUARANTINED", errorCode: "MISSING_CRYPTOGRAPHIC_PROOF" };
     }
 
+    if (payload.orderId !== job.order.id) {
+      await this.quarantineJob(
+        job,
+        "ORDER_IDENTITY_MISMATCH",
+        "BUSINESS_REJECTION",
+        `Payload order ID (${payload.orderId}) does not match job order ID (${job.order.id}).`
+      );
+      return { jobId, outcome: "QUARANTINED", errorCode: "ORDER_IDENTITY_MISMATCH" };
+    }
+
     const proof: PaymentVerificationProof = {
       signatureVerified: true,
       provider: payload.provider as any,
@@ -262,16 +272,18 @@ export class DLQWorker {
           };
         }
 
-        // 3. Fencing Guard: Lease timestamp MUST match the timestamp acquired during claiming
+        // 3. Fencing Guard: Lease timestamp MUST match and MUST NOT be expired (> leaseDurationMs)
+        const leaseExpired = currentLastAttemptAt && (Date.now() - currentLastAttemptAt.getTime() > this.leaseDurationMs);
         if (
           !job.lastAttemptAt ||
           !currentLastAttemptAt ||
-          Math.abs(currentLastAttemptAt.getTime() - new Date(job.lastAttemptAt).getTime()) > 1000
+          Math.abs(currentLastAttemptAt.getTime() - new Date(job.lastAttemptAt).getTime()) > 1000 ||
+          leaseExpired
         ) {
           return {
             fenced: true,
             errorCode: "LEASE_FENCING_REVOKED",
-            error: "DLQ job lease was reclaimed or modified by another worker",
+            error: "DLQ job lease was reclaimed or expired before fulfillment",
           };
         }
 

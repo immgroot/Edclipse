@@ -32,18 +32,24 @@ if (!process.env.PAYMENT_PROOF_HMAC_SECRET) {
 }
 
 // 3. Worker Configuration
+function parsePositiveInt(val: string | undefined, defaultVal: number): number {
+  if (!val) return defaultVal;
+  const n = parseInt(val, 10);
+  return Number.isFinite(n) && n > 0 ? n : defaultVal;
+}
+
 const workerId =
   process.env.DLQ_WORKER_ID ||
   `dlq-worker-${os.hostname()}-${process.pid}`;
 
 const batchSize = Math.max(
   1,
-  Math.min(50, parseInt(process.env.DLQ_WORKER_BATCH_SIZE || "10", 10))
+  Math.min(50, parsePositiveInt(process.env.DLQ_WORKER_BATCH_SIZE, 10))
 );
 
 const leaseDurationMs = Math.max(
   60_000,
-  parseInt(process.env.DLQ_WORKER_LEASE_MS || "300000", 10)
+  parsePositiveInt(process.env.DLQ_WORKER_LEASE_MS, 300_000)
 );
 
 const isDaemon =
@@ -52,7 +58,7 @@ const isDaemon =
 
 const pollIntervalMs = Math.max(
   2_000,
-  parseInt(process.env.DLQ_WORKER_POLL_INTERVAL_MS || "10000", 10)
+  parsePositiveInt(process.env.DLQ_WORKER_POLL_INTERVAL_MS, 10_000)
 );
 
 const worker = new DLQWorker({

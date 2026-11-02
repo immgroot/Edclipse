@@ -103,6 +103,7 @@ export interface PaymentDeadLetterJobDTO {
 
 export interface DLQFilterParams {
   state?: DeadLetterJobState | "ALL";
+  category?: DeadLetterErrorCategory | string;
   provider?: string;
   jobType?: DeadLetterJobType;
   search?: string;
@@ -127,6 +128,12 @@ export interface DLQListResponseDTO {
   page: number;
   limit: number;
   totalPages: number;
+  pagination?: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
   error?: string;
   code?: string;
 }

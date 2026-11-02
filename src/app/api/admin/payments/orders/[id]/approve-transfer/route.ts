@@ -98,14 +98,23 @@ export async function POST(
       );
     }
 
+
+
     // 5. Explicit reviewed receipt identifier required
+    const reconciliationLineId =
+      typeof body.reconciliationLineId === "string" && body.reconciliationLineId.trim()
+        ? body.reconciliationLineId.trim()
+        : typeof body.lineId === "string" && body.lineId.trim()
+        ? body.lineId.trim()
+        : null;
+
     const reviewedReceiptKey =
       typeof body.receiptKey === "string" && body.receiptKey.trim()
         ? body.receiptKey.trim()
         : typeof body.reviewedReceiptKey === "string" && body.reviewedReceiptKey.trim()
         ? body.reviewedReceiptKey.trim()
         : null;
-    if (!reviewedReceiptKey) {
+    if (!reviewedReceiptKey && !reconciliationLineId) {
       return NextResponse.json(
         {
           error:
@@ -115,13 +124,6 @@ export async function POST(
         { status: 400 }
       );
     }
-
-    const reconciliationLineId =
-      typeof body.reconciliationLineId === "string" && body.reconciliationLineId.trim()
-        ? body.reconciliationLineId.trim()
-        : typeof body.lineId === "string" && body.lineId.trim()
-        ? body.lineId.trim()
-        : null;
 
     const suppliedBankAccountId =
       typeof body.bankAccountId === "string" && body.bankAccountId.trim()
@@ -162,6 +164,7 @@ export async function POST(
 
         reconciliationLine = await tx.paymentReconciliationLine.findUnique({
           where: { id: reconciliationLineId },
+          include: { batch: { select: { bankAccountId: true } } },
         });
 
         if (!reconciliationLine) {
@@ -287,19 +290,29 @@ export async function POST(
       }
 
       // 5. Receipt verification & substitution defense
-      if (attempt.status !== "UNDER_REVIEW" || !attempt.receiptKey) {
-        throw {
-          code: "NO_RECEIPT_SUBMITTED",
-          message: "Cannot approve bank transfer: No payment proof receipt has been submitted for this order.",
-        };
-      }
+      if (reconciliationLine) {
+        if (attempt.receiptKey && reviewedReceiptKey && attempt.receiptKey !== reviewedReceiptKey) {
+          throw {
+            code: "RECEIPT_SUBSTITUTION_DETECTED",
+            message:
+              "The receipt currently attached to this order does not match the version reviewed. Re-review the updated receipt before approving.",
+          };
+        }
+      } else {
+        if (attempt.status !== "UNDER_REVIEW" || !attempt.receiptKey) {
+          throw {
+            code: "NO_RECEIPT_SUBMITTED",
+            message: "Cannot approve bank transfer: No payment proof receipt has been submitted for this order.",
+          };
+        }
 
-      if (attempt.receiptKey !== reviewedReceiptKey) {
-        throw {
-          code: "RECEIPT_SUBSTITUTION_DETECTED",
-          message:
-            "The receipt currently attached to this order does not match the version reviewed. Re-review the updated receipt before approving.",
-        };
+        if (attempt.receiptKey !== reviewedReceiptKey) {
+          throw {
+            code: "RECEIPT_SUBSTITUTION_DETECTED",
+            message:
+              "The receipt currently attached to this order does not match the version reviewed. Re-review the updated receipt before approving.",
+          };
+        }
       }
 
       // 6. Settled funds amount, currency, and receiving bank account verification
@@ -352,6 +365,17 @@ export async function POST(
       }
 
       const verifiedBankAccountId = snapshottedBankAccountId;
+
+      if (
+        reconciliationLine &&
+        reconciliationLine.batch?.bankAccountId &&
+        reconciliationLine.batch.bankAccountId !== verifiedBankAccountId
+      ) {
+        throw {
+          code: "RECONCILIATION_BANK_ACCOUNT_MISMATCH",
+          message: `Reconciliation line belongs to bank account "${reconciliationLine.batch.bankAccountId}" which does not match order destination bank account "${verifiedBankAccountId}".`,
+        };
+      }
 
       if (
         snapshottedBankCurrency &&

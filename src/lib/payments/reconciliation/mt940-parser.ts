@@ -135,7 +135,13 @@ export function parseSwift61Line(rawLine: string, lineNumber: number): Omit<Swif
   if (match[2]) {
     const entryMm = parseInt(match[2].slice(0, 2), 10) - 1;
     const entryDd = parseInt(match[2].slice(2, 4), 10);
-    const entryYear = valueDate.getUTCFullYear();
+    let entryYear = valueDate.getUTCFullYear();
+    // Handle year rollover between value date and entry date
+    if (valueDate.getUTCMonth() === 0 && entryMm === 11) {
+      entryYear -= 1;
+    } else if (valueDate.getUTCMonth() === 11 && entryMm === 0) {
+      entryYear += 1;
+    }
     entryDate = new Date(Date.UTC(entryYear, entryMm, entryDd, 0, 0, 0, 0));
   }
 
@@ -357,10 +363,13 @@ export function parseBankStatementMt940(
     const meta = extractReferenceMetadata(rawNarrativeText, tx.bankReference || tx.customerReference);
     const bankTxId = tx.bankReference || meta.bankTransactionId || (tx.customerReference !== "NONREF" ? tx.customerReference : null);
 
+    const bookingDate = tx.entryDate || tx.valueDate;
+    const valDate = tx.entryDate ? tx.valueDate : null;
+
     preComputedLines.push({
       lineNumber: tx.lineNumber,
-      bookingDate: tx.valueDate,
-      valueDate: tx.entryDate,
+      bookingDate,
+      valueDate: valDate,
       amountMinor: tx.amountMinor,
       balanceAfterMinor: runningBalanceMinor,
       direction: tx.indicator === "C" ? "CREDIT" : "DEBIT",

@@ -76,6 +76,13 @@ export default function ReconciliationOverviewPage() {
   }
 
   // Aggregate metrics
+  const creditsByCurrency: Record<string, number> = {};
+  const debitsByCurrency: Record<string, number> = {};
+  for (const b of batches) {
+    const cur = (b.currency || "PKR").toUpperCase();
+    creditsByCurrency[cur] = (creditsByCurrency[cur] || 0) + Number(b.totalCreditsMinor || 0);
+    debitsByCurrency[cur] = (debitsByCurrency[cur] || 0) + Number(b.totalDebitsMinor || 0);
+  }
   const totalCreditsMinor = batches.reduce((sum, b) => sum + Number(b.totalCreditsMinor || 0), 0);
   const totalDebitsMinor = batches.reduce((sum, b) => sum + Number(b.totalDebitsMinor || 0), 0);
   const totalSuggestedMatches = batches.reduce((sum, b) => sum + (b.matchedCount || 0), 0);
@@ -244,7 +251,7 @@ export default function ReconciliationOverviewPage() {
           <div className="space-y-1">
             <div className="text-xs text-zinc-400 font-medium">Recent Imported Statement Credits</div>
             <div className="text-lg font-mono font-bold text-emerald-400">
-              {formatMoney(totalCreditsMinor, "PKR")}
+              {Object.entries(creditsByCurrency).map(([cur, amount]) => formatMoney(amount, cur)).join(" | ") || formatMoney(0, "PKR")}
             </div>
           </div>
           <Badge variant="neutral" className="text-emerald-400 border-emerald-500/20 bg-emerald-500/5 text-[11px]">
@@ -256,7 +263,7 @@ export default function ReconciliationOverviewPage() {
           <div className="space-y-1">
             <div className="text-xs text-zinc-400 font-medium">Recent Imported Statement Debits / Fees</div>
             <div className="text-lg font-mono font-bold text-zinc-300">
-              {formatMoney(totalDebitsMinor, "PKR")}
+              {Object.entries(debitsByCurrency).map(([cur, amount]) => formatMoney(amount, cur)).join(" | ") || formatMoney(0, "PKR")}
             </div>
           </div>
           <Badge variant="neutral" className="text-zinc-400 border-zinc-700 bg-zinc-800/40 text-[11px]">

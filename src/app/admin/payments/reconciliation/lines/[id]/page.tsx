@@ -118,7 +118,7 @@ export default function LineDetailPage({ params }: { params: Promise<{ id: strin
           settledAmountMinor: Number(line.amountMinor),
           settledCurrency: line.currency.toUpperCase(),
           settlementReference: settlementRef.trim(),
-          receiptKey: undefined,
+          receiptKey: line.suggestedReceiptKey || undefined,
           staffNotes: staffNotes.trim() || undefined,
         }),
       });
@@ -147,7 +147,10 @@ export default function LineDetailPage({ params }: { params: Promise<{ id: strin
       ? Number(line.amountMinor) === line.suggestedOrderAmountMinor
       : false;
 
-  const isCurrencyMatch = true;
+  const isCurrencyMatch =
+    line && line.suggestedOrderCurrency
+      ? line.suggestedOrderCurrency.toUpperCase() === line.currency.toUpperCase()
+      : true;
 
   return (
     <div className="p-6 md:p-8 space-y-8 max-w-6xl mx-auto">

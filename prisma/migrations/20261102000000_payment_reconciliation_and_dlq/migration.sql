@@ -93,6 +93,7 @@ CREATE TABLE IF NOT EXISTS "PaymentDeadLetterJob" (
 
 -- Indexes & Unique Constraints on PaymentReconciliationBatch
 CREATE INDEX IF NOT EXISTS "PaymentReconciliationBatch_bankAccountId_createdAt_idx" ON "PaymentReconciliationBatch"("bankAccountId", "createdAt");
+CREATE INDEX IF NOT EXISTS "PaymentReconciliationBatch_uploadedByUserId_idx" ON "PaymentReconciliationBatch"("uploadedByUserId");
 CREATE INDEX IF NOT EXISTS "PaymentReconciliationBatch_fileChecksum_idx" ON "PaymentReconciliationBatch"("fileChecksum");
 CREATE INDEX IF NOT EXISTS "PaymentReconciliationBatch_status_idx" ON "PaymentReconciliationBatch"("status");
 

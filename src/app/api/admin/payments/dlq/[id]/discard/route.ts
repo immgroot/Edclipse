@@ -15,10 +15,7 @@ export async function POST(
   props: { params: Promise<{ id: string }> }
 ) {
   try {
-    let auth = await requireStaffCapability40("commerce.payments.void");
-    if (!auth.authorized) {
-      auth = await requireStaffCapability40("commerce.payments.verify");
-    }
+    const auth = await requireStaffCapability40("commerce.payments.void");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }

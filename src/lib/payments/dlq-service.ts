@@ -174,60 +174,66 @@ export async function resolveDeadLetterJob(params: {
   notes: string;
   client?: any;
 }) {
-  const db = params.client || prisma;
-
   const isNonPostgresTestMockError = (lockErr: any) =>
     process.env.NODE_ENV === "test" &&
     (String(lockErr?.message || "").includes("sqlite") ||
       String(lockErr?.message || "").includes("SQLite") ||
       String(lockErr?.message || "").includes("syntax error"));
 
-  try {
-    await db.$queryRaw`SELECT id FROM "PaymentDeadLetterJob" WHERE id = ${params.jobId} FOR UPDATE`;
-  } catch (lockErr: any) {
-    if (!isNonPostgresTestMockError(lockErr)) {
-      throw lockErr;
+  const executeInTx = async (tx: any) => {
+    try {
+      await tx.$queryRaw`SELECT id FROM "PaymentDeadLetterJob" WHERE id = ${params.jobId} FOR UPDATE`;
+    } catch (lockErr: any) {
+      if (!isNonPostgresTestMockError(lockErr)) {
+        throw lockErr;
+      }
     }
+
+    const job = await tx.paymentDeadLetterJob.findUnique({
+      where: { id: params.jobId },
+    });
+
+    if (!job) {
+      throw { code: "DLQ_JOB_NOT_FOUND", message: `DLQ job "${params.jobId}" not found.` };
+    }
+
+    if (job.state === "RESOLVED") {
+      return job; // Idempotent resolution
+    }
+
+    const now = new Date();
+    const updatedJob = await tx.paymentDeadLetterJob.update({
+      where: { id: job.id },
+      data: {
+        state: "RESOLVED",
+        resolvedByUserId: params.userId,
+        resolvedAt: now,
+        resolutionNotes: params.notes.trim(),
+        nextRetryAt: null,
+      },
+    });
+
+    await createAuditLog({
+      action: "DLQ_JOB_MANUALLY_RESOLVED",
+      adminId: params.userId,
+      client: tx,
+      metadata: {
+        jobId: job.id,
+        jobType: job.jobType,
+        orderId: job.orderId,
+        paymentAttemptId: job.paymentAttemptId,
+        resolutionNotes: params.notes.trim(),
+      },
+    });
+
+    return updatedJob;
+  };
+
+  if (params.client) {
+    return await executeInTx(params.client);
+  } else {
+    return await prisma.$transaction(executeInTx);
   }
-
-  const job = await db.paymentDeadLetterJob.findUnique({
-    where: { id: params.jobId },
-  });
-
-  if (!job) {
-    throw { code: "DLQ_JOB_NOT_FOUND", message: `DLQ job "${params.jobId}" not found.` };
-  }
-
-  if (job.state === "RESOLVED") {
-    return job; // Idempotent resolution
-  }
-
-  const now = new Date();
-  const updatedJob = await db.paymentDeadLetterJob.update({
-    where: { id: job.id },
-    data: {
-      state: "RESOLVED",
-      resolvedByUserId: params.userId,
-      resolvedAt: now,
-      resolutionNotes: params.notes.trim(),
-      nextRetryAt: null,
-    },
-  });
-
-  await createAuditLog({
-    action: "DLQ_JOB_MANUALLY_RESOLVED",
-    adminId: params.userId,
-    client: db,
-    metadata: {
-      jobId: job.id,
-      jobType: job.jobType,
-      orderId: job.orderId,
-      paymentAttemptId: job.paymentAttemptId,
-      resolutionNotes: params.notes.trim(),
-    },
-  });
-
-  return updatedJob;
 }
 
 /**
@@ -239,59 +245,65 @@ export async function discardDeadLetterJob(params: {
   reason: string;
   client?: any;
 }) {
-  const db = params.client || prisma;
-
   const isNonPostgresTestMockError = (lockErr: any) =>
     process.env.NODE_ENV === "test" &&
     (String(lockErr?.message || "").includes("sqlite") ||
       String(lockErr?.message || "").includes("SQLite") ||
       String(lockErr?.message || "").includes("syntax error"));
 
-  try {
-    await db.$queryRaw`SELECT id FROM "PaymentDeadLetterJob" WHERE id = ${params.jobId} FOR UPDATE`;
-  } catch (lockErr: any) {
-    if (!isNonPostgresTestMockError(lockErr)) {
-      throw lockErr;
+  const executeInTx = async (tx: any) => {
+    try {
+      await tx.$queryRaw`SELECT id FROM "PaymentDeadLetterJob" WHERE id = ${params.jobId} FOR UPDATE`;
+    } catch (lockErr: any) {
+      if (!isNonPostgresTestMockError(lockErr)) {
+        throw lockErr;
+      }
     }
+
+    const job = await tx.paymentDeadLetterJob.findUnique({
+      where: { id: params.jobId },
+    });
+
+    if (!job) {
+      throw { code: "DLQ_JOB_NOT_FOUND", message: `DLQ job "${params.jobId}" not found.` };
+    }
+
+    if (job.state === "DISCARDED") {
+      return job;
+    }
+
+    const now = new Date();
+    const updatedJob = await tx.paymentDeadLetterJob.update({
+      where: { id: job.id },
+      data: {
+        state: "DISCARDED",
+        resolvedByUserId: params.userId,
+        resolvedAt: now,
+        resolutionNotes: params.reason.trim(),
+        nextRetryAt: null,
+      },
+    });
+
+    await createAuditLog({
+      action: "DLQ_JOB_DISCARDED",
+      adminId: params.userId,
+      client: tx,
+      metadata: {
+        jobId: job.id,
+        jobType: job.jobType,
+        orderId: job.orderId,
+        discardReason: params.reason.trim(),
+      },
+    });
+
+    return updatedJob;
+  };
+
+  if (params.client) {
+    return await executeInTx(params.client);
+  } else {
+    return await prisma.$transaction(executeInTx);
   }
-
-  const job = await db.paymentDeadLetterJob.findUnique({
-    where: { id: params.jobId },
-  });
-
-  if (!job) {
-    throw { code: "DLQ_JOB_NOT_FOUND", message: `DLQ job "${params.jobId}" not found.` };
-  }
-
-  if (job.state === "DISCARDED") {
-    return job;
-  }
-
-  const now = new Date();
-  const updatedJob = await db.paymentDeadLetterJob.update({
-    where: { id: job.id },
-    data: {
-      state: "DISCARDED",
-      resolvedByUserId: params.userId,
-      resolvedAt: now,
-      resolutionNotes: params.reason.trim(),
-      nextRetryAt: null,
-    },
-  });
-
-  await createAuditLog({
-    action: "DLQ_JOB_DISCARDED",
-    adminId: params.userId,
-    client: db,
-    metadata: {
-      jobId: job.id,
-      jobType: job.jobType,
-      orderId: job.orderId,
-      discardReason: params.reason.trim(),
-    },
-  });
-
-  return updatedJob;
 }
 
 /**
@@ -326,6 +338,9 @@ export async function listDeadLetterJobs(params: DLQFilterParams): Promise<DLQLi
   const where: any = {};
   if (params.state && params.state !== "ALL") {
     where.state = params.state;
+  }
+  if (params.category && params.category !== "ALL") {
+    where.errorCategory = params.category;
   }
   if (params.provider) {
     where.provider = params.provider.toUpperCase();
@@ -415,6 +430,7 @@ export async function listDeadLetterJobs(params: DLQFilterParams): Promise<DLQLi
     };
   });
 
+  const totalPages = Math.ceil(totalCount / limit) || 1;
   return {
     success: true,
     summary,
@@ -422,6 +438,12 @@ export async function listDeadLetterJobs(params: DLQFilterParams): Promise<DLQLi
     totalCount,
     page,
     limit,
-    totalPages: Math.ceil(totalCount / limit) || 1,
+    totalPages,
+    pagination: {
+      page,
+      limit,
+      total: totalCount,
+      totalPages,
+    },
   };
 }

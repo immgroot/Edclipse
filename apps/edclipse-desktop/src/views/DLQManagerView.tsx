@@ -92,6 +92,9 @@ export const DLQManagerView: React.FC<DLQManagerViewProps> = ({
         state: selectedState,
         category: selectedCategory,
       });
+      if (session?.user?.id !== currentUserIdRef.current) {
+        return;
+      }
       if (res.success) {
         setJobs(res.jobs || []);
         if (res.pagination) {

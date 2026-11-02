@@ -99,6 +99,8 @@ export async function GET(
       suggestedOrderAmountMinor: line.suggestedOrder?.amountMinor || null,
       suggestedOrderCustomerName: line.suggestedOrder?.user?.name || null,
       suggestedPaymentAttemptId: line.suggestedPaymentAttemptId,
+      suggestedReceiptKey: line.suggestedOrder?.paymentAttempts?.[0]?.receiptKey || null,
+      suggestedOrderCurrency: line.suggestedOrder?.currency || null,
       matchConfidence: line.matchConfidence,
       matchReasons,
       status: line.status as any,
@@ -128,7 +130,8 @@ export async function GET(
             take: 1,
           },
         },
-        take: 20,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 50,
       });
 
       const candidateOrders: MatchCandidateOrder[] = candidateOrdersRaw.map((o) => {
