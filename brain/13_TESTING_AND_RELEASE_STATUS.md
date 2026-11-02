@@ -84,3 +84,56 @@ The GitHub CI pipeline is defined in [`.github/workflows/payments-postgresql-int
   - Verification: Restored and validated in isolated test database `edclipse_restore_verify_20261017_175046`.
 - **Disk Headroom**: 18 GB available disk space on root volume `/`.
 - **Rollback Policy**: Routine rollbacks must be container-only (`docker compose up -d edclipse_web:rollback-...`). Database snapshot restores are prohibited during routine releases to preserve live student financial transactions.
+
+---
+
+## 4. Phase 4.2: Commercial Payment Reconciliation & DLQ Quality Gates (Stages 1–6 Audited Ledger)
+
+### 4.1 Audited Platform Regression Ledger (Non-Overlapping)
+- **Node/TSX CLI Assertions (856 Total, 100% Green)**:
+  1. `test_phase_4_2_stage1_contracts_and_schema.ts`: 40/40 passed (Models, constraints, fingerprint tiers, BigInt safety).
+  2. `test_phase_4_2_stage2_parsers_and_matcher.ts`: 76/76 passed (RFC 4180 CSV, MT940 balance verification, advisory matcher).
+  3. `test_phase_4_2_stage3_apis_and_dlq.ts`: 40/40 passed (Reconciliation APIs, DLQ worker claiming, HMAC proof verification).
+  4. `test_phase_4_2_stage4_web_consoles.ts`: 20/20 passed (Web/Desktop consoles, formula injection, single settlement authority).
+  5. `test_phase_4_2_stage5_production_readiness.ts`: 35/35 passed (Critical DLQ transactional fencing, E2E lifecycle, perf SLAs).
+  6. `test_phase_4_2_stage6_performance_highres.ts`: 538/538 passed (High-resolution nanosecond timing, jitter statistical distribution).
+  7. `test_phase_4_2_stage6_integration.ts`: 23/23 passed (Complete reconciliation and DLQ lifecycles, 10 adversarial edge cases).
+  8. `test_phase_2_10_credit_engine.ts`: 15/15 passed (Credit engine, access modes, row locking).
+  9. `test_dec_027_starter_credit_pause.ts`: 5/5 passed (Starter credit pause and resume invariants).
+  10. `test_dec_029_ad_exemption.ts`: 5/5 passed (Server-authoritative 100% ad-exempt playback).
+  11. `test_pricing_and_financial_integrity.ts`: 28/28 passed (Currency lock, regional pricing parity, arbitrage defense).
+  12. `test_resend_webhook_security.ts`: 31/31 passed (Svix cryptographic signature verification, replay protection).
+  *Subtotal: 772 Phase 4.2 + 84 Platform = 856 Node/TSX CLI Assertions*.
+
+- **Isolated PostgreSQL 16 Container Rehearsal Checks on VPS (79 Total, 100% Green)**:
+  1. `rehearse_phase_4_2_stage1_pg16_migration.sh`: 32 checks passed in isolated PG16 container.
+  2. `rehearse_phase_4_2_stage2_pg16_persistence.sh`: 12 checks passed.
+  3. `rehearse_phase_4_2_stage3_pg16_concurrency.sh`: 12 checks passed.
+  4. `rehearse_phase_4_2_stage5_pg16_production_readiness.sh`: 13 checks passed.
+  5. `rehearse_phase_4_2_stage6_pg16_multiprocess_dlq.sh`: 10 checks passed (Multi-process FOR UPDATE SKIP LOCKED, lock contention, lease fencing, worker kill rollback, atomic fulfillment, idempotency, single settlement line locking, advisory lock, production database isolation).
+  *Subtotal: 79 Isolated PostgreSQL 16 Rehearsal Checks*.
+
+- **Total CLI Assertions & Checks: 856 + 79 = 935 Total CLI Assertions & Checks (100% Green)**.
+
+- **Desktop Vitest Unit & Integration Suite (225 Total, 100% Green)**:
+  * 225 tests passed across 21 test files in `apps/edclipse-desktop` (including `reconciliation.test.tsx` and `dlq.test.tsx`).
+
+- **Grand Reconciled Platform Total: 1,160 Tests & Checks (100% Green, Zero Double-Counting)**.
+
+### 4.2 High-Resolution Performance Benchmark Metrics
+- **5,000-Line Statement CSV Parsing (Meezan Bank Preset, 347 KB)**:
+  * Min: 26.54 ms | Median: 28.72 ms | p95: 31.68 ms | p99: 37.30 ms | Throughput: 172,394 lines/sec | Peak RSS: 301.48 MB
+- **SWIFT MT940 Statement Parsing & Balance Audit (100 Transactions)**:
+  * Min: 478.10 μs | Median: 493.40 μs | p95: 734.20 μs | p99: 2.06 ms | Throughput: 1,827 parses/sec
+- **Advisory Matching Engine (Batch vs 1,000 Candidate Orders)**:
+  * Min: 847.20 μs | Median: 865.20 μs | p95: 1.03 ms | p99: 1.40 ms | Throughput: 1,110 batches/sec
+- **Jittered Exponential Backoff Distribution (500 Samples across 5 Attempts)**:
+  * 100% of samples strictly bounded within $[0.5 \times \text{nominal}, 1.0 \times \text{nominal}]$ with high entropy.
+
+### 4.3 TypeScript Compiler & Schema Invariants
+- Root Next.js TypeScript check (`tsc --noEmit`): 0 errors (100% clean).
+- Desktop TypeScript check (`cd apps/edclipse-desktop && npx tsc --noEmit`): 0 errors (100% clean).
+- Prisma validation (`prisma validate`): Schema valid.
+- Static Application Security Testing (Semgrep): 0 findings, 0 blocking across 53 files (210 rules).
+- Active Production Migrations: Exactly 20 applied migrations on Contabo VPS (`edclipse_prod`).
+- Phase 4.2 Migration 21 (`20261102000000_payment_reconciliation_and_dlq`): Unapplied in production; verified in rehearsal.

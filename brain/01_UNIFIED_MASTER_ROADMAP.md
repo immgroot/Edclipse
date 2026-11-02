@@ -426,6 +426,7 @@ flowchart TD
 - **Dependencies & Risks**: Requires Windows code-signing certificate.
 
 #### 4.2. Commercial Payment Reconciliation Automation & DLQ
+- **Status**: **STAGES 1 THROUGH 6 COMPLETE — RELEASE CANDIDATE PACKAGED (v1.28.0-rc.1)** — All 6 stages completed and verified across 1,160 non-overlapping platform tests and checks (856 CLI assertions, 79 isolated PG16 container checks across 5 VPS rehearsal runs, and 225 Desktop Vitest tests). Zero Semgrep SAST findings, clean monorepo builds, high-resolution performance verified (0 ms eliminated). Awaiting Founder authorization for Stage 6 Production Deployment Gate under Master Rule 18.
 - **Scope & Goals**: Automate manual wire transfer matching and implement dead-letter queue for failed webhooks.
 - **Existing Functionality to Preserve**: Manual bank transfer approval/rejection.
 - **New Development**:
