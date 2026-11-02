@@ -181,6 +181,13 @@ export async function POST(
           };
         }
 
+        if (!["UNMATCHED", "SUGGESTED", "MANUALLY_MATCHED"].includes(reconciliationLine.status)) {
+          throw {
+            code: "RECONCILIATION_LINE_NOT_SETTLEABLE",
+            message: `Reconciliation line status "${reconciliationLine.status}" is not eligible for settlement.`,
+          };
+        }
+
         if (reconciliationLine.direction !== "CREDIT") {
           throw {
             code: "INVALID_RECONCILIATION_LINE_DIRECTION",

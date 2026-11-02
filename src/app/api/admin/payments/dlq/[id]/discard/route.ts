@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
  * POST /api/admin/payments/dlq/[id]/discard
  *
  * Staff administrative action to discard an invalid, unrecoverable, or fraudulent DLQ job.
- * Requires `commerce.payments.void` or `commerce.payments.verify` capability.
+ * Requires `commerce.payments.void` capability.
  */
 export async function POST(
   req: Request,
@@ -44,10 +44,21 @@ export async function POST(
     });
   } catch (err: any) {
     console.error("[DLQ Discard] Error:", err);
-    const status = err.code === "DLQ_JOB_NOT_FOUND" ? 404 : 400;
+    if (err?.code === "DLQ_JOB_NOT_FOUND") {
+      return NextResponse.json(
+        { error: err.message || "DLQ job not found.", code: err.code },
+        { status: 404 }
+      );
+    }
+    if (err?.code === "DLQ_JOB_TERMINAL" || err?.code === "DLQ_JOB_LEASE_ACTIVE" || err?.code === "PAYMENT_DLQ_INVALID_STATUS") {
+      return NextResponse.json(
+        { error: err.message || "State conflict discarding DLQ job.", code: err.code },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
-      { error: err.message || "Failed to discard DLQ job.", code: err.code || "DISCARD_FAILED" },
-      { status }
+      { error: "Failed to discard DLQ job due to an internal error.", code: "INTERNAL_ERROR" },
+      { status: 500 }
     );
   }
 }

@@ -26,9 +26,10 @@ if (process.env.DLQ_WORKER_ENABLED !== "true") {
 
 // 2. Secret Verification
 if (!process.env.PAYMENT_PROOF_HMAC_SECRET) {
-  console.warn(
-    `[DLQ Worker] Warning: PAYMENT_PROOF_HMAC_SECRET is not configured in environment. HMAC proof verification may fail closed.`
+  console.error(
+    `[DLQ Worker] Error: PAYMENT_PROOF_HMAC_SECRET is not configured in environment. Refusing to claim or process DLQ jobs.`
   );
+  process.exit(1);
 }
 
 // 3. Worker Configuration

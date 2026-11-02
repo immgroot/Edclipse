@@ -120,7 +120,7 @@ export async function GET(
       const candidateOrdersRaw = await prisma.order.findMany({
         where: {
           currency: validCurrency,
-          status: { in: ["PENDING", "SUBMITTED", "PENDING_VERIFICATION", "UNDER_REVIEW"] },
+          status: { in: ["PENDING", "PROCESSING"] },
         },
         include: {
           user: { select: { id: true, name: true, email: true } },

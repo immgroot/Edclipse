@@ -2025,6 +2025,9 @@ model PaymentReconciliationLine {
   @@index([bookingDate])
   @@index([status])
   @@index([fingerprintType])
+  // Note: Partial unique indexes on lineFingerprint (for AUTHORITATIVE_TXID and BALANCE_CONTINUITY tiers)
+  // are created directly in Migration 21 (migration.sql) with WHERE clauses that Prisma cannot model natively.
+  // Do NOT allow automated migrations to drop these raw PostgreSQL partial unique indexes.
   @@index([lineFingerprint])
 }
 

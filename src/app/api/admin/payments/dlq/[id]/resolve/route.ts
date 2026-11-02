@@ -49,10 +49,21 @@ export async function POST(
     });
   } catch (err: any) {
     console.error("[DLQ Resolve] Error:", err);
-    const status = err.code === "DLQ_JOB_NOT_FOUND" ? 404 : 400;
+    if (err?.code === "DLQ_JOB_NOT_FOUND") {
+      return NextResponse.json(
+        { error: err.message || "DLQ job not found.", code: err.code },
+        { status: 404 }
+      );
+    }
+    if (err?.code === "DLQ_JOB_TERMINAL" || err?.code === "DLQ_JOB_LEASE_ACTIVE" || err?.code === "PAYMENT_DLQ_INVALID_STATUS") {
+      return NextResponse.json(
+        { error: err.message || "State conflict resolving DLQ job.", code: err.code },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
-      { error: err.message || "Failed to resolve DLQ job.", code: err.code || "RESOLVE_FAILED" },
-      { status }
+      { error: "Failed to resolve DLQ job due to an internal error.", code: "INTERNAL_ERROR" },
+      { status: 500 }
     );
   }
 }

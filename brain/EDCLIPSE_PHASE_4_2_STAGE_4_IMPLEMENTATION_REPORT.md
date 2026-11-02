@@ -172,7 +172,7 @@ A core requirement of Founder Directive 11 is preserving a **single authoritativ
    - Validates line exists, direction is `CREDIT`, currency matches order currency, and minor amount matches order total.
    - Verifies line status is NOT `SETTLED`. If already settled, fails closed with `RECONCILIATION_LINE_ALREADY_SETTLED` (HTTP 409).
    - Validates self-approval defense: staff user cannot approve their own order (`CANNOT_APPROVE_OWN_ORDER`).
-   - Updates `PaymentReconciliationLine` to `SETTLED`, recording `settledOrderId`, `settledByUserId`, and `settledAt`.
+   - Updates `PaymentReconciliationLine` to `SETTLED`, recording `suggestedOrderId`, `settledByUserId`, and `settledAt`.
    - Increments parent `PaymentReconciliationBatch.settledCount`.
    - Records structured audit log with `reconciliationLineId` and `reconciliationBatchId`.
 
