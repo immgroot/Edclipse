@@ -172,6 +172,7 @@ export async function resolveDeadLetterJob(params: {
   jobId: string;
   userId: string;
   notes: string;
+  leaseDurationMs?: number;
   client?: any;
 }) {
   const isNonPostgresTestMockError = (lockErr: any) =>
@@ -199,6 +200,24 @@ export async function resolveDeadLetterJob(params: {
 
     if (job.state === "RESOLVED") {
       return job; // Idempotent resolution
+    }
+
+    if (job.state === "DISCARDED") {
+      throw {
+        code: "DLQ_JOB_TERMINAL",
+        message: `Cannot resolve dead-letter queue job "${params.jobId}" because it is in terminal state "DISCARDED". Terminal state transitions are prohibited.`,
+      };
+    }
+
+    if (job.state === "PROCESSING" && job.lastAttemptAt) {
+      const leaseDurationMs = params.leaseDurationMs || 300_000;
+      const leaseExpiresAt = new Date(new Date(job.lastAttemptAt).getTime() + leaseDurationMs);
+      if (new Date() < leaseExpiresAt) {
+        throw {
+          code: "DLQ_JOB_LEASE_ACTIVE",
+          message: `Cannot resolve dead-letter queue job "${params.jobId}" while an active worker processing lease is held until ${leaseExpiresAt.toISOString()}.`,
+        };
+      }
     }
 
     const now = new Date();
@@ -243,6 +262,7 @@ export async function discardDeadLetterJob(params: {
   jobId: string;
   userId: string;
   reason: string;
+  leaseDurationMs?: number;
   client?: any;
 }) {
   const isNonPostgresTestMockError = (lockErr: any) =>
@@ -269,7 +289,25 @@ export async function discardDeadLetterJob(params: {
     }
 
     if (job.state === "DISCARDED") {
-      return job;
+      return job; // Idempotent discard
+    }
+
+    if (job.state === "RESOLVED") {
+      throw {
+        code: "DLQ_JOB_TERMINAL",
+        message: `Cannot discard dead-letter queue job "${params.jobId}" because it is in terminal state "RESOLVED". Terminal state transitions are prohibited.`,
+      };
+    }
+
+    if (job.state === "PROCESSING" && job.lastAttemptAt) {
+      const leaseDurationMs = params.leaseDurationMs || 300_000;
+      const leaseExpiresAt = new Date(new Date(job.lastAttemptAt).getTime() + leaseDurationMs);
+      if (new Date() < leaseExpiresAt) {
+        throw {
+          code: "DLQ_JOB_LEASE_ACTIVE",
+          message: `Cannot discard dead-letter queue job "${params.jobId}" while an active worker processing lease is held until ${leaseExpiresAt.toISOString()}.`,
+        };
+      }
     }
 
     const now = new Date();
