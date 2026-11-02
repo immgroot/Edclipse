@@ -229,6 +229,8 @@ export type ActiveView =
   | "importer"
   | "students"
   | "payments"
+  | "reconciliation"
+  | "dlq"
   | "support"
   | "access-matrix"
   | "health"
@@ -362,6 +364,13 @@ export type {
   ApiResponse,
   ApiErrorResponse,
   PaginatedResult,
+
+  // Phase 4.2: Bank Reconciliation & DLQ DTOs
+  ReconciliationBatchSummaryDTO,
+  ReconciliationLineDTO,
+  PaymentDeadLetterJobDTO,
+  StatementUploadPreviewDTO,
+  ReconciliationApprovalRequestDTO,
 
   // Security Audit Log Explorer (Phase 2.7)
   AuditCategory,

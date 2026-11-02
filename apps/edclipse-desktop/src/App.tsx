@@ -21,6 +21,8 @@ const CurriculumEditorView = lazy(() => import("./views/CurriculumEditorView").t
 const AdminPortalBridgeView = lazy(() => import("./views/AdminPortalBridgeView").then(m => ({ default: m.AdminPortalBridgeView })));
 const SupportDeskView = lazy(() => import("./views/SupportDeskView").then(m => ({ default: m.SupportDeskView })));
 const PaymentsLedgerView = lazy(() => import("./views/PaymentsLedgerView").then(m => ({ default: m.PaymentsLedgerView })));
+const ReconciliationView = lazy(() => import("./views/ReconciliationView").then(m => ({ default: m.ReconciliationView })));
+const DLQManagerView = lazy(() => import("./views/DLQManagerView").then(m => ({ default: m.DLQManagerView })));
 const AccessMatrixView = lazy(() => import("./views/AccessMatrixView").then(m => ({ default: m.AccessMatrixView })));
 const AuditLogExplorerView = lazy(() => import("./views/AuditLogExplorerView").then(m => ({ default: m.AuditLogExplorerView })));
 import { PlaceholderView } from "./components/ui/PlaceholderView";
@@ -132,6 +134,8 @@ const VALID_VIEWS: ActiveView[] = [
   "importer",
   "students",
   "payments",
+  "reconciliation",
+  "dlq",
   "support",
   "access-matrix",
   "health",
@@ -924,6 +928,22 @@ export const App: React.FC = () => {
 
           {activeView === "payments" && (
             <PaymentsLedgerView
+              session={session}
+              onNavigateHome={() => handleSelectView("overview")}
+              onOpenAuth={() => handleSelectView("auth")}
+            />
+          )}
+
+          {activeView === "reconciliation" && (
+            <ReconciliationView
+              session={session}
+              onNavigateHome={() => handleSelectView("overview")}
+              onOpenAuth={() => handleSelectView("auth")}
+            />
+          )}
+
+          {activeView === "dlq" && (
+            <DLQManagerView
               session={session}
               onNavigateHome={() => handleSelectView("overview")}
               onOpenAuth={() => handleSelectView("auth")}

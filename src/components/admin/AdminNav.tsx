@@ -28,6 +28,8 @@ import {
   History,
   Lock,
   ShieldCheck,
+  Building2,
+  AlertTriangle,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
@@ -63,6 +65,8 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   History,
   Activity,
   Settings,
+  Building2,
+  AlertTriangle,
 };
 
 interface AdminNavProps {

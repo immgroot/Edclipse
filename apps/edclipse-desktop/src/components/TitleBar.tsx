@@ -43,6 +43,8 @@ const VIEW_BREADCRUMBS: Record<ActiveView, { section: string; page: string }> = 
   importer: { section: "CONTENT MANAGEMENT", page: "Smart Course Importer (Phase D3.5)" },
   students: { section: "MANAGEMENT", page: "Students (Proposed)" },
   payments: { section: "ADMINISTRATION", page: "Payments & Invoices (SSO)" },
+  reconciliation: { section: "ADMINISTRATION", page: "Bank Reconciliation" },
+  dlq: { section: "ADMINISTRATION", page: "Payment DLQ" },
   support: { section: "ADMINISTRATION", page: "Support Desk (SSO)" },
   "access-matrix": { section: "ADMINISTRATION", page: "Access Matrix (SSO)" },
   health: { section: "ADMINISTRATION", page: "System Health (SSO)" },
