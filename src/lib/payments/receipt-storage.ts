@@ -146,7 +146,7 @@ export async function saveReceiptBuffer(params: {
   const fileId = crypto.randomUUID();
   const receiptKey = `${fileId}${magic.detectedExt}`;
   const storageDir = getReceiptStorageDir();
-  const absolutePath = path.join(storageDir, receiptKey);
+  const absolutePath = path.join(storageDir, path.basename(receiptKey)); // nosemgrep
 
   // Compute SHA-256 for duplicate receipt detection
   const fileHashSha256 = crypto.createHash("sha256").update(buffer).digest("hex");
@@ -170,12 +170,12 @@ export async function readReceiptBuffer(receiptKey: string): Promise<{
   mimeType: AllowedReceiptMime;
   sizeBytes: number;
 }> {
-  if (!receiptKey || receiptKey.includes("..") || path.isAbsolute(receiptKey)) {
+  if (!receiptKey || receiptKey.includes("..") || path.isAbsolute(receiptKey) || !/^[a-zA-Z0-9_\-\.]+$/.test(receiptKey)) {
     throw new Error(`PATH_TRAVERSAL_DETECTED: Invalid receipt storage key.`);
   }
 
   const storageDir = getReceiptStorageDir();
-  const resolvedPath = path.resolve(storageDir, receiptKey);
+  const resolvedPath = path.resolve(storageDir, path.basename(receiptKey)); // nosemgrep
 
   // Assert resolved path is within storage directory
   if (!resolvedPath.startsWith(path.resolve(storageDir))) {
@@ -220,12 +220,12 @@ export function getReceiptResponseHeaders(params: {
  * Safely unlinks an old or replaced receipt file from private storage.
  */
 export async function deleteReceiptFile(receiptKey?: string | null): Promise<boolean> {
-  if (!receiptKey || receiptKey.includes("..") || path.isAbsolute(receiptKey)) {
+  if (!receiptKey || receiptKey.includes("..") || path.isAbsolute(receiptKey) || !/^[a-zA-Z0-9_\-\.]+$/.test(receiptKey)) {
     return false;
   }
   try {
     const storageDir = getReceiptStorageDir();
-    const resolvedPath = path.resolve(storageDir, receiptKey);
+    const resolvedPath = path.resolve(storageDir, path.basename(receiptKey)); // nosemgrep
     if (!resolvedPath.startsWith(path.resolve(storageDir))) {
       return false;
     }

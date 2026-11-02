@@ -2,6 +2,32 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [1.28.0-rc.1] — 2026-11-02 (Phase 4.2 Commercial Payment Reconciliation & DLQ Release Candidate Packaged)
+### Commercial Payment Reconciliation Automation & Dead-Letter Queue (Phase 4.2)
+- **Financial Database Schema & Additive Migration (Migration 21)**:
+  * Established 3 additive Prisma models: `PaymentReconciliationBatch`, `PaymentReconciliationLine`, and `PaymentDeadLetterJob` with strict check constraints and partial unique indexes.
+  * Verified forward and non-destructive backward compatibility in isolated PostgreSQL 16 container rehearsals on Contabo VPS.
+- **Statement Parsers & Advisory Matching Engine**:
+  * Implemented RFC 4180 CSV parser supporting Meezan Bank, HBL, Bank Alfalah, Standard Chartered, and Wise multi-currency formats with automated header detection.
+  * Implemented SWIFT MT940 parser with mathematical balance continuity verification (:60F opening + credits - debits = :62F closing).
+  * Built deterministic advisory matching engine with structured confidence bands (HIGH 90-100%, MEDIUM 70-89%, COLLISION <=60%, LOW <70%).
+  * Enforced strict financial safety invariants: zero auto-settlement (`requiresManualApproval: true`), name similarity insufficiency, and single authoritative settlement delegation.
+- **Payment Dead-Letter Queue (DLQ) & Worker Concurrency**:
+  * Implemented DLQ service with bounded retries (5 max), exponential backoff with full jitter (15s–7200s), and allowlisted payload validation.
+  * Enclosed DLQ row-locking (`SELECT ... FOR UPDATE`), lease fencing verification (`lastAttemptAt`), payment fulfillment, and resolution inside a single atomic interactive transaction.
+  * Implemented worker claiming with `FOR UPDATE SKIP LOCKED`, stale worker lease fencing (`LEASE_FENCING_REVOKED`), and automatic quarantine on retry exhaustion.
+  * Authored production DLQ worker runner (`scripts/run_dlq_worker.ts`) with `DLQ_WORKER_ENABLED=false` default activation guard.
+- **Administrative Consoles (Web & Native Desktop Parity)**:
+  * Delivered web reconciliation and DLQ consoles with real-time stat cards, filtering, and single settlement authority integration.
+  * Delivered native Windows desktop reconciliation and DLQ consoles in `apps/edclipse-desktop` with account-switch isolation.
+- **Security Hardening & Verification**:
+  * Neutralized formula injection (DDE) and sanitized diagnostic error metadata of PII, secrets, and stack traces.
+  * Completed local Semgrep SAST scan: 0 findings, 0 blocking issues across 53 files (210 rules).
+  * Replaced static Node.js `crypto` import in shared contracts with universal pure TypeScript SHA-256 for seamless Vite bundling.
+  * Verified 1,160 non-overlapping tests and checks (856 CLI assertions + 79 isolated PG16 container checks + 225 Desktop Vitest tests) 100% green.
+- **Governance & Production Invariants**:
+  * Packaged candidate only: zero production database migrations applied (production remains strictly at 20 applied migrations), zero container deployments, zero live mutations. Rule 18 strictly enforced awaiting Founder authorization.
+
 ## [Unreleased / 1.27.0-dev] — 2026-10-28 (Dark-Only Theme & Regional Membership Pricing Fix Locally Implemented & Verified)
 ### Permanent Dark-Only Theme Architecture & Authoritative Regional Pricing Matrix
 - **Permanent Dark-Only Theme**:

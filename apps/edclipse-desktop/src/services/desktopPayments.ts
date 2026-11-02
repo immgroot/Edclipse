@@ -25,6 +25,10 @@ import {
   PaymentLedgerFilterParams,
   BankAccountRecordDTO,
   WireTransferQueueItemDTO,
+  ReconciliationBatchSummaryDTO,
+  ReconciliationLineDTO,
+  PaymentDeadLetterJobDTO,
+  StatementUploadPreviewDTO,
 } from "../types";
 import { refreshDesktopSession, clearSecureSession } from "./desktopAuth";
 import { getServerUrl } from "./desktopEnvironment";
@@ -547,4 +551,275 @@ export async function fetchBankAccounts(
     }
     throw err;
   }
+}
+
+// ============================================================================
+// PHASE 4.2 STAGE 4: BANK RECONCILIATION & DLQ DESKTOP API CLIENT EXTENSIONS
+// ============================================================================
+
+export interface DesktopReconciliationBatchesResponse {
+  success: boolean;
+  batches: ReconciliationBatchSummaryDTO[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface DesktopReconciliationBatchDetailResponse {
+  success: boolean;
+  batch: ReconciliationBatchSummaryDTO;
+  lines: ReconciliationLineDTO[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface DesktopReconciliationLineDetailResponse {
+  success: boolean;
+  line: ReconciliationLineDTO;
+}
+
+export interface DesktopDLQListResponse {
+  success: boolean;
+  jobs: PaymentDeadLetterJobDTO[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+const MOCK_RECONCILIATION_BATCHES: ReconciliationBatchSummaryDTO[] = [
+  {
+    id: "batch_mock_scb_01",
+    bankAccountId: "bank_mcb_pkr_01",
+    bankAccountNickname: "MCB Main Corporate Account",
+    bankName: "Muslim Commercial Bank (MCB)",
+    uploadedByUserId: "usr_mock_admin",
+    uploadedByUserName: "Finance Controller",
+    filename: "mcb_statement_nov2026.csv",
+    fileFormat: "CSV",
+    fileChecksum: "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+    status: "COMPLETED",
+    statementStartDate: "2026-11-01T00:00:00.000Z",
+    statementEndDate: "2026-11-02T00:00:00.000Z",
+    totalLines: 15,
+    totalCreditsMinor: "45000000",
+    totalDebitsMinor: "125000",
+    matchedCount: 8,
+    settledCount: 5,
+    unmatchedCount: 2,
+    duplicateLinesCount: 0,
+    currency: "PKR",
+    createdAt: "2026-11-02T08:00:00.000Z",
+    updatedAt: "2026-11-02T08:05:00.000Z",
+  },
+];
+
+const MOCK_DLQ_JOBS: PaymentDeadLetterJobDTO[] = [
+  {
+    id: "dlq_mock_001",
+    jobType: "WEBHOOK_FULFILLMENT",
+    provider: "SAFEPAY",
+    orderId: "ord_card_002_usd",
+    orderNumber: "ORD-2026-00488",
+    orderAmountMinor: 9900,
+    orderCurrency: "USD",
+    paymentAttemptId: "att_card_002",
+    webhookEventId: "ev_wh_9812",
+    state: "RETRYING",
+    attempts: 2,
+    maxAttempts: 5,
+    nextRetryAt: new Date(Date.now() + 60000).toISOString(),
+    lastAttemptAt: new Date().toISOString(),
+    errorCode: "CONCURRENCY_LOCK_TIMEOUT",
+    errorCategory: "TRANSIENT_INFRASTRUCTURE",
+    lastError: "Database lock contention during fulfillment attempt. Retrying with exponential backoff.",
+    diagnosticMetadata: {
+      workerId: "desktop-mock-worker",
+      durationMs: 42,
+      retryCount: 1,
+      sanitizedDetails: "Contention retry",
+      timestamp: new Date().toISOString(),
+    },
+    resolvedByUserId: null,
+    resolvedAt: null,
+    resolutionNotes: null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+];
+
+export async function fetchReconciliationBatches(
+  session: DesktopSession,
+  params: { page?: number; limit?: number; bankAccountId?: string; status?: string } = {},
+  options: { signal?: AbortSignal; serverUrl?: string } = {}
+): Promise<DesktopReconciliationBatchesResponse> {
+  const query = new URLSearchParams();
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+  if (params.bankAccountId && params.bankAccountId !== "ALL") query.set("bankAccountId", params.bankAccountId);
+  if (params.status && params.status !== "ALL") query.set("status", params.status);
+
+  const qs = query.toString();
+  const endpoint = `/api/admin/payments/reconciliation/batches${qs ? `?${qs}` : ""}`;
+
+  try {
+    return await sendPaymentRequest<DesktopReconciliationBatchesResponse>(endpoint, session, options);
+  } catch (err: any) {
+    if (Boolean(session.isSimulated) && err instanceof PaymentApiError && err.code === "NETWORK_ERROR") {
+      return {
+        success: true,
+        batches: MOCK_RECONCILIATION_BATCHES,
+        pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      };
+    }
+    throw err;
+  }
+}
+
+export async function fetchReconciliationBatchDetail(
+  session: DesktopSession,
+  batchId: string,
+  params: { page?: number; limit?: number; direction?: string; status?: string; tier?: string } = {},
+  options: { signal?: AbortSignal; serverUrl?: string } = {}
+): Promise<DesktopReconciliationBatchDetailResponse> {
+  const query = new URLSearchParams();
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+  if (params.direction && params.direction !== "ALL") query.set("direction", params.direction);
+  if (params.status && params.status !== "ALL") query.set("status", params.status);
+  if (params.tier && params.tier !== "ALL") query.set("tier", params.tier);
+
+  const qs = query.toString();
+  const endpoint = `/api/admin/payments/reconciliation/batches/${batchId}${qs ? `?${qs}` : ""}`;
+
+  try {
+    return await sendPaymentRequest<DesktopReconciliationBatchDetailResponse>(endpoint, session, options);
+  } catch (err: any) {
+    if (Boolean(session.isSimulated) && err instanceof PaymentApiError && err.code === "NETWORK_ERROR") {
+      return {
+        success: true,
+        batch: MOCK_RECONCILIATION_BATCHES[0],
+        lines: [],
+        pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
+      };
+    }
+    throw err;
+  }
+}
+
+export async function fetchReconciliationLineDetail(
+  session: DesktopSession,
+  lineId: string,
+  options: { signal?: AbortSignal; serverUrl?: string } = {}
+): Promise<DesktopReconciliationLineDetailResponse> {
+  const endpoint = `/api/admin/payments/reconciliation/lines/${lineId}`;
+  return await sendPaymentRequest<DesktopReconciliationLineDetailResponse>(endpoint, session, options);
+}
+
+export async function previewBankStatement(
+  session: DesktopSession,
+  payload: { bankAccountId: string; filename: string; fileContent: string },
+  options: { signal?: AbortSignal; serverUrl?: string } = {}
+): Promise<{ success: boolean; preview: StatementUploadPreviewDTO }> {
+  return await sendPaymentRequest<{ success: boolean; preview: StatementUploadPreviewDTO }>(
+    "/api/admin/payments/reconciliation/preview",
+    session,
+    { method: "POST", body: payload, ...options }
+  );
+}
+
+export async function uploadBankStatement(
+  session: DesktopSession,
+  payload: { bankAccountId: string; filename: string; fileContent: string },
+  options: { signal?: AbortSignal; serverUrl?: string } = {}
+): Promise<{ success: boolean; batch: ReconciliationBatchSummaryDTO }> {
+  return await sendPaymentRequest<{ success: boolean; batch: ReconciliationBatchSummaryDTO }>(
+    "/api/admin/payments/reconciliation/upload",
+    session,
+    { method: "POST", body: payload, ...options }
+  );
+}
+
+export async function fetchDLQJobs(
+  session: DesktopSession,
+  params: { page?: number; limit?: number; state?: string; category?: string } = {},
+  options: { signal?: AbortSignal; serverUrl?: string } = {}
+): Promise<DesktopDLQListResponse> {
+  const query = new URLSearchParams();
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+  if (params.state && params.state !== "ALL") query.set("state", params.state);
+  if (params.category && params.category !== "ALL") query.set("category", params.category);
+
+  const qs = query.toString();
+  const endpoint = `/api/admin/payments/dlq${qs ? `?${qs}` : ""}`;
+
+  try {
+    return await sendPaymentRequest<DesktopDLQListResponse>(endpoint, session, options);
+  } catch (err: any) {
+    if (Boolean(session.isSimulated) && err instanceof PaymentApiError && err.code === "NETWORK_ERROR") {
+      return {
+        success: true,
+        jobs: MOCK_DLQ_JOBS,
+        pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+      };
+    }
+    throw err;
+  }
+}
+
+export async function resolveDLQJob(
+  session: DesktopSession,
+  jobId: string,
+  resolutionNotes: string,
+  options: { signal?: AbortSignal; serverUrl?: string } = {}
+): Promise<{ success: boolean; message: string }> {
+  return await sendPaymentRequest<{ success: boolean; message: string }>(
+    `/api/admin/payments/dlq/${jobId}/resolve`,
+    session,
+    { method: "POST", body: { resolutionNotes }, ...options }
+  );
+}
+
+export async function discardDLQJob(
+  session: DesktopSession,
+  jobId: string,
+  reason: string,
+  options: { signal?: AbortSignal; serverUrl?: string } = {}
+): Promise<{ success: boolean; message: string }> {
+  return await sendPaymentRequest<{ success: boolean; message: string }>(
+    `/api/admin/payments/dlq/${jobId}/discard`,
+    session,
+    { method: "POST", body: { reason }, ...options }
+  );
+}
+
+export async function approveTransferWithReconciliation(
+  session: DesktopSession,
+  orderId: string,
+  payload: {
+    reconciliationLineId: string;
+    fundsReceivedConfirmed: boolean;
+    settledAmountMinor: number;
+    settledCurrency: string;
+    settlementReference: string;
+    receiptKey?: string;
+    staffNotes?: string;
+  },
+  options: { signal?: AbortSignal; serverUrl?: string } = {}
+): Promise<{ success: boolean; orderId: string; orderNumber: string; alreadyFulfilled?: boolean }> {
+  return await sendPaymentRequest<{ success: boolean; orderId: string; orderNumber: string; alreadyFulfilled?: boolean }>(
+    `/api/admin/payments/orders/${orderId}/approve-transfer`,
+    session,
+    { method: "POST", body: payload, ...options }
+  );
 }

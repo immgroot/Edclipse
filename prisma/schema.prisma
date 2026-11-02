@@ -127,27 +127,28 @@ model User {
 
   // Staff Operations 2.0 Hierarchy & RBAC
   staffBranchId               String?
-  staffBranch                 StaffBranch?               @relation("BranchMembers", fields: [staffBranchId], references: [id], onDelete: SetNull)
+  staffBranch                 StaffBranch?                 @relation("BranchMembers", fields: [staffBranchId], references: [id], onDelete: SetNull)
   staffRoleId                 String?
-  staffRole                   StaffRole?                 @relation("RoleMembers", fields: [staffRoleId], references: [id], onDelete: SetNull)
-  staffStatus                 String                     @default("ACTIVE") // "ACTIVE", "SUSPENDED", "REMOVED"
+  staffRole                   StaffRole?                   @relation("RoleMembers", fields: [staffRoleId], references: [id], onDelete: SetNull)
+  staffStatus                 String                       @default("ACTIVE") // "ACTIVE", "SUSPENDED", "REMOVED"
   staffRemovalReason          String?
   staffSuspensionReason       String?
   staffTeamMemberships        StaffTeamMembership[]
-  temporaryPermissions        TemporaryPermissionGrant[] @relation("TargetStaffGrants")
-  grantedTemporaryPermissions TemporaryPermissionGrant[] @relation("GrantorUser")
-  revokedTemporaryPermissions TemporaryPermissionGrant[] @relation("RevokerUser")
-  permissionRequests          PermissionRequest[]        @relation("StaffPermissionRequests")
-  reviewedPermissionRequests  PermissionRequest[]        @relation("ReviewerUser")
-  delegationsSent             StaffDelegation[]          @relation("DelegatorUser")
-  delegationsReceived         StaffDelegation[]          @relation("DelegateUser")
-  sensitiveActionsRequested   SensitiveActionApproval[]  @relation("ApprovalRequester")
-  sensitiveActionsApproved    SensitiveActionApproval[]  @relation("ApprovalReviewer")
+  temporaryPermissions        TemporaryPermissionGrant[]   @relation("TargetStaffGrants")
+  grantedTemporaryPermissions TemporaryPermissionGrant[]   @relation("GrantorUser")
+  revokedTemporaryPermissions TemporaryPermissionGrant[]   @relation("RevokerUser")
+  permissionRequests          PermissionRequest[]          @relation("StaffPermissionRequests")
+  reviewedPermissionRequests  PermissionRequest[]          @relation("ReviewerUser")
+  delegationsSent             StaffDelegation[]            @relation("DelegatorUser")
+  delegationsReceived         StaffDelegation[]            @relation("DelegateUser")
+  sensitiveActionsRequested   SensitiveActionApproval[]    @relation("ApprovalRequester")
+  sensitiveActionsApproved    SensitiveActionApproval[]    @relation("ApprovalReviewer")
   breakGlassSessions          BreakGlassSession[]
   availability                StaffAvailability?
   savedSupportViews           SavedSupportView[]
-  ledTeams                    StaffTeam[]                @relation("TeamLead")
-  isBreakGlassEligible        Boolean                    @default(false)
+  ledTeams                    StaffTeam[]                  @relation("TeamLead")
+  isBreakGlassEligible        Boolean                      @default(false)
+  reconciliationBatches       PaymentReconciliationBatch[]
 
   @@index([staffBranchId])
   @@index([staffRoleId])
@@ -524,9 +525,11 @@ model Order {
   createdAt             DateTime        @default(now())
   updatedAt             DateTime        @updatedAt
 
-  paymentAttempts PaymentAttempt[]
-  payments        Payment[]
-  webhookEvents   PaymentWebhookEvent[]
+  paymentAttempts              PaymentAttempt[]
+  payments                     Payment[]
+  webhookEvents                PaymentWebhookEvent[]
+  suggestedReconciliationLines PaymentReconciliationLine[]
+  deadLetterJobs               PaymentDeadLetterJob[]
 
   @@index([userId])
   @@index([courseId])
@@ -579,6 +582,7 @@ model PaymentAttempt {
 
   webhookEvents  PaymentWebhookEvent[]
   legacyPayments Payment[]
+  deadLetterJobs PaymentDeadLetterJob[]
 
   @@unique([orderId, attemptNumber])
   @@unique([provider, providerPaymentId])
@@ -616,7 +620,8 @@ model BankAccount {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  paymentAttempts PaymentAttempt[]
+  paymentAttempts       PaymentAttempt[]
+  reconciliationBatches PaymentReconciliationBatch[]
 
   @@index([currency, isEnabled, isArchived])
   @@index([isArchived, displayOrder])
@@ -663,6 +668,8 @@ model PaymentWebhookEvent {
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
+  deadLetterJobs PaymentDeadLetterJob[]
+
   @@unique([provider, eventId])
   @@index([provider])
   @@index([status])
@@ -670,7 +677,6 @@ model PaymentWebhookEvent {
   @@index([paymentAttemptId])
   @@index([createdAt])
 }
-
 
 model BunnyWebhookEvent {
   id               String    @id @default(cuid())
@@ -680,7 +686,7 @@ model BunnyWebhookEvent {
   statusName       String?
   payloadHash      String
   status           String    @default("RECEIVED") // "RECEIVED", "PROCESSED", "IGNORED", "FAILED"
-  processingResult String?   // JSON summary of actions taken
+  processingResult String? // JSON summary of actions taken
   error            String?
   receivedAt       DateTime  @default(now())
   processedAt      DateTime?
@@ -690,6 +696,7 @@ model BunnyWebhookEvent {
   @@index([status])
   @@index([receivedAt])
 }
+
 model WalletTransaction {
   id               String     @id @default(cuid())
   userId           String
@@ -786,26 +793,26 @@ model AccountAction {
 }
 
 model MembershipTier {
-  id              String   @id @default(cuid())
-  name            String // e.g. "Standard Pass", "Pro Access", "Unlimited Membership"
-  slug            String   @unique // e.g. "standard", "pro", "unlimited"
-  description     String?
-  priceMinor      Int      @default(0) // In cents (e.g. 599 = $5.99)
-  currency        String   @default("USD")
-  pricePKRMinor   Int? // Regional price override for Pakistan (in PKR Paisa)
-  priceINRMinor   Int? // Regional price override for India (in INR Paise)
-  durationDays    Int      @default(30)
-  courseAllowance Int      @default(3)
-  renewalAllowance Int     @default(1)
-  isUnlimited     Boolean  @default(false)
-  accessMode      String   @default("SELECTED_COURSE_RULES") // "SELECTED_COURSE_RULES", "ALL_PUBLISHED_COURSES_INCLUDED", "UNLIMITED_ALLOWANCE"
-  benefits        String   @default("[]") // JSON string array of features
-  displayOrder    Int      @default(0)
-  isActive        Boolean  @default(true)
-  isFeatured      Boolean  @default(false)
-  badgeText       String? // e.g. "POPULAR", "BEST VALUE"
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id               String   @id @default(cuid())
+  name             String // e.g. "Standard Pass", "Pro Access", "Unlimited Membership"
+  slug             String   @unique // e.g. "standard", "pro", "unlimited"
+  description      String?
+  priceMinor       Int      @default(0) // In cents (e.g. 599 = $5.99)
+  currency         String   @default("USD")
+  pricePKRMinor    Int? // Regional price override for Pakistan (in PKR Paisa)
+  priceINRMinor    Int? // Regional price override for India (in INR Paise)
+  durationDays     Int      @default(30)
+  courseAllowance  Int      @default(3)
+  renewalAllowance Int      @default(1)
+  isUnlimited      Boolean  @default(false)
+  accessMode       String   @default("SELECTED_COURSE_RULES") // "SELECTED_COURSE_RULES", "ALL_PUBLISHED_COURSES_INCLUDED", "UNLIMITED_ALLOWANCE"
+  benefits         String   @default("[]") // JSON string array of features
+  displayOrder     Int      @default(0)
+  isActive         Boolean  @default(true)
+  isFeatured       Boolean  @default(false)
+  badgeText        String? // e.g. "POPULAR", "BEST VALUE"
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   subscriptions     SubscriptionPeriod[]
   payments          Payment[]
@@ -1020,7 +1027,7 @@ model Notification {
   readAt            DateTime?
   isPopup           Boolean                @default(false)
   dismissedAt       DateTime?
-  emailProviderId   String?                // Resend Message ID (e.g. "msg_123456") of latest attempt
+  emailProviderId   String? // Resend Message ID (e.g. "msg_123456") of latest attempt
   emailStatus       String                 @default("PENDING") // "PENDING", "SENT", "DELAYED", "DELIVERED", "BOUNCED", "COMPLAINED", "NOT_CONFIGURED"
   emailDeliveredAt  DateTime?
   emailBouncedAt    DateTime?
@@ -1044,10 +1051,10 @@ model EmailDeliveryAttempt {
   attemptNumber     Int          @default(1)
   providerMessageId String?      @unique // Resend ID for this specific attempt (e.g. "msg_123456")
   status            String       @default("PENDING") // "PENDING", "SENT", "DELAYED", "DELIVERED", "BOUNCED", "COMPLAINED", "FAILED"
-  recipientMasked   String?      // Sanitized email (e.g. "s***@example.com") - zero unmasked PII
+  recipientMasked   String? // Sanitized email (e.g. "s***@example.com") - zero unmasked PII
   deliveredAt       DateTime?
   bouncedAt         DateTime?
-  bounceReason      String?      // Sanitized standardized reason (PII-stripped, truncated)
+  bounceReason      String? // Sanitized standardized reason (PII-stripped, truncated)
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
 
@@ -1059,17 +1066,17 @@ model EmailDeliveryAttempt {
 model EmailWebhookEvent {
   id              String   @id @default(cuid())
   svixId          String   @unique // Unique provider event identifier for deduplication
-  emailProviderId String?  // Resend email ID (data.id / data.email_id)
-  eventType       String   // "email.sent", "email.delivered", "email.bounced", "email.complained", "email.delivery_delayed"
+  emailProviderId String? // Resend email ID (data.id / data.email_id)
+  eventType       String // "email.sent", "email.delivered", "email.bounced", "email.complained", "email.delivery_delayed"
   status          String   @default("PROCESSED") // "PROCESSED", "DUPLICATE", "UNLINKED", "CORRELATION_MISMATCH", "IGNORED", "FAILED"
-  recipientMasked String?  // Sanitized email (e.g. "s***@example.com") - zero unmasked PII
-  bounceType      String?  // "permanent" | "transient"
-  bounceMessage   String?  // Sanitized bounce error message (PII-stripped, truncated)
-  notificationId  String?  // Correlated Notification.id (verified via EmailDeliveryAttempt)
-  attemptId       String?  // Correlated EmailDeliveryAttempt.id
+  recipientMasked String? // Sanitized email (e.g. "s***@example.com") - zero unmasked PII
+  bounceType      String? // "permanent" | "transient"
+  bounceMessage   String? // Sanitized bounce error message (PII-stripped, truncated)
+  notificationId  String? // Correlated Notification.id (verified via EmailDeliveryAttempt)
+  attemptId       String? // Correlated EmailDeliveryAttempt.id
   eventCreatedAt  DateTime // Provider timestamp
   processedAt     DateTime @default(now())
-  errorMessage    String?  // Processing error or diagnostic code
+  errorMessage    String? // Processing error or diagnostic code
 
   @@index([emailProviderId])
   @@index([eventType])
@@ -1946,4 +1953,115 @@ model MfaEmailCode {
 
   @@index([userId, expiresAt])
   @@index([codeHash])
+}
+
+// ==============================================================================
+// EDCLIPSE PHASE 4.2: COMMERCIAL PAYMENT RECONCILIATION & DEAD-LETTER QUEUE (DLQ)
+// ==============================================================================
+
+model PaymentReconciliationBatch {
+  id                  String                      @id @default(cuid())
+  bankAccountId       String
+  bankAccount         BankAccount                 @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+  uploadedByUserId    String
+  uploadedByUser      User                        @relation(fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+  filename            String
+  fileFormat          String // "CSV" | "MT940"
+  fileChecksum        String // SHA-256 hash of original file bytes
+  status              String                      @default("UPLOADED") // "UPLOADED", "PARSED", "PROCESSING", "COMPLETED", "FAILED"
+  statementStartDate  DateTime?
+  statementEndDate    DateTime?
+  totalLines          Int                         @default(0)
+  totalCreditsMinor   BigInt                      @default(0)
+  totalDebitsMinor    BigInt                      @default(0)
+  matchedCount        Int                         @default(0)
+  settledCount        Int                         @default(0)
+  unmatchedCount      Int                         @default(0)
+  duplicateLinesCount Int                         @default(0)
+  currency            String                      @default("PKR") // "USD", "PKR", "INR"
+  metadataJson        String? // Serialized JSON for SWIFT header tags, opening/closing balances
+  lines               PaymentReconciliationLine[]
+  createdAt           DateTime                    @default(now())
+  updatedAt           DateTime                    @updatedAt
+
+  @@index([bankAccountId, createdAt])
+  @@index([uploadedByUserId])
+  @@index([fileChecksum])
+  @@index([status])
+}
+
+model PaymentReconciliationLine {
+  id                        String                     @id @default(cuid())
+  batchId                   String
+  batch                     PaymentReconciliationBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  lineNumber                Int // 1-based line number in original file
+  lineFingerprint           String // SHA-256 composite fingerprint (authoritative/balance unique via partial index; ambiguous content signature)
+  fingerprintType           String                     @default("AUTHORITATIVE_TXID") // "AUTHORITATIVE_TXID" | "BALANCE_CONTINUITY" | "AMBIGUOUS"
+  bankTransactionId         String? // Unique bank reference from statement if provided
+  bookingDate               DateTime
+  valueDate                 DateTime?
+  amountMinor               BigInt // Positive minor integer (PostgreSQL BIGINT for overflow safety)
+  balanceAfterMinor         BigInt? // Running balance after transaction if reported
+  direction                 String // "CREDIT" | "DEBIT"
+  currency                  String // "USD", "PKR", "INR"
+  rawNarrative              String // Formula-sanitized narrative/memo
+  extractedReference        String? // Extracted UTR, Raast ID, wire reference, or Order Number
+  counterpartyName          String? // Masked counterparty title
+  counterpartyAccount       String? // Masked account number (e.g. "****1234")
+  suggestedOrderId          String?
+  suggestedOrder            Order?                     @relation(fields: [suggestedOrderId], references: [id], onDelete: SetNull)
+  suggestedPaymentAttemptId String?
+  matchConfidence           Int? // 0 to 100 percentage score
+  matchReasonsJson          String? // JSON array of match scoring justifications
+  status                    String                     @default("UNMATCHED") // "UNMATCHED", "SUGGESTED", "MANUALLY_MATCHED", "SETTLED", "IGNORED", "DUPLICATE", "AMBIGUOUS_DUPLICATE"
+  settledByUserId           String?
+  settledAt                 DateTime?
+  rejectionReason           String?
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
+
+  @@index([batchId, status])
+  @@index([suggestedOrderId])
+  @@index([bookingDate])
+  @@index([status])
+  @@index([fingerprintType])
+  // Note: Partial unique indexes on lineFingerprint (for AUTHORITATIVE_TXID and BALANCE_CONTINUITY tiers)
+  // are created directly in Migration 21 (migration.sql) with WHERE clauses that Prisma cannot model natively.
+  // Do NOT allow automated migrations to drop these raw PostgreSQL partial unique indexes.
+  @@index([lineFingerprint])
+}
+
+model PaymentDeadLetterJob {
+  id                     String               @id @default(cuid())
+  jobType                String // "WEBHOOK_FULFILLMENT", "ASYNC_PROVISIONING", "RECONCILIATION_SYNC"
+  provider               String // "SAFEPAY", "NOWPAYMENTS", "TELEGRAM", "MANUAL_BANK_TRANSFER"
+  orderId                String?
+  order                  Order?               @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  paymentAttemptId       String?
+  paymentAttempt         PaymentAttempt?      @relation(fields: [paymentAttemptId], references: [id], onDelete: SetNull)
+  webhookEventId         String?
+  webhookEvent           PaymentWebhookEvent? @relation(fields: [webhookEventId], references: [id], onDelete: SetNull)
+  payloadJson            String // Serialized allowlisted execution parameters & cryptographic proof
+  state                  String               @default("PENDING") // "PENDING", "PROCESSING", "RETRYING", "EXHAUSTED_QUARANTINED", "RESOLVED", "DISCARDED"
+  attempts               Int                  @default(0)
+  maxAttempts            Int                  @default(5)
+  backoffExponent        Float                @default(2.0)
+  nextRetryAt            DateTime?
+  lastAttemptAt          DateTime?
+  errorCode              String? // Standardized error code (e.g. "LOCK_TIMEOUT", "IDEMPOTENCY_CONFLICT", "GATEWAY_TIMEOUT")
+  errorCategory          String? // "TRANSIENT_INFRASTRUCTURE", "CONCURRENCY_CONFLICT", "BUSINESS_REJECTION", "UPSTREAM_PROVIDER"
+  lastError              String? // Sanitized error summary message
+  lastErrorDetailsJson   String? // Diagnostic details (sanitized, zero PII, zero credentials)
+  diagnosticMetadataJson String? // Worker context, duration ms, host metadata
+  resolvedByUserId       String?
+  resolvedAt             DateTime?
+  resolutionNotes        String?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+
+  @@index([state, nextRetryAt])
+  @@index([orderId])
+  @@index([paymentAttemptId])
+  @@index([webhookEventId])
+  @@index([errorCode])
 }

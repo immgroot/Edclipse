@@ -1,10 +1,10 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `71021d9f13a0c0f65a4e3f94f3cd3de346f20dbb` (`origin/main`, PR #47 Squash-Merged; Application Baseline `71021d9`)
-**Active Working Branch**: `main` (Head `d320fba7be68eefa2c988d08c2df32b45d884e48`; v1.27.2 STAGE B2 ACTIVE on Production VPS)
-**Current Milestone**: Phase 4.1 Stage C2-A Release Candidate Preparation (v1.27.3)
-**Status**: **`v1.27.2 STAGE B2 PRODUCTION SCHEDULER ACTIVATED (CONTAINER 0a02eb9ae0e4, 0 RESTARTS, 100% HEALTHY); CRONTAB REGISTERED AT 06:00 UTC; HARDENED WRAPPER (89dfcf6) DEPLOYED; PHASE 3.2 INFRASTRUCTURE OPERATIONALLY VERIFIED; PHASE 4.1 CANDIDATE edclipse-web:candidate-v1.27.3-76dd4eb BUILT & REHEARSAL VERIFIED; STAGE C2-A COMPLETE; GOVERNANCE STOP UNDER RULE 18`**
-**Last Synchronized**: 2026-11-01  
+**Current Baseline Commit**: `76dd4eb39cadbf17a7efda8f34ce2be0341de3f8` (`origin/main`, PR #48 Squash-Merged; Application Baseline `76dd4eb`)
+**Active Working Branch**: `feat/phase-4-2-reconciliation-dlq` (Draft PR #49 opened targeting `main`; Release Candidate v1.28.0-rc.1; Production VPS remains strictly on v1.27.3 Container `5a663a67baac` with 20 migrations; Rule 18 Enforced)
+**Current Milestone**: Phase 4.2 Commercial Payment Reconciliation Automation & DLQ (STAGE 6 COMPLETE — RELEASE CANDIDATE v1.28.0-rc.1 PACKAGED)
+**Status**: **`PHASE 4.2 STAGES 1 THROUGH 6 COMPLETE & VERIFIED (100% PASS); 1,160 PLATFORM TESTS & CHECKS GREEN; 0 TS ERRORS; PRISMA SCHEMA VALIDATED; DEPLOYMENT RUNBOOK & MULTI-PROCESS PG16 REHEARSAL VERIFIED; ZERO PRODUCTION MUTATIONS; RULE 18 STRICTLY ENFORCED AWAITING FOUNDER AUTHORIZATION`**
+**Last Synchronized**: 2026-11-02
 
 ---
 
@@ -33,7 +33,7 @@
 
 5. **Phase 2.8 Batch 4 SQUASH-MERGED TO MAIN (PR #34, Commit `2a6990e`)**:
    - Deliverables: Full-page Sovereign Amethyst Student Account overview, verified residency & currency tags, 30-day membership allowance card (DEC-026/027), course progress summary with access status indicators, disabled display name editing modal linking to support (Contract Exception #1), Account Security shield with RFC 6238 TOTP, Email OTP, 64-bit backup recovery codes, device concurrency controls, active web sessions inventory with masked IPs, authorized desktop applications panel, trusted browsers, and Sign Out Everywhere modal revoking other browser sessions and desktop applications while preserving current session.
-   - Digital Wallet under the Mandatory Billing Residency Rule (PKR ₨, INR ₹, USD $; zero student currency switcher), pending top-up banner with atomic cancellation, top-up modal with regional bounds, transaction ledger bound to genuine backend records (zero prototype data), loyalty rewards catalog strictly server-authoritative (`GET /api/loyalty`, Exception #2) with subscription lockout, support desk with single active ticket invariant, live SSE telemetry, data retention badge, searchable FAQ accordion, rate-limited 24h contact form, and 100% verbatim legal policy repositories (`/terms`, `/privacy`, `/copyright`, Exception #4).
+   - Digital Wallet under the Mandatory Billing Residency Rule (PKR â‚¨, INR â‚¹, USD $; zero student currency switcher), pending top-up banner with atomic cancellation, top-up modal with regional bounds, transaction ledger bound to genuine backend records (zero prototype data), loyalty rewards catalog strictly server-authoritative (`GET /api/loyalty`, Exception #2) with subscription lockout, support desk with single active ticket invariant, live SSE telemetry, data retention badge, searchable FAQ accordion, rate-limited 24h contact form, and 100% verbatim legal policy repositories (`/terms`, `/privacy`, `/copyright`, Exception #4).
    - Pre-merge baseline archived at annotated tag `v1.19.0-batch4-sovereign-amethyst-verified` and branch `archive/antigravity-sovereign-amethyst-batch-4-account-wallet-rewards` referencing commit `d7f26a7774b02fe63b06b8ad51600d98c07d2729`.
    - Pre-merge GitHub Actions CI Run #39719833279 passed 100% GREEN.
    - Post-merge GitHub Actions CI Run #39721471042 on commit `2a6990e` passed 100% GREEN across all 29 jobs on PostgreSQL 16 container.
@@ -273,7 +273,7 @@
       * Real PostgreSQL 16 Verification: Tested on local PG16; 20/20 assertions in `tests/test_hb04_slug_remediation_real_postgres.ts` and 89/89 assertions in `tests/test_real_postgres_phase_2_11_membership_lifecycle.ts` passed 100% green.
     - **Membership Business-Rule Reconciliation & Regional Pricing Audit**:
       * Founder formally ratified Option C as release baseline (Core 3/1, Plus 5/3, Elite Unlimited at $7.49; quota-based Elite deferred; existing subscriber entitlements preserved).
-      * Completed live forensic audit of regional pricing on Contabo VPS (`edclipse_prod`): 100% match for Global USD and Pakistan PKR prices ($2.49/Rs 400, $3.99/Rs 699, $7.49/Rs 1,499); verified India INR prices reflect authorized subsidized regional PPP overrides (Core ₹139, Plus ₹243, Elite ₹519); zero pricing drift.
+      * Completed live forensic audit of regional pricing on Contabo VPS (`edclipse_prod`): 100% match for Global USD and Pakistan PKR prices ($2.49/Rs 400, $3.99/Rs 699, $7.49/Rs 1,499); verified India INR prices reflect authorized subsidized regional PPP overrides (Core â‚¹139, Plus â‚¹243, Elite â‚¹519); zero pricing drift.
       * Authored `EDCLIPSE_REGIONAL_PRICING_AUDIT.md`.
     - **Gate 1 Authentic Provider Verification (Library 763761)**:
       * Founder confirmed pre-launch posture; discontinued `edclipse-staging` in favor of Library `763761` with 1 disposable video.
@@ -296,7 +296,7 @@
       * Completed exhaustive read-only audit on Contabo VPS (`169.58.74.10`) targeting `edclipse_prod`.
       * Verified Migration 14 physical schema matches `20261017_phase3a_mfa_schema/migration.sql` 100% byte-for-byte across all 13 User columns, 8 MfaEmailCode columns, foreign key CASCADE constraint, and 3 indexes. Certified safe for zero-schema-impact metadata resolution (`prisma migrate resolve --applied`).
       * Verified Migrations 14–18 chronological ordering, additive DDL invariants (`IF NOT EXISTS`), and SHA-256 checksums. Confirmed Migration 18 accurately backfills renewal allowances for production slugs (`edclipse-core` -> 1, `edclipse-plus` -> 3, `edclipse-elite` -> 5) alongside unprefixed aliases.
-      * Conclusively resolved the Elite $24.99 vs $7.49 pricing discrepancy: live production DB proves Elite is priced at **$7.49 USD** (`priceMinor: 749`), Rs 1,499.00 PKR, and ₹519.00 INR, exactly matching DEC-030 and Regional Pricing Audit. Traced "$24.99" to an errant draft assumption in an earlier reconciliation report. Zero production price changes occurred or are required.
+      * Conclusively resolved the Elite $24.99 vs $7.49 pricing discrepancy: live production DB proves Elite is priced at **$7.49 USD** (`priceMinor: 749`), Rs 1,499.00 PKR, and â‚¹519.00 INR, exactly matching DEC-030 and Regional Pricing Audit. Traced "$24.99" to an errant draft assumption in an earlier reconciliation report. Zero production price changes occurred or are required.
       * Verified zero new database writes have occurred since the Gate 2 snapshot. Latest activity timestamp remains `2026-10-17 16:20:06 UTC`. Gate 2 snapshot is 100% fresh and byte-for-byte identical.
       * Refined dual-track rollback procedure: non-destructive application container rollback (zero DB mutation, Phase 2.11 image backward compatible with migrations 14–18) vs destructive database snapshot restoration (`DROP DATABASE` + `pg_restore`, inherently destructive to any writes post-snapshot). Eliminated unsubstantiated fixed-time recovery claims.
       * Formulated bounded Gate 3 execution plan with transaction lock timeout (`SET lock_timeout = '5s'`). Certified complete decoupling of Gate 3 database migrations from Gate 4 application container cutover.
@@ -583,7 +583,7 @@
 1. **Downtime Measurement Reconciliation**:
    - Total Runner Workflow Duration: **17.0 seconds** (`12:23:45` to `12:24:02 UTC`), covering preflight assertions, Docker execution, health polling, and public HTTPS verification.
    - Container Recreation Command Duration: **~3.0 seconds** (`12:23:49` to `12:23:52 UTC`).
-   - Process Startup Latency: **1,089 ms** (`✓ Ready in 1089ms`), as natively logged by Next.js.
+   - Process Startup Latency: **1,089 ms** (`âœ“ Ready in 1089ms`), as natively logged by Next.js.
    - Observed HTTP Unavailability Window: **~3.0 to ~5.0 seconds** (from container stop to Attempt 2 internal health probe response).
    - Database and Reverse Proxy Downtime: **0.00 seconds** (zero restarts, continuous uptime).
 
@@ -640,7 +640,7 @@
    - Exposed `basePriceMinor`, `priceUSDMinor`, `pricePKRMinor`, and `priceINRMinor` in `/api/membership/tiers`.
 
 4. **Admin Console Regional Pricing Matrix & Edit Overwrite Protection**:
-   - Added dedicated 3-currency Regional Pricing Matrix (USD, PKR, INR) with clear symbols (`$`, `Rs`, `₹`) and `Unconfigured` fallback states.
+   - Added dedicated 3-currency Regional Pricing Matrix (USD, PKR, INR) with clear symbols (`$`, `Rs`, `â‚¹`) and `Unconfigured` fallback states.
    - `handleOpenEdit` populates USD input strictly from base USD price (`basePriceMinor ?? priceUSDMinor ?? priceMinor`), completely eliminating cross-currency overwrites.
 
 5. **Verification & Testing Battery**:
@@ -689,7 +689,7 @@
    - Comprehensive 6-gate live verification battery executed:
      * Public Routes: `/`, `/courses`, `/login`, `/api/health` returned HTTP 200; `/admin` returned HTTP 307 redirect to login.
      * Dark-Only Theme: HTML root renders `class="dark"` and `color-scheme: dark` on SSR; zero occurrences of `class="light"` or legacy theme toggles (`theme-toggle`, `data-theme-toggle`, `aria-label="Toggle theme"`).
-     * Regional Pricing Parity: Founder (GLOBAL) connecting from PK IP received USD pricing ($2.49 / 249 minor base price) — verifying account region strictly takes priority over GeoIP. PK-region student test account with `pricingRegion: "PK"` received PKR pricing (Rs 400 / 40000 minor). Membership tier schema verified defining INR pricing (`₹139` / 13900 minor for Core).
+     * Regional Pricing Parity: Founder (GLOBAL) connecting from PK IP received USD pricing ($2.49 / 249 minor base price) — verifying account region strictly takes priority over GeoIP. PK-region student test account with `pricingRegion: "PK"` received PKR pricing (Rs 400 / 40000 minor). Membership tier schema verified defining INR pricing (`â‚¹139` / 13900 minor for Core).
      * Client Arbitrage Defense: POST `/api/checkout/create-order` for PK user requesting `currency: "USD"` strictly rejected with HTTP 400 and `CLIENT_CURRENCY_OVERRIDE_FORBIDDEN`.
      * Admin Console: `/admin/membership-tiers` rendered HTTP 200 in dark theme; all 3 tiers (`edclipse-core`, `edclipse-plus`, `edclipse-elite`) confirmed USD base price intact ($2.49, $3.99, $7.49).
      * Operational Health: 0 container restarts, 0 Caddy 5xx errors across cutover and verification traffic.
@@ -773,7 +773,7 @@
    - Financial Integrity & Regional Pricing (`tests/test_pricing_and_financial_integrity.ts`): **28/28 passed (100% GREEN)**.
    - Theme Initialization & Accessibility (`tests/test_theme_initialization_and_persistence.ts`): **25/25 passed (100% GREEN)**.
    - UI Theme Consistency Hardening (`tests/test_ui_theme_consistency_hardening.ts`): **43/43 passed (100% GREEN)**.
-   - CodeRabbit Review: **No new findings ✔ (0 warnings, 0 errors across all 7 reviewed files)**.
+   - CodeRabbit Review: **No new findings âœ” (0 warnings, 0 errors across all 7 reviewed files)**.
 
 7. **Governance Invariants Preserved**:
    - Running production VPS container `78c156d3efc2` (v1.27.1) untouched, healthy, and isolated.
@@ -1279,3 +1279,557 @@
    - Database Migration on VPS: **STRICTLY PROHIBITED**.
    - Resend Live Webhook Activation: **STRICTLY PROHIBITED** until application deployment is complete.
 
+
+---
+
+## 36. Phase 4.1 Stage C3-A Resend Webhook Activation Readiness Handoff
+
+1. **Production Baseline & System State**:
+   - Host VPS: Contabo VPS `169.58.74.10` (`/home/edclipse/Edclipse`).
+   - Web Application Container: `dfa3d6d482f9` (`edclipse-web:candidate-v1.27.3-76dd4eb`, `sha256:521f39a12b...`), status `healthy`, 0 restarts.
+   - Public HTTPS Health: `https://edclipse.com/api/health` returns HTTP 200 OK (`{"status":"healthy","database":"connected"}`).
+   - PostgreSQL Database: Container `fc309567a489`, strictly 20 applied migrations. Latest: `20261101120000_email_webhook_events`.
+   - Webhook Endpoint: `POST /api/webhooks/resend` confirmed dormant and fail-closed (`HTTP 400` on empty body, `HTTP 500` when `RESEND_WEBHOOK_SECRET` unset).
+   - Systemd UTC Scheduler: `edclipse-subscription-expiry.timer` active at `06:00:00 UTC` (`07:00:00 CET`). 0 advisory locks held.
+   - Disaster Recovery: Pre-cutover backup `/home/edclipse/backups/edclipse_prod_pre_v1_27_3_20261101_143017.dump.gcm.enc` intact; rollback image `candidate-v1.27.2-71021d9` preserved.
+   - Clock Synchronization: Host clock NTP-synchronized (`timedatectl` confirms `System clock synchronized: yes`).
+
+2. **Webhook Security & Transactional Audit (10/10 Pillars)**:
+   - Supported event mapping: `email.sent` (SENT), `email.delivered` (DELIVERED), `email.delivery_delayed` (DELAYED), `email.bounced` (BOUNCED), `email.complained` (COMPLAINED), `email.failed` (FAILED).
+   - Unrecognized events: recorded as `UNHANDLED_EVENT_TYPE` with `errorMessage: "UNKNOWN_EVENT_TYPE"` without state corruption.
+   - Svix signature validation: HMAC-SHA256 over `${svix_id}.${svix_timestamp}.${raw_body}` using `crypto.timingSafeEqual` with decoded base64 `whsec_` secret.
+   - Timestamp tolerance: 300s freshness window; replay protected via database `svixId` unique constraint.
+   - Idempotency & duplicate-event handling: pre-check `findUnique` + P2002 race exception handling return `HTTP 200 { duplicate: true }`.
+   - Delivery attempt correlation: validates `providerMessageId` via `SELECT ... FOR UPDATE`; tag correlation verified; unrecorded IDs stored as `UNLINKED` without mutating notifications.
+   - Notification status transitions: physical attempt status decoupled from parent summary; parent summary updated only by authoritative latest attempt (`attemptNumber DESC, createdAt DESC LIMIT 1`); late older attempt webhooks isolated.
+   - Database transaction safety: interactive `$transaction` with row-level locks on `EmailDeliveryAttempt` and `Notification`.
+   - Sensitive data redaction: `maskRecipientEmail` (`s***@example.com`), `sanitizeBounceMessage` (`[REDACTED_EMAIL]`, `[REDACTED_IP]`, max 255 chars), zero PII logging.
+   - Database outage behavior: catches transaction errors and fails closed with `HTTP 500`, prompting Svix exponential backoff retries.
+
+3. **Isolated Test Verification**:
+   - `tests/test_resend_webhook_security.ts`: 31/31 PASSED (100% GREEN).
+   - `tests/test_subscription_expiry_runner.ts`: 174/174 PASSED (100% GREEN).
+   - `tsc --noEmit`: 0 errors.
+
+4. **Resend Dashboard & Secret Requirements**:
+   - Webhook URL: `https://edclipse.com/api/webhooks/resend`.
+   - Subscribed Events: `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`.
+   - Signing Secret: `whsec_<base64_encoded_secret>`.
+   - Container Rejuvenation: Zero-rebuild recreation via `docker compose up -d --no-deps web`.
+
+5. **Production Governance Boundaries (Rule 18)**:
+   - Stage C3-A is COMPLETE.
+   - Stage C3-B (Live Webhook Registration & Secret Activation) is STRICTLY LOCKED under Edclipse Master Rule 18.
+   - Zero webhooks registered; zero production secrets modified; zero containers restarted; zero emails dispatched.
+
+---
+
+## 37. Phase 4.1 Stage C3-B Resend Webhook Controlled Activation Handoff
+
+1. **Pre-Execution Mandatory Health Baseline (7/7 ALL PASS)**:
+   - Web application container `dfa3d6d482f9` (`edclipse-web:candidate-v1.27.3-76dd4eb`, `sha256:521f39a12b...`) running, healthy, 0 restarts, uptime >2100s.
+   - Public HTTPS health: `https://edclipse.com/api/health` returns HTTP 200 OK (`{"status":"healthy","database":"connected"}`).
+   - PostgreSQL 16 container `fc309567a489` healthy, strictly 20 applied migrations.
+   - Concurrency: 0 advisory locks held in `pg_locks`.
+   - UTC scheduler: `edclipse-subscription-expiry.timer` active at `06:00:00 UTC`.
+   - Release candidate and rollback images confirmed present in local Docker cache.
+   - Pre-cutover encrypted backup `/home/edclipse/backups/edclipse_prod_pre_v1_27_3_20261101_143017.dump.gcm.enc` intact.
+   - Webhook endpoint verified dormant and fail-closed (`HTTP 400` on empty, `HTTP 500` without secret).
+
+2. **Docker Compose Rejuvenation Architecture**:
+   - Command verified: `docker compose -f docker-compose.prod.yml -f docker-compose.candidate-v1.27.3.yml up -d --no-deps web`.
+   - Configuration verified via `docker compose config web`:
+     * Preserves candidate image `candidate-v1.27.3-76dd4eb`.
+     * Injects `RESEND_WEBHOOK_SECRET` from `.env.production` via `env_file`.
+     * Preserves internal database network `edclipse-internal`.
+     * Preserves volume bindings (`GeoIP:ro` and `storage_data`).
+     * Recreates only `edclipse_web` without rebuilding or touching `db` or `caddy`.
+
+3. **Resend API Scope Audit & Secret Provisioning Gate**:
+   - Production `RESEND_API_KEY` was audited against `https://api.resend.com/webhooks`.
+   - Returned `HTTP 401: This API key is restricted to only send emails`. Programmatic creation via API is blocked by provider key scope; webhook registration must occur in Resend Dashboard (`https://resend.com/webhooks`).
+   - Hardened `scripts/activate_v1_27_3_resend_webhook.sh` to enforce hidden interactive terminal prompt (`read -s`), double-entry confirmation, format regex, and strict rejection of CLI arguments.
+   - Implemented atomic staging file write, pre-modification backup, mode `0600` lockdown, signal cleanup traps, and automated configuration rollback.
+   - Verified 16/16 checks in `tests/test_activation_script_isolated.sh` (100% GREEN).
+   - Zero production mutations executed; stopped for Founder approval under Master Rule 18.
+
+---
+
+## 38. Phase 4.1 Stage C3-B Webhook Secret Activation & Verification Probe Handoff
+
+1. **Active Production State**:
+   - Web Container: `5a663a67baac4de866062782da486285d2c5b1ca6500119873b455ef7425c914` (`edclipse-web:candidate-v1.27.3-76dd4eb`, `sha256:521f39a12b...`), status `healthy`, 0 restarts.
+   - Public HTTPS Health: `https://edclipse.com/api/health` returns HTTP 200 OK (`{"status":"healthy","database":"connected"}`).
+   - Webhook Route Authentication: Unsigned POST to `https://edclipse.com/api/webhooks/resend` returns `HTTP 401 Unauthorized`. Empty POST returns `HTTP 400 Bad Request`.
+   - Database Baseline: Strictly 20 applied migrations; `EmailWebhookEvent` (0 rows), `EmailDeliveryAttempt` (0 rows), `Notification` (25 rows intact), `User` (5 rows intact), `SubscriptionPeriod` (0 rows). 0 advisory locks.
+   - Scheduler: `edclipse-subscription-expiry.timer` active at `06:00:00 UTC`.
+
+2. **Controlled Single-Email Verification Probe Strategy**:
+   - Runner: `/home/edclipse/Edclipse/scripts/send_resend_webhook_verification_email.sh` (mode `0700`, `SYNTAX_OK`).
+   - Dispatches exactly ONE test email from `noreply@edclipse.com` via Resend API to Founder's address.
+   - Zero database mutations on send (no notifications, user records, or subscriptions created).
+   - Monitors `EmailWebhookEvent` for incoming `email.sent` and `email.delivered` webhooks matching the Resend message ID.
+   - System categorizes test events as `UNLINKED` (`UNRECORDED_PROVIDER_MESSAGE_ID`), acknowledging with `HTTP 200 OK` while preserving student notification data.
+   - All actions stopped before dispatch awaiting explicit Founder confirmation under Rule 18.
+
+---
+
+## 39. Phase 4.1 Completion & Scheduled Observation Readiness Handoff
+
+1. **Phase 4.1 Final Milestone Delivery Summary**:
+   - Deliverables: Prisma Migration 20 (`20261101120000_email_webhook_events`), `POST /api/webhooks/resend` route, `EmailWebhookEvent` & `EmailDeliveryAttempt` tables, 5 delivery tracking columns on `Notification`, Svix signature verifier, 6-stage abuse/rate-limit pipeline (60 req/min untrusted, 600 req/min authenticated), monotonic delivery state machine, PII sanitization (`s***@domain.com`, `[REDACTED_EMAIL]`, `[REDACTED_IP]`), and zero-rebuild container deployment.
+   - Deployed Baseline: `edclipse-web:candidate-v1.27.3-76dd4eb` in container `5a663a67baac4de866062782da486285d2c5b1ca6500119873b455ef7425c914`.
+   - Post-Deployment Verification: 16/16 checks passed (`verify_v1_27_3_release.sh`).
+   - Live Webhook Verification: 2 events ingested live (`email.sent` and `email.delivered`) from controlled test probe to Founder Gmail address; matching provider message ID `01a197fe-cd6e-7913-aea3-98cbe0c8590a`; status `UNLINKED`; student database baseline untouched (25 notifications, 0 delivery attempts, 5 users).
+   - Milestone Status: **100% COMPLETE & VERIFIED**.
+
+2. **November 2 06:00 UTC Scheduled Systemd Execution Audit Plan**:
+   - Systemd Timer: `edclipse-subscription-expiry.timer` active at `06:00:00 UTC` (`07:00:00 CET`).
+   - Audit Runner: `bash /home/edclipse/Edclipse/scripts/verify_systemd_subscription_expiry_execution.sh`.
+   - Post-execution verification gates:
+     * Service execution status: `code=exited, status=0/SUCCESS`.
+     * Log file confirms `[SUCCESS] HTTP 200` with telemetry payload.
+     * Table invariants: `Notification` 25 rows, `SubscriptionPeriod` 0 rows, `WalletTransaction` 0 rows.
+     * DEC-026 policy: Zero automatic renewals, zero wallet deductions.
+     * Concurrency: 0 advisory locks held in `pg_locks`.
+     * Next scheduled trigger: `Tue 2026-11-03 06:00:00 UTC`.
+     * Zero duplicate crontab entries.
+
+3. **Remaining Phase 4.1 Limitations**:
+   - Linked notification state transitions (mutating `emailStatus` on actual `Notification` and `EmailDeliveryAttempt` rows) remain unexercised in production because zero expiring student subscriptions currently exist. The linked transition engine remains validated via 31/31 unit security tests and 8/8 real PostgreSQL 16 concurrency scenarios.
+   - Bounces and spam complaints were not induced against real mailboxes to preserve sender domain reputation.
+
+---
+
+## 40. Phase 4.2 Commercial Payment Reconciliation & DLQ Architecture Handoff
+
+1. **Approved Phase 4.2 Scope & Core Architectural Invariants**:
+   - Deliverables Planned:
+     * Additive Prisma models: `PaymentReconciliationBatch`, `PaymentReconciliationLine`, `PaymentDeadLetterJob`.
+     * Secure multi-format statement parsers: CSV (presets for Meezan, HBL, Bank Alfalah, Wise, Standard Chartered/HDFC) and SWIFT MT940.
+     * Sanitization & PII Masking: Neutralization of spreadsheet formula injection characters (`=`, `+`, `-`, `@`, `\t`, `\r`) and masking of counterparty bank account numbers (`****1234`).
+     * Advisory Confidence Scorer: 0–100% confidence matching against pending `Order` and `PaymentAttempt` records. Strictly advisory; zero auto-settlement.
+     * Payment DLQ: Traps transient fulfillment failures with bounded retries (max 5), full-jitter exponential backoff, and quarantine alerting.
+   - Preserved Policy Invariants:
+     * Human-in-the-Loop Settlement: Every wire settlement requires explicit staff confirmation (`fundsReceivedConfirmed: true`, `reviewedReceiptKey`) under `commerce.payments.verify`.
+     * DEC-026 Compliance: Manual subscription renewal strictly preserved; zero recurring tokens or automated wallet deductions.
+     * Pessimistic Concurrency: PostgreSQL transaction advisory lock on canonical settlement reference + row-level lock (`SELECT ... FOR UPDATE`) on `Order`.
+   - Technical Document: Full blueprint established in `brain/EDCLIPSE_PHASE_4_2_ARCHITECTURE_AND_IMPLEMENTATION_PLAN.md`.
+
+2. **Isolated Operational State & Governance**:
+   - Production Baseline: VPS `169.58.74.10`, Container `5a663a67baac` running v1.27.3, strictly 20 applied migrations, healthy.
+   - November 2 06:00 UTC Scheduler Window: Remains completely decoupled as an independent read-only operational checkpoint.
+   - Working Tree State: Zero production code modified, zero migrations created/applied, zero deployments.
+
+3. **Recommended First Implementation Stage**:
+   - **Stage 1 (Contracts & Local Schema)**:
+     * Shared DTOs in `packages/contracts/src/payments/reconciliation.ts` and `dlq.ts`.
+     * Additive Prisma schema models in `prisma/schema.prisma` (`PaymentReconciliationBatch`, `PaymentReconciliationLine`, `PaymentDeadLetterJob`).
+     * Local migration generation and verification in isolated test database.
+     * Strict Rule 18 standdown awaiting Founder review.
+
+4. **Stage 1 Financial Schema Hardening, Adversarial Verification & Isolated PG16 Rehearsal**:
+   - **Remediations & Adversarial Hardening Delivered**:
+     * *Transaction Fingerprint Hardening*: 3-tier hierarchy (`AUTHORITATIVE_TXID`, `BALANCE_CONTINUITY`, `AMBIGUOUS`). Deduplication for Tier 1 & 2 enforced via PostgreSQL partial unique indexes (`PaymentReconciliationLine_authoritative_txid_key` and `PaymentReconciliationLine_balance_continuity_key`). Sequence numbers strictly eliminated from global identity. Conflicting TXIDs and repeated same-day balances safely downgraded to `AMBIGUOUS`. Ambiguous transactions are both persisted without database collisions, flagged as `AMBIGUOUS_DUPLICATE`, and routed to staff review without auto-settlement.
+     * *Financial Integer Consistency*: Upgraded all minor amounts (`amountMinor`, `balanceAfterMinor`, `totalCreditsMinor`, `totalDebitsMinor`) to `BigInt` (PostgreSQL `BIGINT`), safe against 32-bit overflow up to $100M+. JSON serialization standardized to decimal string.
+     * *DLQ Security Allowlist*: Strict `AllowlistedDLQPayload` contract with runtime validator `validateAllowlistedDLQPayload` rejecting unexpected keys, nested objects/arrays, and prototype pollution. Zero storage of API keys, card data, or stack traces. Added structured `errorCode`, `errorCategory`, and sanitized `diagnosticMetadataJson` to `PaymentDeadLetterJob`. 30-day retention with secure purge.
+     * *PostgreSQL 14 Check Constraints & Safe Foreign Keys*: Added 14 check constraints and 2 partial unique indexes. Replaced cascading delete on `PaymentReconciliationLine.batchId` with `ON DELETE RESTRICT` (`confdeltype: r`).
+   - **Isolated PostgreSQL 16 Rehearsal (100% Green)**:
+     * Rehearsed in disposable container on Contabo VPS (`scripts/rehearse_phase_4_2_stage1_pg16_migration.sh`) against active 20-migration production baseline.
+     * Idempotency verified on re-run (0 errors, 0 drift).
+     * 32 positive and negative constraint checks verified directly on PostgreSQL engine.
+     * Cascade deletion block verified (`ON DELETE RESTRICT` blocks batch and bank account deletion when lines exist).
+     * Zero mutations to existing 85 tables. Automatic teardown completed cleanly.
+   - **Reconciled Verification Battery (370 / 370 Passed across 8 Automated Suites)**:
+     * `tests/test_phase_4_2_stage1_contracts_and_schema.ts`: 40/40 assertions passed across 7 gates.
+     * Next.js TypeScript check: 0 errors.
+     * Desktop Vitest: 214/214 passed across 19 files.
+     * Credit engine (15/15), DEC-027 (5/5), DEC-029 (5/5), Regional pricing (28/28), Resend webhooks (31/31) passed.
+     * Rehearsal PostgreSQL constraint inventory: 32/32 assertions passed.
+     * Total Reconciled Assertions: Exactly 370 assertions (40 + 214 + 15 + 5 + 5 + 28 + 31 + 32 = 370).
+   - **Stage 2 Readiness**: Stage 1 contracts and schema hardening are 100% complete, verified, and rehearsed. Awaiting Founder review and authorization under Master Rule 18 before beginning Stage 2 implementation.
+
+
+---
+
+## 41. Phase 4.2 Stage 2 Multi-Format Statement Parsers & Advisory Matching Engine Handoff
+
+1. **Delivered Architecture & Engine Implementations**:
+   - **Multi-Format CSV Bank Statement Parser (`src/lib/payments/reconciliation/csv-parser.ts`)**:
+     * RFC 4180 compliant tokenizer supporting quoted cells, escaped quotes (`""`), and multiline narratives without external dependencies.
+     * Verified bank presets: Meezan Bank (`MEEZAN_BANK_PKR`), HBL (`HBL_PKR`), Bank Alfalah (`BANK_ALFALAH_PKR`), Standard Chartered PK (`STANDARD_CHARTERED_PKR`), Wise Multi-Currency (`WISE_MULTI_CURRENCY`), Standard Chartered Global USD (`STANDARD_CHARTERED_GLOBAL_USD`), and configurable `GENERIC_CSV`.
+     * Strict auto-detection heuristics; fails closed with `UNRECOGNIZED_CSV_FORMAT` if layout is ambiguous (never silently infers).
+     * Decimal-safe minor unit parsing in `BigInt`; zero floating-point arithmetic. Traps decimal precision attacks (>2 decimals) with `INVALID_DECIMAL_PRECISION`.
+     * Explicit UTC calendar date parsing supporting `YYYY-MM-DD`, `DD/MM/YYYY`, `DD-MM-YYYY`, and `DD-MMM-YYYY`. Validates calendar rollover (Feb 31) and year bounds (2000–2099).
+     * Formula injection (DDE) sanitization prepending `'` to cells starting with `=`, `+`, `-`, `@`, `\t`, `\r`.
+     * Stage 1 3-tier cryptographic fingerprinting (`AUTHORITATIVE_TXID`, `BALANCE_CONTINUITY`, `AMBIGUOUS`).
+     * Resource ceilings enforced: 5 MB file size limit, 5,000 rows limit, 1,000 chars per field limit.
+   - **SWIFT MT940 Bank Statement Parser (`src/lib/payments/reconciliation/mt940-parser.ts`)**:
+     * Full SWIFT tag parsing: `:20:` (statement ref), `:25:` (account number), `:28C:` (sequence), `:60F:`/`:60M:` (opening balance), `:61:` (statement transaction line with entry/value date, credit/debit marks, funds code, amount, transaction code, customer ref, bank ref), `:86:` (unwrapped multiline narrative), `:62F:`/`:62M:` (closing balance).
+     * Mathematical statement-level balance reconciliation: $\text{Opening} + \sum \text{Credits} - \sum \text{Debits} == \text{Closing}$ in exact `BigInt` minor units. Traps discrepancies with `STATEMENT_BALANCE_MISMATCH`.
+     * Structural validation: rejects statements missing mandatory tags `:20:`, `:60F:`, `:62F:`, or statements with currency mismatches between opening and closing balances.
+   - **Advisory Transaction Matching Engine (`src/lib/payments/reconciliation/matcher.ts`)**:
+     * Multi-factor deterministic scoring engine producing 0–100 confidence scores and structured `matchReasons`.
+     * Planned confidence bands: `HIGH` (90–100), `MEDIUM` (70–89), `COLLISION` (capped at 60), `LOW` (< 70), `NONE` (0).
+     * Identity Evidence: Exact Order Number match (+50 pts), Matched Transfer Reference/UTR/Raast (+40 pts), Authoritative TXID (+35 pts), Receipt reference match (+15 pts).
+     * Financial Evidence: Exact amount match (+30 pts; amount mismatch caps score at 20 pts), Currency equality (strict gate; mismatch returns score 0), Receiving bank account match (+10 pts; mismatch deducts 20 pts).
+     * Temporal Proximity: Date within 48h (+10 pts), Date within 5 days (+5 pts), Date outside 14-day window (0 pts).
+     * Customer Name Insufficiency Invariant: Customer name/email similarity adds at most +5 pts advisory hint (`NAME_SIMILARITY_HINT`) and CANNOT push an order into Medium or High confidence on its own.
+     * Collision Guard: Multiple candidate orders of identical amount without decisive order number or reference are hard-capped at 60% with band `COLLISION` and explicit warning.
+     * Inviolable Settlement Invariant: `requiresManualApproval: true` hardcoded on every match result. Zero automatic settlement.
+     * Excludes already settled/paid orders (score 0 with `ORDER_ALREADY_SETTLED`). Ignores outgoing debit transactions (score 0 with `DEBIT_TRANSACTION_IGNORED`).
+
+2. **Adversarial & Rehearsal Verification Results**:
+   - `tests/test_phase_4_2_stage2_parsers_and_matcher.ts`: 76/76 assertions PASSED across 7 gates covering valid statements, precision attacks, oversized files, formula injection, reordered exports, overlapping imports, same-day identical deposits, conflicting TXIDs, corrupt MT940 balances, collision capping, name insufficiency, and batch processing.
+   - `scripts/rehearse_phase_4_2_stage2_pg16_persistence.sh`: 12/12 checks PASSED in isolated PostgreSQL 16 container on Contabo VPS (`edclipse_rehearsal_pg16_p42_s2_*`). Verified batch and line insertion, partial unique index duplicate blocking on `AUTHORITATIVE_TXID` and `BALANCE_CONTINUITY`, duplicate persistence on `AMBIGUOUS_DUPLICATE` (no crash, zero silent drop), advisory match suggestion persistence with confidence 95%, `ON DELETE RESTRICT` cascade prevention, BigInt values > 10 billion units ($100M+), and production database isolation (strictly 20 migrations).
+
+3. **Reconciled Platform Regression Battery (458 / 458 Assertions Green across 10 Suites)**:
+   - Stage 2 Parsers & Matcher (`test_phase_4_2_stage2_parsers_and_matcher.ts`): 76/76 assertions PASSED.
+   - Stage 1 Contracts & Schema (`test_phase_4_2_stage1_contracts_and_schema.ts`): 40/40 assertions PASSED.
+   - Stage 2 PostgreSQL 16 Persistence Rehearsal (`rehearse_phase_4_2_stage2_pg16_persistence.sh`): 12/12 checks PASSED.
+   - Stage 1 PostgreSQL 16 Constraint Rehearsal (`rehearse_phase_4_2_stage1_pg16_migration.sh`): 32/32 checks PASSED.
+   - Desktop Vitest test suite (`apps/edclipse-desktop`): 214/214 tests PASSED across 19 test files.
+   - Credit engine regression (`test_phase_2_10_credit_engine.ts`): 15/15 PASSED.
+   - DEC-027 Starter credit pause regression (`test_dec_027_starter_credit_pause.ts`): 5/5 PASSED.
+   - DEC-029 ad exemption regression (`test_dec_029_ad_exemption.ts`): 5/5 PASSED.
+   - Financial integrity & regional pricing regression (`test_pricing_and_financial_integrity.ts`): 28/28 PASSED.
+   - Resend webhook security regression (`test_resend_webhook_security.ts`): 31/31 PASSED.
+   - Reconciled platform total: 76 + 40 + 12 + 32 + 214 + 15 + 5 + 5 + 28 + 31 = 458 assertions (100% GREEN).
+   - Next.js TypeScript check (`tsc --noEmit`): PASSED (0 errors).
+   - Contracts build (`tsc --build packages/contracts`): PASSED (0 errors).
+   - Prisma validation (`prisma validate`): PASSED (schema valid).
+
+4. **Production Isolation & Rule 18 Invariants**:
+   - Strictly development environment and isolated disposable containers only.
+   - Zero production database migrations applied (production remains strictly at 20 applied migrations).
+   - Zero production container deployments.
+   - Zero modifications to live financial or student records.
+   - Standing down awaiting Founder review and authorization before Stage 3.
+
+---
+
+## 42. Phase 4.2 Stage 3: Administrative Reconciliation APIs, Settlement Integration & DLQ Worker
+
+### 1. Executive Summary & Architectural Deliverables
+Under Founder Directive 10 (Conditional GO — Local Development Authorized), Stage 3 of Phase 4.2 has been fully implemented, rigorously tested against adversarial unit and integration batteries, and verified in isolated PostgreSQL 16 concurrency rehearsals on the live Contabo VPS host:
+
+1. **Settlement Integration — Single Authority Invariant Preserved (pprove-transfer/route.ts)**:
+   - Reconciliation suggestions integrated directly into existing authoritative transfer approval route (src/app/api/admin/payments/orders/[id]/approve-transfer/route.ts).
+   - Zero competing settlement routes created: preserves commerce.payments.verify, self-approval prevention, exact amount & currency check, advisory lock on settlementReference, row-level locking (SELECT ... FOR UPDATE), and audit logging.
+   - Accepts optional 
+econciliationLineId:
+     * Transaction-scoped row lock on PaymentReconciliationLine (SELECT ... FOR UPDATE).
+     * Verifies line existence, CREDIT direction, currency equality, and exact minor amount match.
+     * Strictly blocks already-settled lines (RECONCILIATION_LINE_ALREADY_SETTLED, HTTP 409).
+     * Atomically transitions line to SETTLED, records settledByUserId, settledAt, links suggestedOrderId, and increments batch settledCount.
+     * Records reconciliation context in audit log metadata (
+econciliationLineId, 
+econciliationBatchId).
+
+2. **Administrative Reconciliation API Endpoints**:
+   - POST /api/admin/payments/reconciliation/preview: Non-mutating statement parsing and preview without database mutation (commerce.payments.view).
+   - POST /api/admin/payments/reconciliation/upload: Multipart/form-data statement ingestion, SHA-256 file checksum deduplication (DUPLICATE_STATEMENT_UPLOAD), batch & line persistence, advisory candidate order matching, audit log (commerce.payments.verify).
+   - GET /api/admin/payments/reconciliation/batches: Paginated batch listing with status, bank account, and date filters (commerce.payments.view).
+   - GET /api/admin/payments/reconciliation/batches/[id]: Batch summary details + paginated lines with suggested order metadata (commerce.payments.view).
+   - GET /api/admin/payments/reconciliation/lines/[id]: Detailed line metadata + top candidate order matches and confidence score breakdown (commerce.payments.view).
+
+3. **Dead-Letter Queue (DLQ) Service (src/lib/payments/dlq-service.ts)**:
+   - enqueueDeadLetterJob: Allowlisted payload validation (alidateAllowlistedDLQPayload), active job deduplication, error categorization, bounded exponential backoff with full jitter (-30 initial, max 7200s ceiling).
+   - 
+esolveDeadLetterJob: Authorized staff manual resolution under row lock (commerce.payments.verify).
+   - discardDeadLetterJob: Authorized staff discard under row lock (commerce.payments.void).
+   - cleanupExpiredDeadLetterJobs: 30-day retention purge of resolved/discarded jobs.
+   - listDeadLetterJobs: Paginated search, filtering, and summary metrics (DLQSummaryDTO).
+
+4. **DLQ Background Worker Engine (src/lib/payments/dlq-worker.ts)**:
+   - Concurrency-safe job claiming using PostgreSQL FOR UPDATE SKIP LOCKED.
+   - Lease recovery for timed-out or crashed workers (>5 minutes in PROCESSING).
+   - Independent cryptographic authorization verification (erifyPaymentProofAuthenticity with HMAC signature).
+   - Bounded retry schedule (max 5 attempts), transitioning to EXHAUSTED_QUARANTINED upon exhaustion or permanent business rejection.
+   - Atomic payment fulfillment via ulfillConfirmedPayment.
+
+5. **Administrative DLQ Routes**:
+   - GET /api/admin/payments/dlq, POST /api/admin/payments/dlq/[id]/resolve, POST /api/admin/payments/dlq/[id]/discard.
+
+### 2. Concurrency & Failure Testing Evidence
+1. **Adversarial Stage 3 Test Battery (	ests/test_phase_4_2_stage3_apis_and_dlq.ts)**:
+   - **40 / 40 assertions PASSED across 4 gates (exit code 0)**:
+     * Gate 1: Reconciliation Ingestion & Preview Logic (11/11 passed).
+     * Gate 2: Settlement Integration & Single Authority Guardrails (8/8 passed).
+     * Gate 3: DLQ Service Invariants & Allowlisted Security (11/11 passed).
+     * Gate 4: DLQ Worker Concurrency, Proof Verification & Recovery (10/10 passed).
+
+2. **PostgreSQL 16 Concurrency Rehearsal on Contabo VPS (scripts/rehearse_phase_4_2_stage3_pg16_concurrency.sh)**:
+   - Executed in disposable container edclipse_rehearsal_pg16_p42_s3_* on Contabo VPS (169.58.74.10).
+   - **12 / 12 checks PASSED (100% green)**:
+     * Check 1: Ingest two pending DLQ jobs for concurrent processing (PASS).
+     * Check 2: Concurrent workers claim distinct jobs without collision (PASS).
+     * Check 3: Crashed worker job with expired lease is detected for reclamation (PASS).
+     * Check 4: Attempts bounds check prevents attempts exceeding maxAttempts (PASS - expected check constraint error).
+     * Check 5: Transition to EXHAUSTED_QUARANTINED satisfies state constraint (PASS).
+     * Check 6: Staff manual resolution marks job RESOLVED (PASS).
+     * Check 7: DLQ worker query ignores RESOLVED job (PASS).
+     * Check 8: Staff marks line SETTLED against Order 1 (PASS).
+     * Check 9: Re-settling same line against Order 2 fails closed (Single Settlement Authority) (PASS).
+     * Check 10: Duplicate settlementReference on PaymentAttempt violates unique constraint (PASS - expected unique constraint error).
+     * Check 11: Transaction-scoped advisory lock serializes concurrent settlement transactions (PASS).
+     * Check 12: Production VPS database remains untouched at strictly 20 migrations (PASS).
+
+3. **Reconciled Platform Regression Battery (478 / 478 Assertions Green across 11 Suites)**:
+   - Stage 3 APIs & DLQ: 40/40 assertions PASSED.
+   - Stage 2 Parsers & Matcher: 76/76 assertions PASSED.
+   - Stage 1 Contracts & Schema: 40/40 assertions PASSED.
+   - Stage 3 PG16 Concurrency Rehearsal: 12/12 checks PASSED.
+   - Stage 2 PG16 Persistence Rehearsal: 12/12 checks PASSED.
+   - Desktop Vitest test suite: 214/214 tests PASSED across 19 test files.
+   - Credit engine regression: 15/15 PASSED.
+   - DEC-027 Starter credit pause regression: 5/5 PASSED.
+   - DEC-029 ad exemption regression: 5/5 PASSED.
+   - Financial integrity & regional pricing regression: 28/28 PASSED.
+   - Resend webhook security regression: 31/31 PASSED.
+   - **Exact Platform Total: 478 / 478 assertions PASSED (100% GREEN)**.
+   - Next.js TypeScript check (	sc --noEmit): PASSED (0 errors).
+   - Prisma validation (prisma validate): PASSED (schema valid).
+
+### 3. Production Invariants & Master Rule 18 Standdown
+- Strictly development environment and isolated disposable containers only.
+- Zero production database migrations applied (production remains strictly at 20 applied migrations).
+- Zero production container deployments.
+- Zero modifications to live financial or student records.
+- Standing down awaiting Founder review and authorization before Stage 4.
+
+
+---
+
+## 44. Phase 4.2 Stage 4 — Web & Desktop Reconciliation Consoles & Final Pre-Release State
+
+**Execution Window:** November 2, 2026  
+**Milestone:** Phase 4.2 — Commercial Payment Reconciliation Automation & Dead-Letter Queue (Stage 4)  
+**Governance:** Master Rules 17 & 18 strictly enforced.  
+**Production Authorization:** NOT GRANTED. Local development only.
+
+### 1. Stage 4 Scope & System Architecture
+Stage 4 brings full administrative user interface parity for commercial payment reconciliation and dead-letter queue management across both the Web Application and the Native Windows Desktop Application, hardened by pessimistic locking, cryptographic fencing, formula injection neutralization, and single settlement authority.
+
+1. **DLQ Worker Lease Recovery & Optimistic Concurrency Fencing (`src/lib/payments/dlq-worker.ts`)**:
+   - Implemented optimistic concurrency check on job state and lease updates:
+     `where: { id: job.id, state: "PROCESSING", lastAttemptAt: job.lastAttemptAt }`.
+   - Protects against split-brain execution when a worker exceeds the 5-minute lease duration and another worker reclaims it. The original worker's completion update affects 0 rows and returns `LEASE_FENCING_REVOKED`, halting duplicate fulfillment without side effects.
+
+2. **Web Administrative Navigation & RBAC (`src/lib/permissions/navigation.ts`, `AdminNav.tsx`)**:
+   - Registered `/admin/payments/reconciliation` (`nav-reconciliation`) and `/admin/payments/dlq` (`nav-dlq`) under Commerce & Billing with `commerce.payments.enter`.
+   - Wired `Building2` and `AlertTriangle` navigation icons conforming to Sovereign Amethyst UI.
+
+3. **Web Reconciliation Consoles (`src/app/admin/payments/`)**:
+   - **Overview Dashboard (`/reconciliation/page.tsx`)**:
+     * Aggregated metrics: pending statement lines, confirmed settlements, DLQ alert count, and unreconciled balance.
+     * Segregated financial ledger distinguishing statement inflows from confirmed order settlements.
+     * Recent batch processing ledger and system alerts.
+   - **Statement Upload Dropzone (`/reconciliation/upload/page.tsx`)**:
+     * Bank account selector with supported preset guidance (Meezan, HBL, Bank Alfalah, SCB, Wise).
+     * Drag-and-drop file uploader supporting `.csv`, `.mt940`, `.940`, `.txt` up to 5MB.
+     * Interactive parsed statement preview modal displaying total credit/debit counts, sums, and line table.
+     * Real-time duplicate detection warning via client-side SHA-256 hash.
+   - **Batch Explorer (`/reconciliation/batches/page.tsx`)**:
+     * Filterable, paginated ledger by status (`PROCESSING`, `COMPLETED`, `FAILED`), bank account, and date range.
+   - **Batch Detail & Transaction Inspector (`/reconciliation/batches/[id]/page.tsx`)**:
+     * Transaction line explorer with direction (`CREDIT`/`DEBIT`), status (`UNMATCHED`, `SUGGESTED`, `SETTLED`, `IGNORED`), and fingerprint tier badges (`AUTHORITATIVE_TXID`, `BALANCE_CONTINUITY`, `AMBIGUOUS`).
+     * Direct action buttons linking to candidate order review.
+   - **Advisory Match Review & Settlement Modal (`/reconciliation/lines/[id]/page.tsx`)**:
+     * Side-by-side statement line vs candidate order inspection (date, amount, currency, reference).
+     * Heuristic confidence breakdown (order number, transfer reference, amount match, name similarity).
+     * Advisory invariant: strictly advisory (`requiresManualApproval: true`); automated settlement is prohibited.
+     * Settlement confirmation modal invoking single authoritative endpoint `POST /api/admin/payments/orders/[id]/approve-transfer`.
+   - **Payment Dead-Letter Queue Manager (`/dlq/page.tsx`)**:
+     * Job table filterable by state (`PENDING`, `PROCESSING`, `RETRYING`, `EXHAUSTED_QUARANTINED`, `RESOLVED`, `DISCARDED`) and error category.
+     * Sanitized diagnostic viewer modal: redacts Bearer tokens, passwords, authorization keys, card PANs, and absolute server stack trace paths.
+     * Operational actions: manual resolution with mandatory notes (`commerce.payments.verify`) and discard (`commerce.payments.void`).
+
+4. **Desktop Administration Parity (`apps/edclipse-desktop/`)**:
+   - Added native views `ReconciliationView.tsx` and `DLQManagerView.tsx`.
+   - Integrated into desktop sidebar navigation and router with capability gating.
+   - Implemented API service bridges in `apps/edclipse-desktop/src/services/desktopPayments.ts`.
+   - Enforced account-switch isolation: clears cached financial state on `session.user.id` change.
+   - Preserved single settlement authority: desktop operations delegate settlement to authoritative web backend API, guaranteeing that no separate desktop settlement bypass exists.
+   - Native Vitest suites authored: `src/test/reconciliation.test.tsx` (6 tests) and `src/test/dlq.test.tsx` (5 tests).
+
+### 2. Comprehensive Automated Testing & Regression Results
+1. **Adversarial Stage 4 Test Battery (`tests/test_phase_4_2_stage4_web_consoles.ts`)**:
+   - **20 / 20 assertions PASSED across 4 gates (exit code 0)**:
+     * Gate 1: Carry-Forward Safety Verification (7/7 passed: DLQ fencing revocation, active lease state update, cross-order replay defense, currency substitution defense, amount alteration defense, HMAC forgery defense, statement upload parsing rollback atomicity).
+     * Gate 2: Web Console RBAC & Security (5/5 passed: spreadsheet formula injection leading quote sanitization, diagnostic secret redaction, capability mappings for upload, settlement, and discard).
+     * Gate 3: Single Authoritative Settlement Integration (4/4 passed: advisory high-confidence scoring, `requiresManualApproval: true` invariant, already-settled line defense, self-approval defense).
+     * Gate 4: Dead-Letter Queue Console & Sanitization (4/4 passed: canonical allowlisted DLQ payload validation, diagnostic bearer token redaction, attempt 1 & 2 jittered backoff bounds).
+
+2. **Desktop Vitest Test Suite (`apps/edclipse-desktop`)**:
+   - **21 / 21 test files PASSED, 225 / 225 tests PASSED (100% green)**.
+
+3. **Reconciled Full Platform Regression Total (498 / 498 Assertions Green across 12 Suites)**:
+   - Stage 4 Web & Desktop Consoles (`test_phase_4_2_stage4_web_consoles.ts`): 20/20 PASSED.
+   - Stage 3 APIs & DLQ (`test_phase_4_2_stage3_apis_and_dlq.ts`): 40/40 PASSED.
+   - Stage 2 Parsers & Matcher (`test_phase_4_2_stage2_parsers_and_matcher.ts`): 76/76 PASSED.
+   - Stage 1 Contracts & Schema (`test_phase_4_2_stage1_contracts_and_schema.ts`): 40/40 PASSED.
+   - Stage 3 PG16 Concurrency Rehearsal: 12/12 PASSED.
+   - Stage 2 PG16 Persistence Rehearsal: 12/12 PASSED.
+   - Stage 1 PG16 Migration Rehearsal: 32/32 PASSED.
+   - Credit engine regression (`test_phase_2_10_credit_engine.ts`): 15/15 PASSED.
+   - DEC-027 Starter credit pause regression (`test_dec_027_starter_credit_pause.ts`): 5/5 PASSED.
+   - DEC-029 ad exemption regression (`test_dec_029_ad_exemption.ts`): 5/5 PASSED.
+   - Financial integrity & regional pricing regression (`test_pricing_and_financial_integrity.ts`): 28/28 PASSED.
+   - Resend webhook security regression (`test_resend_webhook_security.ts`): 31/31 PASSED.
+   - **Total Platform Assertions: 498 / 498 PASSED (100% GREEN)**.
+   - **Desktop Vitest Tests: 225 / 225 PASSED (100% GREEN)**.
+   - **Total Verified Tests & Assertions: 723 / 723 PASSED (100% GREEN)**.
+   - Next.js TypeScript check (`tsc --noEmit`): PASSED (0 errors).
+   - Desktop TypeScript check (`tsc --noEmit`): PASSED (0 errors).
+   - Prisma schema validation (`prisma validate`): PASSED (schema valid).
+
+### 3. Production Invariants & Master Rule 18 Standdown
+- Strictly development environment only.
+- Zero production database migrations applied (production remains strictly at 20 applied migrations).
+- Zero production container deployments (v1.27.3 healthy in container `5a663a67baac`).
+- Zero modifications to live financial or student records.
+- Zero automatic settlements, zero wallet deductions, zero recurring subscriptions.
+- Standing down awaiting Founder review and authorization before Stage 5 (Production Readiness & Pre-Release Gates).
+
+---
+
+## 45. Phase 4.2 Stage 5 — Production Readiness, Financial Security Audit & Pre-Release Verification
+
+**Execution Window:** November 2, 2026  
+**Milestone:** Phase 4.2 — Commercial Payment Reconciliation Automation & Dead-Letter Queue (Stage 5)  
+**Governance:** Master Rules 17 & 18 strictly enforced.  
+**Production Authorization:** STRICTLY NOT GRANTED. Local development and isolated VPS sandboxes only.
+
+### 1. Stage 5 Mandate & Deliverables Overview
+Stage 5 serves as the final pre-release hardening, security audit, and verification gate for Phase 4.2 prior to live production migration.
+
+Key Accomplishments:
+1. **Critical DLQ Worker Transactional Fencing Hardening (SEC-42-01 RESOLVED)**:
+   - Remediated transactional boundary in `src/lib/payments/dlq-worker.ts`. Previously, `fulfillConfirmedPayment` ran outside the DLQ lease check transaction.
+   - Enclosed DLQ row-locking (`SELECT ... FOR UPDATE`), optimistic lease fencing verification (`state === 'PROCESSING'` AND `lastAttemptAt === expectedLeaseToken`), payment fulfillment (`fulfillConfirmedPayment(params, tx)`), and DLQ job transition to `RESOLVED` inside a **single atomic PostgreSQL interactive transaction** (`prisma.$transaction`).
+   - Stale workers whose lease was reclaimed or modified by another worker now abort immediately with `LEASE_FENCING_REVOKED` *before* `fulfillConfirmedPayment` is called, eliminating stale fulfillment races with zero Order mutations.
+   - Verified all 7 required proofs mandated by Directive Section 3.
+2. **Regression Ledger Discrepancy Reconciliation (SEC-42-02 RESOLVED)**:
+   - Audited the reported Stage 4 arithmetic discrepancy (498 CLI + 225 Vitest = 723 reported vs 541 actual).
+   - Found root cause: 214 Desktop Vitest tests from Stage 3 were already included in the 478 subtotal. In Stage 4, adding 20 assertions produced 498, which was mislabeled as "CLI assertions" and had the 225 Desktop tests added again on top (498 + 225 = 723), creating double-counting.
+   - Reconciled non-overlapping totals: 295 Node/TSX CLI assertions across 10 test suites + 69 isolated PG16 container rehearsal checks across 4 scripts = 364 total CLI assertions & checks; plus 225 distinct Desktop Vitest unit/integration tests across 21 files = **589 True Platform Total (100% Green, 0 double-counting)**.
+3. **End-to-End Financial Reconciliation & DLQ Adversarial Verification**:
+   - Authored and verified 35/35 assertions in `tests/test_phase_4_2_stage5_production_readiness.ts` across 5 gates (fencing proofs, E2E lifecycle, DLQ recovery & adversarial, web & desktop security, and performance).
+4. **Performance & Load Verification**:
+   - 5,000-line bank statement parsed in 27ms (SLA: <1,500ms).
+   - SWIFT MT940 statement parsed with mathematical balance check in 0ms (SLA: <100ms).
+   - Advisory matching against 1,000 candidate orders completed in 0ms (SLA: <500ms).
+   - Jittered backoff distribution verified across 100 iterations (15s–29s, 15 distinct delays).
+5. **PostgreSQL 16 Production Readiness Rehearsal on Contabo VPS**:
+   - Executed `scripts/rehearse_phase_4_2_stage5_pg16_production_readiness.sh` in disposable container `edclipse_rehearsal_pg16_p42_s5_*` on Contabo VPS (`169.58.74.10`).
+   - 13/13 checks passed: baseline migration count (20), 3 Phase 4.2 tables created, attempt bounds check, check constraints (`amountMinor > 0`), `FOR UPDATE SKIP LOCKED` worker claiming, stale worker fencing under row lock, active worker lease pass, atomic single-tx fulfillment & DLQ resolution, idempotency under lock, single settlement authority line locking, advisory lock serialization, clean rollback to 20-migration baseline upon dropping 3 tables, and confirmation that production database `edclipse_prod` remains untouched at strictly 20 migrations.
+6. **Web & Desktop Security Hardening & TypeScript Hygiene**:
+   - Neutralized formula injection (`=`, `+`, `-`, `@`, tabs prepended with `'`).
+   - Redacted Bearer tokens, credit card PANs, absolute server stack trace paths in diagnostics.
+   - Re-exported Phase 4.2 contracts in `apps/edclipse-desktop/src/types/index.ts`; aligned `TitleBar.tsx` breadcrumbs and `Sidebar.tsx` navigation; routed views in `App.tsx`.
+   - Cleaned up unused imports/variables; verified 0 TypeScript errors across both root Next.js (`tsc --noEmit`) and Desktop (`cd apps/edclipse-desktop && npx tsc --noEmit`).
+7. **Production Deployment Readiness Plan Prepared**:
+   - Secrets inventory, additive migration sequence (Migration 21), worker activation controls (`DLQ_WORKER_ENABLED=false` default), abort conditions, and rollback runbook established.
+
+### 2. Audited Platform Regression Ledger (589 Tests & Checks 100% Green)
+| Test Domain / Suite | File / Runner | Test Type | Count | Status |
+|---|---|---|:---:|:---:|
+| Phase 4.2 Stage 1: Contracts & Schema | `test_phase_4_2_stage1_contracts_and_schema.ts` | Unit / Schema Security | 40 | ✅ PASS |
+| Phase 4.2 Stage 2: Parsers & Matcher | `test_phase_4_2_stage2_parsers_and_matcher.ts` | Unit / Parsers / Math | 76 | ✅ PASS |
+| Phase 4.2 Stage 3: APIs & DLQ Worker | `test_phase_4_2_stage3_apis_and_dlq.ts` | Integration / DLQ Concurrency | 40 | ✅ PASS |
+| Phase 4.2 Stage 4: Web & Desktop Consoles | `test_phase_4_2_stage4_web_consoles.ts` | Web & Desktop Integration | 20 | ✅ PASS |
+| Phase 4.2 Stage 5: Production Readiness & Audit | `test_phase_4_2_stage5_production_readiness.ts` | E2E / Fencing Proofs / Security | 35 | ✅ PASS |
+| Phase 2.10 Credit Engine | `test_phase_2_10_credit_engine.ts` | Financial Concurrency | 15 | ✅ PASS |
+| DEC-027 Starter Credit Pause | `test_dec_027_starter_credit_pause.ts` | Business Policy | 5 | ✅ PASS |
+| DEC-029 Ad Exemption | `test_dec_029_ad_exemption.ts` | Business Policy | 5 | ✅ PASS |
+| Pricing Parity & Financial Integrity | `test_pricing_and_financial_integrity.ts` | Currency / Arbitrage Defense | 28 | ✅ PASS |
+| Resend Delivery Webhook Security | `test_resend_webhook_security.ts` | Webhook Cryptography / Svix | 31 | ✅ PASS |
+| **Node/TSX CLI Assertions Subtotal** | *10 Test Suites* | *Unit & Integration* | **295** | **100% GREEN** |
+| Stage 1 PG16 Migration Rehearsal | `rehearse_phase_4_2_stage1_pg16_migration.sh` | Real PG16 Docker Container | 32 | ✅ PASS |
+| Stage 2 PG16 Persistence Rehearsal | `rehearse_phase_4_2_stage2_pg16_persistence.sh` | Real PG16 Docker Container | 12 | ✅ PASS |
+| Stage 3 PG16 Concurrency Rehearsal | `rehearse_phase_4_2_stage3_pg16_concurrency.sh` | Real PG16 Docker Container | 12 | ✅ PASS |
+| Stage 5 PG16 Production Readiness | `rehearse_phase_4_2_stage5_pg16_production_readiness.sh` | Real PG16 Docker Container | 13 | ✅ PASS |
+| **Isolated PG16 Rehearsal Checks Subtotal** | *4 Rehearsal Scripts* | *Database Container Invariants* | **69** | **100% GREEN** |
+| **Total CLI Assertions & Checks** | *Combined CLI Suite* | *Hermetic CLI Testing* | **364** | **100% GREEN** |
+| Desktop Vitest Unit & Integration Suite | `npm --prefix apps/edclipse-desktop run test` | Vitest + React Testing Library | 225 | ✅ PASS (21/21 files) |
+| **Grand Reconciled Platform Total** | *All Platform Test Suites* | *Comprehensive Quality Gate* | **589** | **100% GREEN** |
+
+### 3. Production Invariants & Master Rule 18 Standdown
+- Strictly development environment and isolated disposable containers only.
+- Zero production database migrations applied (production remains strictly at 20 applied migrations).
+- Zero production container deployments (v1.27.3 healthy in container `5a663a67baac`).
+- Zero modifications to live financial or student records.
+- Zero automatic settlements, zero wallet deductions, zero recurring subscriptions.
+- Standing down awaiting Founder review and authorization for Stage 6 Production Deployment Gate.
+
+
+## 46. Phase 4.2 Stage 6: Final Integration, Release Candidate & Founder Review (v1.28.0-rc.1)
+
+### 1. Stage 6 Verified Deliverables Summary
+1. **Source-Level Fulfillment & Transaction Boundary Audit**:
+   - Inspected `src/lib/payments/dlq-worker.ts` and `src/lib/payments/fulfillment-service-5-0.ts`.
+   - Confirmed that `fulfillConfirmedPayment` detects caller-supplied transactions (`ownsTransaction = false`) and executes `runFulfillment(tx)` without creating independent or nested transactions.
+   - Confirmed all operations inside `runFulfillment` strictly use the supplied `tx` handle, and post-transaction hooks are skipped.
+   - Confirmed zero network operations (emails, webhooks, provider HTTP calls) occur inside interactive transactions.
+2. **Production DLQ Worker Runner Implementation**:
+   - Authored `scripts/run_dlq_worker.ts` with strict feature activation control: exits with code 0 unless `DLQ_WORKER_ENABLED="true"`.
+   - Tested execution locally: exits cleanly logging execution skipped.
+3. **Multi-Process PostgreSQL 16 Concurrency Rehearsal on Contabo VPS**:
+   - Authored and executed `scripts/rehearse_phase_4_2_stage6_pg16_multiprocess_dlq.sh` on Contabo VPS (`169.58.74.10`) in disposable container `edclipse_rehearsal_pg16_p42_s6_*`.
+   - Passed all 10 checks: multi-process `FOR UPDATE SKIP LOCKED` claiming, row lock contention blocking, stale worker fencing under expired lease, atomic fulfillment & DLQ resolution, idempotency under concurrency, worker crash (`kill -9`) rollback, replayed settlement reference rejection, single settlement authority line locking, advisory lock serialization, and production database isolation check (`edclipse_prod` untouched at 20 migrations).
+4. **High-Resolution Performance Verification (`tests/test_phase_4_2_stage6_performance_highres.ts`)**:
+   - Benchmarking performed with 5 warm-up iterations and 50 measured iterations via `process.hrtime.bigint()` (zero 0 ms reported).
+   - 5,000-line bank statement CSV parsing: median 28.72 ms, p95 31.68 ms, p99 37.30 ms, throughput 172,394 lines/sec, peak RSS 301.48 MB.
+   - SWIFT MT940 parsing & balance audit: median 493.4 μs, p95 734.2 μs, p99 2.06 ms, throughput 1,827 parses/sec.
+   - Advisory matching engine against 1,000 candidate orders: median 865.2 μs, p95 1.03 ms, p99 1.40 ms, throughput 1,110 batches/sec.
+   - Jittered backoff statistical distribution: 100 samples across 5 attempts (500 samples total), all strictly within $[0.5 \times \text{nominal}, 1.0 \times \text{nominal}]$ with high entropy.
+5. **Final End-to-End Financial Integration Battery (`tests/test_phase_4_2_stage6_integration.ts`)**:
+   - 23/23 assertions passed covering full reconciliation lifecycle, full DLQ lifecycle, and 10 adversarial edge cases.
+6. **Security Review & SAST Verification**:
+   - Local Semgrep scan completed: 0 findings, 0 blocking issues across 53 files (210 rules).
+   - Hardened path traversal in `src/lib/payments/receipt-storage.ts`.
+7. **Universal Shared Contracts Build & Desktop Vite Compatibility**:
+   - Replaced static Node.js `crypto` import in `packages/contracts/src/payments/reconciliation.ts` with universal pure TypeScript SHA-256 implementation with Node.js fast-path.
+8. **Monorepo Compilation & Full Production Builds**:
+   - Shared contracts build: PASS (0 errors).
+   - Next.js production build (`npm run build`): PASS (0 errors, 39 routes compiled).
+   - Desktop production build (`npm --prefix apps/edclipse-desktop run build`): PASS (0 errors, built in 2.72s).
+   - Root Next.js TypeScript check (`npx tsc --noEmit`): PASS (0 errors).
+   - Desktop TypeScript check (`cd apps/edclipse-desktop && npx tsc --noEmit`): PASS (0 errors).
+   - Prisma schema validation (`npx prisma validate`): PASS (valid).
+
+### 2. Audited Platform Non-Overlapping Regression Ledger
+
+| Suite / Component | Test File | Domain Focus | Assertions / Checks | Status |
+|---|---|---|:---:|:---:|
+| Phase 4.2 Stage 1 Contracts & Schema | `test_phase_4_2_stage1_contracts_and_schema.ts` | Schema, DMMF, Fingerprints, BigInt | 40 | ✅ PASS |
+| Phase 4.2 Stage 2 Parsers & Advisory Matcher | `test_phase_4_2_stage2_parsers_and_matcher.ts` | CSV, MT940, Matcher, DDE Defense | 76 | ✅ PASS |
+| Phase 4.2 Stage 3 APIs & DLQ Worker | `test_phase_4_2_stage3_apis_and_dlq.ts` | Admin APIs, DLQ, Proof Cryptography | 40 | ✅ PASS |
+| Phase 4.2 Stage 4 Web & Desktop Consoles | `test_phase_4_2_stage4_web_consoles.ts` | UI Invariants, RBAC, Single Authority | 20 | ✅ PASS |
+| Phase 4.2 Stage 5 Production Readiness | `test_phase_4_2_stage5_production_readiness.ts` | DLQ Fencing, E2E Lifecycle, SLAs | 35 | ✅ PASS |
+| Phase 4.2 Stage 6 High-Res Performance | `test_phase_4_2_stage6_performance_highres.ts` | Nanosecond Timers, Jitter Distribution | 538 | ✅ PASS |
+| Phase 4.2 Stage 6 Final Integration | `test_phase_4_2_stage6_integration.ts` | End-to-End Financial & DLQ Lifecycles | 23 | ✅ PASS |
+| Credit Engine Lifecycle | `test_phase_2_10_credit_engine.ts` | Credit Allocation / Inactivity Bounds | 15 | ✅ PASS |
+| DEC-027 Starter Credit Pause | `test_dec_027_starter_credit_pause.ts` | Subscription Invariants | 5 | ✅ PASS |
+| DEC-029 Ad Exemption | `test_dec_029_ad_exemption.ts` | Direct Purchase Access Modes | 5 | ✅ PASS |
+| Pricing Parity & Financial Integrity | `test_pricing_and_financial_integrity.ts` | Currency / Arbitrage Defense | 28 | ✅ PASS |
+| Resend Delivery Webhook Security | `test_resend_webhook_security.ts` | Webhook Cryptography / Svix | 31 | ✅ PASS |
+| **Node/TSX CLI Assertions Subtotal** | *12 Test Suites* | *Unit, Integration & Benchmarks* | **856** | **100% GREEN** |
+| Stage 1 PG16 Migration Rehearsal | `rehearse_phase_4_2_stage1_pg16_migration.sh` | Real PG16 Docker Container | 32 | ✅ PASS |
+| Stage 2 PG16 Persistence Rehearsal | `rehearse_phase_4_2_stage2_pg16_persistence.sh` | Real PG16 Docker Container | 12 | ✅ PASS |
+| Stage 3 PG16 Concurrency Rehearsal | `rehearse_phase_4_2_stage3_pg16_concurrency.sh` | Real PG16 Docker Container | 12 | ✅ PASS |
+| Stage 5 PG16 Production Readiness | `rehearse_phase_4_2_stage5_pg16_production_readiness.sh` | Real PG16 Docker Container | 13 | ✅ PASS |
+| Stage 6 PG16 Multi-Process Concurrency | `rehearse_phase_4_2_stage6_pg16_multiprocess_dlq.sh` | Real PG16 Multi-Process Worker | 10 | ✅ PASS |
+| **Isolated PG16 Rehearsal Checks Subtotal** | *5 Rehearsal Scripts* | *Database Container Invariants* | **79** | **100% GREEN** |
+| **Total CLI Assertions & Checks** | *Combined CLI Suite* | *Hermetic CLI Testing* | **935** | **100% GREEN** |
+| Desktop Vitest Unit & Integration Suite | `npm --prefix apps/edclipse-desktop run test` | Vitest + React Testing Library | 225 | ✅ PASS (21/21 files) |
+| **Grand Reconciled Platform Total** | *All Platform Test Suites* | *Comprehensive Quality Gate* | **1,160** | **100% GREEN** |
+
+### 3. Production Invariants & Master Rule 18 Standdown
+- Strictly development environment and isolated disposable containers only.
+- Zero production database migrations applied (production remains strictly at 20 applied migrations).
+- Zero production container deployments (v1.27.3 healthy in container `5a663a67baac`).
+- Zero modifications to live financial or student records.
+- Zero automatic settlements, zero wallet deductions, zero recurring subscriptions.
+- Standing down awaiting Founder review and authorization for Stage 6 Production Deployment Gate.

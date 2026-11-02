@@ -216,3 +216,37 @@ Every platform capability is classified into one of the ten authoritative platfo
   - Starter students see display ads + YouTube-style lecture video ads (pre-roll + 50% mid-roll, skippable after 5s).
   - Paid Core/Plus/Elite are 100% ad-free.
   - **Ads NEVER award credits** (rewarded ad mechanic strictly prohibited).
+
+### 17. Commercial Payment Reconciliation Automation & Dead-Letter Queue (Phase 4.2)
+- **Status**: **STAGES 1 THROUGH 6 COMPLETE — RELEASE CANDIDATE PACKAGED (v1.28.0-rc.1)** (Local Development & Isolated VPS Sandboxes Only — Rule 18 Enforced)
+- **Supporting Source Paths**:
+  - Prisma Schema: `prisma/schema.prisma` (`PaymentReconciliationBatch`, `PaymentReconciliationLine`, `PaymentDeadLetterJob`)
+  - Additive Migration DDL: `prisma/migrations/20261102000000_payment_reconciliation_and_dlq/migration.sql`
+  - Canonical Shared Contracts: `packages/contracts/src/payments/reconciliation.ts`, `packages/contracts/src/payments/dlq.ts`
+  - Statement Parsers & Advisory Matcher: `src/lib/payments/reconciliation/` (`csv-parser.ts`, `mt940-parser.ts`, `matcher.ts`, `types.ts`, `index.ts`)
+  - Settlement Route Integration: `src/app/api/admin/payments/orders/[id]/approve-transfer/route.ts` (Single settlement authority preserved)
+  - Administrative Reconciliation APIs: `src/app/api/admin/payments/reconciliation/` (`preview/route.ts`, `upload/route.ts`, `batches/route.ts`, `batches/[id]/route.ts`, `lines/[id]/route.ts`)
+  - Dead-Letter Queue Service: `src/lib/payments/dlq-service.ts`
+  - DLQ Background Worker: `src/lib/payments/dlq-worker.ts` (`FOR UPDATE SKIP LOCKED`, lease recovery fencing, HMAC verification proof check)
+  - Administrative DLQ APIs: `src/app/api/admin/payments/dlq/` (`route.ts`, `[id]/resolve/route.ts`, `[id]/discard/route.ts`)
+  - Web Reconciliation Consoles: `src/app/admin/payments/reconciliation/` (`page.tsx`, `upload/page.tsx`, `batches/page.tsx`, `batches/[id]/page.tsx`, `lines/[id]/page.tsx`) and `src/app/admin/payments/dlq/page.tsx`
+  - Desktop Reconciliation Consoles: `apps/edclipse-desktop/src/views/` (`ReconciliationView.tsx`, `DLQManagerView.tsx`), `apps/edclipse-desktop/src/services/desktopPayments.ts`, `apps/edclipse-desktop/src/App.tsx`, `apps/edclipse-desktop/src/components/Sidebar.tsx`
+- **Tests**:
+  - `tests/test_phase_4_2_stage5_production_readiness.ts`: 35/35 assertions PASSED (100% green across 5 gates).
+  - `tests/test_phase_4_2_stage4_web_consoles.ts`: 20/20 assertions PASSED (100% green).
+  - `tests/test_phase_4_2_stage3_apis_and_dlq.ts`: 40/40 assertions PASSED.
+  - `tests/test_phase_4_2_stage2_parsers_and_matcher.ts`: 76/76 assertions PASSED.
+  - `tests/test_phase_4_2_stage1_contracts_and_schema.ts`: 40/40 assertions PASSED.
+  - `scripts/rehearse_phase_4_2_stage5_pg16_production_readiness.sh`: 13/13 checks PASSED in isolated PG16 container on Contabo VPS.
+  - `scripts/rehearse_phase_4_2_stage3_pg16_concurrency.sh`: 12/12 checks PASSED.
+  - `scripts/rehearse_phase_4_2_stage2_pg16_persistence.sh`: 12/12 checks PASSED.
+  - `scripts/rehearse_phase_4_2_stage1_pg16_migration.sh`: 32/32 checks PASSED.
+  - Desktop Vitest Suite (`apps/edclipse-desktop`): 225/225 tests PASSED across 21 files.
+  - Audited Non-Overlapping Regression Ledger: 856 Node/TSX CLI assertions (Phase 4.2: 772; Platform: 84) + 79 isolated PG16 container rehearsal checks across 5 VPS runs = 935 total CLI assertions & checks; plus 225 Desktop Vitest tests = 1,160 Grand Reconciled Platform Total (100% GREEN, zero double-counting).
+  - TypeScript compilation: Root Next.js (`tsc --noEmit`) 0 errors; Desktop (`tsc --noEmit`) 0 errors.
+  - Prisma validation (`prisma validate`): PASSED (schema valid).
+- **Known Gaps / Notes**:
+  - Strictly development environment and isolated sandboxes only.
+  - Zero production database migrations applied (production remains strictly at 20 applied migrations).
+  - Zero modifications to live financial or student records.
+  - Stage 6 (Production Deployment Gate) awaits Founder review and authorization under Master Rule 18.
