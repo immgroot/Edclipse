@@ -381,7 +381,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
       - Desktop Vite build: built in 2.12s (Exit 0).
       - Desktop Vitest: 144/144 tests passing.
       - Backend security suite: 46/46 assertions passing.
-      - Web & Desktop TypeScript (`tnpx tsc --noEmit`): 0 errors.
+      - Web & Desktop TypeScript (`npx tsc --noEmit`): 0 errors.
   12. Built interactive verification studio (`prototypes/brand-horizon-e/index.html`) and captured dual-theme proof screenshots.
   13. Authored master brand specification (`brain/EDCLIPSE_HORIZON_E_BRAND_SPECIFICATION.md`).
 - **Target Surfaces**: Brand SVGs, web icons, desktop Tauri icons, centralized brand components, theme provider, globals.css, layout.tsx, and verification suites.
@@ -400,7 +400,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   4. Executed post-merge verification suite:
      - Theme persistence unit tests: 25/25 passed.
      - Real Playwright Chromium E2E browser suite: 26/26 passed.
-     - Web & Desktop TypeScript (`tnpx tsc --noEmit`): 0 errors.
+     - Web & Desktop TypeScript (`npx tsc --noEmit`): 0 errors.
      - Desktop Vitest test battery: 144/144 passed across 14 test suites.
      - Focused backend security suite: 46/46 passed.
   5. Enforced Rule 18 release boundaries: zero deployment to Contabo VPS (`169.58.74.10`), zero publication of desktop installer, all 4 physical release gates remain OPEN.
@@ -428,7 +428,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Desktop: `apps/edclipse-desktop/src/views/AboutView.tsx` adopting `Button`, `Badge`, and `Card`.
   6. Visual Verification Studio & Playwright Proofs: Built `prototypes/phase-2-8-batch-1/index.html` and captured 8 high-resolution screenshots covering Desktop dark/light, Mobile dark/light, and component closeups into `prototypes/phase-2-8-batch-1/screenshots/` and `brain/screenshots/`.
   7. Rigorous verification:
-     - Web & Desktop TypeScript (`tnpx tsc --noEmit`): 0 errors.
+     - Web & Desktop TypeScript (`npx tsc --noEmit`): 0 errors.
      - Desktop Vitest Suite: 144/144 tests passed (100% green).
      - Theme Unit Tests: 25/25 passed.
      - Playwright Chromium E2E: 26/26 passed.
@@ -499,8 +499,8 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   2. Pre-merge safeguard verification: confirmed head commit `dd4b822`, GitHub Actions CI green, 0 blocking reviews, 0 inline comments, mergeable clean.
   3. PR #31 squash-merged into `main` via GitHub API with resulting main commit SHA `e46cfddc4b3e8e67f1c940415e7670ea77ef33b9`.
   4. Post-merge verification checks executed on `main` (100% Green):
-     - Web TypeScript (`tnpx tsc --noEmit`): 0 errors.
-     - Desktop TypeScript (`tnpx tsc --noEmit`): 0 errors.
+     - Web TypeScript (`npx tsc --noEmit`): 0 errors.
+     - Desktop TypeScript (`npx tsc --noEmit`): 0 errors.
      - Refinement Test Suite (`tests/test_batch_1_refinements.ts`): 109/109 assertions passing.
      - Desktop Vitest Battery (`vitest run --run`): 15/15 test files, 162/162 tests passing.
      - Theme Trimodal Suite (`test_theme_initialization_and_persistence.ts`): 25/25 passing.
@@ -601,7 +601,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - `src/app/courses/page.tsx` & `src/components/courses/CourseCatalogClient.tsx`: Trimodal search and filter bar, horizontal category pills, accessible mobile filter drawer (`#catalog-mobile-filter-drawer`) with focus trap, backdrop, and Esc key dismissal, and responsive 4-column course grid.
      - `src/app/courses/[slug]/page.tsx` & `src/app/courses/[slug]/CourseOverviewClient.tsx`: Responsive 2:1 desktop layout with sticky pricing rail (`lg:sticky lg:top-24`) and stacked mobile pricing card (`order-first lg:order-none`), Competencies & Learning Outcomes card, Curriculum Accordion with WAI-ARIA semantics (`aria-expanded`, `aria-controls`, `role="region"`), authentic `FREE PREVIEW` badge with playable preview links, and Verified Student Reviews & Ratings section.
   2. Full Verification Battery (100% green):
-     - Web & Desktop TypeScript: 0 errors (`npx tnpx tsc --noEmit`).
+     - Web & Desktop TypeScript: 0 errors (`npx tsc --noEmit`).
      - Batch 1 Refinement Suite: 109/109 assertions passed (`tests/test_batch_1_refinements.ts`).
      - Theme Initialization & Persistence Suite: 25/25 assertions passed (`tests/test_theme_initialization_and_persistence.ts`).
      - Batch 2 Storefront UI Integration Suite: 20/20 assertions passed (`tests/test_batch_2_storefront_ui.ts`).
@@ -773,7 +773,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - `/notes` (`src/app/notes/page.tsx`): Centralized study notebook with course/lecture deep links and note deletion.
      - `src/app/globals.css`: Added `.btn-specular` highlight animation utility.
   3. **Verification Battery**:
-     - `npx tnpx tsc --noEmit`: Passed with **0 errors**.
+     - `npx tsc --noEmit`: Passed with **0 errors**.
      - `npm run build`: Next.js production build compiled **39/39 routes cleanly** with 0 errors.
      - `tests/test_phase_2_8_batch_3_learner_space_regression.ts`: Passed **12/12 gates 100% green** (Registration consent gating, referral 0-credit invariant, regional billing locking, DEC-028 30-day course redemption, and Bunny Stream forensic watermark integrity).
      - `tests/test_middleware_routing_dec_025.ts`: Passed **50/50 tests 100% green**.
@@ -833,7 +833,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - `src/app/faq/page.tsx` & `src/app/contact/page.tsx`: Searchable FAQ accordion with category filters (Billing, Membership, Security, Video) and instant expand/collapse controls; 3 contact channels (Support Desk, Discord Community, Direct Email), 24-hour rate-limited inquiry form with live countdown timer (`formatCooldown`), and Discord community bridge.
      - `src/app/terms/page.tsx`, `src/app/privacy/page.tsx`, `src/app/copyright/page.tsx`: Modernized into Sovereign Amethyst container and typography cards while preserving 100% of approved legal clauses, wording, forensic watermarking notices (`EDCLIPSE@username`), wallet non-refundability terms, and DMCA notice procedures verbatim (Contract Exception #4).
   2. Automated Verification Battery:
-     - TypeScript typecheck (`tnpx tsc --noEmit`): Passed with **0 errors**.
+     - TypeScript typecheck (`npx tsc --noEmit`): Passed with **0 errors**.
      - Next.js production build (`next build`): All 39 static and dynamic routes compiled successfully with **0 errors**.
      - Focused Batch 4 Regression Battery (`tests/test_phase_2_8_batch_4_account_wallet_rewards_regression.ts`): Passed **21/21 gates 100% green**.
      - Cumulative Phase 2.8 Regression Assertions: **241/241 PASSED, 0 FAILED**.
@@ -894,7 +894,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Sensitive action protection: `LockedControl.tsx`, `ApprovalCenter.tsx`, `BreakGlassBanner.tsx`, `BranchCeilingModal.tsx`.
      - Full supporting modal suite: `BunnyBulkImportModal.tsx`, `BunnyVideoPickerModal.tsx`, `LectureSubtitlesModal.tsx`, `CustomRoleBuilderModal.tsx`, `ConsoleAccessDesigner.tsx`, `SlaPolicyModal.tsx`, `Staff360Drawer.tsx`, `TeamArchiveModal.tsx`.
   3. Automated Verification Battery:
-     - TypeScript typecheck (`tnpx tsc --noEmit`): Passed with **0 errors**.
+     - TypeScript typecheck (`npx tsc --noEmit`): Passed with **0 errors**.
      - Next.js production build (`next build`): All 39 static and dynamic routes compiled successfully with **0 errors**.
      - Comprehensive Batch 5 Regression Battery (`tests/test_phase_2_8_batch_5_admin_staff_console_regression.ts`): Passed **40/40 assertions across 16 gates 100% green**.
      - Cumulative Phase 2.8 Regression Assertions: **281/281 PASSED, 0 FAILED**.
@@ -1003,7 +1003,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   5. Automated Verification & Regression Battery:
      - Expanded Vitest test battery with `apps/edclipse-desktop/src/test/batch-6-desktop-ui.test.tsx` (10 tests).
      - Executed full Vitest suite: Passed **16/16 test files, 172/172 tests 100% GREEN in 14.77s**.
-     - Executed TypeScript typecheck: `tnpx tsc --noEmit` passed with 0 errors.
+     - Executed TypeScript typecheck: `npx tsc --noEmit` passed with 0 errors.
      - Executed production Vite build: `vite build` completed cleanly in 1.95s with 2,020 modules transformed.
   6. CodeRabbit Review & Remediation:
      - Executed `coderabbit review --agent --uncommitted --include-untracked`.
@@ -1060,7 +1060,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   6. Automated Test Suite Expansion:
      - Expanded `apps/edclipse-desktop/src/test/batch-6-desktop-ui.test.tsx` to 17 comprehensive assertions (added tests for theme toggle, unprivileged SSO hiding, expired session SSO hiding, `LockedWelcomeScreen` fail-closed rendering, and unverified GPU warning).
      - Executed full Vitest battery: **16/16 test files passed, 179/179 tests passed 100% GREEN in 14.45s**.
-     - TypeScript typecheck (`tnpx tsc --noEmit`): Passed with 0 errors.
+     - TypeScript typecheck (`npx tsc --noEmit`): Passed with 0 errors.
      - Production Vite build: Compiled cleanly in 1.99s with 2,020 modules transformed.
   7. Rule 18 Physical Gates & Stop Condition:
      - Gate 1: Contabo VPS `169.58.74.10` — **LOCKED / BLOCKED** (0 deployments).
@@ -1100,7 +1100,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Added `apps/edclipse-desktop/src/test/batch-6-operational-views.test.tsx` with 14 new comprehensive assertions.
      - Total Vitest tests: **193/193 passed 100% green across 17 test files**.
   4. TypeScript & Build:
-     - `tnpx tsc --noEmit`: 0 errors.
+     - `npx tsc --noEmit`: 0 errors.
      - `npm run build`: Vite production build passed in 2.16s with 33 optimized chunks.
   5. 40 Visual Proofs Captured:
      - Captured all 40 visual proofs across 1024px, 1440px, 1920px, light & dark modes, modals, and edge states.
@@ -1169,7 +1169,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   - `tests/test_phase_2_10_credit_engine.ts`: 15/15 tests passed 100% green.
   - `tests/test_dec_027_starter_credit_pause.ts`: 5/5 tests passed 100% green.
   - `tests/test_dec_029_ad_exemption.ts`: 5/5 tests passed 100% green.
-  - TypeScript: `tnpx tsc --noEmit` passed with 0 errors.
+  - TypeScript: `npx tsc --noEmit` passed with 0 errors.
   - Desktop Vitest: 17/17 test files passed, 193/193 tests 100% green.
   - Next.js Production Build: 39 static and dynamic routes compiled and optimized cleanly with 0 errors.
 - **CodeRabbit Review Remediations**:
@@ -1225,7 +1225,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   - `tests/test_phase_2_10_credit_engine.ts`: 15/15 unit assertions passed 100% green.
   - `tests/test_dec_027_starter_credit_pause.ts`: 5/5 tests passed 100% green.
   - `tests/test_dec_029_ad_exemption.ts`: 5/5 tests passed 100% green.
-  - TypeScript: `tnpx tsc --noEmit` passed with 0 errors.
+  - TypeScript: `npx tsc --noEmit` passed with 0 errors.
   - Desktop Vitest: 17/17 test files passed, 193/193 tests 100% green.
   - Next.js Production Build: 39 static and dynamic routes compiled and optimized cleanly with 0 errors.
 - **Rule 18 Physical Gates**:
@@ -1281,7 +1281,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   - `tests/test_real_postgres_phase_2_11_membership_lifecycle.ts`: 24 scenarios, **89/89 assertions passed 100% GREEN** against live PostgreSQL 16 database (expanded with repeated early renewals, partial credit usage, zero remaining credits, boundary allowance replacement, and concurrent early renewals).
   - Desktop Vitest (`apps/edclipse-desktop`): 193/193 tests passed (17 files).
   - Next.js Production Build (`pnpm run build`): 39/39 static routes generated cleanly.
-  - TypeScript (`tnpx tsc --noEmit`): 0 errors.
+  - TypeScript (`npx tsc --noEmit`): 0 errors.
   - CodeRabbit CLI: Review completed cleanly (all 6 findings remediated, 0 remaining).
 - **Rule 18 Physical Gates**:
   * Gate 1 (Production VPS Deployment): **LOCKED / BLOCKED** (0 deployments to `169.58.74.10`).
@@ -1304,7 +1304,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   - `tests/test_dec_027_starter_credit_pause.ts`: 5/5 assertions passed 100% GREEN.
   - `tests/test_dec_029_ad_exemption.ts`: 5/5 assertions passed 100% GREEN.
   - Desktop Vitest (`apps/edclipse-desktop`): 193/193 tests passed (17 files).
-  - TypeScript (`tnpx tsc --noEmit`): 0 errors.
+  - TypeScript (`npx tsc --noEmit`): 0 errors.
   - Next.js Production Build (`pnpm run build`): 39/39 routes compiled successfully.
 - **Real Hardware / Release Gates**: Production VPS deployment strictly locked under Rule 18 (0 VPS deployments, 0 production DB migrations, 0 desktop installer releases).
 - **Status**: **`LOCALLY VERIFIED`**
@@ -1329,7 +1329,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   - `tests/test_real_postgres_starter_concurrency.ts`: 7 scenarios, **27/27 assertions passed 100% GREEN**.
   - Desktop Vitest (`apps/edclipse-desktop`): 193/193 tests passed (17 files).
   - Next.js Production Build (`npm run build`): 39/39 static routes generated cleanly.
-  - TypeScript (`tnpx tsc --noEmit`): 0 errors.
+  - TypeScript (`npx tsc --noEmit`): 0 errors.
   - CodeRabbit CLI: Review completed cleanly (0 Critical, 0 Major findings; all feedback addressed and verified).
 - **Rule 18 Physical Gates**:
   * Gate 1 (Production VPS Deployment): **LOCKED / BLOCKED** (0 deployments to `169.58.74.10`).
@@ -1359,7 +1359,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   - `tests/test_real_postgres_starter_concurrency.ts`: 7 scenarios, **27/27 assertions passed 100% GREEN**.
   - Desktop Vitest (`apps/edclipse-desktop`): 193/193 tests passed (17 files).
   - Next.js Production Build (`npm run build`): 39/39 static routes generated cleanly.
-  - TypeScript (`tnpx tsc --noEmit`): 0 errors.
+  - TypeScript (`npx tsc --noEmit`): 0 errors.
   - CodeRabbit CLI: Review completed cleanly (0 Critical, 0 Major, 0 unresolved Minor findings).
 - **Rule 18 Physical Gates**:
   * Gate 1 (Production VPS Deployment): **LOCKED / BLOCKED** (0 deployments to `169.58.74.10`).
@@ -1387,7 +1387,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   - `tests/test_real_postgres_starter_concurrency.ts`: **27/27 PASSED (100% GREEN)** on live PostgreSQL 16.
   - Desktop Vitest (`apps/edclipse-desktop`): **193/193 PASSED (100% GREEN)**.
   - Next.js Production Build (`npm run build`): **39/39 routes compiled cleanly**.
-  - TypeScript Typecheck (`tnpx tsc --noEmit`): **0 errors**.
+  - TypeScript Typecheck (`npx tsc --noEmit`): **0 errors**.
   - CodeRabbit CLI: **0 findings**.
 - **Rule 18 Physical Gates**:
   * Gate 1 (Production VPS Deployment): **LOCKED / BLOCKED** (0 deployments to `169.58.74.10`).
@@ -2079,7 +2079,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   - **Phase D (Admin Console Corrections)**: Fixed Payments table rows (`dark:bg-[#12121a] bg-white hover:dark:bg-[#181824] hover:bg-stone-50/80`), header contrast, and status badges; fixed Console Access Designer capability panel backgrounds; cleaned corrupted class prefixes (`dark:dark:`, `dark:hover:dark:`) in FAQ manager; improved Support Desk ticket selection, triage panels, and internal note bubble contrast; prevented Audit Center hover text inversion; normalized draft/published pills in Course Management; normalized 29 inverted hover occurrences across 23 admin and shared modal files.
   - **Phase E (Shared Component Quality Hardening)**: Modernized `Modal.tsx` and `ConfirmDialog.tsx` with theme-aware tokens; verified `Badge.tsx` semantic contrast across all variants.
   - **Phase F (Automated Verification & Contrast Mathematics)**:
-    * TypeScript Strict Check: `npx tnpx tsc --noEmit` exited code 0 with zero errors.
+    * TypeScript Strict Check: `npx tsc --noEmit` exited code 0 with zero errors.
     * Next.js Production Build: `npx next build` exited code 0, generating all 39 static routes without errors.
     * Theme Initialization & Persistence Suite: `tests/test_theme_initialization_and_persistence.ts` passed 25/25 assertions (100%).
     * UI Theme Hardening Suite: `tests/test_ui_theme_consistency_hardening.ts` passed 42/42 assertions (100%).
@@ -2101,7 +2101,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Switched to `main` and executed clean fast-forward merge (zero conflicts). Merged commit SHA on `main`: `7ee0ff2084c8a5a7ad8ba3db56f1a8e10ff4fa31`.
     * Verified final diff: 41 files changed, 2,310 insertions(+), 423 deletions(-). Zero schema changes, zero database migrations, zero auth/session modifications, zero payment logic changes.
   - **Verification on main (100% Green across 116 assertions)**:
-    * `npx tnpx tsc --noEmit` &rarr; 0 errors.
+    * `npx tsc --noEmit` &rarr; 0 errors.
     * `tests/test_theme_initialization_and_persistence.ts` &rarr; 25/25 passed.
     * `tests/test_ui_theme_consistency_hardening.ts` &rarr; 43/43 passed.
     * `scripts/run_visual_qa_audit.cjs` &rarr; 48/48 real-rendered Playwright visual QA scenarios passed across 12 core routes in light and dark mode on desktop and mobile viewports.
@@ -2205,7 +2205,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Desktop Vitest: 19 test files passed, 212/212 tests passed (100% green).
     * Rust Unit Tests: 8/8 tests passed in `src-tauri`.
     * Username Standalone Suite: 13/13 assertions passed (100% green).
-    * Web TypeScript: `npx tnpx tsc --noEmit` passed with 0 errors.
+    * Web TypeScript: `npx tsc --noEmit` passed with 0 errors.
     * Next.js Production Build: `npm run build` passed with 0 errors (all 39 routes compiled).
 - **Target Surfaces**: `apps/edclipse-desktop/sidecar/translation_engine.py`, `apps/edclipse-desktop/sidecar/engine.py`, `apps/edclipse-desktop/src-tauri/src/lib.rs`, `apps/edclipse-desktop/src/services/tauri.ts`, `apps/edclipse-desktop/src/views/SubtitleStudioView.tsx`, `packages/contracts/src/video/index.ts`, `src/lib/username.ts`, `prisma/schema.prisma`, `prisma/migrations/20261028120000_add_user_username/`, `tests/username.test.ts`, `apps/edclipse-desktop/src/test/subtitle-translation.test.tsx`, `EDCLIPSE_ADVERTISING_ENGINE_FEASIBILITY_STUDY.md`, `EDCLIPSE_WINDOWS_CODE_SIGNING_ASSESSMENT.md`.
 - **Git Branch**: `feat/phase-3-1-subtitle-translation-media-sync`
@@ -2482,7 +2482,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Synchronized `tests/test_theme_initialization_and_persistence.ts` (25/25 passed).
     * Verified `tests/test_ui_theme_consistency_hardening.ts` (43/43 passed).
     * Regression tests: `tests/test_batch_1_refinements.ts` (109/109 passed), `tests/test_batch_2_storefront_ui.ts` (20/20 passed), `tests/test_dec_030_membership_allowances.ts` (7/7 passed), `tests/username.test.ts` (4/4 passed), `tests/test_desktop_mandatory_auth_suite.ts` (27/27 passed).
-    * `tnpx tsc --noEmit` compiled with 0 errors.
+    * `npx tsc --noEmit` compiled with 0 errors.
     * Zero production deployment, zero container restarts, zero database mutations. Live v1.26.0 soak active on VPS.
 - **Target Surfaces**: `src/app/layout.tsx`, `src/components/theme/ThemeProvider.tsx`, `src/components/theme/ThemeToggle.tsx`, `src/components/Navbar.tsx`, `src/components/Footer.tsx`, `src/components/admin/AdminNav.tsx`, `src/components/brand/EdclipseLogo.tsx`, `src/app/globals.css`, `src/app/api/membership/tiers/route.ts`, `src/app/api/checkout/config/route.ts`, `src/app/api/checkout/create-order/route.ts`, `src/app/api/courses/[slug]/route.ts`, `src/app/api/courses/route.ts`, `src/lib/course-access-resolver.ts`, `src/app/subscribe/page.tsx`, `src/app/admin/membership-tiers/page.tsx`, `tests/test_dark_theme_and_regional_pricing_verification.ts`, `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`.
 - **Git Branch**: `feat/dark-only-theme-and-regional-pricing-fix`
@@ -2522,7 +2522,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * `tests/test_dec_030_membership_allowances.ts`: 7/7 PASSED.
     * `tests/username.test.ts`: 4/4 PASSED.
     * `tests/test_desktop_mandatory_auth_suite.ts`: 27/27 PASSED.
-    * `tnpx tsc --noEmit`: 0 errors.
+    * `npx tsc --noEmit`: 0 errors.
     * Total local assertions: **345/345 PASSED (100%)**.
   - **GitHub Actions CI Status**:
     * Run `40741902227` (`0dd6892`): `completed / success` (30/30 steps).
@@ -2721,7 +2721,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Created PR #43: `https://github.com/immgroot/Edclipse/pull/43`.
     * Executed CodeRabbit review: Remediated minor personal email references in documentation, header merging drops, and object flattening. Final scan: **0 findings (100% clean)**.
     * Test Suite: `tests/test_admin_user_api_security_and_bigint.ts` passed **88/88 assertions (100% green)**.
-    * TypeScript check: `tnpx tsc --noEmit` passed with 0 errors.
+    * TypeScript check: `npx tsc --noEmit` passed with 0 errors.
     * Existing regression suites (Financial Integrity, Theme, Admin Staff Console 40/40) passed 100% green.
     * Pre-merge CI Run `41112541843` completed successfully (30/30 steps pass).
   - **Authorized Squash-Merge & Post-Merge CI Verification (Phase 4)**:
@@ -2881,7 +2881,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * `tests/test_subscription_expiry_runner.ts`: **93/93 assertions passed (100% GREEN)**.
     * `tests/test_dec_026_manual_renewal.ts`: **4/4 passed (100% GREEN)**.
     * `tests/test_admin_user_api_security_and_bigint.ts`: **88/88 passed (100% GREEN)**.
-    * TypeScript Compilation (`pnpm exec tnpx tsc --noEmit`): **0 errors**.
+    * TypeScript Compilation (`pnpm exec npx tsc --noEmit`): **0 errors**.
     * Next.js Production Build (`pnpm run build`): **All 39 static and dynamic routes compiled successfully with 0 errors**.
   - **9. CodeRabbit AI Review Remediation**:
     * Remediated all 3 review findings: (1) handled users without email in retry flow to prevent infinite failure loops; (2) implemented dedicated `pg.Client` for session advisory lock to eliminate Prisma connection-pool drift; (3) synchronously set in-process guard to prevent check-then-act races.
@@ -2937,7 +2937,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * `tests/test_subscription_expiry_runner.ts`: **124/124 passed (100% GREEN)**.
     * `tests/test_dec_026_manual_renewal.ts`: **4/4 passed (100% GREEN)**.
     * `tests/test_admin_user_api_security_and_bigint.ts`: **88/88 passed (100% GREEN)**.
-    * TypeScript Compilation (`pnpm exec tnpx tsc --noEmit`): **0 errors**.
+    * TypeScript Compilation (`pnpm exec npx tsc --noEmit`): **0 errors**.
     * Next.js Production Build (`pnpm run build`): **All 39 static and dynamic routes compiled successfully with 0 errors**.
   - **8. Governance Invariants (Master Rule 18)**:
     * Zero production database migrations. Zero production schema mutations.
@@ -3129,7 +3129,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Expanded test suite from 141 to **174 passing assertions** across 8 sections in `tests/test_subscription_expiry_runner.ts`.
     * Verified service token authentication, session cookie rejection, dry-run auth gates, middleware pass-through, candidate batch ceiling (50), circuit breaker trips (first-dispatch and retry paths), advisory lock release, and paginated cohort traversal.
   - **5. Code Quality & Build Verification**:
-    * TypeScript typecheck clean (`pnpm exec tnpx tsc --noEmit` exited 0).
+    * TypeScript typecheck clean (`pnpm exec npx tsc --noEmit` exited 0).
     * Next.js production build clean (`prisma generate && next build` exited 0 across all 39 routes).
     * CodeRabbit CLI reviews executed: 3 review iterations resolved all critical and major findings (unified dispatch helper, error classification, pagination tiebreaker, mock unlock discrimination).
   - **6. Production Runbook & Release Governance**:
@@ -3437,7 +3437,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
       15. Full end-to-end correlation from outbound dispatch to webhook delivery.
     * Results: **15/15 Scenarios PASSED (100% GREEN)**.
     * Re-ran Stage B regression battery `tests/test_subscription_expiry_runner.ts`: **174/174 assertions PASSED (100% GREEN)**. Total: **189/189 assertions passing**.
-    * Static type checking: `pnpm.cmd exec tnpx tsc --noEmit` exited with 0 errors.
+    * Static type checking: `pnpm.cmd exec npx tsc --noEmit` exited with 0 errors.
   - **8. Draft PR Preparation & Rule 18 Hold**:
     * Prepared Draft Pull Request on branch `feat/phase-4-1-resend-webhook-observability` targeting `main`.
     * All changes held in local/PR state awaiting founder authorization. Production deployment, merging, and production database migrations remain strictly prohibited.
@@ -3479,7 +3479,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Expanded `tests/test_resend_webhook_security.ts` to **22 comprehensive scenarios**: all 22 passed (100% green).
     * Re-ran Stage B expiry runner regression battery `tests/test_subscription_expiry_runner.ts`: **174/174 assertions passed (100% green)**. Total: **196/196 test assertions passing**.
     * Authored `tests/test_real_postgres_resend_webhooks.ts` for real PostgreSQL 16 transactional integration. Added step to `.github/workflows/payments-postgresql-integration.yml`.
-    * TypeScript typecheck clean (`pnpm exec tnpx tsc --noEmit` exited with 0 errors).
+    * TypeScript typecheck clean (`pnpm exec npx tsc --noEmit` exited with 0 errors).
   - **8. Master Rule 18 Boundary**:
     * PR #48 remains strictly in **DRAFT** state. Merge, production deployment, production database migrations, and live Resend webhook activation remain prohibited under Rule 18.
 - **Active Baseline Commit**: `c7c443b95936f87d182427dc3827fe14af4e99a5`
@@ -3525,7 +3525,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
       7. Legitimate provider traffic exceeding 60 requests/minute where configured policy permits it.
       8. Correct HTTP responses after committed webhook processing.
     * Re-ran Stage B expiry runner regression battery: **174/174 PASSED (100% green)**. Total unit assertions: **199/199 green**.
-    * TypeScript typecheck clean (`pnpm exec tnpx tsc --noEmit` exited with 0 errors).
+    * TypeScript typecheck clean (`pnpm exec npx tsc --noEmit` exited with 0 errors).
     * Next.js production build clean (`pnpm run build` exited with code 0).
   - **4. Governance Boundaries Under Rule 18**:
     * PR #48 remains strictly in **DRAFT** state. Merge, production deployment, production database migrations, and live Resend webhook activation remain prohibited under Rule 18.
@@ -3569,7 +3569,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
       - Result: **31/31 PASSED (100% green)**.
     * Updated real PostgreSQL 16 test suite in `tests/test_real_postgres_resend_webhooks.ts` with dedicated tests for all 6 required flows (Tests 5A, 5B, 5C, 5D, 3, 4).
     * Re-ran Stage B regression battery `tests/test_subscription_expiry_runner.ts`: **174/174 PASSED (100% green)**. Total assertions: **205/205 green**.
-    * TypeScript typecheck clean (`pnpm exec tnpx tsc --noEmit` exited with 0 errors).
+    * TypeScript typecheck clean (`pnpm exec npx tsc --noEmit` exited with 0 errors).
     * Next.js production build clean (`pnpm run build` exited with code 0).
   - **5. Master Rule 18 Boundary**:
     * PR #48 remains strictly in **DRAFT** state. Merge, production deployment, production database migrations, and live Resend webhook activation remain prohibited under Rule 18.
@@ -3764,7 +3764,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Unit & Service Suite (`tests/test_webhook_secret_interlock_resolution.ts`): 10/10 assertions PASS (unconfigured secret fails closed, forged signature rejected with 401, valid secret verified, utilities unaffected).
     * Webhook Security Suite (`tests/test_resend_webhook_security.ts`): 31/31 scenarios PASS (Scenario 21 explicitly confirms missing secret fails closed with HTTP 500).
     * Subscription Expiry Suite (`tests/test_subscription_expiry_runner.ts`): 174/174 assertions PASS.
-    * Static Typecheck: `pnpm exec tnpx tsc --noEmit` &rarr; 0 errors across entire codebase.
+    * Static Typecheck: `pnpm exec npx tsc --noEmit` &rarr; 0 errors across entire codebase.
     * Authentic Container Probe on VPS: Booted isolated `edclipse-web:candidate-v1.27.3-76dd4eb` probe container without network/db mutations:
       - Empty POST: `HTTP 400 Bad Request` (Bounded body defense verified).
       - POST with payload: `HTTP 500 Internal Server Error` (Fail-closed secret defense verified).
@@ -3860,7 +3860,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   - **3. Test Battery Execution (100% GREEN)**:
     * `tests/test_resend_webhook_security.ts`: **31/31 PASSED (100%)**.
     * `tests/test_subscription_expiry_runner.ts`: **174/174 PASSED (100%)**.
-    * Static typecheck (`tnpx tsc --noEmit`): **0 errors**.
+    * Static typecheck (`npx tsc --noEmit`): **0 errors**.
   - **4. Resend Configuration Requirements Determined**:
     * Production webhook URL: `https://edclipse.com/api/webhooks/resend`.
     * Subscribed events: `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`.
@@ -4102,7 +4102,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Re-exported in `packages/contracts/src/payments/index.ts` and verified with `tsc --build packages/contracts` (PASS, 0 errors).
   - **5. Comprehensive Verification Battery (100% GREEN)**:
     * Authored and executed `tests/test_phase_4_2_stage1_contracts_and_schema.ts`: 19/19 assertions PASSED across 5 gates (Prisma delegates, fingerprint disambiguation, formula sanitization, DLQ delay math, DTO compatibility).
-    * Next.js TypeScript check (`tnpx tsc --noEmit`): PASSED with 0 errors.
+    * Next.js TypeScript check (`npx tsc --noEmit`): PASSED with 0 errors.
     * Credit engine regression (`test_phase_2_10_credit_engine.ts`): 15/15 PASSED.
     * DEC-027 pause engine regression (`test_dec_027_starter_credit_pause.ts`): 5/5 PASSED.
     * DEC-029 ad exemption regression (`test_dec_029_ad_exemption.ts`): 5/5 PASSED.
@@ -4169,7 +4169,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Automatic sandbox teardown completed with zero residue.
   - **6. Full Reconciled Automated Regression Suite (370 / 370 PASSED)**:
     * Hardened Stage 1 verification battery (`test_phase_4_2_stage1_contracts_and_schema.ts`): 40/40 assertions PASSED across 7 gates.
-    * Next.js TypeScript check (`tnpx tsc --noEmit`): PASSED (0 errors).
+    * Next.js TypeScript check (`npx tsc --noEmit`): PASSED (0 errors).
     * Shared contracts build (`tsc --build packages/contracts`): PASSED (0 errors).
     * Desktop Vitest test suite (`apps/edclipse-desktop`): 214/214 tests PASSED across 19 test files.
     * Credit engine regression (`test_phase_2_10_credit_engine.ts`): 15/15 PASSED.
@@ -4253,7 +4253,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Financial integrity & regional pricing regression (`test_pricing_and_financial_integrity.ts`): 28/28 PASSED.
     * Resend webhook security regression (`test_resend_webhook_security.ts`): 31/31 PASSED.
     * Reconciled platform total: 76 + 40 + 12 + 32 + 214 + 15 + 5 + 5 + 28 + 31 = 458 assertions (100% GREEN).
-    * Next.js TypeScript check (`tnpx tsc --noEmit`): PASSED (0 errors).
+    * Next.js TypeScript check (`npx tsc --noEmit`): PASSED (0 errors).
     * Shared contracts build (`tsc --build packages/contracts`): PASSED (0 errors).
     * Prisma validation (`prisma validate`): PASSED (schema valid).
   - **7. Master Rule 18 Invariants Preserved**:
@@ -4383,8 +4383,8 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Resend webhook security regression: 31/31 PASSED.
     * Desktop Vitest test suite: 225/225 tests PASSED.
     * Reconciled platform total: 498 automated assertions + 225 Vitest tests = 723 verified tests/assertions (100% GREEN).
-    * Next.js TypeScript check (`tnpx tsc --noEmit`): PASSED (0 errors).
-    * Desktop TypeScript check (`tnpx tsc --noEmit`): PASSED (0 errors).
+    * Next.js TypeScript check (`npx tsc --noEmit`): PASSED (0 errors).
+    * Desktop TypeScript check (`npx tsc --noEmit`): PASSED (0 errors).
     * Prisma schema validation (`prisma validate`): PASSED (schema valid).
   - **8. Master Rule 18 Invariants Preserved**:
     * Strictly development environment only.
@@ -4446,7 +4446,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
     * Re-exported Phase 4.2 DTOs in `apps/edclipse-desktop/src/types/index.ts`.
     * Aligned navigation entries in `Sidebar.tsx` and `TitleBar.tsx` breadcrumbs.
     * Routed `ReconciliationView` and `DLQManagerView` in `App.tsx`.
-    * Cleaned up unused imports/variables; verified 0 errors in root Next.js (`tnpx tsc --noEmit`) and Desktop (`cd apps/edclipse-desktop && npx tnpx tsc --noEmit`).
+    * Cleaned up unused imports/variables; verified 0 errors in root Next.js (`npx tsc --noEmit`) and Desktop (`cd apps/edclipse-desktop && npx tsc --noEmit`).
     * Desktop Vitest suite: 225/225 passed across 21 test files.
   - **6. Audited Non-Overlapping Regression Ledger (589 Tests & Checks 100% Green)**:
     * Stage 1 Contracts & Schema (`test_phase_4_2_stage1_contracts_and_schema.ts`): 40/40 PASSED.
@@ -4513,8 +4513,8 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Shared contracts build: PASS (0 errors).
      - Next.js production build (`npm run build`): PASS (0 errors, 39 routes compiled).
      - Desktop production build (`npm --prefix apps/edclipse-desktop run build`): PASS (0 errors, built in 2.72s).
-     - Root Next.js TypeScript check (`npx tnpx tsc --noEmit`): PASS (0 errors).
-     - Desktop TypeScript check (`cd apps/edclipse-desktop && npx tnpx tsc --noEmit`): PASS (0 errors).
+     - Root Next.js TypeScript check (`npx tsc --noEmit`): PASS (0 errors).
+     - Desktop TypeScript check (`cd apps/edclipse-desktop && npx tsc --noEmit`): PASS (0 errors).
      - Prisma schema validation (`npx prisma validate`): PASS (valid).
   9. **Reconciled Grand Total Non-Overlapping Regression Suite**:
      - Node/TSX CLI Assertions: 772 (Phase 4.2) + 84 (Platform) = **856 CLI Assertions** (100% Green).
@@ -4528,3 +4528,42 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Active Image Digest**: `sha256:521f39a12b3abf48bff759d2b2eb47fada04edb765988785b9748b9d085daf6d`
 - **Active Database Migrations**: 20 (Production strictly at 20 applied migrations)
 - **Status**: **PHASE 4.2 STAGE 6 COMPLETE — RELEASE CANDIDATE PACKAGED (v1.28.0-rc.1) — LOCAL DEVELOPMENT & ISOLATED SANDBOX ONLY — RULE 18 STRICTLY ENFORCED**
+
+---
+
+### Motion 32: Phase 4.2 Controlled Merge to Main, Pre-Merge Safety Verifications, Post-Merge CI Green, and Production Holding Gate
+- **Timestamp**: 2026-11-02T12:44:00+05:00
+- **Driver**: Founder Directive 16: Phase 4.2 Controlled Merge to Main
+- **Milestone**: Phase 4.2 Commercial Payment Reconciliation Automation & DLQ (v1.28.0-rc.1)
+- **Scope**: Pre-merge verification, Draft PR #49 ready-for-review transition, squash-merge into `main`, post-merge CI verification, migration recovery strategy clarification, and production gating under Master Rule 18.
+- **Actions Completed**:
+  1. **Pre-Merge Safety Verification**:
+     - Verified PR #49 targeted `main` with exact head SHA `8105220cda9b08f4fde8a9ff2309cfb39c610c81` and 0 unexpected commits.
+     - Verified pre-merge GitHub Actions CI run 41404562145 on head SHA `8105220` passed 100% green across all 27 verification steps.
+     - Confirmed clean mergeability with 0 merge conflicts.
+     - Confirmed 0 Critical and 0 Major security findings remaining.
+     - Documented safety justification for the 2 CodeRabbit advisories (advisory-only candidate scoring without settlement authority, and idempotent DLQ state handling with audit trails).
+     - Confirmed 10/10 financial security invariants active (single settlement authority, BigInt minor math, monotonic lease fencing, HMAC proof binding, formula injection neutralization).
+     - Confirmed production DLQ worker runner disabled by default (`DLQ_WORKER_ENABLED !== 'true'`).
+     - Confirmed Migration 21 unapplied in production (production database remains strictly at 20 migrations).
+  2. **Migration Recovery Strategy Clarification (Directive 16)**:
+     - Clarified that destructive schema rollback (`DROP TABLE ... CASCADE`) is strictly appropriate only in development, testing, and disposable sandbox environments where tables contain no production records requiring preservation.
+     - Established non-destructive forward recovery (corrective forward-only migrations or idempotent SQL repairs) as the mandatory production recovery policy to preserve audit provenance and financial history.
+  3. **Controlled Squash-Merge of PR #49 into `main`**:
+     - Marked PR #49 ready for review via GitHub GraphQL API.
+     - Executed squash merge of PR #49 into `main` via GitHub API with message: `feat(payments): Phase 4.2 commercial payment reconciliation and DLQ (#49)`.
+     - Resulting merge commit SHA on `main`: `a0f0d3fd42dc65edb254d2ccdf3b6e9f58bd2bec`.
+     - PR #49 state confirmed `closed` and `merged: true`.
+  4. **Post-Merge GitHub Actions CI on `main`**:
+     - Workflow Run ID: **41407778900** (Job ID: 125153632058).
+     - Result: **`success` (100% Green)** across all 27 verification steps (including TypeScript static check, PostgreSQL 16 schema push, migration idempotency, unindexed FK audit [0 unindexed], real wallet atomicity, and Next.js production build).
+  5. **Local Workspace Synchronization**:
+     - Fast-forwarded local `main` branch to remote `origin/main` at commit `a0f0d3fd42dc65edb254d2ccdf3b6e9f58bd2bec`.
+  6. **Production Restrictions & Master Rule 18 Preserved**:
+     - Zero production migrations executed (`edclipse_prod` strictly at 20 applied migrations).
+     - Zero production container deployments (production VPS strictly running v1.27.3 container `5a663a67baac`).
+     - Zero live mutations to student or financial records.
+- **Active Production Container ID**: `5a663a67baac4de866062782da486285d2c5b1ca6500119873b455ef7425c914` (v1.27.3 Deployed)
+- **Active Production Image Digest**: `sha256:521f39a12b3abf48bff759d2b2eb47fada04edb765988785b9748b9d085daf6d`
+- **Active Production Database Migrations**: 20 (Migration 21 PENDING founder authorization)
+- **Status**: **PHASE 4.2 MERGED TO MAIN (COMMIT a0f0d3f) — POST-MERGE CI 100% GREEN (RUN 41407778900) — PRODUCTION DEPLOYMENT HELD BEHIND MASTER RULE 18 FOUNDER GATE**
