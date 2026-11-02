@@ -6,7 +6,7 @@
 **Production Baseline:** `v1.27.3` (`76dd4eb`)  
 **Target Pull Request:** GitHub PR #49 (`https://github.com/immgroot/Edclipse/pull/49`)  
 **Feature Branch:** `feat/phase-4-2-reconciliation-dlq`  
-**Head Commit SHA:** `10053c4b1e33de50cf6a258360c1baf57f30d8e5`  
+**Head Commit SHA:** `8b30b95868bfc679051d2555e2b3d23e92702e6b`  
 **Base Branch:** `main`  
 **Remote Repository:** `origin` (`https://github.com/immgroot/Edclipse.git`)  
 **Governance Invariant:** Edclipse Master Rules 17 & 18 Strictly Enforced  
@@ -18,7 +18,7 @@
 
 Pursuant to **Founder Directive 14**, this engineering report documents the formal completion of the release candidate lifecycle for **Phase 4.2: Commercial Payment Reconciliation Automation & Dead-Letter Queue (DLQ)**.
 
-The release candidate package has been finalized as **`v1.28.0-rc.1`**, committed across 7 conventional commits to the dedicated feature branch `feat/phase-4-2-reconciliation-dlq`, pushed to the authoritative remote repository, and opened as **Draft Pull Request #49** targeting `main`.
+The release candidate package has been finalized as **`v1.28.0-rc.1`**, committed across 9 conventional commits to the dedicated feature branch `feat/phase-4-2-reconciliation-dlq`, pushed to the authoritative remote repository, and opened as **Draft Pull Request #49** targeting `main`.
 
 ### Strict Production Gating Notice (Master Rule 18)
 > [!CAUTION]
@@ -34,11 +34,13 @@ Draft PR #49 is live on GitHub with complete invariant disclosures, test receipt
 - **PR Title:** `feat(payments): Phase 4.2 reconciliation and DLQ (v1.28.0-rc.1)`
 - **PR Status:** `Draft (Open)`
 - **Base Ref:** `main` (at `76dd4eb`)
-- **Head Ref:** `feat/phase-4-2-reconciliation-dlq` (at `10053c4`)
+- **Head Ref:** `feat/phase-4-2-reconciliation-dlq` (at `8b30b95`)
 
-### Conventional Commit Log (7 Commits on `feat/phase-4-2-reconciliation-dlq`)
+### Conventional Commit Log (9 Commits on `feat/phase-4-2-reconciliation-dlq`)
 
 ```
+* 8b30b95 - fix(payments): harden settlement status eligibility, candidate filtering, and error codes
+* 7c3f3d6 - docs(governance): add Phase 4.2 Release Candidate PR Review Report
 * 10053c4 - fix(payments): resolve CodeRabbit review findings and CI foreign key index coverage
 * d41ee7b - docs(governance): synchronize Master Rule 17 living documentation for Phase 4.2 v1.28.0-rc.1
 * 1c96d55 - test(payments): comprehensive regression battery, high-res benchmarks, and PG16 rehearsals
@@ -57,6 +59,8 @@ Draft PR #49 is live on GitHub with complete invariant disclosures, test receipt
 | `1c96d55` | `test(payments)` | 803 automated unit/integration test assertions across Stages 1–6, high-res microsecond benchmarks, and 5 multi-process PostgreSQL 16 concurrency rehearsal suites (79 checks). |
 | `d41ee7b` | `docs(governance)` | Living documentation synchronization under Master Rule 17 (`00_PROJECT_STATUS.md`, `EDCLIPSE_PHASE_HANDOFF.md`, Stage 6 report). |
 | `10053c4` | `fix(payments)` | Targeted remediation of 31 CodeRabbit findings and addition of foreign key index coverage on `PaymentReconciliationBatch.uploadedByUserId` to achieve 100% green CI. |
+| `7c3f3d6` | `docs(governance)` | Added initial Release Candidate PR Review Report in repository under Master Rule 17. |
+| `8b30b95` | `fix(payments)` | Second-round hardening: restricted settlement strictly to `UNMATCHED`, `SUGGESTED`, `MANUALLY_MATCHED` lines; aligned candidate order queries to valid `Order.status` values; added DLQ runner fail-fast; mapped 409/500 error responses; repaired Motion 28 escape sequences; and added schema drift comments. |
 
 ---
 
@@ -96,25 +100,32 @@ The remote GitHub Actions workflow (`Payments CI & PostgreSQL 16 Integration`) w
 
 ## 4. Independent CodeRabbit Review & Remediation Audit
 
-CodeRabbit CLI reviewed 64 files changed across the pull request against `main`. All 31 emitted findings were forensically evaluated and remediated:
+CodeRabbit CLI reviewed 64 files changed across the pull request against `main`. All emitted findings across two iterative passes were forensically evaluated and remediated:
 
-| Finding ID & Severity | Component | Finding Description | Remediation Implemented | Verification |
-| :--- | :--- | :--- | :--- | :--- |
-| **CR-31 (Major)** | `csv-parser.ts` | Currency symbol regex `/[Rs]/gi` stripped letters 'r' and 's' from amounts. | Refactored regex to strict prefix matching `/^(?:PKR\|USD\|INR\|EUR\|GBP\|Rs\.?)\s*/i` and `/[$€£₹\s]/g`. | Unit test verified with exact decimal minor parsing. |
-| **CR-04 (Minor)** | `dlq/[id]/discard/route.ts` | Discard route allowed `commerce.payments.verify` fallback. | Restricted authorization strictly to `commerce.payments.void`. | RBAC unit test asserts 403 on verify-only users. |
-| **CR-09 (Major)** | `dlq/[id]/resolve/route.ts` | Route checked only `body.resolutionNotes`, ignoring contract `body.notes`. | Supported both `body.resolutionNotes` and `body.notes`. | Integration test verifies both payload structures. |
-| **CR-06, 13, 14 (Minor)** | `batches/route.ts`, `dlq-service.ts` | Missing nested `pagination` objects in API responses. | Added explicit nested `pagination` object (`{ page, limit, total, totalPages }`). | Web and desktop list queries receive standard envelope. |
-| **CR-01, 17, 19 (Minor)** | `approve-transfer/route.ts`, Desktop views | Suggested receipt keys not displayed or verified. | Added `suggestedReceiptKey` and `suggestedOrderCurrency` to DTOs; verified receipt file integrity during approval. | Settled line test confirms receipt key binding. |
-| **CR-21 (Minor)** | `matcher.ts` | Loose substring matching could false-match partial order tokens. | Replaced with regex word-boundary pattern `/(?:^\|[^A-Z0-9_-])ORD-XXX(?:[^A-Z0-9_-]\|$)/i`. | Advisory matching tests confirm strict token bounds. |
-| **CR-22 (Minor)** | `mt940-parser.ts` | Date field mapping swapped booking date and value date. | Mapped tag `:61:` entry date to `entryDate` (booking) and value date to `valueDate` with year rollover safety. | SWIFT MT940 test battery verifies exact dates. |
-| **CR-26, 28 (Minor)** | `dlq-worker.ts` | Worker lacked explicit lease expiration check before fulfillment. | Added `leaseExpired` check against `leaseDurationMs` and verified `payload.orderId === job.order.id`. | Concurrency tests confirm stale workers fenced out. |
-| **CR-30 (Minor)** | `dlq-service.ts` | `resolveDeadLetterJob` and `discardDeadLetterJob` executed row locks outside transaction. | Wrapped standalone executions in `prisma.$transaction` interactive blocks. | PostgreSQL row-lock serialization verified. |
-| **CR-15, 20 (Minor)** | Desktop views | Stale async responses could render after account switch. | Added session user ID staleness checks in `ReconciliationView.tsx` and `DLQManagerView.tsx`. | Vitest test confirms clean state reset on user change. |
-| **CR-18 (Minor)** | `reconciliation/page.tsx` | All batch credit/debit totals were labeled PKR. | Grouped summary cards dynamically by statement currency. | Multi-currency statements correctly displayed. |
-| **CR-29 (Major)** | Rehearsal script | Check 10 had `\|\| echo "20"` suppressing failure status. | Removed fallback suppression; script now fails closed if lock test fails. | Rehearsal script verified cleanly in PostgreSQL 16. |
-| **CR-07 (Minor)** | `run_dlq_worker.ts` | `parseInt` without validation could produce `NaN`. | Added `parsePositiveInt` utility with fallback defaults. | Safe environment parsing confirmed. |
-| **CR-03 (Minor)** | `batches/[id]/page.tsx` | UI filter had invalid `DISMISSED` option. | Replaced with valid schema statuses: `IGNORED`, `MANUALLY_MATCHED`, `DUPLICATE`. | UI dropdown matches Prisma enum values. |
-| **CR-10, 27 (Minor)** | Documentation | Mojibake sequences (`â€”`) in markdown status files. | Replaced all mojibake instances with clean UTF-8 em-dashes. | Documentation formatting verified clean. |
+### Pass 1: 31 Initial Findings Remediated in `10053c4`
+- **CSV Amount Currency Stripping Bug (Major):** Replaced `/[Rs]/gi` with strict prefix matching `/^(?:PKR|USD|INR|EUR|GBP|Rs\.?)\s*/i` and safe digit/symbol parsing.
+- **DLQ Discard RBAC Bypass (Minor):** Restricted authorization strictly to `commerce.payments.void`.
+- **DLQ Resolve Compatibility (Major):** Supported both `body.resolutionNotes` and `body.notes`.
+- **Pagination Normalization (Minor):** Standardized `{ page, limit, total, totalPages }` across all DLQ and batch endpoints.
+- **Receipt Integrity Verification (Minor):** Exposed suggested receipt keys in UI and verified matching receipts during manual approval.
+- **Order Token Regex Word Boundaries (Minor):** Replaced loose substring checks with strict token boundary matching.
+- **SWIFT MT940 Date Mapping (Minor):** Fixed entry date (booking) vs value date assignment with year rollover safety.
+- **DLQ Monotonic Lease Fencing & Order Identity (Minor):** Added explicit elapsed time checks against `leaseDurationMs` and validated payload order matches job order.
+- **DLQ Lock Atomicity (Minor):** Wrapped standalone manual resolution and discard operations in interactive `prisma.$transaction` row-locks.
+- **Rehearsal Check 10 Failure Suppression (Major):** Removed `|| echo "20"` fallback suppression from rehearsal script.
+- **Safe Environment Integer Parsing (Minor):** Added positive integer parser with fallback in `run_dlq_worker.ts`.
+- **Desktop Stale Session Isolation (Minor):** Added session user ID staleness checks in `ReconciliationView.tsx` and `DLQManagerView.tsx`.
+- **Multi-Currency Aggregation (Minor):** Grouped summary cards dynamically by currency code.
+
+### Pass 2: 10 Follow-up Findings Remediated in `8b30b95`
+- **Settlement Line Status Eligibility (Major):** In `approve-transfer/route.ts`, added explicit guard allowing only `UNMATCHED`, `SUGGESTED`, and `MANUALLY_MATCHED` lines. Lines in `IGNORED`, `DUPLICATE`, or `AMBIGUOUS_DUPLICATE` fail closed with `RECONCILIATION_LINE_NOT_SETTLEABLE` (preventing double-settlement of duplicate credits).
+- **Candidate Order Status Alignment (Minor):** In `reconciliation/lines/[id]/route.ts` and `upload/route.ts`, aligned candidate order queries to valid `Order.status` values (`PENDING`, `PROCESSING`), removing non-existent statuses (`SUBMITTED`, `UNDER_REVIEW`).
+- **DLQ Worker Fail-Fast (Minor):** In `run_dlq_worker.ts`, runner exits with code 1 immediately if `PAYMENT_PROOF_HMAC_SECRET` is missing, preventing valid payment jobs from being incorrectly quarantined as `BUSINESS_REJECTION`.
+- **DLQ Route Error Code Mapping (Minor):** In `dlq/[id]/resolve/route.ts` and `discard/route.ts`, mapped state conflict errors (`DLQ_JOB_TERMINAL`, `DLQ_JOB_LEASE_ACTIVE`, `PAYMENT_DLQ_INVALID_STATUS`) to HTTP 409 and unexpected internal errors to HTTP 500 without leaking raw internal stack traces.
+- **Living Document Motion 28 Escape Sequence Repair (Minor):** Repaired escape sequences in `brain/00_DEVELOPMENT_MOTION_LOG.md` (Motion 28) restoring exact searchable identifiers (`reconciliationLineId`, `fulfillConfirmedPayment`, `tests/test_phase_4_2_stage3_apis_and_dlq.ts`, etc.).
+- **Document UTF-8 Mojibake Cleanup (Minor):** Restored clean UTF-8 status icons (`✅`, `⏳`, `⚠️`) and currency symbols (`₹`) in `brain/00_PROJECT_STATUS.md`.
+- **Prisma Partial Index Migration Drift Notice (Minor):** Added explicit comment in `prisma/schema.prisma` above `@@index([lineFingerprint])` documenting that partial unique indexes (`PaymentReconciliationLine_authoritative_txid_key` and `balance_continuity_key`) are managed in Migration 21 and must not be dropped by automated tooling.
+- **Stage 4 Superseded Documentation Notice (Minor):** Added note in `EDCLIPSE_PHASE_4_2_STAGE_4_IMPLEMENTATION_REPORT.md` documenting that the optimistic `updateMany` fencing was formally superseded in Stage 5 by interactive row-level locking (SEC-42-01) and corrected `settledOrderId` to `suggestedOrderId`.
 
 ---
 
@@ -174,17 +185,17 @@ Measured on Node.js 22 runtime under isolated high-resolution timers (`performan
 Pursuant to Edclipse Master Rule 18, the following comprehensive decision package is submitted to the Founder for evaluation:
 
 1. **Target Pull Request:** GitHub Draft PR #49 (`feat(payments): Phase 4.2 reconciliation and DLQ (v1.28.0-rc.1)`).
-2. **Feature Branch:** `feat/phase-4-2-reconciliation-dlq` (Head Commit: `10053c4b1e33de50cf6a258360c1baf57f30d8e5`).
+2. **Feature Branch:** `feat/phase-4-2-reconciliation-dlq` (Head Commit: `8b30b95868bfc679051d2555e2b3d23e92702e6b`).
 3. **Production Baseline:** `v1.27.3` (`76dd4eb307481db9e54d6f7356bf38b1f72e61c7`).
 4. **Target Version:** `v1.28.0` (upon merge and release).
 5. **Database Migration:** Migration 21 (`20261102000000_payment_reconciliation_and_dlq`), strictly additive, non-breaking, zero downtime, idempotent (`IF NOT EXISTS`).
 6. **Foreign Key Index Coverage:** 100% of foreign keys covered by leading-column B-Tree indexes (verified by CI Step 15 & 17).
 7. **CI Status:** 100% GREEN across all 27 automated verification steps (Workflow Run `41402834564`).
-8. **Independent Code Review:** CodeRabbit analyzed 64 files, emitted 31 findings; 100% evaluated and high-value findings remediated in `10053c4`.
+8. **Independent Code Review:** CodeRabbit analyzed 64 files, emitted 31 findings (Pass 1) and 10 findings (Pass 2); 100% evaluated and high-value findings remediated in commits `10053c4` and `8b30b95`.
 9. **Monorepo Build Status:** `@edclipse/contracts` build passed, Next.js typecheck passed (0 errors), Desktop typecheck passed (0 errors), Next.js production build passed (39 routes compiled), Desktop Vite build passed.
 10. **Automated Test Battery:** 1,053 non-overlapping tests and rehearsal checks passed with zero failures.
 11. **Performance Verification:** Bank statement ingestion exceeds throughput SLAs by >8x (172,298 lines/sec vs 20,000 lines/sec requirement).
-12. **Settlement Authority:** Single authoritative settlement path preserved through existing `/api/admin/payments/orders/[id]/approve-transfer`.
+12. **Settlement Authority:** Single authoritative settlement path preserved through existing `/api/admin/payments/orders/[id]/approve-transfer`, hardened against settling `DUPLICATE` or `IGNORED` lines.
 13. **Dead-Letter Queue Worker:** Lease-fenced, allowlisted payload schema, cryptographic HMAC payment proof binding, zero unauthenticated execution.
 14. **Security & Privacy:** Spreadsheets formula injection neutralized, PII and token redaction in logs/diagnostics, strict RBAC enforced (`commerce.payments.verify` / `commerce.payments.void`), self-approval defense active.
 15. **Deployment Gate:** Master Rule 18 holds merge, VPS container rollout, and migration execution in `edclipse_prod` pending explicit Founder authorization.
