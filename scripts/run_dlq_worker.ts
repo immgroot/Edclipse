@@ -1,0 +1,117 @@
+/**
+ * ============================================================================
+ * EDCLIPSE PHASE 4.2 — PAYMENT DLQ WORKER PRODUCTION RUNNER
+ * ============================================================================
+ *
+ * Standalone operational entry point for the Payment Dead-Letter Queue worker.
+ * Can be run as a systemd timer (one-shot pass), crontab job, or daemon container.
+ *
+ * Operational Safety Invariants:
+ * 1. Disabled by default: Exits immediately with code 0 unless DLQ_WORKER_ENABLED="true".
+ * 2. Bounded batch size: Capped between 1 and 50 jobs per pass.
+ * 3. Graceful shutdown: Captures SIGINT and SIGTERM to complete in-flight transactions.
+ * 4. Zero unhandled rejections: All errors logged with sanitized diagnostics.
+ */
+
+import { DLQWorker } from "../src/lib/payments/dlq-worker";
+import os from "os";
+
+// 1. Activation Control: Disabled by default
+if (process.env.DLQ_WORKER_ENABLED !== "true") {
+  console.log(
+    `[DLQ Worker] Disabled by default. DLQ_WORKER_ENABLED is not set to "true". Execution skipped.`
+  );
+  process.exit(0);
+}
+
+// 2. Secret Verification
+if (!process.env.PAYMENT_PROOF_HMAC_SECRET) {
+  console.warn(
+    `[DLQ Worker] Warning: PAYMENT_PROOF_HMAC_SECRET is not configured in environment. HMAC proof verification may fail closed.`
+  );
+}
+
+// 3. Worker Configuration
+const workerId =
+  process.env.DLQ_WORKER_ID ||
+  `dlq-worker-${os.hostname()}-${process.pid}`;
+
+const batchSize = Math.max(
+  1,
+  Math.min(50, parseInt(process.env.DLQ_WORKER_BATCH_SIZE || "10", 10))
+);
+
+const leaseDurationMs = Math.max(
+  60_000,
+  parseInt(process.env.DLQ_WORKER_LEASE_MS || "300000", 10)
+);
+
+const isDaemon =
+  process.argv.includes("--daemon") ||
+  process.env.DLQ_WORKER_DAEMON === "true";
+
+const pollIntervalMs = Math.max(
+  2_000,
+  parseInt(process.env.DLQ_WORKER_POLL_INTERVAL_MS || "10000", 10)
+);
+
+const worker = new DLQWorker({
+  workerId,
+  batchSize,
+  leaseDurationMs,
+});
+
+let isShuttingDown = false;
+
+async function executePass() {
+  const startTime = Date.now();
+  console.log(
+    `[DLQ Worker] [${new Date().toISOString()}] Worker "${workerId}" starting job processing pass (batch size: ${batchSize})...`
+  );
+
+  try {
+    const result = await worker.runOnce();
+    const durationMs = Date.now() - startTime;
+    console.log(
+      `[DLQ Worker] Pass complete in ${durationMs}ms: claimed=${result.claimedJobsCount}, resolved=${result.succeededCount}, retrying=${result.failedCount}, quarantined=${result.quarantinedCount}.`
+    );
+    return result;
+  } catch (err: any) {
+    console.error(`[DLQ Worker] Fatal error during processing pass:`, err.message || err);
+    return null;
+  }
+}
+
+async function main() {
+  console.log(`[DLQ Worker] Initialized: workerId="${workerId}", batchSize=${batchSize}, isDaemon=${isDaemon}`);
+
+  if (!isDaemon) {
+    // One-shot execution
+    const res = await executePass();
+    process.exit(res ? 0 : 1);
+  }
+
+  // Daemon execution with graceful shutdown
+  const handleShutdown = (signal: string) => {
+    console.log(`[DLQ Worker] Received ${signal}. Initiating graceful shutdown...`);
+    isShuttingDown = true;
+  };
+
+  process.on("SIGINT", () => handleShutdown("SIGINT"));
+  process.on("SIGTERM", () => handleShutdown("SIGTERM"));
+
+  while (!isShuttingDown) {
+    await executePass();
+    if (!isShuttingDown) {
+      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+    }
+  }
+
+  console.log(`[DLQ Worker] Worker stopped cleanly.`);
+  process.exit(0);
+}
+
+main().catch((err) => {
+  console.error(`[DLQ Worker] Unhandled exception in main:`, err);
+  process.exit(1);
+});
