@@ -5024,3 +5024,111 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Zero production mutations executed. Zero container restarts. Zero migrations. Zero DLQ worker executions.
      - Engineering stands down awaiting explicit founder cutover directive.
 - **Status**: **v1.28.1 FINAL PRODUCTION AUTHORIZATION PACKAGE COMPLETE — ISOLATED REHEARSAL 100% GREEN — 24-HOUR STABILIZATION WINDOW CONTINUING (T+5.68h ELAPSED) — ALL OPERATIONS STAND DOWN UNDER MASTER RULE 18**
+
+
+---
+
+### Motion 42: Phase 4.2 Final 24-Hour Production Stabilization Audit & Cutover Recommendation (Founder Directive 28 Response)
+- **Date**: 2026-11-03
+- **Founder Directives**: Directive 28 (Go — Final Read-Only Audit Only)
+- **Target Security Patch**: `v1.28.1`
+- **Approved Source Commit**: `057a296e74e93fb1d9edc090352f88bf2740d04b`
+- **Base Production Release**: `v1.28.0` (`a0f0d3fd42dc65edb254d2ccdf3b6e9f58bd2bec`)
+- **Candidate Image**: `edclipse-web:candidate-v1.28.1-057a296` (`sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`)
+- **Active Production Container**: `5b0ed5d3f36a` (`edclipse-web:candidate-v1.28.0-a0f0d3f`) — **UNCHANGED (Up 24.91h healthy, 0 restarts)**
+- **Production Database**: `edclipse_prod` (PostgreSQL 16) with 21 applied migrations — **UNCHANGED**
+- **DLQ Worker Status**: **STRICTLY DORMANT / DISABLED (`DLQ_WORKER_ENABLED=false` / unset)**
+- **Deployment Status**: **24-HOUR STABILIZATION AUDIT 100% PASS — v1.28.1 PRODUCTION CUTOVER RECOMMENDED (GO) — HELD UNDER MASTER RULE 18 AWAITING FOUNDER AUTHORIZATION**
+- **Action Summary**:
+  1. **Final 24-Hour Stabilization Audit (Directive 28 § 1)**:
+     - Window start: Nov 2, 2026, 08:57:18 UTC | Window end: Nov 3, 2026, 08:57:18 UTC.
+     - Final audit timestamp: Nov 3, 2026, 09:51:28 UTC (T+24.90h elapsed continuous observation).
+     - Full 24.00-hour window completed with uninterrupted continuous uptime of 89,680 seconds (> 24.91 hours).
+     - All 24 hourly cron telemetry checkpoints verified in `logs/v1_28_0_stabilization_hourly.log` with exactly 0 gaps.
+     - Production container `5b0ed5d3f36a` maintained 0 restarts (RestartCount: 0) and pristine health.
+     - Reverse-proxy (`edclipse_caddy`) logs scanned across full 24h window: exactly 0 HTTP 5xx errors served (0.000%).
+     - Application runtime (`edclipse_web`) logs scanned across full 24h window: exactly 0 fatal crashes, unhandled rejections, or DB disconnects.
+     - PostgreSQL 16 health: 13 connections (1 active, 12 idle, 0 in-transaction), 99.971% buffer cache hit ratio, 0 ungranted locks, 21 active migrations (0 failed).
+     - Financial integrity audit: full 10-point test battery verified 100% exact match with baseline (8 Orders, $126.48 minor, 2 PaymentAttempts, $6.48 minor, 1 Enrollment, 5 Users, $0 balance drift, 0 automated settlements, 0 reconciliation batches/lines, 0 DLQ jobs).
+     - DLQ worker dormancy: verified unset, 0 host processes, systemd inactive.
+     - Host resource headroom: 21 GB free disk (80%), 6,407 MB free RAM, 0.38 load average.
+     - **24-Hour Stabilization Verdict: PASS (100% Green, Zero Defects).**
+  2. **Candidate Security Patch Verification (Directive 28 § 2)**:
+     - Reconfirmed candidate image `edclipse-web:candidate-v1.28.1-057a296` matches immutable digest `sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`.
+     - Confirmed approved security fix included (`057a296`).
+     - Confirmed exactly 0 migrations required, 0 schema changes, 0 config drift.
+     - Staged runbooks verified: `scripts/execute_v1_28_1_cutover.sh` and `scripts/rollback_v1_28_1.sh` with fail-closed interlocks.
+     - Previous rollback image `edclipse-web:candidate-v1.28.0-a0f0d3f` verified cached locally (386 MB).
+     - DLQ worker remains disabled by default.
+     - **Security Patch Readiness: GO (100% Ready).**
+  3. **Production Cutover Recommendation (Directive 28 § 3)**:
+     - Clear verdict presented: **Stabilization: PASS | Security Patch Readiness: GO | Production Cutover: GO.**
+     - Engineering recommends that the Founder authorize the controlled cutover to `v1.28.1`.
+  4. **Living Documentation Finalized (Directive 28 § 4)**:
+     - Updated `EDCLIPSE_PHASE_4_2_V1_28_1_FINAL_PRODUCTION_AUTHORIZATION_PACKAGE.md`, `EDCLIPSE_PHASE_4_2_PRODUCTION_STABILIZATION_REPORT.md`, `00_PROJECT_STATUS.md`, and `EDCLIPSE_PHASE_HANDOFF.md`.
+  5. **Master Rule 18 Final Standdown (Directive 28 § 5 & § 6)**:
+     - Strictly zero production cutovers, zero container restarts, zero migrations, and zero DLQ worker activations executed.
+     - Engineering stands down immediately awaiting Founder cutover directive.
+- **Status**: **24-HOUR PRODUCTION STABILIZATION 100% PASS — v1.28.1 SECURITY PATCH CANDIDATE VERIFIED — PRODUCTION CUTOVER RECOMMENDED (GO) — HELD UNDER MASTER RULE 18 AWAITING FOUNDER AUTHORIZATION**
+
+---
+
+### Motion 43: Phase 4.2 Controlled v1.28.1 Production Security Patch Cutover & Observation Window (Founder Directive 29)
+- **Date**: 2026-11-03
+- **Founder Directives**: Directive 29 (Conditional Go — Controlled Production Security Patch Cutover)
+- **Deployed Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Previous Production Release**: `v1.28.0` (`a0f0d3fd42dc65edb254d2ccdf3b6e9f58bd2bec`)
+- **Active Container**: `96db18149860` (`edclipse-web:candidate-v1.28.1-057a296`) — **UP & HEALTHY (0 restarts)**
+- **Previous Container**: `5b0ed5d3f36a` (Replaced)
+- **Deployed Image Digest**: `sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`
+- **Production Database**: `edclipse_prod` (PostgreSQL 16) with strictly 21 applied migrations (0 new migrations, 0 schema changes)
+- **DLQ Worker Status**: **STRICTLY DORMANT / DISABLED (`DLQ_WORKER_ENABLED=false` / unset)**
+- **Deployment Status**: **v1.28.1 PRODUCTION SECURITY PATCH CUTOVER 100% SUCCESSFUL — NEW 24-HOUR POST-PATCH OBSERVATION WINDOW ACTIVE (NOV 3 10:25:01 UTC TO NOV 4 10:25:01 UTC)**
+- **Action Summary**:
+  1. **Mandatory Pre-Deployment Verification (Directive 29 § 2)**:
+     - Verified all 12 preconditions programmatically via `scripts/run_precutover_audit.sh`:
+       * Container `5b0ed5d3f36a` active on `v1.28.0`.
+       * Candidate image `edclipse-web:candidate-v1.28.1-057a296` available locally.
+       * Exact image digest confirmed: `sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`.
+       * PostgreSQL migration count confirmed strictly 21 (0 new migrations).
+       * Public HTTPS health returning HTTP 200.
+       * Financial integrity suite confirmed 10/10 invariants intact.
+       * Rollback image `edclipse-web:candidate-v1.28.0-a0f0d3f` cached.
+       * Rollback runbook executable.
+       * DLQ worker disabled.
+       * Concurrency lock unheld.
+       * Cutover runbook zero DB mutations verified.
+  2. **Controlled Production Cutover Execution (Directive 29 § 3)**:
+     - Executed `scripts/execute_v1_28_1_cutover.sh --confirm` at 10:24:26 UTC.
+     - Web container recreated with candidate image `edclipse-web:candidate-v1.28.1-057a296`.
+     - Switchover duration: approximately 8 seconds (container recreation only, zero database downtime).
+     - New active container: `96db18149860`.
+     - Container-native health probe passed on attempt 2.
+     - Cutover completed at 10:25:01 UTC with exit status 0.
+  3. **Immediate Post-Deployment Verification (Directive 29 § 4)**:
+     - Container `96db18149860` status: running, 0 restarts, health: healthy.
+     - Image digest confirmed matching approved digest character-for-character.
+     - Public HTTPS health endpoint (`https://edclipse.com/api/health`) returned HTTP 200 OK (`database: connected`, `status: healthy`).
+     - PostgreSQL connectivity healthy, active migration count remains strictly 21 (0 failed).
+     - Public catalog (`/api/courses`) returned HTTP 200.
+     - Protected routes (`/api/admin/payments/reconciliation/batches`, `/api/admin/payments/reconciliation/dlq`, `/api/admin/users`) returned HTTP 401 Unauthorized (properly guarded).
+     - Caddy reverse-proxy logs scanned: exactly 0 HTTP 5xx errors served.
+     - Web container runtime logs scanned: exactly 0 fatal application crashes or unhandled rejections.
+     - Financial records and balances audited via `scripts/verify_financial_integrity.cjs`: confirmed 10/10 invariants 100% intact with zero drift.
+     - DLQ worker dormancy verified: unset in container, 0 host processes, systemd inactive.
+  4. **Rollback Readiness & Safeguards (Directive 29 § 5)**:
+     - Verified rollback procedure `scripts/rollback_v1_28_1.sh --confirm` remains intact.
+     - Previous image `edclipse-web:candidate-v1.28.0-a0f0d3f` remains cached on host.
+     - Rollback condition: NOT TRIGGERED (All post-deployment verifications passed).
+  5. **New 24-Hour Observation Window Established (Directive 29 § 6)**:
+     - Window start: November 3, 2026, 10:25:01 UTC.
+     - Window duration: 24.00 hours.
+     - Earliest completion: November 4, 2026, 10:25:01 UTC.
+     - Top-of-the-hour cron monitoring continues logging to `logs/v1_28_0_stabilization_hourly.log`.
+  6. **Living Documentation & Cutover Report Created (Directive 29 § 8)**:
+     - Authored `brain/EDCLIPSE_PHASE_4_2_V1_28_1_PRODUCTION_CUTOVER_REPORT.md`.
+     - Updated `00_PROJECT_STATUS.md` and `EDCLIPSE_PHASE_HANDOFF.md`.
+  7. **Master Rule 18 Standdown (Directive 29 § 9 & § 10)**:
+     - Strictly zero unapproved actions. DLQ worker remains dormant.
+     - Engineering stands down awaiting the conclusion of the new 24-hour observation period and subsequent Founder instructions.
+- **Status**: **v1.28.1 PRODUCTION SECURITY PATCH CUTOVER COMPLETE & VERIFIED 100% HEALTHY — NEW 24-HOUR POST-PATCH OBSERVATION WINDOW ACTIVE (NOV 3 10:25:01 UTC TO NOV 4 10:25:01 UTC) — STANDDOWN UNDER MASTER RULE 18**
