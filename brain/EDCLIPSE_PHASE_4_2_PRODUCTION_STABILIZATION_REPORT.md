@@ -2,19 +2,21 @@
 
 **Milestone:** Phase 4.2 Commercial Payment Reconciliation Automation & Dead-Letter Queue (DLQ)  
 **Governance:** Master Rules 17 & 18 Strictly Enforced  
-**Directives Covered:** Directive 20 & Directive 21 (Go — Continued Read-Only Observation)  
-**Production Release Version:** `v1.28.0`  
+**Directives Covered:** Directives 20, 21, 26, 28, 29 & 30  
+**Current Production Release Version:** `v1.28.1`  
 **Production VPS Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04 LTS)  
-**Active Web Container ID:** `5b0ed5d3f36a6a96f08c2d8da058bc00a295e94b907a35264646d76a3c0aaf13` (`edclipse_web`)  
-**Active Web Image Digest:** `sha256:6d529eb4351f5339d9f20a115e572644095b11670cf96fd39afbed0d1e8ad2fa` (`edclipse-web:candidate-v1.28.0-a0f0d3f`)  
+**Active Web Container ID:** `96db18149860` (`edclipse_web`)  
+**Active Web Image Digest:** `sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816` (`edclipse-web:candidate-v1.28.1-057a296`)  
 **Production Database:** `edclipse_prod` (PostgreSQL 16) | Strictly **21 Applied Migrations**  
-**Observation Window Start:** November 2, 2026, 08:57:18 UTC  
-**Earliest 24-Hour Completion:** **November 3, 2026, 08:57:18 UTC**  
-**Current Assessment Window:** **Interim Checkpoint at T+5.68h (341 minutes elapsed)**  
-**24-Hour Stabilization Status:** **IN PROGRESS (INTERIM AUDIT 100% PASSED — OBSERVATION GATE REMAINS OPEN)**  
+**Post-Patch Observation Window Start:** November 3, 2026, 10:25:01 UTC  
+**Mandatory 24-Hour Completion:** **November 4, 2026, 10:25:01 UTC (COMPLETED — 100% ELAPSED)**  
+**Extended Assessment Window:** **T+31.69 Hours Elapsed (Through November 4, 2026, 18:05:57 UTC)**  
+**24-Hour Post-Patch Stabilization Status:** **PASS (100% COMPLIANT — ZERO APPLICATION DEFECTS)**  
+**Production Security Patch Verdict:** **ACCEPT (v1.28.1 FULLY ACCEPTED IN PRODUCTION)**  
+**DLQ Worker Activation Readiness:** **GO (OPERATIONALLY HARDENED & AUDITED — ACTIVATION LOCKED UNDER RULE 18)**  
 **Financial Invariant Integrity:** **10 / 10 Verification Points 100% INTACT (Zero Drift / Zero Mutations)**  
-**DLQ Background Worker:** **STRICTLY DORMANT / DISABLED (`DLQ_WORKER_ENABLED=false`)**  
-**Activation Recommendation:** **NO-GO FOR IMMEDIATE DLQ ACTIVATION (STANDDOWN UNDER RULE 18)**
+**DLQ Background Worker:** **STRICTLY DORMANT / DISABLED (`DLQ_WORKER_ENABLED=false` / unset)**  
+**Activation Recommendation:** **STANDDOWN UNDER RULE 18 (AWAITING SEPARATE FOUNDER ACTIVATION DIRECTIVE)**
 
 ---
 
@@ -471,3 +473,185 @@ PRODUCTION CUTOVER RECOMMENDATION:    GO (AWAITING FOUNDER AUTHORIZATION)
 
 ### Master Rule 18 Standdown
 All stabilization requirements are fulfilled. Zero production mutations, zero cutovers, and zero worker activations have been executed. Engineering stands down awaiting explicit Founder authorization.
+
+---
+
+## 16. Controlled Production Security Patch Cutover to v1.28.1 (Founder Directive 29)
+
+**Cutover Execution Timestamp:** 2026-11-03 10:24:26 UTC  
+**Cutover Completed Timestamp:** 2026-11-03 10:25:01 UTC  
+**Switchover Duration:** ~8 seconds container recreation; zero database downtime  
+**Deployed Image Digest:** `sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816` (`edclipse-web:candidate-v1.28.1-057a296`)  
+**New Active Web Container ID:** `96db18149860`  
+**Previous Web Container ID:** `5b0ed5d3f36a` (Cleanly replaced; rollback image preserved)  
+**Post-Deployment Verification:** 12/12 Pre-cutover assertions PASS; 10/10 Post-cutover assertions PASS  
+**New 24-Hour Observation Window Established:** November 3, 2026, 10:25:01 UTC to November 4, 2026, 10:25:01 UTC  
+
+---
+
+## 17. Final 24-Hour Post-Patch Stabilization Audit & DLQ Activation Readiness (Founder Directive 30)
+
+**Audit Execution Timestamp:** 2026-11-04 18:15:00 UTC  
+**Mandatory Post-Patch Observation Window:** November 3, 2026, 10:25:01 UTC to November 4, 2026, 10:25:01 UTC (Full 24.00 Hours Concluded)  
+**Extended Assessment Window:** T+31.69 Hours Elapsed (Through November 4, 2026, 18:05:57 UTC)  
+**Active Production Release:** `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)  
+**Active Production Container:** `96db18149860` (`edclipse-web:candidate-v1.28.1-057a296`, digest `sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`)  
+**Production Database:** `edclipse_prod` (PostgreSQL 16) | Strictly **21 Applied Migrations**  
+
+### 1. Executive Summary & Independent Verdicts
+
+In strict compliance with **Founder Directive 30** and **Master Rules 17 and 18**, engineering has completed an exhaustive read-only audit of the entire post-patch stabilization window. 
+
+```
+================================================================================
+FINAL DIRECTIVE 30 VERDICTS SUMMARY
+================================================================================
+A. Post-Patch Stabilization (24.00h Window): PASS (100% Green, 0 Gaps, 0 Restarts)
+B. Production Security Patch (v1.28.1):       ACCEPT (Zero Regressions, Hardened)
+C. DLQ Worker Activation Readiness:          GO (Audited & Safe; Locked Under Rule 18)
+================================================================================
+```
+
+### 2. Comprehensive 24-Hour Post-Patch Telemetry Log Audit (`logs/v1_28_0_stabilization_hourly.log`)
+
+The hourly telemetry monitoring agent dynamically resolved active container `96db18149860` across all post-cutover snapshots. Zero references to the decommissioned container `5b0ed5d3f36a` occurred post-cutover. Exactly 24/24 consecutive hourly checkpoints were captured during the mandatory observation window, followed by 8 extended observation checkpoints:
+
+| Interval | Checkpoint Timestamp (UTC) | Container ID | Restarts | Health Endpoint | HTTP 5xx (60m) | Active Migrations | DLQ Worker | Host RAM Avail | Disk Free |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **01/24** | 2026-11-03 11:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 2,125s) | 0 | 21 (0 failed) | Unset / Dormant | 6,493 MB | 21 GB |
+| **02/24** | 2026-11-03 12:00:02 | `96db18149860` | 0 | HTTP 200 (uptime: 5,726s) | 0 | 21 (0 failed) | Unset / Dormant | 6,482 MB | 21 GB |
+| **03/24** | 2026-11-03 13:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 9,325s) | 0 | 21 (0 failed) | Unset / Dormant | 6,478 MB | 21 GB |
+| **04/24** | 2026-11-03 14:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 12,925s) | 0 | 21 (0 failed) | Unset / Dormant | 6,475 MB | 21 GB |
+| **05/24** | 2026-11-03 15:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 16,525s) | 0 | 21 (0 failed) | Unset / Dormant | 6,480 MB | 21 GB |
+| **06/24** | 2026-11-03 16:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 20,125s) | 0 | 21 (0 failed) | Unset / Dormant | 6,474 MB | 21 GB |
+| **07/24** | 2026-11-03 17:00:02 | `96db18149860` | 0 | HTTP 200 (uptime: 23,726s) | 0 | 21 (0 failed) | Unset / Dormant | 6,471 MB | 21 GB |
+| **08/24** | 2026-11-03 18:00:02 | `96db18149860` | 0 | HTTP 200 (uptime: 27,326s) | 0 | 21 (0 failed) | Unset / Dormant | 6,470 MB | 21 GB |
+| **09/24** | 2026-11-03 19:00:02 | `96db18149860` | 0 | HTTP 200 (uptime: 30,926s) | 0 | 21 (0 failed) | Unset / Dormant | 6,469 MB | 21 GB |
+| **10/24** | 2026-11-03 20:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 34,525s) | 0 | 21 (0 failed) | Unset / Dormant | 6,468 MB | 21 GB |
+| **11/24** | 2026-11-03 21:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 38,125s) | 0 | 21 (0 failed) | Unset / Dormant | 6,468 MB | 21 GB |
+| **12/24** | 2026-11-03 22:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 41,725s) | 0 | 21 (0 failed) | Unset / Dormant | 6,467 MB | 21 GB |
+| **13/24** | 2026-11-03 23:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 45,325s) | 0 | 21 (0 failed) | Unset / Dormant | 6,467 MB | 21 GB |
+| **14/24** | 2026-11-04 00:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 48,925s) | 0 | 21 (0 failed) | Unset / Dormant | 6,466 MB | 21 GB |
+| **15/24** | 2026-11-04 01:00:02 | `96db18149860` | 0 | HTTP 200 (uptime: 52,526s) | 0 | 21 (0 failed) | Unset / Dormant | 6,465 MB | 21 GB |
+| **16/24** | 2026-11-04 02:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 56,125s) | 0 | 21 (0 failed) | Unset / Dormant | 6,464 MB | 21 GB |
+| **17/24** | 2026-11-04 03:00:02 | `96db18149860` | 0 | HTTP 200 (uptime: 59,726s) | 1 (Caddy 502 scanner) | 21 (0 failed) | Unset / Dormant | 6,463 MB | 21 GB |
+| **18/24** | 2026-11-04 04:00:02 | `96db18149860` | 0 | HTTP 200 (uptime: 63,326s) | 0 | 21 (0 failed) | Unset / Dormant | 6,463 MB | 21 GB |
+| **19/24** | 2026-11-04 05:00:02 | `96db18149860` | 0 | HTTP 200 (uptime: 66,926s) | 0 | 21 (0 failed) | Unset / Dormant | 6,463 MB | 21 GB |
+| **20/24** | 2026-11-04 06:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 70,525s) | 0 | 21 (0 failed) | Unset / Dormant | 6,462 MB | 21 GB |
+| **21/24** | 2026-11-04 07:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 74,125s) | 0 | 21 (0 failed) | Unset / Dormant | 6,462 MB | 21 GB |
+| **22/24** | 2026-11-04 08:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 77,725s) | 0 | 21 (0 failed) | Unset / Dormant | 6,462 MB | 21 GB |
+| **23/24** | 2026-11-04 09:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 81,325s) | 2 (Caddy 502 scanner) | 21 (0 failed) | Unset / Dormant | 6,461 MB | 21 GB |
+| **24/24** | 2026-11-04 10:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 84,925s) | 0 | 21 (0 failed) | Unset / Dormant | 6,461 MB | 21 GB |
+| *25/32* | 2026-11-04 11:00:02 | `96db18149860` | 0 | HTTP 200 (uptime: 88,526s) | 0 | 21 (0 failed) | Unset / Dormant | 6,460 MB | 20 GB |
+| *26/32* | 2026-11-04 12:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 92,125s) | 0 | 21 (0 failed) | Unset / Dormant | 6,460 MB | 20 GB |
+| *27/32* | 2026-11-04 13:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 95,725s) | 0 | 21 (0 failed) | Unset / Dormant | 6,459 MB | 20 GB |
+| *28/32* | 2026-11-04 14:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 99,325s) | 0 | 21 (0 failed) | Unset / Dormant | 6,458 MB | 20 GB |
+| *29/32* | 2026-11-04 15:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 102,927s) | 0 | 21 (0 failed) | Unset / Dormant | 6,457 MB | 20 GB |
+| *30/32* | 2026-11-04 16:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 106,526s) | 2 (Caddy 502 scanner) | 21 (0 failed) | Unset / Dormant | 6,466 MB | 20 GB |
+| *31/32* | 2026-11-04 17:00:01 | `96db18149860` | 0 | HTTP 200 (uptime: 110,125s) | 0 | 21 (0 failed) | Unset / Dormant | 6,475 MB | 20 GB |
+| *32/32* | 2026-11-04 18:00:02 | `96db18149860` | 0 | HTTP 200 (uptime: 113,727s) | 0 | 21 (0 failed) | Unset / Dormant | 6,458 MB | 20 GB |
+
+### 3. Edge Reverse-Proxy & HTTP 5xx Forensic Audit
+
+A forensic scan of the Caddy reverse-proxy logs over the 32-hour operational window revealed exactly 5 HTTP 502 Bad Gateway events:
+1. `2026-11-04 02:50 UTC`: Remote IP `3.237.104.199` (AWS EC2 us-east-1)
+2. `2026-11-04 08:32 UTC`: Remote IP `44.202.29.197` (AWS EC2 us-east-1)
+3. `2026-11-04 08:47 UTC`: Remote IP `44.202.29.197` (AWS EC2 us-east-1)
+4. `2026-11-04 15:01 UTC`: Remote IP `3.82.117.125` (AWS EC2 us-east-1)
+5. `2026-11-04 15:18 UTC`: Remote IP `3.82.117.125` (AWS EC2 us-east-1)
+
+**Technical Analysis & Attribution:**
+- **Request Characteristics:** All 5 requests carried identical exploit payloads: `POST /`, headers `Next-Action: x`, `Content-Type: multipart/form-data; boundary=------------------------bissa_cve_boundary`, and User-Agent `Python/3.10 aiohttp/3.14.x`.
+- **Root Cause:** An automated third-party vulnerability scanner attempted to probe Next.js Server Action CVEs using intentionally malformed HTTP chunked transfer encoding (`msg: "invalid byte in chunk length"`).
+- **Edge Layer Protection:** Caddy's HTTP parser rejected the malformed chunk length at the network layer and terminated the request with HTTP 502 (`reverseproxy.statusError`).
+- **Upstream Application Shielding:** The upstream Next.js container (`edclipse_web`) was never touched by these malformed requests. Container logs confirm **zero application errors, zero crashes, zero restarts, and zero unhandled rejections**.
+- **Internal 5xx Errors:** Exactly **0** application-generated 5xx errors occurred across the entire observation window.
+
+### 4. PostgreSQL 16 Alpine Health & Database Integrity
+
+Direct non-mutating SQL audit of `edclipse_prod` on PostgreSQL 16 Alpine:
+- **Applied Migrations:** Exactly 21 migrations active (0 failed, 0 rolled back, 0 pending).
+- **Connection Pool:** 13 connections total (1 active, 12 idle, 0 idle in transaction).
+- **Buffer Cache Hit Ratio:** **99.971%** (significantly exceeding the >99.0% SLA).
+- **Ungranted Locks:** Exactly **0** locks ungranted.
+- **Container Uptime:** Continuously running for **over 17 days** (`StartedAt: 2026-10-18T15:43:47Z`), health: healthy, restarts: 0.
+
+### 5. Read-Only Financial Ledger Invariant Suite (10 / 10 Invariants Intact)
+
+Execution of `scripts/verify_financial_integrity.cjs` confirmed 100% preservation of all baseline financial records:
+1. **Orders Intactness:** 8 total orders (2 PROCESSING [$6.48 USD minor], 6 CANCELLED [$120.00 USD minor]; sum: $126.48 minor). Zero mutations.
+2. **Payment Attempts Intactness:** 2 total attempts (both AWAITING_PAYMENT, MANUAL_BANK_TRANSFER, USD). Zero mutations.
+3. **Enrollments Intactness:** Exactly 1 enrollment intact. Zero duplicate fulfillments.
+4. **Subscription Periods Intactness:** 0 active subscription periods.
+5. **Wallet Balances Intactness:** Exactly 5 users; total wallet balance: $0.00 minor across all accounts (zero drift).
+6. **Duplicate Fulfillment Prevention:** Exactly 0 duplicate active enrollments per user-course.
+7. **Unexpected Settlement Transitions:** Exactly 0 settled orders and 0 settled payment attempts. Zero automated or unauthorized settlements.
+8. **Financial Audit Log Integrity:** Exactly 0 audit log entries created since cutover.
+9. **Reconciliation Settled Records:** Exactly 0 settled reconciliation lines and 0 reconciliation batches.
+10. **DLQ Worker Processed Jobs:** Exactly 0 total DLQ jobs in database; 0 processed jobs.
+
+### 6. Read-Only DLQ Activation Readiness Assessment (8 Security Vectors Audited)
+
+In accordance with Directive 30 § 4, engineering evaluated the 8 mandatory operational readiness vectors (strictly without executing the worker or running a one-shot pass):
+
+1. **Terminal-State Transition Protection Deployed:**
+   - **Audit Result:** **VERIFIED**
+   - The deployed `v1.28.1` codebase (`src/lib/payments/dlq-service.ts`) enforces transactional rejection (`throw { code: 'DLQ_JOB_TERMINAL' }`) if an administrative user attempts to resolve a `DISCARDED` job or discard a `RESOLVED` job.
+   - Idempotent identical operations (`RESOLVED -> RESOLVED` and `DISCARDED -> DISCARDED`) safely return the existing record without error or duplicate audit entries.
+   - Tested and verified in 10/10 test cases in PR #50.
+2. **Active Worker Lease Protection:**
+   - **Audit Result:** **VERIFIED**
+   - Both `resolveDeadLetterJob` and `discardDeadLetterJob` calculate active worker lease duration (`new Date(job.lastAttemptAt).getTime() + leaseDurationMs`).
+   - If an active lease is held, manual administrative mutation is rejected with `DLQ_JOB_LEASE_ACTIVE` (HTTP 409 Conflict), preventing race conditions with executing workers.
+   - Protected by row-level locking (`SELECT id FROM "PaymentDeadLetterJob" WHERE id = $1 FOR UPDATE`).
+3. **Worker Currently Disabled:**
+   - **Audit Result:** **VERIFIED**
+   - Environment variable `DLQ_WORKER_ENABLED` is unset in `edclipse_web` and on the host system.
+   - Running processes audited: 0 active DLQ processes (`ps aux | grep -i dlq`).
+   - Systemd unit `edclipse-dlq-worker.service` is inactive.
+4. **One-Shot Execution Mode Bounded:**
+   - **Audit Result:** **VERIFIED**
+   - The worker script `scripts/run_dlq_worker.ts` executes a single batch pass (`await worker.runOnce()`) and terminates with exit status 0 when the `--daemon` flag is omitted.
+   - Zero background daemon loops can execute in one-shot mode.
+5. **Batch Size and Retry Limits Enforced:**
+   - **Audit Result:** **VERIFIED**
+   - Bounded batch sizing: `Math.max(1, Math.min(50, options.batchSize || 10))`.
+   - Max attempts enforced: defaults to 3-5 attempts.
+   - Exponential jittered backoff: delay strictly bounded within $[0.5 \times \text{nominal}, 1.0 \times \text{nominal}]$, preventing thundering herd spikes. Exhausted jobs automatically transition to `QUARANTINED`.
+6. **Duplicate Processing Protections Intact:**
+   - **Audit Result:** **VERIFIED**
+   - Concurrency-safe job claiming utilizes PostgreSQL `FOR UPDATE SKIP LOCKED`.
+   - Idempotent deduplication in `enqueueDeadLetterJob` updates existing active jobs rather than creating competing duplicate tasks.
+   - Verification proofs require valid HMAC signatures (`verifyPaymentProofAuthenticity`) prior to invoking `fulfillConfirmedPayment`.
+7. **Monitoring & Emergency Shutdown Procedures Documented:**
+   - **Audit Result:** **VERIFIED**
+   - Emergency kill procedures documented: unsetting `DLQ_WORKER_ENABLED`, `systemctl stop edclipse-dlq-worker`, or dispatching `SIGTERM`/`SIGINT` (which triggers graceful completion of the in-flight job followed by clean exit).
+8. **Rollback and Recovery Procedures Ready:**
+   - **Audit Result:** **VERIFIED**
+   - Non-fatal and permanent errors transition to `QUARANTINED`, preserving full diagnostic metadata and payload for manual investigation.
+   - Full audit logging (`createAuditLog`) records every administrative action with actor attribution.
+   - Failed transactions rollback atomically without touching financial state.
+
+### 7. Final Independent Verdicts
+
+Based on the forensic evidence gathered across the entire 31.69-hour observation window:
+
+1. **Verdict A — Post-Patch Stabilization:** **PASS**  
+   *Justification:* Full 24-hour observation period completed with zero container restarts, zero fatal crashes, zero unhandled rejections, 24/24 cron snapshots with zero gaps, 100% public HTTPS availability, 10/10 financial invariants intact, and zero internal application 5xx errors.
+
+2. **Verdict B — Production Security Patch (v1.28.1):** **ACCEPT**  
+   *Justification:* Patch release `v1.28.1` has operated smoothly in live production for over 31.69 hours with zero operational regressions. DLQ terminal-state transition protections and worker lease fencing are live and operational.
+
+3. **Verdict C — DLQ Worker Activation Readiness:** **GO**  
+   *Justification:* All 8 security, concurrency, lease fencing, and operational vectors are verified and ready. The worker remains safely disabled in production. Activation remains strictly locked behind Master Rule 18 pending explicit Founder authorization.
+
+---
+
+## 18. Master Rule 18 Final Standdown
+
+In strict adherence to **Founder Directive 30** and **Edclipse Master Rule 18**:
+- Strictly ZERO production mutations executed.
+- Strictly ZERO DLQ worker background activations or one-shot runs executed.
+- Strictly ZERO production database migrations applied.
+- Strictly ZERO payment or order records modified.
+- All systems stand down in read-only observation mode awaiting subsequent Founder directives.
