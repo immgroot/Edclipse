@@ -5188,3 +5188,54 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Mirrored all docs to VPS `/home/edclipse/Edclipse/brain/` via `scripts/sync_brain_docs_to_vps.cjs`.
      - Committed and pushed documentation to GitHub `origin/main`.
 - **Status**: **POST-PATCH 24-HOUR STABILIZATION AUDIT 100% PASS — v1.28.1 SECURITY PATCH ACCEPTED — DLQ WORKER ACTIVATION READINESS GO (LOCKED UNDER RULE 18) — FULL STANDDOWN AWAITING FOUNDER INSTRUCTIONS**
+
+---
+
+### Phase 4.2 Motion 45: Final DLQ Activation Preflight & Operational Authorization Package (Founder Directive 31)
+- **Scope & Objectives**: Execute non-destructive read-only preflight audit of the live production environment (`169.58.74.10`) under Founder Directive 31; confirm baseline image digest, container uptime, 21 active migrations, database health, dormant DLQ state, and 10/10 financial ledger invariants; forensically resolve all five HTTP 502 Bad Gateway events recorded during stabilization across Caddy, Next.js, and PostgreSQL logs; verify 8 DLQ worker execution safety vectors; document emergency shutdown mechanics and transaction rollback behavior; formulate a controlled activation plan distinguishing Level 1 empty-queue operational/DB verification from Level 2 in-flight processing path verification; prepare exact proposed one-shot activation runbook; compile authoritative preflight package `brain/EDCLIPSE_PHASE_4_2_DLQ_ACTIVATION_PREFLIGHT_PACKAGE.md`; and enforce strict standdown under Master Rule 18 with zero worker executions, zero synthetic jobs, and zero production mutations.
+- **Target Surfaces**: Contabo VPS (`169.58.74.10`), `edclipse_web` (`96db18149860`), `edclipse_postgres` (PostgreSQL 16), `edclipse_caddy` (Caddy 2.8), `brain/` governance ledger.
+- **Git Branch**: `main` (synchronized with `origin/main`)
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Container**: `96db18149860` (`edclipse-web:candidate-v1.28.1-057a296`, digest `sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`)
+- **Action Summary**:
+  1. **Production Baseline Validation (Directive 31 § 1)**:
+     - Confirmed container `96db18149860` running continuously (>114,000s uptime, 0 restarts, health probe healthy HTTP 200).
+     - Confirmed image digest `sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816` matches character-for-character.
+     - Confirmed PostgreSQL 16 migrations strictly 21 applied (0 failed, 0 pending, 0 rolled back).
+     - Confirmed connection pool healthy (1 active, 12 idle, 0 locks ungranted, 99.971% buffer cache hit ratio).
+     - Confirmed DLQ worker strictly dormant (`DLQ_WORKER_ENABLED` unset/fail-closed in web container, 0 host processes, systemd service inactive, 0 timers).
+     - Verified 10/10 financial ledger invariants via `scripts/verify_financial_integrity.cjs`: 8 orders ($126.48 minor), 2 payment attempts ($6.48 minor), 1 enrollment, 5 users ($0 wallet drift), 0 duplicate fulfillments, 0 settled orders/attempts, 0 reconciliation batches/lines, 0 DLQ mutations, 0 financial audit log entries.
+  2. **Forensic Resolution of the Five HTTP 502 Events (Directive 31 § 2)**:
+     - Forensic reconstruction executed across Caddy proxy, Next.js container, and PostgreSQL database logs for all 5 events (02:49:53 UTC, 08:32:25 UTC, 08:47:15 UTC, 15:01:22 UTC, 15:18:51 UTC).
+     - Attributed 100% of events to automated AWS EC2 vulnerability scanners (`3.237.104.199`, `44.202.29.197`, `3.82.117.125`, User-Agent `Python/3.10 aiohttp/3.14.x`) attempting Next.js Server Action exploits (`Next-Action: x`, `boundary=------------------------bissa_cve_boundary`) with invalid HTTP/1.1 chunk length encodings.
+     - Proved Caddy correctly aborted the roundtrip at the reverse proxy boundary (`msg: "invalid byte in chunk length"`, HTTP 502) and reset the upstream connection.
+     - Proved Next.js rejected the invalid action reference ID `"x"` before executing any application code (`The Server Reference ID did not match the expected format. Received "x"`), recording an `ECONNRESET` stream abort.
+     - Proved PostgreSQL database was 100% isolated: zero queries executed, zero locks requested, zero connection spikes during all five event windows. Zero application crashes, zero memory leaks, and zero container restarts occurred.
+  3. **DLQ Worker Execution Safety & Actual Behavior Verification (Directive 31 § 3)**:
+     - Verified all 8 execution safety vectors in deployed `v1.28.1` code:
+       * Single-instance enforcement: database `FOR UPDATE SKIP LOCKED` and host OS `flock` file locking.
+       * Production batch size capped at 5: bounded via `Math.min(50, batchSize)` and `LIMIT 5`; launch flag `DLQ_WORKER_BATCH_SIZE=5`.
+       * Bounded one-shot pass: `run_dlq_worker.ts` executes single batch pass `worker.runOnce()` and terminates with exit code 0 when `--daemon` is omitted.
+       * Retry attempts ceiling (<= 5): automatic transition to `EXHAUSTED_QUARANTINED` when `attempts >= maxAttempts` (default 5).
+       * Lease fencing: 5-minute lease duration (`leaseDurationMs = 300,000`); active lease blocks administrative overrides with HTTP 409 `DLQ_JOB_LEASE_ACTIVE`.
+       * Duplicate fulfillment prevention: `fulfillConfirmedPayment` checks `alreadyFulfilled` under order row lock; cryptographic HMAC signature verification on payment proofs.
+       * Fail-closed disabled mode: fails closed immediately (`process.exit(0)`) if `DLQ_WORKER_ENABLED !== 'true'`.
+       * PII & secret redaction: `sanitizeDiagnosticText` redacts Bearer tokens, secrets, stack traces, and 13-19 digit PAN strings.
+  4. **Emergency Shutdown Procedures & Mechanics (Directive 31 § 4)**:
+     - Documented graceful (`SIGTERM`/`SIGINT`) vs immediate (`SIGKILL`) termination mechanics.
+     - Proved that abrupt process termination severing the database TCP socket causes PostgreSQL to issue an immediate automatic `ABORT TRANSACTION` (rollback), releasing all row locks with zero partial database writes.
+     - Confirmed that jobs left in `PROCESSING` remain lease-fenced for 5 minutes, after which the next scheduled pass safely reclaims them without double fulfillment.
+  5. **Controlled Activation Plan (Directive 31 § 5)**:
+     - Formulated 8-step activation runbook.
+     - Strictly distinguished Level 1 empty-queue operational/connectivity verification (validates runtime environment, credentials, PostgreSQL connectivity, Prisma mapping, row-locking SQL syntax, zero error exit) from Level 2 in-flight processing path verification (validated in Stage 6 PG16 rehearsal [79/79] and CI [10/10]; synthetic records strictly prohibited in production under Directive 31 § 7).
+     - Defined unambiguous abort and incident response criteria.
+  6. **Proposed Launch Commands & Authorization Package Compiled (Directive 31 § 6)**:
+     - Authored authoritative preflight package `brain/EDCLIPSE_PHASE_4_2_DLQ_ACTIVATION_PREFLIGHT_PACKAGE.md`.
+     - Specified exact one-shot runner command executing inside ephemeral candidate container `edclipse-web:candidate-v1.28.1-057a296` under OS flock.
+  7. **Master Rule 18 Compliance & Standdown (Directive 31 § 7 & § 8)**:
+     - Strictly zero production worker processes executed.
+     - Strictly zero synthetic records created.
+     - Strictly zero database mutations or configuration modifications performed.
+     - Strictly zero recurring timers or cron jobs scheduled.
+     - Engineering stands down behind Master Rule 18 awaiting explicit Founder cutover instructions.
+- **Status**: **DLQ ACTIVATION PREFLIGHT COMPLETE — BASELINE 100% HEALTHY — 502 EVENTS FORENSICALLY RESOLVED — EXECUTION SAFETY & SHUTDOWN MECHANICS VERIFIED — OPERATIONAL AUTHORIZATION PACKAGE READY — FULL STANDDOWN UNDER MASTER RULE 18**
