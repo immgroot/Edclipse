@@ -1657,3 +1657,42 @@ The following verification gates represent outstanding real-world validation req
    - Formally documented that because `PaymentDlqJob` contains 0 records in production, authentic retry backoff, provider retry, and quarantine transitions have not been exercised against live traffic. Documented as an accepted constraint backed by 100% green isolated test coverage.
 7. **Governance Invariant**:
    - Master Rule 18 execution freeze strictly re-engaged; production timer operational and healthy; awaiting Founder review.
+
+
+## 55. Phase 4.2 Production DLQ Monitoring, Alerting & Recovery Safety (Directive 47)
+
+1. **Directive 47 Authorization & Operational Scope**:
+   - Authorized Scope: Development, read-only audit, documentation, and isolated testing only.
+   - Boundaries Enforced: Zero production systemd unit edits, zero container restarts, zero `.env.production` edits, zero synthetic payment failures, zero payment job replays, and zero external credential provisioning.
+   - Production Baseline: `edclipse-dlq.timer` actively executing on 15-minute cadence. Passes at 14:30, 14:45, 15:00, and 15:15 UTC confirmed 100% successful with exit code 0 and cleanup status 0.
+2. **Engineered Independent Watchdog Engine (`scripts/dlq_watchdog.cjs`)**:
+   - Monitored Dimensions:
+     1. `TIMER_STATUS`: Asserts `edclipse-dlq.timer` is enabled and active.
+     2. `EXECUTION_RECENCY`: Asserts elapsed time since last pass <= 1200s (20 mins).
+     3. `WORKER_HEALTH`: Asserts worker exit code 0, service status 0, result `success`, and absence of error markers.
+     4. `CONTAINER_CLEANUP`: Asserts 0 residual worker containers in Docker engine.
+     5. `QUARANTINED_JOBS`: Queries PostgreSQL `"PaymentDeadLetterJob"` for `state = 'EXHAUSTED_QUARANTINED'`.
+     6. `FINANCIAL_INTEGRITY`: Executes programmatic financial assertions (zero duplicate enrollments, zero wallet drift).
+   - Live Audit: Read-only inspection on Contabo VPS confirmed **HEALTHY across all 6 dimensions**.
+3. **Engineered Outbound Alert Dispatcher (`scripts/dlq_alert_dispatcher.cjs`)**:
+   - Secret Redaction: Masks database connection URIs, Bearer tokens, API keys, passwords, private keys, and PANs.
+   - Deduplication Engine: Tracks alert state in `/tmp/edclipse_dlq_alert_state.json`; suppresses duplicate alerts within 60-minute cooldown unless state changes to `RESOLVED`.
+   - Rate Limiting: Hard cap of 10 alerts per sliding 60-minute window.
+   - Retries: 3 attempts with exponential backoff on HTTP 429/5xx.
+   - Multi-Channel: Webhook, Email (Resend API), and File Sink (isolated testing mode with zero external network traffic).
+4. **Prisma Schema Alignment & Hardened Recovery Engine (`scripts/recover_quarantined_dlq_job.cjs`)**:
+   - Schema Truth: Model is `PaymentDeadLetterJob` (owned by `edclipse_admin` in `edclipse_prod`). Quarantine state is `EXHAUSTED_QUARANTINED`.
+   - Decommissioned raw SQL update commands.
+   - Approval Gate: Requires explicit `--confirm`, `--authorized-by`, and `--reason` (min 10 chars).
+   - Idempotency & Preflight: Fails closed if associated Order is already `PAID`/`COMPLETED` (prevents double fulfillment) or if active Enrollment exists.
+   - Transactional Replay: Resets state to `PENDING` (attempts = 0, nextRetryAt = NOW), updates diagnostic metadata, and inserts immutable `AuditLog` entry.
+   - Supports `--resolve` and `--discard` with audit logging.
+5. **Automated Isolated Regression Battery (29 / 29 Assertions Green)**:
+   - Executed `tests/test_dlq_watchdog_isolated.sh` on Linux Contabo VPS: **29/29 assertions passed (100% green)** across all 8 fault vectors.
+6. **Security & Least-Privilege Verification**:
+   - Confirmed watchdog is strictly read-only with zero mutation capabilities.
+   - Confirmed recovery engine is completely decoupled and interactive only.
+7. **Governance Invariant & Standdown**:
+   - Staged Deployment Plan and Rollback Plan delivered in `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_DESIGN_REPORT.md`.
+   - Operational Recommendation: **GO (STAGED WATCHDOG DEPLOYMENT READY)**.
+   - Master Rule 18 standdown re-engaged. Awaiting Founder authorization before production deployment.

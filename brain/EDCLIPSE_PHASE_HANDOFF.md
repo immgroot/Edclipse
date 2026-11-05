@@ -2350,3 +2350,23 @@ Key Accomplishments:
 5. **Governance Invariant**:
    - Living documentation synchronized under Master Rule 17.
    - Master Rule 18 standdown strictly re-engaged.
+
+
+## 63. Phase 4.2 Production DLQ Monitoring, Alerting & Recovery Safety (Directive 47)
+
+1. **Directive 47 Authorization & Boundary Adherence**:
+   - Authorized Scope: Development, read-only audit, documentation, and isolated testing only.
+   - Boundaries Enforced: Zero production systemd unit edits, zero container restarts, zero `.env.production` edits, zero synthetic payment failures, zero payment job replays, and zero external credential provisioning.
+   - Live Production State: `edclipse-dlq.timer` active on 15-minute cadence; executions at 14:30, 14:45, 15:00, and 15:15 UTC confirmed 100% successful with exit code 0 and cleanup status 0.
+2. **Engineered Operational Components**:
+   - Independent Watchdog (`scripts/dlq_watchdog.cjs`): Read-only audit across 6 failure dimensions (timer status, execution recency, worker health, container cleanup, quarantined jobs, financial integrity).
+   - Outbound Alert Dispatcher (`scripts/dlq_alert_dispatcher.cjs`): Multi-channel alerting (Webhook, Resend Email, File Sink) with regex secret redaction, alert deduplication (60-min cooldown), sliding window rate limiting (max 10/hr), and exponential backoff retry logic.
+   - Recovery Engine (`scripts/recover_quarantined_dlq_job.cjs`): Replaces unsafe direct-SQL replay instructions. Aligned with authentic Prisma schema `PaymentDeadLetterJob` (table `"PaymentDeadLetterJob"`). Enforces mandatory `--confirm`, `--authorized-by`, and `--reason` (min 10 chars) flags. Includes pre-flight idempotency checks (rejects replay on `PAID`/`COMPLETED` orders or existing enrollments to prevent double fulfillment) and inserts immutable `AuditLog` records.
+3. **Automated Isolated Regression Battery (29 / 29 Assertions Green)**:
+   - Executed `tests/test_dlq_watchdog_isolated.sh` on Linux Contabo VPS: **29/29 assertions passed (100% green)** across all 8 fault vectors.
+4. **Least-Privilege Boundary Enforced**:
+   - Confirmed watchdog is strictly read-only with zero mutation capabilities.
+   - Confirmed recovery engine is completely decoupled and interactive only.
+5. **Governance Invariant & Standdown**:
+   - Authored `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_DESIGN_REPORT.md` including Staged Deployment Plan, Rollback Plan, and GO Recommendation.
+   - Master Rule 18 standdown strictly re-engaged. Awaiting Founder authorization before production deployment.

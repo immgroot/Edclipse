@@ -5912,3 +5912,42 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Formally closed Directive 45 (and 45A/45B). Re-engaged strict Master Rule 18 standdown.
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_ACTIVATION_CLOSURE_REPORT.md`
 - **Status**: **DLQ ACTIVATION FORMALLY CLOSED — TIMER OPERATIONAL ON 15-MIN CADENCE — OPERATIONAL RUNBOOK DELIVERED — ALERTING GAP DOCUMENTED — FINANCIAL INTEGRITY 10/10 PASS — PRODUCTION PRISTINE — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 4.2 Motion 65: Production DLQ Monitoring, Alerting & Recovery Safety (Directive 47)
+- **Scope & Objectives**: Fulfill Founder Directive 47 under development, read-only audit, documentation, and isolated testing authorization; audit existing DLQ timer, systemd service, runner, logging, and monitoring architecture; design and implement an independent read-only watchdog (`scripts/dlq_watchdog.cjs`) covering 6 failure dimensions (timer status, execution recency, worker health, container cleanup, quarantined jobs, and financial integrity); design and implement an outbound alert dispatcher (`scripts/dlq_alert_dispatcher.cjs`) featuring secret redaction, deduplication (60-min cooldown), rate limiting (max 10/hour), and exponential backoff retry logic; verify the authentic Prisma schema for `PaymentDeadLetterJob` (owned by `edclipse_admin` in `edclipse_prod`); permanently decommission unsafe raw direct-SQL replay instructions; engineer an approval-gated, idempotency-checked recovery engine (`scripts/recover_quarantined_dlq_job.cjs`); execute comprehensive isolated fault-injection test battery (`tests/test_dlq_watchdog_isolated.sh` / `.cjs`) verifying 29/29 assertions green on Contabo VPS; confirm least-privilege boundary (watchdog has zero payment execution or financial mutation capability); author `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_DESIGN_REPORT.md`; update living documentation under Master Rule 17; and re-engage Master Rule 18 standdown.
+- **Target Surfaces**: `scripts/dlq_watchdog.cjs`, `scripts/dlq_alert_dispatcher.cjs`, `scripts/recover_quarantined_dlq_job.cjs`, `tests/test_alert_dispatcher.cjs`, `tests/test_dlq_watchdog_isolated.cjs`, `tests/test_dlq_watchdog_isolated.sh`, `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_DESIGN_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_DLQ_MONITORING_DESIGN_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy, 0 restarts, uptime >6.5h)
+- **Action Summary**:
+  1. **Production Infrastructure Audit (Directive 47 § 1)**:
+     - Audited active timer `edclipse-dlq.timer` (`*:0/15`) and service `edclipse-dlq.service`.
+     - Observed live executions at 14:30:00 (431 ms), 14:45:00 (417 ms), 15:00:00 (487 ms), and 15:15:00 UTC (405 ms), all with raw worker exit 0, cleanup status 0, and 10/10 financial ledger invariants.
+     - Documented gaps: passive local logging only, silent timer disablement failure mode, and unsafe direct-SQL replay instructions in previous runbook.
+  2. **Independent Read-Only Watchdog Engine (Directive 47 § 2)**:
+     - Implemented `scripts/dlq_watchdog.cjs` auditing: (1) `TIMER_STATUS` (active/enabled check); (2) `EXECUTION_RECENCY` (20-min max threshold); (3) `WORKER_HEALTH` (exit codes, error markers); (4) `CONTAINER_CLEANUP` (residual container detection); (5) `QUARANTINED_JOBS` (`EXHAUSTED_QUARANTINED` check in PostgreSQL); (6) `FINANCIAL_INTEGRITY` (ledger assertions).
+     - Live execution on VPS confirmed 100% HEALTHY across all 6 dimensions.
+  3. **Secure Outbound Alert Dispatcher (Directive 47 § 3)**:
+     - Implemented `scripts/dlq_alert_dispatcher.cjs` supporting Webhook (HTTP POST), Email (Resend API), and File Sink (isolated testing mode with zero external network traffic).
+     - Implemented regex secret redaction (database URIs, Bearer tokens, API keys, passwords, PANs).
+     - Implemented alert deduplication (60-minute cooldown window with state-change bypass) and sliding 1-hour rate limiting (max 10 alerts/hour).
+  4. **Prisma Schema Alignment & Recovery Engine (Directive 47 § 4)**:
+     - Verified table `"PaymentDeadLetterJob"` owned by `edclipse_admin` in `edclipse_prod`. Verified quarantine state is `EXHAUSTED_QUARANTINED` with attempts counter `attempts`.
+     - Decommissioned raw SQL update commands.
+     - Implemented `scripts/recover_quarantined_dlq_job.cjs` with mandatory `--confirm`, `--authorized-by`, and `--reason` (min 10 chars) flags.
+     - Enforced pre-flight idempotency guards: rejects replay if associated Order is already `PAID`/`COMPLETED` or active Enrollment already exists.
+     - Transactionally resets state to `PENDING` (attempts = 0, nextRetryAt = NOW) and inserts immutable `AuditLog` entry.
+  5. **Comprehensive Isolated Fault-Injection Battery (Directive 47 § 5)**:
+     - Created `tests/test_dlq_watchdog_isolated.cjs` and `.sh`.
+     - Executed on Linux Contabo VPS: **29/29 assertions passed (100% green)** across all 8 vectors (timer failure, missed interval, worker crash, leaked container, quarantined job, ledger violation, secret redaction, and recovery gate/idempotency enforcement).
+  6. **Least-Privilege Boundary Enforced (Directive 47 § 6)**:
+     - Confirmed watchdog is strictly read-only with zero mutation capabilities.
+     - Confirmed recovery engine is completely decoupled, requiring interactive founder authorization.
+  7. **Governance Invariant & Standdown (Directive 47 § 7)**:
+     - Authored `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_DESIGN_REPORT.md` including Staged Deployment Plan, Rollback Plan, and GO Recommendation.
+     - Re-engaged strict Master Rule 18 standdown. Zero production systemd mutations or credential provisions executed.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_DESIGN_REPORT.md`
+- **Status**: **DLQ MONITORING & RECOVERY ENGINE COMPLETE — 29/29 ISOLATED TESTS PASSED (100% GREEN) — RUNBOOK ALIGNED WITH PRISMA SCHEMA — LEAST-PRIVILEGE BOUNDARY VERIFIED — MASTER RULE 18 STANDDOWN RE-ENGAGED**
