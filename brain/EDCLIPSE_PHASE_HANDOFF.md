@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 4.2 HANDOFF & PLATFORM STATE
 
 **Current Baseline Commit**: `057a296e74e93fb1d9edc090352f88bf2740d04b` (`origin/main`, PR #50 Squash-Merged; Post-Merge CI Run 41456695921 Passed 100% Green)
-**Active Working Branch**: `main` (Release v1.28.1 Deployed to Container `96db18149860`; 21 Active Migrations; Directive 34 Payment Proof Secret Compatibility Audit 6/6 PASS; Rule 18 Enforced with DLQ Worker Dormant)
-**Current Milestone**: Phase 4.2 Commercial Payment Reconciliation Automation & DLQ (v1.28.1 DIRECTIVE 34 PAYMENT PROOF SECRET COMPATIBILITY AUDIT 6/6 PASS — ZERO-DOWNTIME REMEDIATION READY)
-**Status**: **`PHASE 4.2 v1.28.1 DIRECTIVE 34 PAYMENT PROOF SECRET COMPATIBILITY AUDIT PASSED 100% (6/6 VECTORS GREEN; ZERO LEGACY PROOF BREAKAGE; CRYPTOGRAPHIC KEY SEPARATION PRESERVED; ZERO-DOWNTIME CONFIGURATION PLAN READY); PRODUCTION CONTAINER 96db18149860 ACTIVE & HEALTHY (>147,000s UPTIME, 0 RESTARTS); 10/10 FINANCIAL INVARIANTS INTACT; DLQ TABLE 0 RECORDS; DLQ WORKER DORMANT UNDER MASTER RULE 18 AWAITING EXPLICIT FOUNDER ACTIVATION DIRECTIVE`**
+**Active Working Branch**: `main` (Release v1.28.1 Deployed to Container `96db18149860`; 21 Active Migrations; Directive 35 Key Synchronization Audit 100% Complete; Rule 18 Enforced with DLQ Worker Dormant)
+**Current Milestone**: Phase 4.2 Commercial Payment Reconciliation Automation & DLQ (v1.28.1 DIRECTIVE 35 KEY SYNCHRONIZATION AUDIT 100% PASS — 10-STAGE COORDINATED ROLLOUT PLAN READY)
+**Status**: **`PHASE 4.2 v1.28.1 DIRECTIVE 35 KEY SYNCHRONIZATION AUDIT PASSED 100% (686 DB COLUMNS AUDITED WITH 0 PROOFS; PROCESS ENVIRONMENT IMMUTABILITY VERIFIED; WEB RECREATION IMPACT ~2s DOWNTIME IDENTIFIED; 10-STAGE COORDINATED ACTIVATION RUNBOOK HARDENED); PRODUCTION CONTAINER 96db18149860 ACTIVE & HEALTHY (>151,000s UPTIME, 0 RESTARTS); 10/10 FINANCIAL INVARIANTS INTACT; DLQ TABLE 0 RECORDS; DLQ WORKER DORMANT UNDER MASTER RULE 18 AWAITING EXPLICIT FOUNDER ACTIVATION DIRECTIVE`**
 **Last Synchronized**: 2026-11-05
 
 ---
@@ -1906,3 +1906,41 @@ Key Accomplishments:
    - Authoritative report authored: `EDCLIPSE_PHASE_4_2_PAYMENT_PROOF_SECRET_COMPATIBILITY_REPORT.md`.
    - Zero production mutations, zero worker runs, zero database writes executed.
    - Strict Master Rule 18 standdown observed awaiting explicit Founder authorization.
+
+
+## 47. Phase 4.2 Final Key Synchronization & Coordinated Production Rollout Handoff (Founder Directive 35)
+
+1. **Active Signing Key & Environment Immutability**:
+   - Confirmed `SERVER_PROOF_SECRET` is evaluated at module startup. Container `96db18149860` currently holds an ephemeral in-memory key generated at boot.
+   - In Linux/Docker, editing `.env.production` on the host does NOT alter `process.env` in a running container.
+   - Web container recreation (`docker compose ... up -d --no-deps web`) is mandatory for the web process to adopt the persistent canonical key and prevent split-brain verification failures.
+   - Uptime impact: resets 42h continuous uptime counter and introduces ~1.8 to 2.5 seconds switchover downtime. Caddy TLS termination remains uninterrupted.
+
+2. **Exhaustive Historical Proof Audit (686 Columns Scanned)**:
+   - Scanned all 686 text, varchar, json, and jsonb columns across all 85 tables in production database `edclipse_prod`.
+   - Strictly **0 rows** contain `proofSignature` or `paymentProofHmac`.
+   - All 10 `PaymentWebhookEvent` records have empty payloads (`{}`).
+   - Both `PaymentAttempt` records contain only bank quote metadata without proof signatures.
+   - All 8 `Payment` and 8 `Order` records contain zero proofs.
+   - Verdict: 100% unencumbered forward compatibility; zero historical proof breakage risk.
+
+3. **Canonical Key Synchronization Specification**:
+   - Standardized on `PAYMENT_INTERNAL_PROOF_SECRET` (256-bit CSPRNG hex secret via `openssl rand -hex 32`).
+   - Parity verified in `tests/test_directive_35_parity.cjs` (3/3 unit tests passed).
+
+4. **10-Stage Coordinated Production Rollout Runbook**:
+   - Stage 1: Final production financial & health baseline (10/10 invariants green).
+   - Stage 2: Secure persistent secret generation and timestamped backup (`0600`).
+   - Stage 3: Web application secret injection and syntax validation (`docker compose config`).
+   - Stage 4: Controlled web container recreation (`docker compose ... up -d --no-deps web`).
+   - Stage 5: Post-deployment health, TLS, and payment-proof compatibility verification.
+   - Stage 6: Worker bundle checksum verification (`c102c87576ea...`, mode `0444`).
+   - Stage 7: Controlled DLQ one-shot execution with batch size 5 (`--batch-size 5`, `--strict`).
+   - Stage 8: Strict exit-code checking, bounded 60s timeout, and named-container cleanup trap.
+   - Stage 9: Post-execution financial invariant verification (10-point battery).
+   - Stage 10: Worker dormancy confirmation and rollback procedures.
+
+5. **Operational State & Master Rule 18 Standdown**:
+   - Authoritative report authored: `EDCLIPSE_PHASE_4_2_KEY_SYNCHRONIZATION_AND_COORDINATED_ACTIVATION_REPORT.md`.
+   - Zero production secrets provisioned, zero containers recreated, zero worker runs initiated, and zero database mutations performed.
+   - Engineering stands down awaiting explicit Founder authorization under Master Rule 18.
