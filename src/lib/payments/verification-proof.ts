@@ -19,6 +19,7 @@ import { PaymentProvider, PaymentVerificationProof } from "./types-5-0";
 // This secret NEVER leaves backend memory and is NEVER exposed to client bundles.
 const SERVER_PROOF_SECRET: string =
   process.env.PAYMENT_INTERNAL_PROOF_SECRET ||
+  process.env.PAYMENT_PROOF_HMAC_SECRET ||
   (process.env.NODE_ENV === "production"
     ? crypto.randomBytes(32).toString("hex")
     : "edclipse_core_dev_test_proof_secret_2026_unforgeable");

@@ -25,9 +25,13 @@ if (process.env.DLQ_WORKER_ENABLED !== "true") {
 }
 
 // 2. Secret Verification
-if (!process.env.PAYMENT_PROOF_HMAC_SECRET) {
+const proofSecret =
+  process.env.PAYMENT_PROOF_HMAC_SECRET ||
+  process.env.PAYMENT_INTERNAL_PROOF_SECRET;
+
+if (!proofSecret) {
   console.error(
-    `[DLQ Worker] Error: PAYMENT_PROOF_HMAC_SECRET is not configured in environment. Refusing to claim or process DLQ jobs.`
+    `[DLQ Worker] Error: PAYMENT_PROOF_HMAC_SECRET or PAYMENT_INTERNAL_PROOF_SECRET must be configured in environment. Refusing to claim or process DLQ jobs.`
   );
   process.exit(1);
 }
@@ -52,6 +56,10 @@ const leaseDurationMs = Math.max(
   60_000,
   parsePositiveInt(process.env.DLQ_WORKER_LEASE_MS, 300_000)
 );
+
+const isStrict =
+  process.argv.includes("--strict") ||
+  process.env.DLQ_WORKER_STRICT_EXIT === "true";
 
 const isDaemon =
   process.argv.includes("--daemon") ||
@@ -95,13 +103,29 @@ async function main() {
   if (!isDaemon) {
     // One-shot execution
     const res = await executePass();
-    process.exit(res ? 0 : 1);
+    if (!res) {
+      process.exit(1);
+    }
+    if (isStrict && (res.failedCount > 0 || res.quarantinedCount > 0)) {
+      console.error(
+        `[DLQ Worker] [STRICT_FAILURE] Pass completed with unresolved jobs: retrying=${res.failedCount}, quarantined=${res.quarantinedCount}. Exiting with code 2.`
+      );
+      process.exit(2);
+    }
+    process.exit(0);
   }
 
   // Daemon execution with graceful shutdown
+  let wakeSleep: (() => void) | null = null;
+  let sleepTimer: NodeJS.Timeout | null = null;
+
   const handleShutdown = (signal: string) => {
     console.log(`[DLQ Worker] Received ${signal}. Initiating graceful shutdown...`);
     isShuttingDown = true;
+    if (wakeSleep) {
+      if (sleepTimer) clearTimeout(sleepTimer);
+      wakeSleep();
+    }
   };
 
   process.on("SIGINT", () => handleShutdown("SIGINT"));
@@ -110,7 +134,15 @@ async function main() {
   while (!isShuttingDown) {
     await executePass();
     if (!isShuttingDown) {
-      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+      await new Promise<void>((resolve) => {
+        wakeSleep = resolve;
+        sleepTimer = setTimeout(() => {
+          wakeSleep = null;
+          sleepTimer = null;
+          resolve();
+        }, pollIntervalMs);
+      });
+      wakeSleep = null;
     }
   }
 
