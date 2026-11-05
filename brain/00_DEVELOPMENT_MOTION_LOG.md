@@ -5697,3 +5697,40 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Master Rule 18 execution freeze strictly maintained; stopped before interactive sudo execution.
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_INSTALLER_CORRECTIONS_REPORT.md`
 - **Status**: **PRIVILEGED INSTALLER REMEDIATION COMPLETE — 15/15 FAULT-INJECTION ASSERTIONS PASSED (100% GREEN) — PROGRAMMATIC FINANCIAL INTEGRITY BASELINE ENGINE VERIFIED — ATOMIC ROLLBACK VERIFIED — CRYPTOGRAPHIC PARITY CONFIRMED — UNITS DORMANT — STRICT STANDDOWN UNDER MASTER RULE 18**
+
+
+---
+
+### Phase 4.2 Motion 59: Final Installer-to-Runner Integration Compatibility & Mock-Docker Test Suite (Directive 43B)
+- **Scope & Objectives**: Fulfill Founder Directive 43B by resolving the integration mismatch between `scripts/install_dlq_systemd_units.sh` and the authentic production runner `scripts/run_dlq_oneshot.sh`; replace simulated success message assumptions with exact assertions matching authentic runner telemetry (`Worker .* starting job processing pass`, `Pass complete in ...` breakdown, `Worker Exit Code: 0 | Cleanup Status: 0`, and `DLQ pass completed successfully`); maintain invocation-scoped journal correlation and byte-offset log slicing (`tail -c +$((LOG_PRE_OFFSET + 1))`); upgrade `tests/test_installer_fault_injection.sh` to execute the **real runner with a mocked Docker environment** covering success, skipped execution, strict failure, timeout, and cleanup failure cases; verify systemd units remain strictly dormant and inactive; verify 10/10 financial invariants; synchronize files to Contabo VPS; author authoritative report `EDCLIPSE_PHASE_4_2_DLQ_INSTALLER_INTEGRATION_REPORT.md`; and re-engage strict Master Rule 18 standdown.
+- **Target Surfaces**: `scripts/install_dlq_systemd_units.sh`, `tests/test_installer_fault_injection.sh`, `EDCLIPSE_PHASE_4_2_DLQ_INSTALLER_INTEGRATION_REPORT.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy, 0 restarts, uptime >3.3h)
+- **Action Summary**:
+  1. **Installer Telemetry Alignment (Directive 43B § 1 & § 2)**:
+     - Updated Phase 5 in `scripts/install_dlq_systemd_units.sh` to assert exact strings and metrics emitted by `run_dlq_oneshot.sh` and `run_dlq_worker.cjs`.
+     - Replaced non-existent string `Worker pass completed. Process exit: 0` with authentic runner output `Worker Exit Code: 0 | Cleanup Status: 0`.
+     - Replaced non-existent string `Named container .* verified absent` with authentic `Cleanup Status: 0` confirmation and live engine inspection.
+     - Added assertion for job metric counts: `Pass complete in .* claimed=[0-9]+, resolved=[0-9]+, retrying=[0-9]+, quarantined=[0-9]+`.
+     - Aligned overall runner completion assertion with `DLQ pass completed successfully`.
+     - Preserved systemd `ExecMainStatus=0` and `Result=success` validation, invocation-scoped journal correlation, and disabled-guard skip rejection (`DLQ_WORKER_ENABLED is not 'true'`).
+  2. **Real-Runner Mock-Docker Test Suite (Directive 43B § 4)**:
+     - Upgraded `tests/test_installer_fault_injection.sh` Vector 5 to execute `scripts/run_dlq_oneshot.sh` against an isolated mock Docker CLI environment in `TEST_ROOT`.
+     - Intercepts `docker run`, `docker inspect`, and `docker rm` to simulate:
+       - Vector 5.1 (Success): exits 0, produces full authentic telemetry; asserts all Phase 5 checks pass.
+       - Vector 5.2 (Disabled Skip): exits 0 with disabled notice; verifies Docker run was never called.
+       - Vector 5.3 (Strict Failure): worker exits 2; runner preserves strict exit code 2.
+       - Vector 5.4 (Timeout): worker times out; runner captures timeout and exits 124.
+       - Vector 5.5 (Cleanup Failure): container lingers and `docker rm` fails; runner treats as operational failure and forces exit 1.
+  3. **Automated Test Battery (26 / 26 Assertions Green on VPS)**:
+     - Executed `tests/test_installer_fault_injection.sh` on Contabo VPS in isolated temporary workspace: **26/26 passed (100% green)** across all 6 test vectors.
+  4. **Production Health & Dormancy Verification**:
+     - Confirmed `edclipse-dlq.timer` and `edclipse-dlq.service` are strictly uninstalled and dormant in `/etc/systemd/system/`.
+     - Re-verified all 10 financial ledger invariants against live PostgreSQL: 100% green (8 Orders, 2 PaymentAttempts, 1 Enrollment, 5 Users, 0 DLQ jobs).
+     - Confirmed production web container `77a2b87c1ebe` running healthy continuously (>3.3 hours, 0 restarts, `HTTP/2 200 OK`).
+  5. **Cryptographic Parity & Master Rule 18 Standdown**:
+     - Cryptographic SHA-256 parity confirmed across local workspace, GitHub, and Contabo VPS for installer (`e658a27e...`), test suite (`46bf5121...`), service unit (`d148c2c3...`), timer unit (`d9429271...`), and worker bundle (`c7d3ec3e...`).
+     - Stopped all execution before interactive sudo installation; strict Master Rule 18 standdown re-engaged.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_INSTALLER_INTEGRATION_REPORT.md`
+- **Status**: **FINAL INSTALLER-TO-RUNNER INTEGRATION COMPATIBILITY VERIFIED (26/26 TESTS GREEN) — REAL RUNNER EXECUTION TESTED ACROSS ALL 5 FAILURE VECTORS — CRYPTOGRAPHIC PARITY CONFIRMED — UNITS DORMANT — PRODUCTION HEALTHY — MASTER RULE 18 STANDDOWN RE-ENGAGED**

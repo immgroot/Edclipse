@@ -2199,3 +2199,31 @@ Key Accomplishments:
    - Web container `77a2b87c1ebe` healthy (`HTTP/2 200 OK`, 0 restarts, uptime >2.5 hours).
    - 10/10 financial invariants verified intact.
    - Master Rule 18 execution freeze strictly maintained; stopped before interactive sudo execution.
+
+
+## 57. Phase 4.2 Final Installer-to-Runner Integration Compatibility & Mock-Docker Test Suite Handoff (Directive 43B)
+
+1. **Integration Remediation Deliverables**:
+   - Resolved the integration mismatch between `scripts/install_dlq_systemd_units.sh` and the authentic production runner `scripts/run_dlq_oneshot.sh`.
+   - Telemetry Alignment: Replaced simulated string checks with exact assertions matching authentic production output (`Worker .* starting job processing pass`, `Pass complete in ...` breakdown, `Worker Exit Code: 0 | Cleanup Status: 0`, and `DLQ pass completed successfully`).
+   - Slicing & Correlation: Preserved systemd `InvocationID` tracking, byte-offset log slicing (`tail -c +$((LOG_PRE_OFFSET + 1))`), and explicit rejection of disabled-by-default guard skips (`DLQ_WORKER_ENABLED is not 'true'`).
+2. **Automated Real-Runner Mock-Docker Test Results (26 / 26 Assertions Green)**:
+   - Upgraded `tests/test_installer_fault_injection.sh` Vector 5 to execute the real runner `scripts/run_dlq_oneshot.sh` in an isolated mock Docker CLI environment.
+   - Tested 5 comprehensive operational scenarios:
+     - Vector 5.1 (Success): exits 0, produces full authentic telemetry, passes all Phase 5 assertions.
+     - Vector 5.2 (Disabled Skip): exits 0 with disabled notice, proves Docker run was never called.
+     - Vector 5.3 (Strict Failure): worker exits 2, runner preserves strict exit code 2.
+     - Vector 5.4 (Timeout): worker times out, runner captures timeout and exits 124.
+     - Vector 5.5 (Cleanup Failure): container lingers and `docker rm` fails, runner treats as operational failure and forces exit 1.
+   - Executed on Contabo VPS in isolated temporary workspace: **26/26 passed (100% green)**.
+3. **Cryptographic Parity & Checksum Audit**:
+   - `scripts/install_dlq_systemd_units.sh`: SHA-256 `e658a27e60c9c0f89d49f4e9881c95c218b216cbcdf4c9fc00a6b08429d56f35` (100% parity).
+   - `tests/test_installer_fault_injection.sh`: SHA-256 `46bf51217c6e349cec53c1c00828850c403084b98708c448e1aa9d8354deca28` (100% parity).
+   - `scripts/systemd/edclipse-dlq.service`: SHA-256 `d148c2c3fce293f0482352ddbcb5000d3a1de44d933a9d81554b44e8b21d4743` (100% parity).
+   - `scripts/systemd/edclipse-dlq.timer`: SHA-256 `d9429271e9479e2f75bf779e182aea78aa9d76ca0d163f3e9a8da052f5ecb83e` (100% parity).
+   - `scripts/dist/run_dlq_worker.cjs`: SHA-256 `c7d3ec3e938dbed99fd81bb439007879f5fa0fdb5358a4a937706932d5c14299` (100% parity).
+4. **Production Health & Governance Invariant**:
+   - Zero systemd units installed in `/etc/systemd/system/` (dormant).
+   - Web container `77a2b87c1ebe` healthy (`HTTP/2 200 OK`, 0 restarts, uptime >3.3 hours).
+   - 10/10 financial invariants verified intact.
+   - Master Rule 18 execution freeze strictly maintained; stopped before interactive sudo execution.

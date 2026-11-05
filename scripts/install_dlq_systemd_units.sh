@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# EDCLIPSE CLASSIC — STAGED DLQ SYSTEMD UNIT INSTALLATION & VERIFICATION (DIRECTIVE 43A)
+# EDCLIPSE CLASSIC — STAGED DLQ SYSTEMD UNIT INSTALLATION & VERIFICATION (DIRECTIVE 43B)
 # ==============================================================================
 # Installs edclipse-dlq.service and edclipse-dlq.timer into /etc/systemd/system/
 # Governed by Edclipse Master Rules 17 & 18.
@@ -16,6 +16,7 @@
 # 8. Strict systemd-analyze verification without success fallbacks
 # 9. Current-invocation correlation via systemd InvocationID and log offset slicing
 # 10. Financial invariants asserted programmatically against pre-run baseline
+# 11. Runner telemetry verified against exact production fingerprints (Directive 43B)
 # ==============================================================================
 
 set -euo pipefail
@@ -402,32 +403,35 @@ if echo "${CURRENT_EXEC_OUTPUT}" | grep -q "DLQ_WORKER_ENABLED is not 'true'"; t
 fi
 echo "  [PASS] Confirmed worker did NOT skip through disabled-by-default guard."
 
-# 5.4 Assert Active Worker Initialization (Current Pass)
-if ! echo "${CURRENT_EXEC_OUTPUT}" | grep -q 'Worker .*dlq-worker-.* starting job processing pass'; then
+# 5.4 Assert Active Worker Initialization (Directive 43B § 2)
+if ! echo "${CURRENT_EXEC_OUTPUT}" | grep -qE 'Worker .* starting job processing pass'; then
   echo "[-] FATAL: Worker process failed to initialize in current invocation!" >&2
   exit 1
 fi
 echo "  [PASS] Verified worker process actively initialized in current invocation."
 
-# 5.5 Assert Pass Completion (Process exit: 0)
-if ! echo "${CURRENT_EXEC_OUTPUT}" | grep -q 'Worker pass completed\. Process exit: 0'; then
-  echo "[-] FATAL: Worker pass did not report clean completion with exit code 0!" >&2
+# 5.5 Assert Pass Completion Breakdown (Directive 43B § 2)
+if ! echo "${CURRENT_EXEC_OUTPUT}" | grep -qE 'Pass complete in .* claimed=[0-9]+, resolved=[0-9]+, retrying=[0-9]+, quarantined=[0-9]+'; then
+  echo "[-] FATAL: Worker job summary metrics line missing from current invocation!" >&2
   exit 1
 fi
-echo "  [PASS] Verified worker pass completed with process exit 0."
+echo "  [PASS] Verified worker pass completed with metrics breakdown (claimed/resolved/retrying/quarantined)."
 
-# 5.6 Assert Container Cleanup & Absence
-if ! echo "${CURRENT_EXEC_OUTPUT}" | grep -q 'Named container .* verified absent'; then
-  echo "[-] FATAL: Named container cleanup verification absent from current run logs!" >&2
+# 5.6 Assert Worker Exit Code and Container Cleanup Status (Directive 43B § 2)
+if ! echo "${CURRENT_EXEC_OUTPUT}" | grep -q 'Worker Exit Code: 0 | Cleanup Status: 0'; then
+  echo "[-] FATAL: Worker exit code 0 and cleanup status 0 confirmation missing from current invocation!" >&2
   exit 1
 fi
-if ! echo "${CURRENT_EXEC_OUTPUT}" | grep -q 'DLQ oneshot runner execution completed successfully'; then
-  echo "[-] FATAL: Runner script did not complete successfully!" >&2
-  exit 1
-fi
-echo "  [PASS] Container cleanup and oneshot runner completion verified."
+echo "  [PASS] Verified worker exit code 0 and container cleanup status 0 in runner telemetry."
 
-# 5.7 Container Absence Live Check
+# 5.7 Assert Oneshot Runner Completion (Directive 43B § 2)
+if ! echo "${CURRENT_EXEC_OUTPUT}" | grep -q 'DLQ pass completed successfully'; then
+  echo "[-] FATAL: Runner script did not complete pass successfully!" >&2
+  exit 1
+fi
+echo "  [PASS] Confirmed DLQ pass completed successfully in runner output."
+
+# 5.8 Container Absence Live Check
 if docker ps -a --filter "name=edclipse_dlq_worker" -q | grep -q .; then
   echo "[-] FATAL: Residual container present post-service execution!" >&2
   exit 1
@@ -438,7 +442,7 @@ if pgrep -f "[r]un_dlq_worker.cjs" >/dev/null 2>&1; then
 fi
 echo "  [PASS] Zero residual containers and zero orphan processes confirmed in live engine."
 
-# 5.8 Environment Immutability
+# 5.9 Environment Immutability
 POST_ENV_MD5=$(md5sum "${ENV_FILE}" | awk '{print $1}')
 if [ "${POST_ENV_MD5}" != "${PRE_ENV_MD5}" ]; then
   echo "[-] FATAL: ${ENV_FILE} was modified during service pass!" >&2
@@ -446,14 +450,14 @@ if [ "${POST_ENV_MD5}" != "${PRE_ENV_MD5}" ]; then
 fi
 echo "  [PASS] ${ENV_FILE} MD5 (${POST_ENV_MD5}) confirmed byte-for-byte unmodified."
 
-# 5.9 Web Container Continuity
+# 5.10 Web Container Continuity
 if ! docker inspect edclipse_web --format '{{.State.Status}} {{.RestartCount}}' | grep -q '^running 0$'; then
   echo "[-] FATAL: Web container interrupted or restarted!" >&2
   exit 1
 fi
 echo "  [PASS] Web container continuously running with 0 restarts."
 
-# 5.10 Signing Key Security
+# 5.11 Signing Key Security
 POST_KEY_FP=$(grep '^PAYMENT_INTERNAL_PROOF_SECRET=' "${ENV_FILE}" | cut -d= -f2- | tr -d '\r\n"' | sha256sum | awk '{print $1}')
 if [ "${POST_KEY_FP}" != "${EXPECTED_KEY_FP}" ]; then
   echo "[-] FATAL: Signing key was rotated or altered!" >&2
@@ -461,7 +465,7 @@ if [ "${POST_KEY_FP}" != "${EXPECTED_KEY_FP}" ]; then
 fi
 echo "  [PASS] Signing key fingerprint unchanged (${POST_KEY_FP:0:16}...)."
 
-# 5.11 Timer Remains Strictly Inactive
+# 5.12 Timer Remains Strictly Inactive
 POST_TIMER_ENABLED=$(systemctl is-enabled edclipse-dlq.timer 2>/dev/null || echo "disabled")
 POST_TIMER_ACTIVE=$(systemctl is-active edclipse-dlq.timer 2>/dev/null || echo "inactive")
 if [ "${POST_TIMER_ENABLED}" != "disabled" ] || [ "${POST_TIMER_ACTIVE}" != "inactive" ]; then
@@ -470,7 +474,7 @@ if [ "${POST_TIMER_ENABLED}" != "disabled" ] || [ "${POST_TIMER_ACTIVE}" != "ina
 fi
 echo "  [PASS] edclipse-dlq.timer confirmed strictly disabled and inactive."
 
-# 5.12 Programmatic Financial Invariants Assertion against Baseline (Directive 43A § 4)
+# 5.13 Programmatic Financial Invariants Assertion against Baseline (Directive 43A § 4)
 echo ""
 echo "[+] Asserting financial invariants against pre-execution baseline..."
 node "${APP_DIR}/scripts/verify_financial_integrity.cjs" --assert-baseline "${FINANCIAL_BASELINE}"

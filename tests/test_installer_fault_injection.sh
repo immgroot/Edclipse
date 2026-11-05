@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# EDCLIPSE CLASSIC — STAGED DLQ INSTALLER FAULT-INJECTION TEST SUITE (DIRECTIVE 43A)
+# EDCLIPSE CLASSIC — STAGED DLQ INSTALLER FAULT-INJECTION TEST SUITE (DIRECTIVE 43B)
 # ==============================================================================
 # Verifies atomic installation, reliable rollback, configuration preservation,
-# current-invocation verification, and financial integrity assertions.
+# current-invocation verification, real runner execution with mocked Docker,
+# and financial integrity assertions.
 # ==============================================================================
 
 set -euo pipefail
@@ -201,38 +202,212 @@ assert "Vector 4.2: Current slice correctly detects disabled guard skip" \
   'echo "${CURRENT_SLICE}" | grep -q "DLQ_WORKER_ENABLED is not '\''true'\''"'
 
 # ------------------------------------------------------------------------------
-# TEST VECTOR 5: CURRENT-INVOCATION SUCCESS TELEMETRY ASSERTION
+# TEST VECTOR 5: REAL RUNNER EXECUTION WITH MOCKED DOCKER ENVIRONMENT (DIRECTIVE 43B § 4)
 # ------------------------------------------------------------------------------
 echo ""
-echo "[+] Vector 5: Current-invocation full telemetry assertions..."
-PRE_OFFSET=$(stat -c '%s' "${MOCK_LOG}")
+echo "[+] Vector 5: Real runner execution with mocked Docker environment (Directive 43B § 4)..."
 
-# Append complete valid execution logs
-cat << 'EOF' >> "${MOCK_LOG}"
-{"level":"info","msg":"Worker \"dlq-worker-abc123-1\" starting job processing pass","batchSize":5,"isDaemon":false}
-[DLQ Runner] Worker pass completed. Process exit: 0
-[DLQ Runner] Cleanup invoked (EXIT); removing container 'edclipse_dlq_worker_123_456'...
-[DLQ Runner] Named container 'edclipse_dlq_worker_123_456' verified absent.
-[DLQ Runner] DLQ oneshot runner execution completed successfully.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+APP_DIR_TEST="${APP_DIR:-${REPO_ROOT}}"
+REAL_RUNNER="${APP_DIR_TEST}/scripts/run_dlq_oneshot.sh"
+REAL_BUNDLE="${APP_DIR_TEST}/scripts/dist/run_dlq_worker.cjs"
+
+# Setup isolated runner environment inside TEST_ROOT
+MOCK_BIN="${TEST_ROOT}/mock_bin"
+MOCK_PROJECT="${TEST_ROOT}/mock_project"
+mkdir -p "${MOCK_BIN}" "${MOCK_PROJECT}"
+MOCK_LOCK="${TEST_ROOT}/mock_runner.lock"
+MOCK_STATE="${TEST_ROOT}/mock_docker_state"
+MOCK_CALL_LOG="${TEST_ROOT}/mock_docker_calls.log"
+
+# Setup mock environment file with strictly 0600 permissions
+cat << 'EOF' > "${MOCK_PROJECT}/.env.production"
+PAYMENT_INTERNAL_PROOF_SECRET=test_authorized_proof_secret_32_bytes_long_ok
+DLQ_WORKER_ENABLED=false
 EOF
+chmod 0600 "${MOCK_PROJECT}/.env.production"
 
-CURRENT_SLICE=$(tail -c +$((PRE_OFFSET + 1)) "${MOCK_LOG}")
+# Create mock docker CLI
+cat << 'EOF' > "${MOCK_BIN}/docker"
+#!/usr/bin/env bash
+set -e
+CMD="${1:-}"
+shift || true
 
-assert "Vector 5.1: Detects active worker initialization" \
-  'echo "${CURRENT_SLICE}" | grep -q "Worker .*dlq-worker-.* starting job processing pass"'
-assert "Vector 5.2: Detects worker pass completion exit 0" \
-  'echo "${CURRENT_SLICE}" | grep -q "Worker pass completed\. Process exit: 0"'
-assert "Vector 5.3: Detects container cleanup confirmation" \
-  'echo "${CURRENT_SLICE}" | grep -q "Named container .* verified absent"'
-assert "Vector 5.4: Detects runner overall success" \
-  'echo "${CURRENT_SLICE}" | grep -q "DLQ oneshot runner execution completed successfully"'
+STATE_FILE="${MOCK_DOCKER_STATE:-/tmp/mock_docker_state}"
+CALL_LOG="${MOCK_DOCKER_CALLS:-/tmp/mock_docker_calls.log}"
+echo "$CMD $@" >> "${CALL_LOG}"
+
+case "$CMD" in
+  run)
+    touch "${STATE_FILE}.run_called"
+    case "${MOCK_DOCKER_MODE:-success}" in
+      success)
+        echo "[DLQ Worker] [$(date -u +"%Y-%m-%dT%H:%M:%S.000Z")] Worker \"dlq-worker-mock-success\" starting job processing pass (batch size: 5)..."
+        echo "[DLQ Worker] Pass complete in 42ms: claimed=0, resolved=0, retrying=0, quarantined=0."
+        exit 0
+        ;;
+      strict_failure)
+        echo "[DLQ Worker] [$(date -u +"%Y-%m-%dT%H:%M:%S.000Z")] Worker \"dlq-worker-mock-strict\" starting job processing pass (batch size: 5)..."
+        echo "[DLQ Worker] Pass complete in 45ms: claimed=2, resolved=0, retrying=2, quarantined=0."
+        echo "[DLQ Worker] [STRICT_FAILURE] Pass completed with unresolved jobs: retrying=2, quarantined=0. Exiting with code 2."
+        exit 2
+        ;;
+      timeout)
+        sleep 3
+        exit 124
+        ;;
+      cleanup_failure)
+        echo "[DLQ Worker] [$(date -u +"%Y-%m-%dT%H:%M:%S.000Z")] Worker \"dlq-worker-mock-cleanup\" starting job processing pass (batch size: 5)..."
+        echo "[DLQ Worker] Pass complete in 40ms: claimed=0, resolved=0, retrying=0, quarantined=0."
+        touch "${STATE_FILE}.container_exists"
+        exit 0
+        ;;
+      *)
+        echo "Unknown MOCK_DOCKER_MODE: ${MOCK_DOCKER_MODE}" >&2
+        exit 1
+        ;;
+    esac
+    ;;
+  inspect)
+    if [ -f "${STATE_FILE}.container_exists" ]; then
+      exit 0
+    else
+      exit 1
+    fi
+    ;;
+  rm)
+    if [ "${MOCK_DOCKER_RM_FAIL:-false}" = "true" ]; then
+      exit 1
+    else
+      rm -f "${STATE_FILE}.container_exists" 2>/dev/null || true
+      exit 0
+    fi
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+EOF
+chmod +x "${MOCK_BIN}/docker"
+
+# 5.1 Success Case
+set +e
+OUTPUT_5_1=$(
+  PATH="${MOCK_BIN}:${PATH}" \
+  MOCK_DOCKER_STATE="${MOCK_STATE}" \
+  MOCK_DOCKER_CALLS="${MOCK_CALL_LOG}" \
+  MOCK_DOCKER_MODE="success" \
+  LOCK_FILE="${MOCK_LOCK}" \
+  PROJECT_DIR="${MOCK_PROJECT}" \
+  ENV_FILE="${MOCK_PROJECT}/.env.production" \
+  BUNDLE_FILE="${REAL_BUNDLE}" \
+  bash "${REAL_RUNNER}" --canary 2>&1
+)
+EXIT_5_1=$?
+set -e
+
+assert "Vector 5.1: Real runner exits 0 in success mode" '[ "${EXIT_5_1}" -eq 0 ]'
+assert "Vector 5.1a: Telemetry asserts active worker initialization" \
+  'echo "${OUTPUT_5_1}" | grep -qE "Worker .* starting job processing pass"'
+assert "Vector 5.1b: Telemetry asserts pass metrics breakdown" \
+  'echo "${OUTPUT_5_1}" | grep -qE "Pass complete in .* claimed=[0-9]+, resolved=[0-9]+, retrying=[0-9]+, quarantined=[0-9]+"'
+assert "Vector 5.1c: Telemetry asserts Worker Exit Code: 0 | Cleanup Status: 0" \
+  'echo "${OUTPUT_5_1}" | grep -q "Worker Exit Code: 0 | Cleanup Status: 0"'
+assert "Vector 5.1d: Telemetry asserts DLQ pass completed successfully" \
+  'echo "${OUTPUT_5_1}" | grep -q "DLQ pass completed successfully"'
+
+# 5.2 Skipped Execution Case (Disabled Guard)
+rm -f "${MOCK_STATE}.run_called"
+set +e
+OUTPUT_5_2=$(
+  PATH="${MOCK_BIN}:${PATH}" \
+  MOCK_DOCKER_STATE="${MOCK_STATE}" \
+  MOCK_DOCKER_CALLS="${MOCK_CALL_LOG}" \
+  LOCK_FILE="${MOCK_LOCK}" \
+  PROJECT_DIR="${MOCK_PROJECT}" \
+  ENV_FILE="${MOCK_PROJECT}/.env.production" \
+  BUNDLE_FILE="${REAL_BUNDLE}" \
+  DLQ_WORKER_ENABLED="false" \
+  bash "${REAL_RUNNER}" 2>&1
+)
+EXIT_5_2=$?
+set -e
+
+assert "Vector 5.2: Real runner exits 0 when disabled by default" '[ "${EXIT_5_2}" -eq 0 ]'
+assert "Vector 5.2a: Runner outputs disabled-by-default skip notice" \
+  'echo "${OUTPUT_5_2}" | grep -q "DLQ_WORKER_ENABLED is not '\''true'\''"'
+assert "Vector 5.2b: Docker run was NOT invoked during disabled skip" \
+  '[ ! -f "${MOCK_STATE}.run_called" ]'
+
+# 5.3 Strict Failure Case
+set +e
+OUTPUT_5_3=$(
+  PATH="${MOCK_BIN}:${PATH}" \
+  MOCK_DOCKER_STATE="${MOCK_STATE}" \
+  MOCK_DOCKER_CALLS="${MOCK_CALL_LOG}" \
+  MOCK_DOCKER_MODE="strict_failure" \
+  LOCK_FILE="${MOCK_LOCK}" \
+  PROJECT_DIR="${MOCK_PROJECT}" \
+  ENV_FILE="${MOCK_PROJECT}/.env.production" \
+  BUNDLE_FILE="${REAL_BUNDLE}" \
+  bash "${REAL_RUNNER}" --canary 2>&1
+)
+EXIT_5_3=$?
+set -e
+
+assert "Vector 5.3: Real runner exits 2 on strict failure" '[ "${EXIT_5_3}" -eq 2 ]'
+assert "Vector 5.3a: Runner logs strict unresolved jobs alert" \
+  'echo "${OUTPUT_5_3}" | grep -q "Pass completed with unresolved or quarantined jobs (strict exit code 2"'
+
+# 5.4 Timeout Case
+set +e
+OUTPUT_5_4=$(
+  PATH="${MOCK_BIN}:${PATH}" \
+  MOCK_DOCKER_STATE="${MOCK_STATE}" \
+  MOCK_DOCKER_CALLS="${MOCK_CALL_LOG}" \
+  MOCK_DOCKER_MODE="timeout" \
+  WORKER_TIMEOUT_SEC=1 \
+  LOCK_FILE="${MOCK_LOCK}" \
+  PROJECT_DIR="${MOCK_PROJECT}" \
+  ENV_FILE="${MOCK_PROJECT}/.env.production" \
+  BUNDLE_FILE="${REAL_BUNDLE}" \
+  bash "${REAL_RUNNER}" --canary 2>&1
+)
+EXIT_5_4=$?
+set -e
+
+assert "Vector 5.4: Real runner exits 124 on worker timeout" '[ "${EXIT_5_4}" -eq 124 ]'
+assert "Vector 5.4a: Runner logs bounded timeout alert" \
+  'echo "${OUTPUT_5_4}" | grep -q "Worker TIMED OUT after 1s"'
+
+# 5.5 Cleanup Failure Case
+set +e
+OUTPUT_5_5=$(
+  PATH="${MOCK_BIN}:${PATH}" \
+  MOCK_DOCKER_STATE="${MOCK_STATE}" \
+  MOCK_DOCKER_CALLS="${MOCK_CALL_LOG}" \
+  MOCK_DOCKER_MODE="cleanup_failure" \
+  MOCK_DOCKER_RM_FAIL="true" \
+  LOCK_FILE="${MOCK_LOCK}" \
+  PROJECT_DIR="${MOCK_PROJECT}" \
+  ENV_FILE="${MOCK_PROJECT}/.env.production" \
+  BUNDLE_FILE="${REAL_BUNDLE}" \
+  bash "${REAL_RUNNER}" --canary 2>&1
+)
+EXIT_5_5=$?
+set -e
+
+assert "Vector 5.5: Real runner exits 1 (fails closed) on container cleanup failure" '[ "${EXIT_5_5}" -eq 1 ]'
+assert "Vector 5.5a: Runner logs operational failure for lingering container" \
+  'echo "${OUTPUT_5_5}" | grep -q "OPERATIONAL FAILURE: Container .* is still present in Docker engine"'
 
 # ------------------------------------------------------------------------------
 # TEST VECTOR 6: FINANCIAL INTEGRITY ASSERTIONS (BASELINE REJECTION)
 # ------------------------------------------------------------------------------
 echo ""
 echo "[+] Vector 6: Financial integrity assertion rejection on mutation..."
-APP_DIR_TEST="${APP_DIR:-/home/edclipse/Edclipse}"
 FIN_SCRIPT="${APP_DIR_TEST}/scripts/verify_financial_integrity.cjs"
 
 if [ -f "${FIN_SCRIPT}" ]; then
@@ -259,19 +434,18 @@ if [ -f "${FIN_SCRIPT}" ]; then
   set -e
   assert "Vector 6.3: Fails closed (exit 1) on unauthorized order mutation" '[ "${MUTATION_EXIT}" -ne 0 ]'
 
-  # Test 6.4: Simulated duplicate enrollment violation
-  MUTATED_DUP="${TEST_ROOT}/mutated_dup.json"
+  # Test 6.4: Simulated settled reconciliation line discrepancy
+  MUTATED_RECON="${TEST_ROOT}/mutated_recon.json"
   node -e "
     const b = JSON.parse(fs.readFileSync('${MOCK_BASELINE}', 'utf-8'));
-    b.duplicateEnrollments = 2; // simulate duplicates
-    fs.writeFileSync('${MUTATED_DUP}', JSON.stringify(b), 'utf-8');
+    b.settledReconLines = 999; // simulate discrepancy
+    fs.writeFileSync('${MUTATED_RECON}', JSON.stringify(b), 'utf-8');
   "
   set +e
-  # Test with corrupted baseline having duplicate enrollments
-  node -e "
-    const fin = require('${FIN_SCRIPT}');
-  " 2>/dev/null || true
+  node "${FIN_SCRIPT}" --assert-baseline "${MUTATED_RECON}" >/dev/null 2>&1
+  RECON_EXIT=$?
   set -e
+  assert "Vector 6.4: Fails closed (exit 1) on settled reconciliation line discrepancy" '[ "${RECON_EXIT}" -ne 0 ]'
 fi
 
 echo ""
