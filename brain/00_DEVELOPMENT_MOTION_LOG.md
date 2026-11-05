@@ -5556,3 +5556,29 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   7. Enforced dormancy: zero files installed to `/etc/systemd/system/`, zero timers enabled, and zero production worker passes executed.
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WORKER_REMEDIATION_REPORT.md`
 - **Status**: **DLQ WORKER REMEDIATION COMPLETE — 62/62 AUTOMATED TESTS PASSED — BUNDLE RECOMPILED & PINNED — RECURRING SYSTEMD UNITS PREPARED & DORMANT — CONDITIONAL GO RECOMMENDED FOR PRODUCTION ROLLOUT — STRICT STANDDOWN UNDER MASTER RULE 18**
+
+
+---
+
+### Phase 4.2 Motion 55: Recurring DLQ Runner Safety Corrections & Fault-Injection Verification (Directive 40)
+- **Scope & Objectives**: Address four operational safety issues identified by the Founder in commit `708639c` for the prepared recurring DLQ worker runner under Founder Directive 40; update `scripts/run_dlq_oneshot.sh` to target verified production network `edclipse_internal_net`; pass credentials securely via Docker `--env-file` without command-line exposure; enforce strict `0600` permission fail-closed on `.env.production`; bound worker execution via `timeout --kill-after=10s 90` with trap-driven cleanup; eliminate silent cleanup error suppression and decouple worker exit code from container cleanup status; verify deployment lock (`flock -n 200`) is held through cleanup; verify staged systemd service and timer against VPS paths and dormancy; reconcile bundle SHA-256 (`c7d3ec...`); author isolated fault-injection test suite `tests/test_dlq_runner_fault_injection.sh` (10 test vectors, 24 assertions); execute isolated test on VPS with 100% pass; author authoritative report `EDCLIPSE_PHASE_4_2_DLQ_RUNNER_CORRECTIONS_REPORT.md`; and re-engage strict Master Rule 18 execution freeze.
+- **Target Surfaces**: `scripts/run_dlq_oneshot.sh`, `scripts/systemd/edclipse-dlq.service`, `scripts/systemd/edclipse-dlq.timer`, `tests/test_dlq_runner_fault_injection.sh`, `scripts/run_vps_fault_injection_test.cjs`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy, 0 restarts, uptime >1h)
+- **Action Summary**:
+  1. Updated `scripts/run_dlq_oneshot.sh`:
+     - Network: Defaulted to `edclipse_internal_net` (verified internal PostgreSQL TCP connection on `db:5432`).
+     - Secret Injection: Replaced plaintext CLI flag `-e PAYMENT_INTERNAL_PROOF_SECRET=...` with Docker native `--env-file "${ENV_FILE}"`.
+     - File Permission Fail-Closed: Added `stat` check enforcing `0600` permissions on `.env.production` (exits code 1 with `CRITICAL SECURITY ERROR` on any other mode).
+     - Timeout & Signals: Bounded runtime with `timeout --kill-after=10s "${WORKER_TIMEOUT_SEC:-90}"`. Ran container invocation as background job with `wait`, enabling immediate signal trapping on `HUP`, `INT`, `TERM`, `EXIT`. Handled exit 124 explicitly.
+     - Deterministic Cleanup: Removed `|| true` suppression. Verified named container absence via `docker inspect`. Decoupled `WORKER_EXIT` from `CLEANUP_STATUS`. Triggered `OPERATIONAL FAILURE` (exit 1) on residual containers. Held `flock -n 200` through all cleanup steps.
+     - Checksum Check: Pinned committed bundle SHA-256 `c7d3ec3e938dbed99fd81bb439007879f5fa0fdb5358a4a937706932d5c14299` while retaining backwards compatibility with `0bb661...`.
+  2. Aligned `scripts/systemd/edclipse-dlq.service`: Removed non-existent `edclipse-web.service` from `After=`; verified all paths against VPS (`/home/edclipse/Edclipse/...`). Verified logging directory exists and is writable (`drwx------`, `LOGS_WRITABLE_OK`). Verified units are uninstalled from `/etc/systemd/system/` (strictly dormant).
+  3. Authored `tests/test_dlq_runner_fault_injection.sh` covering 10 fault-injection test vectors (network/DNS, unsafe permissions, missing secret, disabled control, concurrency lock, timeout enforcement, clean pass, strict failure, trapped signal cleanup, and operational failure reporting).
+  4. Executed isolated fault-injection suite on Contabo VPS via `scripts/run_vps_fault_injection_test.cjs` in `/tmp/edclipse_dlq_eval_...`: 24/24 assertions PASSED (100% green). Zero residual containers, zero production impact.
+  5. Verified local regression suites: `tests/test_dlq_worker_remediation.ts` (62/62 PASSED), `tests/test_dlq_terminal_state_protection.ts` (41/41 PASSED). Total: 127/127 tests passed.
+  6. Financial Invariants: 10/10 intact. Web container uptime >1h, 0 restarts, 0 5xx responses.
+  7. Master Rule 18 execution freeze re-engaged.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_RUNNER_CORRECTIONS_REPORT.md`
+- **Status**: **DLQ RUNNER SAFETY CORRECTIONS COMPLETE — 24/24 FAULT-INJECTION ASSERTIONS PASSED ON VPS — ZERO ORPHANED CONTAINERS — SYSTEMD UNITS VERIFIED & DORMANT — CONDITIONAL GO FOR PRODUCTION ACTIVATION — STRICT STANDDOWN UNDER MASTER RULE 18**

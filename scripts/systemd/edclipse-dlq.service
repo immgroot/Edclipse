@@ -1,7 +1,7 @@
 [Unit]
 Description=Edclipse Payment Dead-Letter Queue (DLQ) Worker Runner
 Documentation=file:///home/edclipse/Edclipse/scripts/run_dlq_oneshot.sh
-After=network.target docker.service edclipse-web.service
+After=network.target docker.service
 Wants=docker.service
 
 [Service]

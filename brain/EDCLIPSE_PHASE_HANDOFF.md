@@ -2106,3 +2106,25 @@ Key Accomplishments:
    - Production web container `77a2b87c1ebe` continuous uptime >45m (healthy, 0 restarts, HTTP 200 OK).
    - DLQ worker is strictly dormant.
    - Awaiting explicit Founder production rollout authorization under Master Rule 18.
+
+
+## 53. Phase 4.2 DLQ Runner Safety Corrections & Verification Handoff (Directive 40)
+
+1. **Remediation Summary**:
+   - Docker network: Replaced `edclipse_default` with `edclipse_internal_net`; verified container resolution of PostgreSQL service `db:5432`.
+   - Secret handling: Removed plaintext secret CLI arguments; passed via Docker `--env-file "${ENV_FILE}"`; added strict fail-closed check (`0600` permissions on `.env.production`).
+   - Timeout enforcement: Added `timeout --kill-after=10s 90` with background execution + `wait` for immediate signal trapping on `HUP`, `INT`, `TERM`, `EXIT`; explicitly mapped exit 124.
+   - Deterministic cleanup: Removed `|| true` on container removal; verified named container absence with `docker inspect`; decoupled worker exit code from cleanup status; reports `OPERATIONAL FAILURE` (exit 1) on cleanup errors; maintained exclusive lock (`flock -n 200`) continuously through cleanup.
+   - Staged systemd units: Aligned `edclipse-dlq.service` dependencies (`After=network.target docker.service`); confirmed paths against VPS; confirmed logging directory `/home/edclipse/Edclipse/logs` is writable; verified units remain uninstalled from `/etc/systemd/system/` (strictly dormant).
+2. **Automated Test Results**:
+   - `tests/test_dlq_runner_fault_injection.sh`: 24/24 assertions PASSED (10/10 tests, 100% green on Contabo VPS).
+   - `tests/test_dlq_worker_remediation.ts`: 62/62 PASSED (100% green).
+   - `tests/test_dlq_terminal_state_protection.ts`: 41/41 PASSED (100% green).
+   - Total automated test assertions passing: 127/127 (100% green). Zero residual containers.
+3. **Security & Financial Status**:
+   - Production web container `77a2b87c1ebe` uptime >1h, healthy, 0 restarts, 0 5xx responses.
+   - Financial ledger: 10/10 invariants preserved intact; 0 DLQ jobs, 0 database writes during testing.
+   - Persistent HMAC secret fingerprint preserved (`ebc02fdc...`).
+4. **Master Rule 18 Operational Standdown**:
+   - Production changes remain strictly blocked.
+   - Recurring DLQ automation stands down awaiting explicit Founder authorization.

@@ -1369,3 +1369,26 @@ The following verification gates represent outstanding real-world validation req
 6. **Master Rule 18 Execution Freeze**:
    - Web container `77a2b87c1ebe` continuous uptime >45m (healthy, 0 restarts).
    - Production execution stands down awaiting explicit Founder authorization.
+
+
+## 45. Phase 4.2 Recurring DLQ Runner Safety Corrections & Verification (Directive 40)
+
+1. **Four Mandated Safety Corrections**:
+   - **Docker Network**: Switched `--network` to `edclipse_internal_net`. Verified internal DNS resolution of `db` (`172.19.0.2`) and TCP connection to PostgreSQL on port 5432 (`CONN_OK`).
+   - **Secret Handling & Permissions**: Removed plaintext secret from Docker CLI arguments; passed via native `--env-file "${ENV_FILE}"`. Added mandatory `stat` guard failing closed (exit code 1) on `.env.production` permissions `!= 0600`. Non-disclosing secret presence check verified.
+   - **Timeout Enforcement**: Wrapped execution in `timeout --kill-after=10s "${WORKER_TIMEOUT_SEC:-90}" docker run ...`. Exit code 124 explicitly caught and reported. Background job + `wait` ensures immediate signal trapping.
+   - **Deterministic Cleanup & Status Separation**: Removed `|| true` on container removal. Decoupled worker exit code from container cleanup status. Sourced `docker inspect` to verify container absence post-run and post-cleanup. Reports `OPERATIONAL FAILURE` (exit 1) on residual containers. Maintained exclusive `flock -n 200` through all cleanup steps.
+2. **Systemd Staged Configuration Audit**:
+   - Aligned `scripts/systemd/edclipse-dlq.service` with actual VPS deployment: removed non-existent `edclipse-web.service` from `After=`; verified `WorkingDirectory=/home/edclipse/Edclipse`, `ExecStart`, and `StandardOutput`/`StandardError` logging paths.
+   - Verified logging directory `/home/edclipse/Edclipse/logs` exists and is writable (`drwx------`, `LOGS_WRITABLE_OK`).
+   - Verified scheduling units (`edclipse-dlq.service`, `edclipse-dlq.timer`) are strictly uninstalled from `/etc/systemd/system/` (dormant).
+3. **Automated Testing & Fault-Injection Results**:
+   - Authored `tests/test_dlq_runner_fault_injection.sh` with 10 fault-injection test vectors.
+   - Executed on Contabo VPS in isolated scratch directory: **24/24 assertions PASSED (100% green)**. Confirmed zero orphaned containers.
+   - Local test suites verified: `test_dlq_worker_remediation.ts` (62/62 PASSED), `test_dlq_terminal_state_protection.ts` (41/41 PASSED). Total: 127/127 tests passing.
+4. **Security & Financial Integrity**:
+   - Production web container `77a2b87c1ebe` uptime >1h, healthy, 0 restarts, 0 5xx responses.
+   - 10/10 financial ledger invariants intact. Zero database writes during testing. Zero plaintext secrets exposed.
+5. **Operational Standdown & Recommendation**:
+   - Web service: **GO** (Healthy, active production).
+   - Recurring DLQ Automation: **CONDITIONAL GO (READY FOR PRODUCTION ROLLOUT)**. Awaiting explicit Founder authorization under Master Rule 18 before enabling systemd timer or setting `DLQ_WORKER_ENABLED=true`.
