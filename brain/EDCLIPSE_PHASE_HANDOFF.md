@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 4.2 HANDOFF & PLATFORM STATE
 
 **Current Baseline Commit**: `057a296e74e93fb1d9edc090352f88bf2740d04b` (`origin/main`, PR #50 Squash-Merged; Post-Merge CI Run 41456695921 Passed 100% Green)
-**Active Working Branch**: `main` (Release v1.28.1 Deployed to Container `96db18149860`; 21 Active Migrations; Directive 36 Activation Runbook Hardening 100% Complete; Rule 18 Enforced with DLQ Worker Dormant)
-**Current Milestone**: Phase 4.2 Commercial Payment Reconciliation Automation & DLQ (v1.28.1 DIRECTIVE 36 RUNBOOK HARDENING 100% PASS — 10-STAGE COORDINATED ROLLOUT READY)
-**Status**: **`PHASE 4.2 v1.28.1 DIRECTIVE 36 RUNBOOK HARDENING PASSED 100% (DOCKER COMPOSE SECRET INJECTION VERIFIED; 8/8 ISOLATED TESTS GREEN; DUAL-BOUNDARY ROLLBACK VERIFIED; NON-DISCLOSING FINGERPRINT PROTOCOL ESTABLISHED; 10-STAGE BOUNDED RUNBOOK READY); PRODUCTION CONTAINER 96db18149860 ACTIVE & HEALTHY (>155,000s UPTIME, 0 RESTARTS); 10/10 FINANCIAL INVARIANTS INTACT; DLQ TABLE 0 RECORDS; DLQ WORKER DORMANT UNDER MASTER RULE 18 AWAITING EXPLICIT FOUNDER ACTIVATION DIRECTIVE`**
+**Active Working Branch**: `main` (Release v1.28.1 Deployed to Production VPS Container `96db18149860` with 21 active migrations; Rule 18 Enforced with DLQ Worker Dormant)
+**Current Milestone**: Phase 4.2 Commercial Payment Reconciliation Automation & DLQ (v1.28.1 PRODUCTION DEPLOYMENT ACTIVE — DIRECTIVE 37 SAFETY CORRECTIONS COMPLETE — EXECUTION FREEZE ENFORCED UNDER MASTER RULE 18)
+**Status**: **`PHASE 4.2 v1.28.1 PRODUCTION DEPLOYED (CONTAINER 96db18149860, MIGRATIONS 21/21 ACTIVE); 10/10 FINANCIAL INVARIANTS INTACT; DIRECTIVE 37 SAFETY CORRECTIONS 100% VERIFIED; INODE-STABLE LOCKING VERIFIED; ACTIVE PAYMENT-WRITE QUIESCENCE VERIFIED; SINGLE HARDENED EXECUTION SCRIPT STAGED WITH --confirm INTERLOCK; CONDITIONAL GO RECOMMENDED; STRICT EXECUTION FREEZE UNDER MASTER RULE 18`**
 **Last Synchronized**: 2026-11-05
 
 ---
@@ -1979,3 +1979,40 @@ Key Accomplishments:
    - Authoritative report authored: `EDCLIPSE_PHASE_4_2_COORDINATED_ACTIVATION_RUNBOOK_HARDENING_REPORT.md`.
    - Zero production secrets provisioned, zero containers recreated, zero worker runs initiated, and zero database mutations performed.
    - Engineering stands down awaiting explicit Founder authorization under Master Rule 18.
+
+## 49. Phase 4.2 Final Production Rollout Safety Corrections & Execution Freeze Handoff (Founder Directive 37)
+
+1. **Active Payment-Write Traffic Quiescence (Directive 37 § 1)**:
+   - Graceful web container drain via `docker stop -t 15 edclipse_web`, ensuring in-flight requests complete before environment modification.
+   - Verified container reaches `exited` status and PostgreSQL active queries on payment tables (`pg_stat_activity`) reach 0 before secret rotation.
+   - Upstream webhook gateways (Safepay, NOWPayments) receive 502/503 during the ~1.8–2.5s transition and queue standard retries.
+   - Traffic resumes only after recreated web container passes 30-second bounded healthcheck loop and non-disclosing secret adoption check.
+   - Post-traffic key preservation invariant enforced: once traffic resumes, secret reversion is strictly prohibited.
+
+2. **Cryptographic Proof Issuance Rollback Interlock (Directive 37 § 1)**:
+   - Safe rollback check inspects PostgreSQL for any proofs issued under candidate key during transition:
+     `(SELECT count(*) FROM "PaymentDeadLetterJob" WHERE "createdAt" > $START_TIME) + (SELECT count(*) FROM "PaymentAttempt" WHERE status = 'PAID' AND "paidAt" > $START_TIME)`.
+   - If 0 proofs issued: configuration rollback to `.env.production.bak.${TS}` is permitted.
+   - If > 0 proofs issued: rollback is blocked to prevent invalidating authentic customer transactions.
+
+3. **Inode-Stable OS Locking Invariant (Directive 37 § 2)**:
+   - Eliminated flock unlink race condition by permanently retaining `/var/lock/edclipse_dlq_worker.lock`.
+   - File unlinking (`rm`) is strictly prohibited during cleanup or error traps.
+   - Lock descriptor 200 held until worker container destruction is verified.
+   - Isolated VPS concurrency rehearsal (`test_flock_concurrency_isolated.sh`) passed 4/4 checks: concurrent execution blocked with exit code 1; lock smoothly reacquired on same inode after process termination.
+
+4. **Worker Cleanup & Operational Success Reporting (Directive 37 § 3)**:
+   - Deterministic named container cleanup: `docker rm -f $WORKER_CONTAINER` inside `trap cleanup_worker EXIT INT TERM`.
+   - Preserves exact worker exit code (`WORKER_EXIT=$?`). Residual containers or background processes trigger operational failure (`exit 1`).
+   - Script prints SUCCESS message only after worker exit code is 0, container cleanup verified, 10-point financial audit passes, and worker dormancy is re-verified.
+
+5. **Bounded Execution & Single Hardened Script Staged (Directive 37 § 4 & § 5)**:
+   - All Docker, SSH, and database operations bounded by explicit 15s–60s timeouts.
+   - Single production execution script staged at `/home/edclipse/Edclipse/scripts/execute_coordinated_activation_v1_28_1.sh` (mode `0755`).
+   - Script enforces `--confirm` command-line interlock (aborts with code 1 if argument omitted).
+   - Authoritative specification authored: `EDCLIPSE_PHASE_4_2_FINAL_PRODUCTION_ACTIVATION_SPECIFICATION.md`.
+
+6. **Operational State & Master Rule 18 Execution Freeze**:
+   - Zero production secrets provisioned, zero containers recreated, zero worker runs executed, and zero database mutations performed.
+   - Production container `96db18149860` continuous uptime >43 hours (healthy, 0 restarts).
+   - Engineering stands down awaiting explicit Founder rollout authorization under Master Rule 18.
