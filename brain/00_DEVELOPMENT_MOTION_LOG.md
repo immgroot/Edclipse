@@ -5872,3 +5872,43 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Re-engaged strict Master Rule 18 standdown.
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_ACTIVATION_RACE_CORRECTION_REPORT.md`
 - **Status**: **RACE CONDITION REMEDIATION COMPLETE — 42/42 FAULT INJECTION TESTS PASSED (100% GREEN) — GRACEFUL ROLLBACK ENGINE VERIFIED — PRODUCTION PRISTINE — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 4.2 Motion 64: DLQ Production Activation Closure & Operational Monitoring Handoff (Directive 46)
+- **Scope & Objectives**: Fulfill Founder Directive 46 following the successful controlled production activation of the Edclipse Payment DLQ systemd timer (`edclipse-dlq.timer`) under Directive 45/45B; verify that `edclipse-dlq.timer` remains enabled and active on an exact 15-minute schedule; audit and confirm telemetry from the first genuine scheduled pass (Nov 5, 2026, 14:30:00 UTC) confirming batch size 5, strict mode, zero residual containers, zero worker processes, and 10/10 financial ledger invariants; observe subsequent recurring execution (14:45:00 UTC); establish a robust operational monitoring framework across 7 failure dimensions; audit alerting mechanisms and explicitly document the gap between local log markers (`[ALERT]`) and outbound notifications; provide a comprehensive operational runbook covering status checks, log inspection, emergency deactivation, and quarantine replay; document the accepted operational limitation of an empty production queue; author `EDCLIPSE_PHASE_4_2_DLQ_ACTIVATION_CLOSURE_REPORT.md`; formally close Directive 45; synchronize all living documents under Master Rule 17; and re-engage Master Rule 18 standdown.
+- **Target Surfaces**: `EDCLIPSE_PHASE_4_2_DLQ_ACTIVATION_CLOSURE_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_DLQ_ACTIVATION_CLOSURE_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy, 0 restarts, uptime >6h)
+- **Action Summary**:
+  1. **Timer Persistence & Unit State Audit (Directive 46 § 1)**:
+     - Confirmed `edclipse-dlq.timer` is persistently `enabled` and `active (waiting)` on schedule `*:0/15` (`AccuracySec=10s`, `Persistent=false`).
+     - Confirmed service drop-in `/etc/systemd/system/edclipse-dlq.service.d/10-enable-dlq.conf` intact with `DLQ_WORKER_ENABLED=true` (0644 root:root).
+     - Confirmed `edclipse-dlq.service` is `disabled; preset: enabled` and `inactive (dead)` between recurring triggers.
+  2. **14:30:00 UTC Scheduled Pass Verification (Directive 46 § 2)**:
+     - Verified clean trigger at 14:30:00 UTC; worker initialized (`dlq-worker-9d83ab720246-1`) with batch size 5 and strict mode enabled (`--batch-size 5 --strict`).
+     - Completed pass in 431 ms: `claimed=0, resolved=0, retrying=0, quarantined=0`.
+     - Confirmed exit codes: raw worker exit 0, cleanup status 0, systemd `ExecMainStatus=0` and `Result=success`.
+     - Confirmed zero residual containers (`docker ps -a --filter name=edclipse_dlq_worker` = 0) and zero residual processes (`ps aux | grep -E 'run_dlq|dlq_worker'` = 0).
+     - Confirmed programmatic financial assertions via `verify_financial_integrity.cjs`: 10/10 PASS (100% green; 0 duplicate enrollments, 0 settled lines, 0 balance drift, 0 settled orders/attempts).
+  3. **Subsequent 14:45:00 UTC Scheduled Pass Live Observation (Directive 46 § 3)**:
+     - Observed subsequent scheduled invocation under read-only monitoring: triggered at 14:45:00 UTC (`dlq-worker-17681a8cf151-1`, batch size 5, strict mode).
+     - Completed pass in 417 ms (`claimed=0, resolved=0, retrying=0, quarantined=0`).
+     - Worker exit 0, cleanup status 0, systemd `ExecMainStatus=0` and `Result=success`. Next trigger registered for 16:00:00 CET (15:00:00 UTC).
+     - Financial ledger integrity re-verified at 10/10 PASS (100% green).
+  4. **Operational Monitoring Framework Across 7 Dimensions (Directive 46 § 4)**:
+     - Defined explicit detection signatures, thresholds, and actions for: (1) Schedule adherence / missed executions; (2) Worker exit codes; (3) Container cleanup failures; (4) DLQ job quarantine; (5) Financial ledger invariants; (6) Web availability; (7) Systemd drop-in configuration drift.
+  5. **Alerting Mechanism Audit: Local vs External (Directive 46 § 5)**:
+     - Audited local alerting markers: systemd `ExecStopPost` logs `[ALERT] DLQ Service failure` and runner logs `[ALERT]` on timeouts/strict-quarantine/cleanup failures.
+     - Documented **Critical Outbound Notification Gap**: zero outbound push mechanisms (email/Slack/PagerDuty/Sentry) currently exist. Unattended failures will only be discovered via log inspection.
+     - Documented unmonitored failure modes (silent timer stop, quarantine latency) and prerequisites for outbound alerting integration.
+  6. **Comprehensive Operational Runbook (Directive 46 § 6)**:
+     - Authored complete operator procedures: routine status inspection, log grep patterns, severity matrix (P1–P4), emergency deactivation without web downtime, and quarantined job recovery/replay.
+  7. **Documented Operational Limitation (Directive 46 § 7)**:
+     - Formally documented that because `PaymentDlqJob` contains 0 records in production, authentic retry backoff, provider retry, and quarantine transitions have not been exercised against live traffic. Documented as an accepted constraint backed by 100% green isolated test coverage.
+  8. **Formal Directive 45 Closure & Master Rule 18 Standdown**:
+     - Formally closed Directive 45 (and 45A/45B). Re-engaged strict Master Rule 18 standdown.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_ACTIVATION_CLOSURE_REPORT.md`
+- **Status**: **DLQ ACTIVATION FORMALLY CLOSED — TIMER OPERATIONAL ON 15-MIN CADENCE — OPERATIONAL RUNBOOK DELIVERED — ALERTING GAP DOCUMENTED — FINANCIAL INTEGRITY 10/10 PASS — PRODUCTION PRISTINE — MASTER RULE 18 STANDDOWN RE-ENGAGED**

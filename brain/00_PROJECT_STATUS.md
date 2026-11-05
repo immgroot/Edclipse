@@ -1630,3 +1630,30 @@ The following verification gates represent outstanding real-world validation req
 6. **Governance Invariant**:
    - `edclipse-dlq.timer` remains strictly dormant.
    - Zero production changes or activations executed autonomously; Master Rule 18 standdown re-engaged.
+
+
+## 54. Phase 4.2 DLQ Production Activation Closure & Operational Monitoring Handoff (Directive 46)
+
+1. **Formal Directive 45 Closure & Operational Status**:
+   - Scope: Fulfill Founder Directive 46 following the successful activation of the Edclipse Payment DLQ systemd timer (`edclipse-dlq.timer`) under Directive 45/45B.
+   - Timer Status: `edclipse-dlq.timer` is persistently `enabled` and `active (waiting)` on an exact 15-minute schedule (`OnCalendar=*:0/15`). Next trigger registered cleanly.
+   - Drop-In Status: `/etc/systemd/system/edclipse-dlq.service.d/10-enable-dlq.conf` active with `DLQ_WORKER_ENABLED=true` (0644 root:root), keeping `.env.production` pristine and immutable.
+   - Directives 45, 45A, and 45B are **formally CLOSED**.
+2. **Verified Production Scheduled Telemetry**:
+   - 14:30:00 UTC Scheduled Pass: Worker initialized (`dlq-worker-9d83ab720246-1`), batch size 5, strict mode true. Pass completed in 431 ms with 0 claimed, 0 resolved, 0 retrying, 0 quarantined. Worker exit code 0, cleanup status 0, systemd `Result=success`.
+   - 14:45:00 UTC Scheduled Pass: Read-only live observation verified recurring execution (`dlq-worker-17681a8cf151-1`, batch size 5, strict mode). Pass completed in 417 ms (0 claimed, 0 resolved, 0 retrying, 0 quarantined). Worker exit 0, cleanup status 0, systemd `Result=success`. Next trigger registered for 16:00:00 CET (15:00:00 UTC).
+   - Zero Residue: 0 ephemeral worker containers (`docker ps -a`), 0 background processes (`ps aux`).
+   - Web Health: `edclipse_web` continuously healthy (>6h uptime, 0 restarts), HTTPS `https://edclipse.com` returning `HTTP/2 200 OK`.
+   - Financial Integrity: Programmatic audit via `verify_financial_integrity.cjs` confirmed **10/10 PASS (100% green)**: 0 duplicate enrollments, 0 settled lines, 0 wallet balance drift, 0 settled orders/attempts.
+3. **Operational Monitoring Framework Across 7 Dimensions**:
+   - Defined specific monitoring signatures, log markers, and thresholds for: (1) Schedule adherence; (2) Worker non-zero exits; (3) Container cleanup failures; (4) Quarantined jobs; (5) Financial ledger invariants; (6) Production web health; (7) Systemd configuration drift.
+4. **Alerting Mechanism Audit & Gap Documentation**:
+   - Local Logging: Systemd `ExecStopPost` writes `[ALERT]` to `logs/dlq_worker.log`; runner traps timeouts (124), strict unresolved jobs (2), and cleanup failures.
+   - Outbound Notification Gap: Formally documented that **zero outbound push notifications (email, Slack, PagerDuty, Sentry) are currently configured**. Failures are strictly discoverable via log inspection. Outbound notification integration identified as a future enhancement requiring separate Founder authorization.
+   - Documented unmonitored failure modes (silent timer stop, quarantine latency) and prerequisites for webhook/email integration.
+5. **Operational Runbook**:
+   - Authored complete runbook: routine status inspection, log grep patterns, severity triage matrix (P1–P4), emergency deactivation without web downtime, and quarantined job recovery/replay.
+6. **Accepted Operational Limitation**:
+   - Formally documented that because `PaymentDlqJob` contains 0 records in production, authentic retry backoff, provider retry, and quarantine transitions have not been exercised against live traffic. Documented as an accepted constraint backed by 100% green isolated test coverage.
+7. **Governance Invariant**:
+   - Master Rule 18 execution freeze strictly re-engaged; production timer operational and healthy; awaiting Founder review.

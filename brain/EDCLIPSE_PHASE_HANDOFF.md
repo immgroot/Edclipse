@@ -2326,3 +2326,27 @@ Key Accomplishments:
 5. **Governance Invariant**:
    - `edclipse-dlq.timer` remains strictly dormant.
    - Master Rule 18 execution freeze strictly maintained; awaiting Founder authorization.
+
+
+## 62. Phase 4.2 DLQ Production Activation Closure & Operational Monitoring Handoff (Directive 46)
+
+1. **Formal Directive 45 Closure & Operational Status**:
+   - Fulfill Founder Directive 46 following the successful activation of the Edclipse Payment DLQ systemd timer (`edclipse-dlq.timer`).
+   - Recurring 15-minute timer is persistently `enabled` and `active (waiting)`. Service drop-in `10-enable-dlq.conf` supplies `DLQ_WORKER_ENABLED=true` while keeping `.env.production` immutable (0600, MD5 intact).
+   - Directives 45, 45A, and 45B are **formally CLOSED**.
+2. **Verified Production Execution Telemetry**:
+   - 14:30:00 UTC Scheduled Pass: Worker initialized (`dlq-worker-9d83ab720246-1`), batch size 5, strict mode true. Pass completed in 431 ms with 0 claimed, 0 resolved, 0 retrying, 0 quarantined. Worker exit code 0, cleanup status 0, systemd `Result=success`.
+   - 14:45:00 UTC Scheduled Pass: Evaluated under read-only live observation: triggered at 14:45:00 UTC (`dlq-worker-17681a8cf151-1`, batch size 5, strict mode). Pass completed in 417 ms (0 claimed, 0 resolved, 0 retrying, 0 quarantined). Worker exit 0, cleanup status 0, systemd `Result=success`. Next trigger registered for 16:00:00 CET (15:00:00 UTC).
+   - Ephemeral Containers: Zero residual containers (`docker ps -a` = 0).
+   - Residual Processes: Zero residual processes (`ps aux` = 0).
+   - Host Health: `edclipse_web` uptime >6h (0 restarts), HTTPS `200 OK`.
+   - Financial Ledger Integrity: Programmatic assertions confirmed **10/10 PASS (100% green)**.
+3. **Operational Monitoring & Alerting Audit**:
+   - 7-dimension monitoring matrix established (schedule adherence, worker exits, container cleanup, job quarantine, financial ledger, web health, config drift).
+   - Local vs Outbound Alerting Audit: Current alerting writes `[ALERT]` to `logs/dlq_worker.log` via `ExecStopPost` and runner traps. **Zero outbound notifications (email/webhook) exist**. Unattended failures require manual inspection. Outbound integration prerequisites documented.
+4. **Operational Runbook & Limitations**:
+   - Delivered runbooks for daily status checks, log inspection, emergency deactivation without web disruption, and quarantined job replay.
+   - Documented accepted limitation: clean queue (0 DLQ jobs) leaves live payment failure retries unexercised in production, accepted under 100% green isolated test verification.
+5. **Governance Invariant**:
+   - Living documentation synchronized under Master Rule 17.
+   - Master Rule 18 standdown strictly re-engaged.
