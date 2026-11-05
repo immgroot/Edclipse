@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 4.2 HANDOFF & PLATFORM STATE
 
 **Current Baseline Commit**: `057a296e74e93fb1d9edc090352f88bf2740d04b` (`origin/main`, PR #50 Squash-Merged; Post-Merge CI Run 41456695921 Passed 100% Green)
-**Active Working Branch**: `main` (Release v1.28.1 Deployed to Production VPS Container `96db18149860` with 21 active migrations; Rule 18 Enforced with DLQ Worker Dormant)
-**Current Milestone**: Phase 4.2 Commercial Payment Reconciliation Automation & DLQ (v1.28.1 PRODUCTION DEPLOYMENT ACTIVE — DIRECTIVE 37 SAFETY CORRECTIONS COMPLETE — EXECUTION FREEZE ENFORCED UNDER MASTER RULE 18)
-**Status**: **`PHASE 4.2 v1.28.1 PRODUCTION DEPLOYED (CONTAINER 96db18149860, MIGRATIONS 21/21 ACTIVE); 10/10 FINANCIAL INVARIANTS INTACT; DIRECTIVE 37 SAFETY CORRECTIONS 100% VERIFIED; INODE-STABLE LOCKING VERIFIED; ACTIVE PAYMENT-WRITE QUIESCENCE VERIFIED; SINGLE HARDENED EXECUTION SCRIPT STAGED WITH --confirm INTERLOCK; CONDITIONAL GO RECOMMENDED; STRICT EXECUTION FREEZE UNDER MASTER RULE 18`**
+**Active Working Branch**: `main` (Release v1.28.1 Deployed to Production VPS Container `77a2b87c1ebe` with 21 active migrations; Rule 18 Enforced with DLQ Worker Dormant)
+**Current Milestone**: Phase 4.2 Commercial Payment Reconciliation Automation & DLQ (v1.28.1 PRODUCTION DEPLOYED — COORDINATED ACTIVATION COMPLETE — PERSISTENT KEY SYNCHRONIZED — DLQ WORKER DORMANT)
+**Status**: **`PHASE 4.2 v1.28.1 PRODUCTION DEPLOYED (CONTAINER 77a2b87c1ebe, MIGRATIONS 21/21 ACTIVE); 10/10 FINANCIAL INVARIANTS INTACT; PERSISTENT HMAC SECRET SYNCHRONIZED (FINGERPRINT ebc02fdc...); ONE-SHOT DLQ PASS EXECUTED CLEANLY (EXIT 0); ZERO RESIDUAL CONTAINERS; DLQ WORKER DORMANT UNDER MASTER RULE 18`**
 **Last Synchronized**: 2026-11-05
 
 ---
@@ -2029,3 +2029,22 @@ Key Accomplishments:
    - Zero production secrets provisioned, zero containers recreated, zero worker runs executed, and zero database mutations performed.
    - Production container `96db18149860` continuous uptime >43 hours (healthy, 0 restarts).
    - Engineering stands down awaiting explicit Founder rollout authorization under Master Rule 18.
+
+## 50. Phase 4.2 Live Coordinated Activation Execution Handoff (Founder Authorization)
+
+1. **Rollout Execution**:
+   - Script `scripts/execute_coordinated_activation_v1_28_1.sh --confirm` executed on Contabo VPS (`169.58.74.10`) under exclusive flock descriptor 200.
+2. **Container Recreation & Key Synchronization**:
+   - Real payment-write quiescence verified via 15s graceful drain and 0 active queries in `pg_stat_activity`.
+   - Dedicated persistent 256-bit CSPRNG secret generated and appended to `.env.production` (mode `0600`).
+   - Web container recreated as `77a2b87c1ebe` from candidate image `edclipse-web:candidate-v1.28.1-057a296`. Healthy at 25 seconds.
+   - Secret fingerprint matching confirmed 100% parity: `ebc02fdc1b054f28eca19eab5afe429338de6d2168c549ab70728ab9cabd626c`.
+3. **One-Shot DLQ Pass & Worker Dormancy**:
+   - Worker bundle SHA-256 (`c102c87576ea...`) and `0444` permissions verified.
+   - One-shot pass executed with `--batch-size 5 --strict`: processed in 340ms (claimed=0, resolved=0, retrying=0, quarantined=0; exit code 0).
+   - Container cleanup verified absent; 0 residual worker processes; systemd timer inactive.
+4. **Financial Ledger Invariants & Platform Health**:
+   - All 10 financial ledger tables verified 100% intact (8 Orders, 2 PaymentAttempts, 1 Enrollment, 5 Users, 0 DLQ jobs).
+   - Public HTTPS verified (`https://edclipse.com` -> `HTTP/1.1 200 OK`).
+   - Authoritative report authored: `EDCLIPSE_PHASE_4_2_COORDINATED_ACTIVATION_EXECUTION_REPORT.md`.
+   - Master Rule 18 execution freeze re-engaged. DLQ worker is strictly dormant.

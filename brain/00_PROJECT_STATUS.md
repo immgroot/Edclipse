@@ -1,9 +1,9 @@
 # Authoritative Master Project Status — EDCLIPSE
 
-**Production Commit SHA:** `057a296e74e93fb1d9edc090352f88bf2740d04b` (v1.28.1 Deployed on Production VPS; Image `edclipse-web:candidate-v1.28.1-057a296` [`sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`] in Container `96db18149860` Active; Continuous Uptime >155,000s [~43h]; 0 Restarts; 0 Fatal Crashes; Public HTTPS 200 OK; Next.js 15.5.28; PostgreSQL 16; Exactly 21 Migrations Active; 85 Public Tables; Zero Orphaned Keys; 10/10 Financial Invariants Intact; DLQ Worker Strictly Dormant [`DLQ_WORKER_ENABLED=false` / unset]; Phase 4.2 Directive 37 Final Production Rollout Safety Corrections & Execution Freeze COMPLETE [Active Payment-Write Quiescence Verified; Inode-Stable Flock Invariant Verified; Named Container Trap & Exit-Code Preservation Hardened; Single Execution Script Staged with --confirm Interlock; Conditional GO Recommended] Under Master Rules 17 & 18)
+**Production Commit SHA:** `057a296e74e93fb1d9edc090352f88bf2740d04b` (v1.28.1 Deployed on Production VPS; Image `edclipse-web:candidate-v1.28.1-057a296` [`sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`] in Container `77a2b87c1ebe` Active; Healthy; 0 Fatal Crashes; Public HTTPS 200 OK; Next.js 15.5.28; PostgreSQL 16; Exactly 21 Migrations Active; 85 Public Tables; Zero Orphaned Keys; 10/10 Financial Invariants Intact; Persistent Payment Proof Secret Active & Adopted [Fingerprint `ebc02fdc...`]; DLQ One-Shot Pass Executed Successfully [Exit 0; Claimed 0]; DLQ Worker Strictly Dormant [`DLQ_WORKER_ENABLED=false` / unset]; Phase 4.2 COORDINATED ACTIVATION COMPLETE Under Master Rules 17 & 18)
 **Latest main Commit SHA:** `057a296e74e93fb1d9edc090352f88bf2740d04b` (fix(payments): enforce transactional prohibition on DLQ terminal-to-terminal state transitions [#50]; Post-Merge CI Run 41456695921 PASSED 100% GREEN)
-**Security Patch Status:** **v1.28.1 PRODUCTION DEPLOYMENT ACTIVE — DIRECTIVE 37 SAFETY CORRECTIONS COMPLETE — EXECUTION FREEZE ENFORCED UNDER MASTER RULE 18** (Container `96db18149860` active; Image `edclipse-web:candidate-v1.28.1-057a296` [`sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`]; Bundle SHA-256 verified character-for-character `c102c87576ea...`; permissions locked to read-only `0444`; schema parity 21/21 migrations confirmed; 10/10 financial invariants intact; Docker Compose secret injection verified; non-disclosing SHA-256 fingerprint matching verified; active payment-write quiescence verified; stable OS locking invariant verified; named container cleanup & exit-code preservation hardened; single production execution script staged with `--confirm` interlock; DLQ worker dormant under Rule 18 awaiting Founder rollout authorization)
-**Active Branch:** `main` (Release v1.28.1 Deployed to Container `96db18149860`; 21 active migrations; Directive 37 Hardened Coordinated Rollout Complete; Rule 18 Enforced with DLQ Worker Dormant)
+**Security Patch Status:** **v1.28.1 PRODUCTION DEPLOYMENT ACTIVE — COORDINATED ACTIVATION COMPLETE — PERSISTENT HMAC KEY SYNCHRONIZED — DLQ WORKER DORMANT** (Container `77a2b87c1ebe` active; Image `edclipse-web:candidate-v1.28.1-057a296`; Dedicated persistent `PAYMENT_INTERNAL_PROOF_SECRET` active with non-disclosing fingerprint `ebc02fdc...`; One-shot DLQ pass verified clean; zero residual containers; 10/10 financial invariants intact; DLQ worker dormant under Rule 18)
+**Active Branch:** `main` (Release v1.28.1 Deployed to Container `77a2b87c1ebe`; 21 active migrations; Coordinated Activation Complete; Rule 18 Enforced with DLQ Worker Dormant)
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)
 
@@ -1302,3 +1302,23 @@ The following verification gates represent outstanding real-world validation req
    - Zero production secrets provisioned, zero containers recreated, zero DLQ worker runs executed, and zero database mutations performed.
    - Container `96db18149860` continuous uptime >43 hours (healthy, 0 restarts).
    - Engineering stands down awaiting explicit Founder authorization.
+
+## 42. Phase 4.2 Live Coordinated Activation Execution (Founder Authorization)
+
+1. **Authorization & Execution**:
+   - Founder production authorization granted on November 5, 2026.
+   - Executed `scripts/execute_coordinated_activation_v1_28_1.sh --confirm` on Contabo VPS (`169.58.74.10`) under continuous early exclusive lock descriptor 200.
+2. **Key Synchronization & Container Recreation**:
+   - Real payment-write quiescence established: `docker stop -t 15 edclipse_web` drained active requests; verified 0 active queries on payment tables.
+   - Persistent 256-bit CSPRNG secret generated and appended to `.env.production` (mode `0600`); backup `.env.production.bak.20261105_083737` preserved.
+   - Web container recreated as `77a2b87c1ebe` from candidate image `edclipse-web:candidate-v1.28.1-057a296`. Healthy at 25 seconds.
+   - Non-disclosing secret fingerprint matching verified 100% parity: `ebc02fdc1b054f28eca19eab5afe429338de6d2168c549ab70728ab9cabd626c`.
+3. **Controlled DLQ One-Shot Pass**:
+   - Worker bundle checksum (`c102c87576ea...`) and `0444` permissions verified.
+   - Executed worker pass (batch size 5, strict mode): claimed=0, resolved=0, retrying=0, quarantined=0. Raw exit code: 0.
+   - Named worker container destroyed and removed (`CLEANUP_STATUS=0`); 0 residual containers; 0 residual processes; systemd timer inactive.
+4. **Post-Activation Invariant Audit**:
+   - 10/10 financial ledger invariants confirmed 100% intact (8 Orders, 2 PaymentAttempts, 1 Enrollment, 5 Users, 0 DLQ jobs).
+   - Public HTTPS verified (`HTTP/1.1 200 OK`).
+   - Authoritative report authored: `EDCLIPSE_PHASE_4_2_COORDINATED_ACTIVATION_EXECUTION_REPORT.md`.
+   - Master Rule 18 execution freeze re-engaged.
