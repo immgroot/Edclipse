@@ -5535,3 +5535,24 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Recurring DLQ Automation: **NO-GO (STANDDOWN)** until worker CLI argument parser is patched, bundle recompiled, systemd units authored, and Founder authorization granted.
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_POST_ACTIVATION_VERIFICATION_REPORT.md`
 - **Status**: **POST-ACTIVATION VERIFICATION COMPLETE — 100% PRODUCTION HEALTH & FINANCIAL INTEGRITY CONFIRMED — BATCH-SIZE ROOT CAUSE DIAGNOSED — DLQ WORKER STRICTLY DORMANT — RECURRING DLQ NO-GO STANDDOWN ENFORCED UNDER MASTER RULE 18**
+
+
+---
+
+### Phase 4.2 Motion 54: DLQ Worker Batch-Size Remediation & Recurring Automation Preparation (Directive 39)
+- **Scope & Objectives**: Address and resolve the DLQ worker argument parsing defect identified in Directive 38 under Founder Directive 39; update `scripts/run_dlq_worker.ts` and author `scripts/dlq_worker_args.ts` to parse `--batch-size <n>` and `--batch-size=<n>` with strict validation (range 1–50) and CLI-over-env precedence; recompile production runner bundle `scripts/dist/run_dlq_worker.cjs` and document updated SHA-256 (`0bb66116...`); construct automated test suite `tests/test_dlq_worker_remediation.ts` covering 10 required vectors with 62 test assertions (100% green); prepare recurring systemd units (`edclipse-dlq.service`, `edclipse-dlq.timer`) and one-shot runner `scripts/run_dlq_oneshot.sh` with exclusive locking, memory/CPU bounds, and disabled-by-default guards; author authoritative report `EDCLIPSE_PHASE_4_2_DLQ_WORKER_REMEDIATION_REPORT.md`; and enforce strict Master Rule 18 execution freeze.
+- **Target Surfaces**: `scripts/run_dlq_worker.ts`, `scripts/dlq_worker_args.ts`, `scripts/dist/run_dlq_worker.cjs`, `scripts/run_dlq_oneshot.sh`, `scripts/systemd/edclipse-dlq.service`, `scripts/systemd/edclipse-dlq.timer`, `tests/test_dlq_worker_remediation.ts`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy, 0 restarts, uptime >45m)
+- **Updated Bundle Checksum**: `0bb661163ce5604f15300fbdbfc5c40b35c31f043bb9f31313177230b3c4c5ae`
+- **Action Summary**:
+  1. Extracted argument parsing into `scripts/dlq_worker_args.ts` with `resolveBatchSize()`. Validates integer format, range 1–50, CLI precedence over `DLQ_WORKER_BATCH_SIZE`, fallback to 10, and throws explicit errors on malformed/missing/out-of-range inputs.
+  2. Integrated argument validation into `scripts/run_dlq_worker.ts` with fail-fast exit code 1 on invalid arguments.
+  3. Recompiled `scripts/dist/run_dlq_worker.cjs` via `scripts/build_dlq_worker.cjs` using `esbuild` target `node20` (0 errors, 0 warnings).
+  4. Executed `tests/test_dlq_worker_remediation.ts` across 5 suites: 62/62 PASSED (100% green). Re-verified regression suite `test_dlq_terminal_state_protection.ts`: 41/41 PASSED (100% green).
+  5. Prepared recurring execution infrastructure in `scripts/systemd/` (`edclipse-dlq.service` and `edclipse-dlq.timer`) with 512MB RAM cap, 1.0 CPU cap, 120s timeout, non-overlapping `flock`, and failure alert hooks. Staged `scripts/run_dlq_oneshot.sh` with bundle hash check and `0600` permission checks.
+  6. Verified security and financial invariants: zero plaintext secret logging, existing persistent signing key unchanged (`ebc02fdc...`), idempotent fulfillment, and zero production database mutations.
+  7. Enforced dormancy: zero files installed to `/etc/systemd/system/`, zero timers enabled, and zero production worker passes executed.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WORKER_REMEDIATION_REPORT.md`
+- **Status**: **DLQ WORKER REMEDIATION COMPLETE — 62/62 AUTOMATED TESTS PASSED — BUNDLE RECOMPILED & PINNED — RECURRING SYSTEMD UNITS PREPARED & DORMANT — CONDITIONAL GO RECOMMENDED FOR PRODUCTION ROLLOUT — STRICT STANDDOWN UNDER MASTER RULE 18**

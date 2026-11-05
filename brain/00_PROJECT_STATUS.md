@@ -1346,3 +1346,26 @@ The following verification gates represent outstanding real-world validation req
    - Web Service: **GO** (Healthy, active traffic maintained under v1.28.1 with persistent secret).
    - Recurring DLQ Automation: **NO-GO (STANDDOWN)** until worker CLI argument parser is patched, bundle recompiled, systemd units authored, and Founder authorization granted.
    - Master Rule 18 execution freeze remains strictly enforced.
+
+
+## 44. Phase 4.2 DLQ Worker Batch-Size Remediation & Recurring Automation Staging (Directive 39)
+
+1. **Argument Parsing Remediation**:
+   - Resolved the `batchSize=10` anomaly by authoring `scripts/dlq_worker_args.ts` and updating `scripts/run_dlq_worker.ts`.
+   - `resolveBatchSize()` strictly enforces range 1–50, CLI precedence over `DLQ_WORKER_BATCH_SIZE`, default 10, and immediate rejection of invalid/missing/negative/float arguments with exit code 1.
+2. **Production Runner Bundle Recompilation**:
+   - Recompiled `scripts/dist/run_dlq_worker.cjs` using `esbuild` target `node20` (0 errors, 0 warnings).
+   - Checksum update: `0bb661163ce5604f15300fbdbfc5c40b35c31f043bb9f31313177230b3c4c5ae`.
+   - Direct execution verified: reports `batchSize=5` when `--batch-size 5` is supplied.
+3. **Automated Testing & Coverage**:
+   - Test suite `tests/test_dlq_worker_remediation.ts` executed with 62/62 PASSED (100% green) across 5 test suites.
+   - Regression suite `tests/test_dlq_terminal_state_protection.ts` executed with 41/41 PASSED (100% green). Total: 103/103 tests passed.
+4. **Prepared Recurring Automation Infrastructure (Dormant)**:
+   - Staged `scripts/run_dlq_oneshot.sh` with non-overlapping `flock -n 200`, `.env.production` 0600 permission check, bundle SHA-256 validation, and 512MB RAM cap.
+   - Staged `scripts/systemd/edclipse-dlq.service` and `scripts/systemd/edclipse-dlq.timer` (15m interval, `Persistent=false`, failure alerts).
+   - Neither file is installed to `/etc/systemd/system/`; zero timers enabled; DLQ worker is strictly dormant.
+5. **Security & Financial Invariants**:
+   - Zero plaintext secret logging; persistent HMAC signing key preserved (`ebc02fdc...`); idempotent transactions; zero production database mutations.
+6. **Master Rule 18 Execution Freeze**:
+   - Web container `77a2b87c1ebe` continuous uptime >45m (healthy, 0 restarts).
+   - Production execution stands down awaiting explicit Founder authorization.

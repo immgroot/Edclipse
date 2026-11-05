@@ -1,0 +1,23 @@
+[Unit]
+Description=Edclipse Payment Dead-Letter Queue (DLQ) Worker Runner
+Documentation=file:///home/edclipse/Edclipse/scripts/run_dlq_oneshot.sh
+After=network.target docker.service edclipse-web.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+User=edclipse
+Group=edclipse
+WorkingDirectory=/home/edclipse/Edclipse
+ExecStart=/bin/bash /home/edclipse/Edclipse/scripts/run_dlq_oneshot.sh
+StandardOutput=append:/home/edclipse/Edclipse/logs/dlq_worker.log
+StandardError=append:/home/edclipse/Edclipse/logs/dlq_worker.log
+TimeoutStartSec=120
+MemoryMax=512M
+CPUQuota=100%
+
+# Failure alerting marker
+ExecStopPost=/bin/bash -c 'if [ "$$EXIT_STATUS" != "0" ] && [ "$$EXIT_STATUS" != "" ]; then echo "[$(date -u +"%%Y-%%m-%%dT%%H:%%M:%%SZ")] [ALERT] DLQ Service failure: exit_status=$$EXIT_STATUS" >> /home/edclipse/Edclipse/logs/dlq_worker.log; fi'
+
+[Install]
+WantedBy=multi-user.target

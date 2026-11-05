@@ -1,0 +1,13 @@
+[Unit]
+Description=Trigger Edclipse Payment DLQ Worker Periodic Execution
+Documentation=file:///home/edclipse/Edclipse/scripts/run_dlq_oneshot.sh
+
+[Timer]
+# Disabled by default; runs every 15 minutes when authorized and enabled
+OnCalendar=*:0/15
+AccuracySec=10s
+Persistent=false
+Unit=edclipse-dlq.service
+
+[Install]
+WantedBy=timers.target

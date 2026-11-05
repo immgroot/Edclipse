@@ -2079,3 +2079,30 @@ Key Accomplishments:
      3. Package and author systemd timer/service units (`edclipse-dlq.timer`, `edclipse-dlq.service`) with explicit `DLQ_WORKER_BATCH_SIZE=5`.
      4. Request explicit Founder Authorization under Master Rule 18 prior to any recurring activation.
    - Master Rule 18 execution freeze strictly re-engaged. All automated mutations remain blocked.
+
+
+## 52. Phase 4.2 DLQ Worker Remediation & Recurring Automation Handoff (Directive 39)
+
+1. **Remediation & Build Status**:
+   - CLI argument parsing remediated in `scripts/run_dlq_worker.ts` and `scripts/dlq_worker_args.ts`.
+   - `resolveBatchSize()` strictly enforces range 1–50, CLI precedence over `DLQ_WORKER_BATCH_SIZE`, default 10, and rejection of invalid/missing/out-of-range arguments.
+   - Compiled production runner `scripts/dist/run_dlq_worker.cjs` updated:
+     - New SHA-256: `0bb661163ce5604f15300fbdbfc5c40b35c31f043bb9f31313177230b3c4c5ae`
+     - Previous SHA-256: `c102c87576ea9e13eca1e5800cc487c1a5810a02a28e5c39274d376683b34fc1`
+2. **Automated Test Results**:
+   - `tests/test_dlq_worker_remediation.ts`: 62/62 PASSED (100% green).
+   - `tests/test_dlq_terminal_state_protection.ts`: 41/41 PASSED (100% green). Total: 103/103 tests passed.
+3. **Prepared Recurring Automation Infrastructure (Dormant)**:
+   - Runner script: `scripts/run_dlq_oneshot.sh` (exclusive flock descriptor 200, 512MB RAM cap, bundle checksum check, strict code 2 propagation).
+   - Systemd Service: `scripts/systemd/edclipse-dlq.service` (oneshot, 120s timeout, failure alert hooks).
+   - Systemd Timer: `scripts/systemd/edclipse-dlq.timer` (15m interval, `Persistent=false`).
+   - Units remain uninstalled and dormant in `scripts/systemd/`.
+4. **Security & Financial Safety Invariants**:
+   - Zero plaintext secret exposure.
+   - Existing persistent signing key unchanged (`ebc02fdc...`).
+   - Idempotent fulfillment and row-level locking prevent duplicate course enrollments or financial ledger records.
+   - Zero production database records modified during development or testing.
+5. **Operational Standdown & Next Steps**:
+   - Production web container `77a2b87c1ebe` continuous uptime >45m (healthy, 0 restarts, HTTP 200 OK).
+   - DLQ worker is strictly dormant.
+   - Awaiting explicit Founder production rollout authorization under Master Rule 18.

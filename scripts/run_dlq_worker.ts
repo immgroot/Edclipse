@@ -14,9 +14,19 @@
  */
 
 import { DLQWorker } from "../src/lib/payments/dlq-worker";
+import { resolveBatchSize } from "./dlq_worker_args";
 import os from "os";
 
-// 1. Activation Control: Disabled by default
+// 1. Configuration & CLI Argument Validation
+let batchSize: number;
+try {
+  batchSize = resolveBatchSize(process.argv.slice(2), process.env);
+} catch (err: any) {
+  console.error(`[DLQ Worker] Error: ${err.message}`);
+  process.exit(1);
+}
+
+// 2. Activation Control: Disabled by default
 if (process.env.DLQ_WORKER_ENABLED !== "true") {
   console.log(
     `[DLQ Worker] Disabled by default. DLQ_WORKER_ENABLED is not set to "true". Execution skipped.`
@@ -24,7 +34,7 @@ if (process.env.DLQ_WORKER_ENABLED !== "true") {
   process.exit(0);
 }
 
-// 2. Secret Verification
+// 3. Secret Verification
 const proofSecret =
   process.env.PAYMENT_PROOF_HMAC_SECRET ||
   process.env.PAYMENT_INTERNAL_PROOF_SECRET;
@@ -36,7 +46,7 @@ if (!proofSecret) {
   process.exit(1);
 }
 
-// 3. Worker Configuration
+// 4. Worker Configuration
 function parsePositiveInt(val: string | undefined, defaultVal: number): number {
   if (!val) return defaultVal;
   const n = parseInt(val, 10);
@@ -46,11 +56,6 @@ function parsePositiveInt(val: string | undefined, defaultVal: number): number {
 const workerId =
   process.env.DLQ_WORKER_ID ||
   `dlq-worker-${os.hostname()}-${process.pid}`;
-
-const batchSize = Math.max(
-  1,
-  Math.min(50, parsePositiveInt(process.env.DLQ_WORKER_BATCH_SIZE, 10))
-);
 
 const leaseDurationMs = Math.max(
   60_000,
@@ -154,3 +159,5 @@ main().catch((err) => {
   console.error(`[DLQ Worker] Unhandled exception in main:`, err);
   process.exit(1);
 });
+
+export { resolveBatchSize };
