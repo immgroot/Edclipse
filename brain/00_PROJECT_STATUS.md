@@ -1285,7 +1285,11 @@ The following verification gates represent outstanding real-world validation req
    - Requires explicit `--confirm` flag to execute; aborts with exit code 1 if invoked without argument.
    - Authoritative specification authored: `EDCLIPSE_PHASE_4_2_FINAL_PRODUCTION_ACTIVATION_SPECIFICATION.md`.
 
-7. **Master Rule 18 Execution Freeze Enforced**:
+- **Targeted Corrections (Founder Review)**:
+     * Removed database-count proof rollback check.
+     * Process-Start Boundary enforced: automatic rollback permitted only before new process starts; post-start failures preserve persistent key, stop rollout, and report manual recovery.
+     * Docker cleanup errors unmasked; named container absence verified; worker exit code and cleanup status reported separately; exit 0 overridden to 1 on cleanup failure.
+   7. **Master Rule 18 Execution Freeze Enforced**:
    - Zero production secrets provisioned, zero containers recreated, zero DLQ worker runs executed, and zero database mutations performed.
    - Container `96db18149860` continuous uptime >43 hours (healthy, 0 restarts).
    - Engineering stands down awaiting explicit Founder authorization.

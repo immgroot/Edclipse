@@ -2012,7 +2012,11 @@ Key Accomplishments:
    - Script enforces `--confirm` command-line interlock (aborts with code 1 if argument omitted).
    - Authoritative specification authored: `EDCLIPSE_PHASE_4_2_FINAL_PRODUCTION_ACTIVATION_SPECIFICATION.md`.
 
-6. **Operational State & Master Rule 18 Execution Freeze**:
+- **Targeted Corrections (Founder Review)**:
+     * Removed database-count proof rollback check.
+     * Process-Start Boundary enforced: automatic rollback permitted only before new process starts; post-start failures preserve persistent key, stop rollout, and report manual recovery.
+     * Docker cleanup errors unmasked; named container absence verified; worker exit code and cleanup status reported separately; exit 0 overridden to 1 on cleanup failure.
+   6. **Operational State & Master Rule 18 Execution Freeze**:
    - Zero production secrets provisioned, zero containers recreated, zero worker runs executed, and zero database mutations performed.
    - Production container `96db18149860` continuous uptime >43 hours (healthy, 0 restarts).
    - Engineering stands down awaiting explicit Founder rollout authorization under Master Rule 18.

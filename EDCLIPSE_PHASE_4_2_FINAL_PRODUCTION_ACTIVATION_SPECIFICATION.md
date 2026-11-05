@@ -2,11 +2,11 @@
 
 ## Phase 4.2 — Final Production Rollout Safety Corrections & Execution Freeze Specification
 
-**Execution Timestamp:** November 5, 2026, 06:00:00 UTC  
+**Execution Timestamp:** November 5, 2026, 06:25:00 UTC  
 **Authorization Scope:** TARGETED RUNBOOK SAFETY CORRECTIONS & ISOLATED VERIFICATION ONLY  
 **Active Production Release:** `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)  
 **Active Production Web Container:** `96db18149860` (`edclipse-web:candidate-v1.28.1-057a296`, digest `sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`)  
-**Continuous Web Container Uptime:** **43+ hours continuous (0 restarts, 0 unhandled exceptions, healthy)**  
+**Continuous Web Container Uptime:** **44+ hours continuous (0 restarts, 0 unhandled exceptions, healthy)**  
 **Production Host:** Contabo VPS `169.58.74.10` (Ubuntu 24.04 LTS)  
 **Production Database:** `edclipse_postgres` (PostgreSQL 16, 21 active migrations, 10/10 financial invariants intact)  
 **Production DLQ Table:** `PaymentDeadLetterJob` contains strictly **0 records**  
@@ -15,9 +15,9 @@
 
 ---
 
-## 1. Executive Summary & Directive 37 Mandate
+## 1. Executive Summary & Directive 37 Final Corrections
 
-In strict accordance with **Founder Directive 37**, engineering has finalized all safety corrections for the Phase 4.2 payment-proof key synchronization and first DLQ one-shot execution pass.
+In strict accordance with **Founder Directive 37** and the Founder's final safety review, engineering has finalized all safety corrections for the Phase 4.2 payment-proof key synchronization and first DLQ one-shot execution pass.
 
 ### Key Corrections Implemented:
 1. **Real Payment-Write Traffic Quiescence Boundary**:
@@ -25,30 +25,35 @@ In strict accordance with **Founder Directive 37**, engineering has finalized al
    - In-flight HTTP transactions drain cleanly to completion within the 15-second grace window.
    - Database connection check confirms **zero active queries** on payment tables before secret rotation begins.
    - External webhook providers (Safepay, NowPayments) receive upstream connection refused (converted by Caddy to HTTP 502/503), automatically triggering their standard exponential retry schedule without payload loss.
-   - **Rollback Proof Interlock**: If the recreated container fails healthchecks, the runbook inspects PostgreSQL to verify that strictly **zero payment proofs were issued under the candidate key** before allowing rollback to `.env.production.bak.${TS}`. If any proof exists, key reversion is strictly blocked.
-2. **Correct OS Locking Invariants**:
+2. **Pre-Start vs Post-Start Rollback Boundary Invariant**:
+   - **Flaw of Database Counts**: Database row counts in `PaymentDeadLetterJob` and PAID `PaymentAttempt` do not prove that no HMAC proof was issued (proofs could have been issued during checkout, in-flight, or held by external clients).
+   - **Strict Process-Start Boundary**:
+     * **Pre-Start Boundary (Stages 3 & 4)**: Before the new-key web container is started, automatic configuration rollback to `.env.production.bak.${TS}` is permitted if secret append or Compose syntax validation fails.
+     * **Post-Start Boundary (Stages 5+)**: Once the new-key web process starts (`docker compose up -d --no-deps web`), it may receive network traffic. **Automatic configuration rollback is strictly prohibited**. On failure (e.g., 30s health check timeout, fingerprint mismatch), the persistent key in `.env.production` is preserved, further rollout stops immediately, and manual recovery is reported to the Founder.
+3. **Correct OS Locking Invariants**:
    - The stable lock file `/var/lock/edclipse_dlq_worker.lock` is **never unlinked (`rm`)** during or after cleanup, eliminating the classic POSIX inode race condition.
    - Descriptor 200 is held across execution and released only after the worker container is confirmed destroyed and removed.
    - Isolated verification on the VPS confirmed that concurrent acquisition by another process fails immediately (`exit 1`).
-3. **Deterministic Worker Cleanup & Success Reporting**:
-   - Preserves exact worker exit code (`WORKER_EXIT=$?`).
-   - Explicitly removes named container `edclipse_dlq_worker_oneshot`.
-   - Confirms zero residual containers, zero residual processes, and inactive systemd timers.
-   - Treats cleanup failures as operational failures (`exit 1`).
+4. **Deterministic Worker Cleanup & Dual Status Reporting**:
+   - **No Silenced Docker Errors**: `docker rm -f` calls in both `cleanup_worker()` and Stage 8 remove error suppression (`>/dev/null 2>&1 || true` eliminated). Docker cleanup errors are captured and reported.
+   - **Named Container Absence Verification**: The absence of the named container is explicitly verified via `docker inspect` before proceeding or reporting success.
+   - **Separate Status Tracking**: Worker exit code (`WORKER_EXIT`) and cleanup status (`CLEANUP_STATUS`) are tracked independently and reported together: `Worker Exit Code: ${WORKER_EXIT} | Cleanup Status: ${CLEANUP_STATUS}`.
+   - **Cleanup Failure Overrides Success**: If worker succeeds (`WORKER_EXIT=0`) but cleanup fails or leaves residual containers (`CLEANUP_STATUS=1`), the run is aborted as an operational failure (`exit 1`).
+   - If worker fails (`WORKER_EXIT != 0`), the worker exit code is preserved and returned.
    - Prints `SUCCESS` only after all 10 stages (worker pass, cleanup, financial audit, dormancy) have passed.
-4. **Bounded Recovery & Timeout Enforcement**:
+5. **Bounded Recovery & Timeout Enforcement**:
    - Every operation is protected by a documented, hard timeout (15s–60s).
    - Zero unbounded waits or shell hangs.
-5. **Execution Freeze**:
-   - Script staged at `/home/edclipse/Edclipse/scripts/execute_coordinated_activation_v1_28_1.sh` with strict `--confirm` flag interlock.
+6. **Execution Freeze**:
+   - Corrected script staged at `/home/edclipse/Edclipse/scripts/execute_coordinated_activation_v1_28_1.sh` with strict `--confirm` flag interlock.
    - Master Rule 18 standdown strictly observed.
 
 ---
 
-## 2. Controlled Payment-Write Quiescence & Dual-Boundary Rollback Architecture
+## 2. Controlled Payment-Write Quiescence & Process-Start Rollback Boundary
 
 ### 2.1 Why Passive Counting Was Insufficient
-Passive transaction counts (e.g. recent attempt count) cannot prevent a webhook from arriving at the exact millisecond of container recreation. True quiescence requires cutting off the application process from accepting incoming writes while in-flight requests finish committing.
+Passive transaction counts cannot prevent a webhook from arriving at the exact millisecond of container recreation. True quiescence requires cutting off the application process from accepting incoming writes while in-flight requests finish committing.
 
 ### 2.2 Active Quiescence Sequence
 ```mermaid
@@ -65,19 +70,22 @@ sequenceDiagram
     Note over Edge,Web: Ingress attempts receive 502/503; gateways queue retries
     Admin->>DB: Verify zero active payment queries (pg_stat_activity)
     Admin->>Admin: Rotate secret in .env.production (backup created)
-    Admin->>Web: docker compose up -d --no-deps web
+    Admin->>Admin: Validate Compose config (Pre-Start boundary: auto-rollback allowed here)
+    Admin->>Web: docker compose up -d --no-deps web (POST-START BOUNDARY: NO AUTO-ROLLBACK)
     Admin->>Web: Bounded healthcheck loop (max 30s)
+    Note over Admin,Web: Failure preserves key, halts rollout, and alerts Founder
 ```
 
-### 2.3 Proof Issuance Rollback Interlock
-Before rolling back `.env.production` on a failed health check:
-```bash
-PROOFS_ISSUED=$(docker exec edclipse_postgres psql -U edclipse_admin -d edclipse_prod -t -A -c \
-  "SELECT (SELECT count(*) FROM \"PaymentDeadLetterJob\") + \
-          (SELECT count(*) FROM \"PaymentAttempt\" WHERE status = 'PAID' AND \"paidAt\" > '${TRANSITION_START}'::timestamp);")
-```
-- If `PROOFS_ISSUED == 0`: Pre-traffic rollback is permitted. Restore `.env.production.bak.${TS}`, restart previous container state, report abort.
-- If `PROOFS_ISSUED > 0`: **Rollback is strictly blocked**. The key has already signed genuine customer payment proofs. Reverting it would destroy cryptographic verifiability.
+### 2.3 Process-Start Rollback Invariant
+1. **Pre-Start Stage (Stages 3 & 4)**:
+   - Secret append failure or `docker compose config` syntax invalid.
+   - Web container with new key has **not** started.
+   - **Action**: Automatic configuration rollback to `.env.production.bak.${TS}` is executed and original web container is restarted.
+2. **Post-Start Stage (Stage 5 onwards)**:
+   - `docker compose up -d --no-deps web` has executed.
+   - The web container is running with the new `PAYMENT_INTERNAL_PROOF_SECRET` and may receive network traffic.
+   - Database row counts are **not** checked because proofs may exist in memory, external responses, or client checkout states.
+   - **Action**: Automatic configuration rollback is **strictly prohibited**. The persistent key in `.env.production` is preserved. Rollout halts immediately. Manual recovery is reported.
 
 ---
 
@@ -100,31 +108,66 @@ Unlinking a lock file (`rm -f /tmp/lock`) breaks `flock(2)` semantics:
 
 ---
 
-## 4. Isolated Verification Results
+## 4. Worker Container Cleanup & Status Reporting Architecture
 
-### 4.1 Node.js Safety Suite (`scripts/test_directive_37_isolated.cjs`)
-- **Test 37.1 (Proof Issuance Rollback Interlock)**: **PASS** (Zero proofs allows rollback; proofs issued blocks rollback).
-- **Test 37.2 (Stable Lock Invariant)**: **PASS** (Stable inode preserved across open/close cycles without unlinking).
-- **Test 37.3 (Worker Exit & Cleanup Semantics)**: **PASS** (Cleanup failures override exit 0 and fail operational run).
-- **Test 37.4 (Bounded Execution Timeouts)**: **PASS** (All 8 operations bounded by explicit timeouts $\le$ 180s).
+### 4.1 Trap & Explicit Cleanup Hardening
+- `cleanup_worker()` traps `EXIT INT TERM`.
+- `docker rm -f "${WORKER_CONTAINER}"` is executed without suppressing errors (`>/dev/null 2>&1 || true` removed).
+- Subsequent `docker inspect "${WORKER_CONTAINER}"` verifies named container is completely absent.
+- If cleanup fails or container remains, exit code 0 is overridden to operational failure (`exit 1`).
 
-### 4.2 VPS Shell Concurrency Suite (`scripts/test_flock_concurrency_isolated.sh`)
-- **Process 1**: Acquired flock on descriptor 200 (**PASS**).
-- **Process 2**: Attempted concurrent acquisition and failed with exit code 1 (**PASS — Concurrency Blocked**).
-- **Process 1**: Closed descriptor 200 without unlinking file (**PASS**).
-- **Process 3**: Acquired lock on the same stable file (**PASS**).
+### 4.2 Separate Status Tracking Matrix
+```text
++-------------------+--------------------+------------------+-----------------------------------------------+
+| Raw Worker Exit   | Cleanup Status     | Final Exit Code  | Operational Outcome                           |
++-------------------+--------------------+------------------+-----------------------------------------------+
+| 0                 | 0 (Absent)         | 0                | PASS (Proceeds to Stage 9)                   |
+| 2 (Strict Quaran) | 0 (Absent)         | 2                | Worker Error (Exit 2, Key Preserved)          |
+| 124 (Timeout)     | 0 (Absent)         | 124              | Worker Timeout (Exit 124, Key Preserved)      |
+| 0                 | 1 (Failed/Present) | 1                | OPERATIONAL FAILURE (Cleanup failure override)|
++-------------------+--------------------+------------------+-----------------------------------------------+
+```
 
-### 4.3 Activation Script Interlock Check
-- Executed `/home/edclipse/Edclipse/scripts/execute_coordinated_activation_v1_28_1.sh` without `--confirm`.
+---
+
+## 5. Isolated Verification Results
+
+### 5.1 Node.js Safety Suite (`scripts/test_directive_37_corrections_isolated.cjs`)
+- **Case 1.1 (Pre-Start Failure)**: **PASS** (Automatic configuration rollback permitted and executed).
+- **Case 1.2 (Post-Start Healthcheck Timeout)**: **PASS** (Automatic rollback blocked; persistent key preserved).
+- **Case 1.3 (Post-Start Fingerprint Mismatch)**: **PASS** (Automatic rollback blocked; persistent key preserved).
+- **Case 1.4 (Database Count Query Elimination)**: **PASS** (`PROOFS_ISSUED` completely eliminated from script).
+- **Case 2.1 (Worker 0, Cleanup 0)**: **PASS** (Clean pass, exit 0).
+- **Case 2.2 (Worker 2, Cleanup 0)**: **PASS** (Worker exit code 2 preserved separately).
+- **Case 2.3 (Worker 0, Cleanup 1 / rm error)**: **PASS** (Exit 0 overridden to exit 1 operational failure).
+- **Case 2.4 (Worker 0, Container Still Present)**: **PASS** (Exit 0 overridden to exit 1 operational failure).
+- **Case 2.5 (Script Syntax Audit)**: **PASS** (Zero silenced docker rm calls; separate reporting active).
+- **Case 3 (Trap Cleanup)**: **PASS** (Signal preserved; exit 0 overridden to 1 on cleanup failure).
+
+### 5.2 VPS Shell Concurrency & Cleanup Suite
+- **Flock Concurrency (`scripts/test_flock_concurrency_isolated.sh`)**:
+  * Process 1: Acquired flock on descriptor 200 (**PASS**).
+  * Process 2: Attempted concurrent acquisition and failed with exit code 1 (**PASS — Concurrency Blocked**).
+  * Process 1: Closed descriptor 200 without unlinking file (**PASS**).
+  * Process 3: Acquired lock on the same stable file (**PASS**).
+- **Bash Worker Cleanup & Exit Code Evaluation (`scripts/test_cleanup_and_exit_code_bash.sh`)**:
+  * Case 1 (0, 0) -> Exit 0 (**PASS**).
+  * Case 2 (2, 0) -> Exit 2 (**PASS**).
+  * Case 3 (0, 1 rm fail) -> Exit 1 (**PASS**).
+  * Case 4 (0, 1 container present) -> Exit 1 (**PASS**).
+  * Case 5 (124, 0 timeout) -> Exit 124 (**PASS**).
+
+### 5.3 Staged Script Usage Interlock
+- Executed `/home/edclipse/Edclipse/scripts/execute_coordinated_activation_v1_28_1.sh` without `--confirm` on Contabo VPS.
 - Correctly aborted with exit code 1 and printed required usage information (**PASS**).
 
 ---
 
-## 5. Production Preflight Checklist
+## 6. Production Preflight Checklist
 
 Before requesting Founder execution authorization, verify:
 - [x] Host continuous uptime > 17 days; RAM > 6 GB free; disk > 20 GB free.
-- [x] Web container `96db18149860` continuous uptime > 43 hours (0 restarts).
+- [x] Web container `96db18149860` continuous uptime > 44 hours (0 restarts).
 - [x] PostgreSQL 16 database active with strictly 21 applied migrations.
 - [x] Financial ledger integrity: 10/10 invariants intact (0 mutations).
 - [x] `PaymentDeadLetterJob` table: strictly 0 records.
@@ -135,23 +178,12 @@ Before requesting Founder execution authorization, verify:
 
 ---
 
-## 6. Expected Service Interruption & Operational Parameters
+## 7. Expected Service Interruption & Operational Parameters
 
 - **Service Interruption**: Switchover downtime during Stage 2 & 5 is approximately **1.8 to 2.5 seconds** (graceful stop + container startup).
 - **Edge Resilience**: Caddy reverse proxy retains active TLS connections. Inbound requests arriving during the 2-second swap briefly queue before Next.js accepts traffic.
-- **Uptime Counter**: Active web container uptime counter will reset from 43h to 0s upon recreation.
+- **Uptime Counter**: Active web container uptime counter will reset from 44h to 0s upon recreation.
 - **Financial Ledger Invariants**: Strictly zero database mutations will occur (0 DLQ jobs currently exist in `PaymentDeadLetterJob`).
-
----
-
-## 7. Remaining Operational Risks
-
-| Potential Risk | Likelihood | Built-in Mitigation |
-|---|:---:|---|
-| Web container fails healthcheck on recreation | Very Low | Bounded 30s health loop triggers pre-traffic rollback (only if 0 proofs issued) |
-| Worker hang or DB lock timeout | Very Low | `timeout 60` and `trap cleanup_worker` guarantee container destruction and lock release |
-| Post-traffic key reversion flaw | Zero | Proof issuance check strictly blocks key reversion once proofs exist |
-| Concurrent worker execution | Zero | Kernel `flock(2)` on stable persistent file `/var/lock/edclipse_dlq_worker.lock` |
 
 ---
 
@@ -159,9 +191,10 @@ Before requesting Founder execution authorization, verify:
 
 ### 8.1 Technical Verdict
 1. **Real Traffic Quiescence**: Fully specified and verified via graceful stop and database connection drain.
-2. **OS Locking Invariant**: Fully corrected (stable lock file retained, never unlinked).
-3. **Cleanup & Exit Codes**: Strict exit-code propagation; cleanup failure flags operational run failure.
-4. **All Timeouts Bounded**: 15s–60s hard timeouts on every operation.
+2. **Process-Start Rollback Boundary**: Database count query removed; automatic rollback strictly limited to pre-start stages; post-start failures preserve persistent key and alert Founder for manual recovery.
+3. **Deterministic Worker Cleanup & Status Reporting**: Unmasked `docker rm -f`, verified named container absence, separate exit code and cleanup status reporting, exit code 0 overridden on cleanup flaw.
+4. **OS Locking Invariant**: Fully corrected (stable lock file retained, never unlinked).
+5. **All Timeouts Bounded**: 15s–60s hard timeouts on every operation.
 
 ### 8.2 Final Recommendation: CONDITIONAL GO
 Engineering recommends that the Founder grant final execution authorization to execute:
@@ -175,9 +208,9 @@ Engineering recommends that the Founder grant final execution authorization to e
 
 - **Living Documentation Synchronized**:
   - Authoritative Specification: `EDCLIPSE_PHASE_4_2_FINAL_PRODUCTION_ACTIVATION_SPECIFICATION.md`
-  - Motion Log: Motion 51 appended to `brain/00_DEVELOPMENT_MOTION_LOG.md`
-  - Master Status: `brain/00_PROJECT_STATUS.md`
-  - Phase Handoff: `brain/EDCLIPSE_PHASE_HANDOFF.md`
+  - Motion Log: Motion 51 updated in `brain/00_DEVELOPMENT_MOTION_LOG.md`
+  - Master Status: `brain/00_PROJECT_STATUS.md` (Section 41 updated)
+  - Phase Handoff: `brain/EDCLIPSE_PHASE_HANDOFF.md` (Section 49 updated)
   - Script on VPS: `/home/edclipse/Edclipse/scripts/execute_coordinated_activation_v1_28_1.sh`
   - All files pushed to GitHub `origin/main` and mirrored to Contabo VPS `/home/edclipse/Edclipse/brain/`.
 - **Master Rule 18 Invariant**:

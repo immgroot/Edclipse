@@ -78,8 +78,9 @@ echo "PAYMENT_INTERNAL_PROOF_SECRET=${NEW_SECRET}" >> /home/edclipse/Edclipse/.e
 chmod 0600 /home/edclipse/Edclipse/.env.production
 
 if [ $(grep -c '^PAYMENT_INTERNAL_PROOF_SECRET=' /home/edclipse/Edclipse/.env.production) -ne 1 ]; then
-  echo "ABORT: Corrupted secret append; restoring backup";
+  echo "ABORT: Corrupted secret append before new process started; executing automatic configuration rollback...";
   cp -p "${BACKUP_FILE}" /home/edclipse/Edclipse/.env.production;
+  docker compose -f docker-compose.prod.yml -f docker-compose.candidate-v1.28.1.yml up -d --no-deps web;
   exit 1;
 fi
 echo "[STAGE 3 PASS] Canonical secret generated and appended to .env.production."
@@ -87,10 +88,10 @@ echo "[STAGE 3 PASS] Canonical secret generated and appended to .env.production.
 # ------------------------------------------------------------------------------
 # STAGE 4: COMPOSE CONFIGURATION SYNTAX VALIDATION (TIMEOUT: 15s)
 # ------------------------------------------------------------------------------
-echo "--- STAGE 4: Validating Docker Compose syntax ---"
+echo "--- STAGE 4: Validating Docker Compose syntax (Pre-Start Boundary) ---"
 cd /home/edclipse/Edclipse
 if ! timeout 15 docker compose -f docker-compose.prod.yml -f docker-compose.candidate-v1.28.1.yml config --quiet; then
-  echo "ABORT: Docker compose syntax invalid; restoring backup";
+  echo "ABORT: Docker compose syntax invalid before new process started; executing automatic configuration rollback...";
   cp -p "${BACKUP_FILE}" /home/edclipse/Edclipse/.env.production;
   docker compose -f docker-compose.prod.yml -f docker-compose.candidate-v1.28.1.yml up -d --no-deps web;
   exit 1;
@@ -101,6 +102,7 @@ echo "[STAGE 4 PASS] Compose syntax valid."
 # STAGE 5: CONTROLLED WEB RECREATION & BOUNDED HEALTH CHECK (TIMEOUT: 30s)
 # ------------------------------------------------------------------------------
 echo "--- STAGE 5: Recreating web container with persistent secret ---"
+# POINT OF NO RETURN FOR AUTOMATIC ROLLBACK: New-key web process starts here and may receive traffic
 docker compose -f docker-compose.prod.yml -f docker-compose.candidate-v1.28.1.yml up -d --no-deps web
 
 HEALTHY=false
@@ -115,21 +117,10 @@ done
 
 if [ "$HEALTHY" != "true" ]; then
   echo "CRITICAL: Web container failed healthcheck within 30s."
-  
-  # Verify whether any payment proofs were issued before allowing rollback
-  PROOFS_ISSUED=$(docker exec edclipse_postgres psql -U edclipse_admin -d edclipse_prod -t -A -c \
-    "SELECT (SELECT count(*) FROM \"PaymentDeadLetterJob\") + \
-            (SELECT count(*) FROM \"PaymentAttempt\" WHERE status = 'PAID' AND \"paidAt\" > '${TRANSITION_START}'::timestamp);")
-  
-  if [ "${PROOFS_ISSUED}" -eq 0 ]; then
-    echo "Confirmed 0 proofs issued under candidate key. Executing Pre-Traffic Rollback..."
-    cp -p "${BACKUP_FILE}" /home/edclipse/Edclipse/.env.production
-    docker compose -f docker-compose.prod.yml -f docker-compose.candidate-v1.28.1.yml up -d --no-deps web
-    exit 1
-  else
-    echo "CRITICAL: Proofs were issued under candidate key! Reversion is BLOCKED to prevent proof corruption.";
-    exit 1
-  fi
+  echo "POST-START FAILURE: The new-key web process has started and may have received traffic."
+  echo "AUTOMATIC ROLLBACK IS PROHIBITED. Persistent key in .env.production is PRESERVED."
+  echo "Further rollout is STOPPED. Report immediately to Founder for manual recovery."
+  exit 1
 fi
 echo "[STAGE 5 PASS] Web container recreated and healthy."
 
@@ -141,7 +132,10 @@ FP_HOST=$(printf "%s" "${NEW_SECRET}" | sha256sum | awk '{print $1}')
 FP_CONTAINER=$(docker exec edclipse_web sh -c 'printf "%s" "$PAYMENT_INTERNAL_PROOF_SECRET" | sha256sum | awk "{print \$1}"')
 
 if [ "$FP_HOST" != "$FP_CONTAINER" ]; then
-  echo "CRITICAL: Secret fingerprint mismatch between host and container!";
+  echo "CRITICAL: Secret fingerprint mismatch between host and container!"
+  echo "POST-START FAILURE: The new-key web process has started and may have received traffic."
+  echo "AUTOMATIC ROLLBACK IS PROHIBITED. Persistent key in .env.production is PRESERVED."
+  echo "Further rollout is STOPPED. Report immediately to Founder for manual recovery."
   exit 1
 fi
 echo "[STAGE 6 PASS] Secret identity confirmed (Fingerprint prefix: ${FP_HOST:0:8}...). Post-Traffic boundary established."
@@ -153,10 +147,14 @@ echo "--- STAGE 7: Verifying DLQ worker bundle integrity ---"
 EXPECTED_HASH="c102c87576ea9e13eca1e5800cc487c1a5810a02a28e5c39274d376683b34fc1"
 ACTUAL_HASH=$(sha256sum /home/edclipse/Edclipse/scripts/dist/run_dlq_worker.cjs | awk '{print $1}')
 if [ "$ACTUAL_HASH" != "$EXPECTED_HASH" ]; then
-  echo "CRITICAL: Worker bundle checksum mismatch!"; exit 1;
+  echo "CRITICAL: Worker bundle checksum mismatch!";
+  echo "NOTE: Persistent key in .env.production is PRESERVED to protect active web traffic."
+  exit 1;
 fi
 if [ "$(stat -c '%a' /home/edclipse/Edclipse/scripts/dist/run_dlq_worker.cjs)" != "444" ]; then
-  echo "CRITICAL: Worker bundle permissions are not 0444!"; exit 1;
+  echo "CRITICAL: Worker bundle permissions are not 0444!";
+  echo "NOTE: Persistent key in .env.production is PRESERVED to protect active web traffic."
+  exit 1;
 fi
 echo "[STAGE 7 PASS] Worker bundle SHA-256 and permissions verified."
 
@@ -174,9 +172,27 @@ flock -n 200 || { echo "CRITICAL: Could not acquire flock on ${LOCK_FILE}"; exit
 
 cleanup_worker() {
   local code=$?
-  # Remove worker container if present
-  docker rm -f "${WORKER_CONTAINER}" >/dev/null 2>&1 || true
-  # NOTE: NEVER UNLINK LOCK_FILE! (Directive 37 Requirement 2)
+  trap - EXIT INT TERM
+  local trap_cleanup_fail=0
+
+  if docker inspect "${WORKER_CONTAINER}" >/dev/null 2>&1; then
+    echo "Trap: Cleaning up worker container '${WORKER_CONTAINER}'..."
+    if ! docker rm -f "${WORKER_CONTAINER}"; then
+      echo "ERROR: Trap failed to remove worker container '${WORKER_CONTAINER}'" >&2
+      trap_cleanup_fail=1
+    fi
+  fi
+
+  if docker inspect "${WORKER_CONTAINER}" >/dev/null 2>&1; then
+    echo "CRITICAL: Worker container '${WORKER_CONTAINER}' is still present after trap cleanup!" >&2
+    trap_cleanup_fail=1
+  fi
+
+  if [ ${trap_cleanup_fail} -ne 0 ] && [ ${code} -eq 0 ]; then
+    code=1
+  fi
+
+  # NOTE: NEVER UNLINK LOCK_FILE! Stable lock descriptor 200 closes upon process exit.
   exit ${code}
 }
 trap cleanup_worker EXIT INT TERM
@@ -195,16 +211,39 @@ timeout 60 docker run \
 WORKER_EXIT=$?
 set -e
 
-# Explicitly ensure worker container is destroyed before releasing flock
-docker rm -f "${WORKER_CONTAINER}" >/dev/null 2>&1 || true
-echo "DLQ Worker completed with Exit Code: ${WORKER_EXIT}"
+echo "DLQ Worker execution finished. Raw Worker Exit Code: ${WORKER_EXIT}"
 
+# Explicitly ensure worker container is destroyed and absent without silently ignoring errors
+CLEANUP_STATUS=0
+if docker inspect "${WORKER_CONTAINER}" >/dev/null 2>&1; then
+  echo "Worker container '${WORKER_CONTAINER}' detected post-run; executing explicit removal..."
+  if ! docker rm -f "${WORKER_CONTAINER}"; then
+    echo "ERROR: Explicit docker rm -f failed for container '${WORKER_CONTAINER}'" >&2
+    CLEANUP_STATUS=1
+  fi
+fi
+
+# Verify named container is strictly absent before reporting success
+if docker inspect "${WORKER_CONTAINER}" >/dev/null 2>&1; then
+  echo "OPERATIONAL FAILURE: Worker container '${WORKER_CONTAINER}' is still present in Docker engine!" >&2
+  CLEANUP_STATUS=1
+fi
+
+echo "Worker Exit Code: ${WORKER_EXIT} | Cleanup Status: ${CLEANUP_STATUS}"
+
+# Preserve original worker exit code separately from cleanup status, and report both
 if [ ${WORKER_EXIT} -ne 0 ]; then
-  echo "ERROR: DLQ Worker exited with non-zero code ${WORKER_EXIT}."
+  echo "ERROR: DLQ Worker failed with exit code ${WORKER_EXIT} (Cleanup Status: ${CLEANUP_STATUS})."
   echo "NOTE: Persistent key in .env.production is PRESERVED to protect active web traffic."
   exit ${WORKER_EXIT}
 fi
-echo "[STAGE 8 PASS] Worker executed cleanly (Exit 0)."
+
+if [ ${CLEANUP_STATUS} -ne 0 ]; then
+  echo "OPERATIONAL FAILURE: Worker exited cleanly (Exit: 0), but container cleanup failed (Cleanup Status: ${CLEANUP_STATUS})."
+  exit 1
+fi
+
+echo "[STAGE 8 PASS] Worker executed cleanly (Exit: ${WORKER_EXIT}) and container cleanup verified (Status: ${CLEANUP_STATUS})."
 
 # ------------------------------------------------------------------------------
 # STAGE 9: WORKER DORMANCY & CLEANUP VERIFICATION

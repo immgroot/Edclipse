@@ -5477,4 +5477,9 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   7. **Master Rule 18 Execution Freeze Enforced**:
      - Zero production secrets provisioned, zero containers recreated, zero worker runs executed.
      - Engineering stands down awaiting explicit Founder authorization.
+- **Targeted Corrections Addendum (Founder Review)**:
+     * Eliminated database-count-based rollback check (`PROOFS_ISSUED` query removed).
+     * Enforced strict Process-Start Boundary: automatic configuration rollback is permitted strictly before new-key web process starts (Stages 3 & 4); once the new-key process starts (Stage 5+), automatic rollback is strictly prohibited, persistent key in `.env.production` is preserved, rollout stops, and manual recovery is reported.
+     * Fixed `cleanup_worker()` and explicit `docker rm -f`: eliminated silent error suppression (`>/dev/null 2>&1 || true` removed), verified named container absence via `docker inspect`, tracked `WORKER_EXIT` and `CLEANUP_STATUS` separately, reported both, and overridden worker exit 0 to operational failure (`exit 1`) if container cleanup failed.
+     * Isolated unit and bash tests passed 100% across both failure paths.
 - **Status**: **DIRECTIVE 37 SAFETY CORRECTIONS COMPLETE — REAL PAYMENT-WRITE QUIESCENCE VERIFIED — STABLE OS LOCKING INVARIANT VERIFIED — CLEANUP & SUCCESS GATES HARDENED — SINGLE EXECUTION SCRIPT STAGED WITH --CONFIRM INTERLOCK — CONDITIONAL GO RECOMMENDED — STRICT STANDDOWN UNDER MASTER RULE 18**
