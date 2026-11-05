@@ -28,6 +28,8 @@ if ! flock -n 200; then
 fi
 LOCK_ACQUIRED=true
 
+cd /home/edclipse/Edclipse || { echo "ABORT: Cannot cd to /home/edclipse/Edclipse"; exit 1; }
+
 START_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 echo "=== EDCLIPSE PRODUCTION ACTIVATION ROLLOUT (START: ${START_TIME}) ==="
 echo "[LOCK ACQUIRED] Exclusive deployment lock held on ${LOCK_FILE} across all 10 stages."
