@@ -5663,3 +5663,37 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_PRODUCTION_DLQ_CANARY_EXECUTION_REPORT.md`
 - **Status**: **CONTROLLED PRODUCTION DLQ CANARY COMPLETED (100% CLEAN: WORKER EXIT 0, CLEANUP STATUS 0, PASS IN 730ms, 0 MUTATIONS, 10/10 FINANCIAL INVARIANTS INTACT) — UNITS STRICTLY DORMANT — PRODUCTION HEALTHY — MASTER RULE 18 STANDDOWN RE-ENGAGED**
 
+
+---
+
+### Phase 4.2 Motion 58: Privileged Staged DLQ Installer Hardening & Fault-Injection Verification (Directive 43A)
+- **Scope & Objectives**: Fulfill Founder Directive 43A by resolving all four code review findings identified in commit `fe684e0` for the staged DLQ systemd unit installer and financial integrity engine; implement atomic installation with discrete tracking (`SERVICE_INSTALLED`, `TIMER_INSTALLED`, `DROPIN_INSTALLED`); implement pre-existing unit backup and non-destructive restoration trap; report rollback failures explicitly and preserve recovery backup data; enforce strict `systemd-analyze verify` without success suppression; implement current-invocation worker verification via systemd `InvocationID` and log byte offset slicing (`tail -c +$((LOG_PRE_OFFSET + 1))`); reject disabled-guard skips and stale log entries; upgrade `scripts/verify_financial_integrity.cjs` to execute an atomic single-query PostgreSQL JSON payload with non-zero exit codes on failure; support programmatic baseline capture (`--capture-baseline`) and comparison (`--assert-baseline`); distinguish legitimate DLQ processing bounds from unauthorized financial drift; author isolated fault-injection test suite `tests/test_installer_fault_injection.sh` (6 vectors, 15 assertions); verify 100% pass on Contabo VPS; synchronize files to VPS; author authoritative report `EDCLIPSE_PHASE_4_2_DLQ_INSTALLER_CORRECTIONS_REPORT.md`; and enforce strict Master Rule 18 standdown.
+- **Target Surfaces**: `scripts/install_dlq_systemd_units.sh`, `scripts/verify_financial_integrity.cjs`, `tests/test_installer_fault_injection.sh`, `EDCLIPSE_PHASE_4_2_DLQ_INSTALLER_CORRECTIONS_REPORT.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy, 0 restarts, uptime >2.5h)
+- **Action Summary**:
+  1. **Atomic Installation & Reliable Rollback (Directive 43A § 1)**:
+     - Discretely tracked `SERVICE_INSTALLED` and `TIMER_INSTALLED` immediately upon individual successful file copies to `/etc/systemd/system/`.
+     - In Phase 1, backed up pre-existing unit files to ephemeral directory `/tmp/edclipse_systemd_backup_XXXXXX` (mode `0700`).
+     - In `rollback_on_failure`, restored pre-existing units from backup if present, removed newly staged units only if newly introduced, removed transient drop-in file surgically without touching other configurations, tracked `ROLLBACK_FAILED`, and preserved backup directory if rollback fails.
+  2. **Current-Invocation Worker Verification (Directive 43A § 2)**:
+     - Pre-recorded log file byte offset (`LOG_PRE_OFFSET`), start timestamp, and unique correlation ID (`DLQ_INVOCATION_CORRELATION_ID`).
+     - Filtered journal logs strictly by systemd `_SYSTEMD_INVOCATION_ID` and sliced worker log strictly from `LOG_PRE_OFFSET + 1`.
+     - Asserted `ExecMainStatus=0`, `Result=success`, active worker initialization (`Worker .*dlq-worker-.* starting job processing pass`), pass completion with process exit 0, and named container absence.
+     - Rejected disabled-by-default guard skips (`DLQ_WORKER_ENABLED is not 'true'`) with fatal exit 1.
+  3. **Strict Systemd Validation (Directive 43A § 3)**:
+     - Removed `|| true` fallback from `systemd-analyze verify`. Fails closed with exit 1 and triggers rollback on any validation failure.
+  4. **Programmatic Financial Integrity Assertions (Directive 43A § 4)**:
+     - Rebuilt `scripts/verify_financial_integrity.cjs` around atomic PostgreSQL single-query JSON aggregation.
+     - Enforced non-zero exit codes (`process.exit(1)`) on any query error, connection drop, or invariant failure.
+     - Implemented `--capture-baseline` and `--assert-baseline` modes, verifying zero duplicate enrollments, wallet balance preservation, and bounding legitimate transitions strictly by `dlqDelta`.
+  5. **Fault-Injection Test Battery (15 / 15 Assertions Green on VPS)**:
+     - Authored `tests/test_installer_fault_injection.sh` covering pre-existing config restoration, partial rollback, surgical drop-in cleanup, log slicing, disabled guard detection, full telemetry assertions, baseline capture, and mutation rejection.
+     - Executed on Contabo VPS in isolated directory: **15/15 passed (100% green)**.
+  6. **Cryptographic Parity & Dormancy Verified on VPS**:
+     - SHA-256 parity confirmed across local, GitHub, and VPS: installer (`7648564f...`), financial script (`7d39a64e...`), fault injection test (`c69f901e...`).
+     - Systemd DLQ units remain strictly uninstalled from `/etc/systemd/system/` (dormant).
+     - Master Rule 18 execution freeze strictly maintained; stopped before interactive sudo execution.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_INSTALLER_CORRECTIONS_REPORT.md`
+- **Status**: **PRIVILEGED INSTALLER REMEDIATION COMPLETE — 15/15 FAULT-INJECTION ASSERTIONS PASSED (100% GREEN) — PROGRAMMATIC FINANCIAL INTEGRITY BASELINE ENGINE VERIFIED — ATOMIC ROLLBACK VERIFIED — CRYPTOGRAPHIC PARITY CONFIRMED — UNITS DORMANT — STRICT STANDDOWN UNDER MASTER RULE 18**

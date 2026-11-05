@@ -2177,3 +2177,25 @@ Key Accomplishments:
    - Authoritative report authored: `EDCLIPSE_PHASE_4_2_PRODUCTION_DLQ_CANARY_EXECUTION_REPORT.md`.
    - Under Master Rule 18, engineering re-engages strict standdown; recurring automation is NOT authorized without separate Founder authorization.
 
+
+## 56. Phase 4.2 Staged DLQ Installer Hardening & Fault-Injection Verification Handoff (Directive 43A)
+
+1. **Remediation & Hardening Deliverables**:
+   - Resolved all 4 code review findings from Directive 43A in `scripts/install_dlq_systemd_units.sh` and `scripts/verify_financial_integrity.cjs`.
+   - Atomic Rollback: Discrete unit tracking (`SERVICE_INSTALLED`, `TIMER_INSTALLED`), preflight backup to `/tmp/edclipse_systemd_backup_XXXXXX` (mode `0700`), non-destructive restoration of pre-existing units, surgical drop-in deletion without clobbering custom configurations, and error capture with backup retention on rollback failure.
+   - Current-Invocation Worker Verification: Systemd `_SYSTEMD_INVOCATION_ID` filtering, worker log offset pre-recording and byte slicing (`tail -c +$((LOG_PRE_OFFSET + 1))`), correlation ID injection, rejection of disabled-by-default guard skips, and assertion of initialization, pass completion (exit 0), container removal, and overall runner success in the current window.
+   - Strict Validation: Removed `|| true` fallback from `systemd-analyze verify`.
+   - Programmatic Financial Integrity: Upgraded `verify_financial_integrity.cjs` with single-query atomic PostgreSQL JSON aggregation, non-zero exit codes on database failure, `--capture-baseline` and `--assert-baseline` modes, and bounding state changes strictly by `dlqDelta`.
+2. **Automated Test Results (15 / 15 Assertions Green)**:
+   - Authored `tests/test_installer_fault_injection.sh` (6 vectors, 15 assertions).
+   - Executed on Contabo VPS in isolated temporary workspace: **15/15 passed (100% green)**.
+   - Verified pre-existing config restoration on failure, partial rollback cleanup, surgical drop-in isolation, current-invocation log slicing, disabled guard skip detection, worker pass completion assertions, baseline capture, and programmatic mutation rejection.
+3. **Cryptographic Parity & Checksum Audit**:
+   - `scripts/install_dlq_systemd_units.sh`: SHA-256 `7648564f72de2612155375ce10390565c658900fdce496bd2ad62482582ccbe0` (100% parity).
+   - `scripts/verify_financial_integrity.cjs`: SHA-256 `7d39a64ed318afc2d0e376a18e85b62639daaf7de982a430875f0d8ad1180712` (100% parity).
+   - `tests/test_installer_fault_injection.sh`: SHA-256 `c69f901eb862eada3fc2bb817c388d8b88a859e41b908182a2319e26b9803ae3` (100% parity).
+4. **Production Health & Governance Invariant**:
+   - Zero systemd units installed in `/etc/systemd/system/`.
+   - Web container `77a2b87c1ebe` healthy (`HTTP/2 200 OK`, 0 restarts, uptime >2.5 hours).
+   - 10/10 financial invariants verified intact.
+   - Master Rule 18 execution freeze strictly maintained; stopped before interactive sudo execution.

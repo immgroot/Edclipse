@@ -1450,3 +1450,28 @@ The following verification gates represent outstanding real-world validation req
    - In accordance with Founder Directive 42, a successful canary pass does NOT authorize recurring DLQ automation.
    - All production modification remains strictly frozen awaiting separate Founder authorization.
 
+
+## 48. Phase 4.2 Staged DLQ Installer Hardening & Fault-Injection Verification (Directive 43A)
+
+1. **Remediation Overview**:
+   - Scope: Fulfill Founder Directive 43A by resolving all four code review findings identified in commit `fe684e0` for the staged DLQ systemd unit installer and financial integrity engine.
+   - Target Surfaces: `scripts/install_dlq_systemd_units.sh`, `scripts/verify_financial_integrity.cjs`, `tests/test_installer_fault_injection.sh`.
+   - Authorization: Development and isolated testing only — zero production changes, units dormant.
+2. **Four Core Safety Corrections Implemented**:
+   - **Atomic Installation & Reliable Rollback**: Discrete tracking flags (`SERVICE_INSTALLED`, `TIMER_INSTALLED`, `DROPIN_INSTALLED`) set immediately following successful copy. Pre-flight backup of existing unit files to `/tmp/edclipse_systemd_backup_XXXXXX` (mode `0700`). Rollback restores pre-existing units from backup if present, removes newly staged units, surgically purges transient drop-in (`transient-canary.conf`) without touching other custom configs, tracks `ROLLBACK_FAILED`, and preserves backup data if rollback fails.
+   - **Current-Invocation Worker Verification**: Pre-records log byte offset (`LOG_PRE_OFFSET`), start timestamp, and unique correlation ID (`DLQ_INVOCATION_CORRELATION_ID`). Filters journal by systemd `_SYSTEMD_INVOCATION_ID` and slices worker log from `LOG_PRE_OFFSET + 1`. Explicitly asserts `ExecMainStatus=0`, `Result=success`, active worker initialization (`Worker .*dlq-worker-.* starting job processing pass`), pass completion with process exit 0, and named container absence. Rejects disabled-by-default guard skips with fatal exit 1.
+   - **Strict Systemd Validation**: Removed `|| true` fallback from `systemd-analyze verify`. Fails closed with exit 1 and triggers recovery trap on any validation failure.
+   - **Programmatic Financial Integrity Assertions**: Upgraded `scripts/verify_financial_integrity.cjs` to execute an atomic single-query PostgreSQL JSON payload. Enforces non-zero exit codes (`process.exit(1)`) on query errors or connection drops. Supports `--capture-baseline` and `--assert-baseline`, programmatically asserting zero duplicate enrollments, wallet balance preservation, and strictly bounding state transitions by `dlqDelta`.
+3. **Automated Fault-Injection Verification (15 / 15 Assertions Green)**:
+   - Authored `tests/test_installer_fault_injection.sh` (6 vectors, 15 assertions).
+   - Executed on Contabo VPS in isolated temporary workspace: **15/15 passed (100% green)**.
+   - Vectors verified: pre-existing config restoration on failure, partial rollback cleanup, surgical drop-in isolation, current-invocation log slicing, disabled guard skip detection, worker pass completion assertions, baseline capture, and programmatic mutation rejection.
+4. **Cryptographic Parity & Checksum Audit**:
+   - `scripts/install_dlq_systemd_units.sh`: SHA-256 `7648564f72de2612155375ce10390565c658900fdce496bd2ad62482582ccbe0` (100% parity).
+   - `scripts/verify_financial_integrity.cjs`: SHA-256 `7d39a64ed318afc2d0e376a18e85b62639daaf7de982a430875f0d8ad1180712` (100% parity).
+   - `tests/test_installer_fault_injection.sh`: SHA-256 `c69f901eb862eada3fc2bb817c388d8b88a859e41b908182a2319e26b9803ae3` (100% parity).
+5. **Dormancy Maintained & Master Rule 18 Standdown**:
+   - Zero systemd units installed in `/etc/systemd/system/`.
+   - Web container `77a2b87c1ebe` healthy (`HTTP/2 200 OK`, 0 restarts, uptime >2.5 hours).
+   - 10/10 financial invariants verified intact.
+   - Master Rule 18 execution freeze strictly maintained; stopped before interactive sudo execution.
