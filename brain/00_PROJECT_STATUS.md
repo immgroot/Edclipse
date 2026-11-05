@@ -1696,3 +1696,40 @@ The following verification gates represent outstanding real-world validation req
    - Staged Deployment Plan and Rollback Plan delivered in `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_DESIGN_REPORT.md`.
    - Operational Recommendation: **GO (STAGED WATCHDOG DEPLOYMENT READY)**.
    - Master Rule 18 standdown re-engaged. Awaiting Founder authorization before production deployment.
+
+
+## 56. Phase 4.2 DLQ Monitoring Safety Remediation & Hardened Verification (Directive 47A)
+
+1. **Directive 47A Authorization & Strict Invariants**:
+   - Authorized Scope: Code corrections, isolated testing, read-only production audit, and documentation only.
+   - Invariants Enforced: Zero production systemd unit installations, zero production database mutations, zero container restarts, zero payment retries in production.
+   - Production Baseline: `edclipse-dlq.timer` active on 15-minute schedule (`*:0/15`). Service `edclipse-dlq.service` inactive between runs (`Result=success`, `ExecMainStatus=0`). Web container `77a2b87c1ebe` healthy (>7h uptime, 0 restarts). Financial ledger 10/10 PASS.
+2. **Watchdog Fail-Closed Remediation (`scripts/dlq_watchdog.cjs`)**:
+   - Docker inspection errors fail closed (`passed: false`, never true).
+   - Missing `verify_financial_integrity.cjs` fails closed (`passed: false`, severity `CRITICAL`).
+   - Malformed systemd inspection fails closed (never defaults to exit 0 or result success).
+   - Malformed PostgreSQL JSON output fails closed (never assumes 0 quarantined jobs).
+   - Enforced parsing of explicit completed invocation markers (`DLQ pass completed successfully`, `Worker Exit Code:`, `Pass complete in ...`, etc.) rather than arbitrary timestamps.
+   - Handled Type=oneshot activating state safely: in-flight $\le 120$s = PASS (`inFlight: true`), hung $> 120$s = FAIL.
+3. **Outbound Alert Delivery Reliability (`scripts/dlq_alert_dispatcher.cjs`)**:
+   - Two-phase delivery confirmation: state and cooldown only committed when at least one destination sink confirms success. Failed sink attempts record to `deliveryFailures` without consuming cooldown.
+   - Restrictive 0600 permissions and atomic rename on state file.
+   - Destination validation enforces HTTPS in production; allows plain HTTP strictly for localhost in test mode.
+   - Provider-specific payload formatting: Slack `attachments` layout, Discord `embeds` layout, generic JSON.
+   - Comprehensive secret redaction across payloads, errors, headers, and traces.
+4. **Recovery Tool Financial Safety (`scripts/recover_quarantined_dlq_job.cjs`)**:
+   - Aligned strictly with authentic Prisma schema model `PaymentDeadLetterJob` (table `"PaymentDeadLetterJob"`).
+   - Single-transaction row-level locking (`SELECT ... FOR UPDATE` on job, `FOR SHARE` on order).
+   - Idempotency interlocks: reject replay if Order is `PAID`/`COMPLETED`/`SETTLED`/`FULFILLED` or if active `Enrollment` exists.
+   - Permitted state transitions: replay ONLY from `EXHAUSTED_QUARANTINED`; resolve/discard reject `DISCARDED` $\leftrightarrow$ `RESOLVED`.
+   - Conditional audit logging via CTE: `AuditLog` inserted ONLY if the `UPDATE` affects exactly 1 row.
+   - Parameterized SQL execution (`psql -v var="val"`) preventing string injection.
+   - Authorizer verification: checks `"User"` table to confirm existence, `status = 'ACTIVE'`, and `role = 'ADMIN'` or `superAdminClaimedAt IS NOT NULL`.
+   - Strict watchdog decoupling: recovery commands blocked when `DLQ_WATCHDOG_CONTEXT=1`.
+   - Invariant: Zero recovery mutations executed against production.
+5. **Automated Isolated Regression Battery (54 / 54 Assertions Green)**:
+   - Executed `tests/test_dlq_watchdog_isolated.cjs`: **54/54 assertions passed (100% green)** across all 8 vectors.
+6. **Operational Recommendation & Master Rule 18 Standdown**:
+   - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_SAFETY_REMEDIATION_REPORT.md`.
+   - Deployment Recommendation: **NO-GO FOR PRODUCTION DEPLOYMENT UNTIL FOUNDER APPROVES; GO FOR STAGED WATCHDOG DEPLOYMENT READINESS**.
+   - Re-engaged strict Master Rule 18 standdown. All production mutations remain blocked.

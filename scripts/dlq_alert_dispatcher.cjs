@@ -1,17 +1,20 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- * EDCLIPSE PHASE 4.2 — DLQ OUTBOUND ALERT DISPATCHER (DIRECTIVE 47)
+ * EDCLIPSE PHASE 4.2 — DLQ OUTBOUND ALERT DISPATCHER (DIRECTIVE 47A REMEDIATED)
  * ============================================================================
  *
  * Operational Alert Dispatcher supporting:
- * 1. Automatic secret redaction (credentials, tokens, DB URLs, API keys).
- * 2. Alert deduplication with configurable cooldown window (default 60 min).
+ * 1. Automatic secret redaction (credentials, tokens, DB URIs, API keys, PANs)
+ *    applied across all titles, messages, diagnostics, headers, and error traces.
+ * 2. Two-phase delivery confirmation: Alert state is committed and cooldown is
+ *    consumed ONLY after at least one configured sink confirms successful delivery.
  * 3. Rate limiting per sliding 60-minute window (default max 10 alerts/hour).
  * 4. Bounded exponential backoff retries (3 attempts) on transient HTTP errors.
- * 5. Multi-channel delivery: Webhook, Email (Resend), File Sink (isolated tests),
- *    and Local Stderr/Stdout.
- * 6. Zero external network transmission when in isolated test or file sink mode.
+ * 5. Destination validation: Enforces HTTPS for all external destinations
+ *    (plain HTTP permitted strictly for localhost in test mode).
+ * 6. Provider-specific webhook formatting (Slack, Discord, and Generic JSON).
+ * 7. Secure state persistence with restrictive 0600 permissions.
  * ============================================================================
  */
 
@@ -20,24 +23,28 @@ const http = require('http');
 const https = require('https');
 const { URL } = require('url');
 
-// 1. Configuration & Thresholds
+// Configuration & Thresholds
 const DEDUPLICATION_COOLDOWN_MS = parseInt(process.env.ALERT_DEDUPE_COOLDOWN_MS || '3600000', 10); // 60 min
 const RATE_LIMIT_MAX_ALERTS = parseInt(process.env.ALERT_RATE_LIMIT_MAX || '10', 10); // max 10/hour
 const RATE_LIMIT_WINDOW_MS = parseInt(process.env.ALERT_RATE_LIMIT_WINDOW_MS || '3600000', 10); // 1 hour
-const STATE_FILE_PATH = process.env.ALERT_STATE_FILE || (
-  process.platform === 'win32'
-    ? `${process.env.TEMP || 'C:\\Windows\\Temp'}\\edclipse_dlq_alert_state.json`
-    : '/tmp/edclipse_dlq_alert_state.json'
-);
+function getStateFilePath() {
+  return process.env.ALERT_STATE_FILE || (
+    process.platform === 'win32'
+      ? `${process.env.TEMP || 'C:\\Windows\\Temp'}\\edclipse_dlq_alert_state.json`
+      : '/tmp/edclipse_dlq_alert_state.json'
+  );
+}
 const SINK_FILE_PATH = process.env.DLQ_ALERT_SINK_FILE || '';
 const WEBHOOK_URL = process.env.DLQ_ALERT_WEBHOOK_URL || '';
 const EMAIL_API_KEY = process.env.DLQ_ALERT_EMAIL_API_KEY || '';
 const EMAIL_TO = process.env.DLQ_ALERT_EMAIL_TO || '';
+const IS_TEST_ENV = process.env.NODE_ENV === 'test' || Boolean(process.env.DLQ_ALERT_SINK_FILE);
 
 /**
  * Masks all known sensitive strings from error messages, payloads, and stacks.
  */
 function redactSecrets(input) {
+  if (input === null || input === undefined) return '';
   if (typeof input !== 'string') {
     try {
       input = JSON.stringify(input);
@@ -64,38 +71,78 @@ function redactSecrets(input) {
 }
 
 /**
- * Loads alert state file safely.
+ * Validates destination URL security.
+ * Rejects insecure HTTP in production; permits http strictly for localhost/127.0.0.1 in test mode.
  */
-function loadAlertState() {
-  try {
-    if (fs.existsSync(STATE_FILE_PATH)) {
-      const data = fs.readFileSync(STATE_FILE_PATH, 'utf-8');
-      return JSON.parse(data);
-    }
-  } catch (err) {
-    console.warn(`[Alert Dispatcher] Warning: Failed to parse alert state file: ${err.message}. Initializing fresh.`);
+function validateDestinationUrl(urlStr) {
+  if (!urlStr || typeof urlStr !== 'string') {
+    return { valid: false, error: 'Empty or invalid URL string' };
   }
-  return { alerts: {}, rateLimit: { windowStart: Date.now(), sentCount: 0 } };
+
+  try {
+    const parsed = new URL(urlStr);
+    if (parsed.protocol === 'https:') {
+      return { valid: true, parsed };
+    }
+    if (parsed.protocol === 'http:') {
+      const isLocalhost = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '::1';
+      if (IS_TEST_ENV && isLocalhost) {
+        return { valid: true, parsed };
+      }
+      return { valid: false, error: 'Insecure HTTP destination rejected. All production webhooks must use HTTPS.' };
+    }
+    return { valid: false, error: `Unsupported protocol '${parsed.protocol}'. Must use HTTPS.` };
+  } catch (err) {
+    return { valid: false, error: `Malformed URL: ${err.message}` };
+  }
 }
 
 /**
- * Persists alert state file atomically.
+ * Loads alert state safely.
+ */
+function loadAlertState() {
+  const stateFilePath = getStateFilePath();
+  try {
+    if (fs.existsSync(stateFilePath)) {
+      const data = fs.readFileSync(stateFilePath, 'utf-8');
+      const parsed = JSON.parse(data);
+      if (parsed && typeof parsed === 'object') {
+        return {
+          alerts: parsed.alerts || {},
+          rateLimit: parsed.rateLimit || { windowStart: Date.now(), sentCount: 0 },
+          deliveryFailures: parsed.deliveryFailures || []
+        };
+      }
+    }
+  } catch (err) {
+    console.warn(`[Alert Dispatcher] Warning: Failed to parse alert state file: ${err.message}. Reinitializing.`);
+  }
+  return { alerts: {}, rateLimit: { windowStart: Date.now(), sentCount: 0 }, deliveryFailures: [] };
+}
+
+/**
+ * Persists alert state atomically with restrictive permissions (0600).
  */
 function saveAlertState(state) {
+  const stateFilePath = getStateFilePath();
   try {
-    const tmp = `${STATE_FILE_PATH}.tmp.${process.pid}.${Date.now()}`;
-    fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf-8');
-    fs.renameSync(tmp, STATE_FILE_PATH);
+    const tmp = `${stateFilePath}.tmp.${process.pid}.${Date.now()}`;
+    const data = JSON.stringify(state, null, 2);
+    // Write temporary file with 0600 mode
+    fs.writeFileSync(tmp, data, { encoding: 'utf-8', mode: 0o600 });
+    fs.renameSync(tmp, stateFilePath);
+    if (process.platform !== 'win32') {
+      try { fs.chmodSync(stateFilePath, 0o600); } catch {}
+    }
   } catch (err) {
     console.error(`[Alert Dispatcher] Error persisting alert state: ${err.message}`);
   }
 }
 
 /**
- * Evaluates deduplication and rate limits.
- * Returns { allowed: boolean, reason?: string, suppressedCount?: number }
+ * Phase 1: Evaluates deduplication and rate limits without committing state.
  */
-function checkDeduplicationAndRateLimit(state, alertKey, severity, status) {
+function evaluateAlertAllowance(state, alertKey, severity, status) {
   const now = Date.now();
 
   // 1. Clean / roll over rate limit window
@@ -107,59 +154,77 @@ function checkDeduplicationAndRateLimit(state, alertKey, severity, status) {
   if (state.rateLimit.sentCount >= RATE_LIMIT_MAX_ALERTS) {
     return {
       allowed: false,
-      reason: `Rate limit cap reached (${RATE_LIMIT_MAX_ALERTS} alerts in sliding window)`
+      reason: `Rate limit cap reached (${RATE_LIMIT_MAX_ALERTS} alerts in sliding 60m window)`
     };
   }
 
   // 3. Deduplication check
-  if (!state.alerts) state.alerts = {};
   const existing = state.alerts[alertKey];
-
   if (existing) {
     // If state transitioned (e.g. from ACTIVE to RESOLVED), allow immediately
     if (existing.status !== status) {
-      existing.status = status;
-      existing.lastSent = now;
-      existing.count = 1;
-      state.rateLimit.sentCount += 1;
-      return { allowed: true };
+      return { allowed: true, isTransition: true };
     }
 
-    // If still within cooldown and severity did not escalate, suppress
+    // If still within cooldown, suppress
     const elapsed = now - existing.lastSent;
     if (elapsed < DEDUPLICATION_COOLDOWN_MS) {
-      existing.count = (existing.count || 1) + 1;
+      existing.suppressedCount = (existing.suppressedCount || 0) + 1;
       return {
         allowed: false,
         reason: `Deduplicated: alert '${alertKey}' previously sent ${Math.round(elapsed / 1000)}s ago (cooldown ${DEDUPLICATION_COOLDOWN_MS / 1000}s)`,
-        suppressedCount: existing.count
+        suppressedCount: existing.suppressedCount
       };
     }
 
-    // Cooldown elapsed: allow reminder alert
-    existing.lastSent = now;
-    existing.count = (existing.count || 1) + 1;
-    state.rateLimit.sentCount += 1;
-    return { allowed: true, reminder: true };
+    // Cooldown elapsed: allow reminder
+    return { allowed: true, isReminder: true };
   }
 
-  // First time seeing this alert key
-  state.alerts[alertKey] = {
-    firstSeen: now,
-    lastSent: now,
-    severity,
-    status,
-    count: 1
-  };
-  state.rateLimit.sentCount += 1;
-  return { allowed: true };
+  return { allowed: true, isNew: true };
 }
 
 /**
- * Performs HTTP POST with retry backoff.
+ * Phase 2: Commits successful delivery to alert state.
+ */
+function commitSuccessfulDelivery(state, alertKey, severity, status) {
+  const now = Date.now();
+
+  if (!state.rateLimit || now - state.rateLimit.windowStart >= RATE_LIMIT_WINDOW_MS) {
+    state.rateLimit = { windowStart: now, sentCount: 0 };
+  }
+  state.rateLimit.sentCount += 1;
+
+  const existing = state.alerts[alertKey];
+  if (existing) {
+    existing.status = status;
+    existing.lastSent = now;
+    existing.severity = severity;
+    existing.suppressedCount = 0;
+    existing.sentCount = (existing.sentCount || 1) + 1;
+  } else {
+    state.alerts[alertKey] = {
+      firstSeen: now,
+      lastSent: now,
+      severity,
+      status,
+      sentCount: 1,
+      suppressedCount: 0
+    };
+  }
+  saveAlertState(state);
+}
+
+/**
+ * Performs HTTP POST with retry backoff (3 attempts).
  */
 async function postWithRetry(targetUrl, payloadObj, maxRetries = 3) {
-  const urlObj = new URL(targetUrl);
+  const validation = validateDestinationUrl(targetUrl);
+  if (!validation.valid) {
+    return { success: false, error: validation.error };
+  }
+
+  const urlObj = validation.parsed;
   const isHttps = urlObj.protocol === 'https:';
   const client = isHttps ? https : http;
   const payloadStr = JSON.stringify(payloadObj);
@@ -185,7 +250,7 @@ async function postWithRetry(targetUrl, payloadObj, maxRetries = 3) {
 
         req.on('error', reject);
         req.on('timeout', () => {
-          req.destroy(new Error('HTTP request timeout'));
+          req.destroy(new Error('HTTP connection timeout (10s)'));
         });
 
         req.write(payloadStr);
@@ -205,18 +270,68 @@ async function postWithRetry(targetUrl, payloadObj, maxRetries = 3) {
         }
       }
 
-      return { success: false, statusCode: response.statusCode, error: `HTTP ${response.statusCode}: ${response.body}` };
+      const sanitizedBody = redactSecrets(response.body);
+      return { success: false, statusCode: response.statusCode, error: `HTTP ${response.statusCode}: ${sanitizedBody}` };
     } catch (err) {
       if (attempt < maxRetries) {
         const backoffDelay = 500 * Math.pow(2, attempt - 1);
         await new Promise(r => setTimeout(r, backoffDelay));
         continue;
       }
-      return { success: false, error: err.message };
+      return { success: false, error: redactSecrets(err.message) };
     }
   }
 
   return { success: false, error: 'Max retries exhausted' };
+}
+
+/**
+ * Formats payload according to destination provider.
+ */
+function formatWebhookPayload(targetUrl, payload) {
+  const urlLower = targetUrl.toLowerCase();
+
+  // Slack Webhook format
+  if (urlLower.includes('hooks.slack.com')) {
+    const color = payload.severity === 'CRITICAL' ? '#d9534f' : payload.severity === 'HIGH' ? '#f0ad4e' : '#5bc0de';
+    return {
+      text: `[${payload.severity}] ${payload.title}`,
+      attachments: [{
+        color,
+        title: payload.title,
+        text: payload.message,
+        fields: [
+          { title: 'Category', value: payload.category, short: true },
+          { title: 'Status', value: payload.status, short: true },
+          { title: 'Environment', value: payload.environment, short: true },
+          { title: 'Timestamp', value: payload.timestamp, short: true }
+        ],
+        footer: 'Edclipse DLQ Watchdog'
+      }]
+    };
+  }
+
+  // Discord Webhook format
+  if (urlLower.includes('discord.com/api/webhooks')) {
+    const color = payload.severity === 'CRITICAL' ? 14369871 : payload.severity === 'HIGH' ? 15772494 : 6013150;
+    return {
+      content: `**[${payload.severity}] ${payload.title}**`,
+      embeds: [{
+        title: payload.title,
+        description: payload.message,
+        color,
+        fields: [
+          { name: 'Category', value: payload.category, inline: true },
+          { name: 'Status', value: payload.status, inline: true },
+          { name: 'Timestamp', value: payload.timestamp, inline: true }
+        ],
+        footer: { text: `Environment: ${payload.environment}` }
+      }]
+    };
+  }
+
+  // Generic JSON format
+  return payload;
 }
 
 /**
@@ -251,10 +366,10 @@ async function dispatchAlert(options) {
   const alertKey = `${category}:${entityId}`;
   const timestamp = new Date().toISOString();
 
-  // 2. Deduplication & Rate Limiting Check
+  // 2. Phase 1: Deduplication & Rate Limiting Check
   const state = loadAlertState();
   if (!force) {
-    const check = checkDeduplicationAndRateLimit(state, alertKey, severity, status);
+    const check = evaluateAlertAllowance(state, alertKey, severity, status);
     if (!check.allowed) {
       console.log(`[Alert Dispatcher] Alert suppressed: ${check.reason}`);
       saveAlertState(state);
@@ -266,9 +381,8 @@ async function dispatchAlert(options) {
       };
     }
   }
-  saveAlertState(state);
 
-  const payload = {
+  const rawPayload = {
     alertKey,
     category,
     severity,
@@ -281,29 +395,38 @@ async function dispatchAlert(options) {
   };
 
   const results = {
-    dispatched: true,
+    dispatched: false,
     channels: []
   };
 
+  let anySinkSucceeded = false;
+  const configuredSinks = [];
+
   // 3. Channel: File Sink (For Isolated Testing & Zero External Network)
   if (SINK_FILE_PATH) {
+    configuredSinks.push('file_sink');
     try {
-      const sinkLine = JSON.stringify(payload) + '\n';
+      const sinkLine = JSON.stringify(rawPayload) + '\n';
       fs.appendFileSync(SINK_FILE_PATH, sinkLine, 'utf-8');
       results.channels.push({ channel: 'file_sink', success: true, path: SINK_FILE_PATH });
+      anySinkSucceeded = true;
     } catch (err) {
-      results.channels.push({ channel: 'file_sink', success: false, error: err.message });
+      results.channels.push({ channel: 'file_sink', success: false, error: redactSecrets(err.message) });
     }
   }
 
-  // 4. Channel: Webhook (Slack / Discord / OpsGenie / PagerDuty generic webhook)
+  // 4. Channel: Webhook
   if (WEBHOOK_URL) {
-    const res = await postWithRetry(WEBHOOK_URL, payload);
+    configuredSinks.push('webhook');
+    const formattedPayload = formatWebhookPayload(WEBHOOK_URL, rawPayload);
+    const res = await postWithRetry(WEBHOOK_URL, formattedPayload);
     results.channels.push({ channel: 'webhook', success: res.success, statusCode: res.statusCode, error: res.error });
+    if (res.success) anySinkSucceeded = true;
   }
 
-  // 5. Channel: Email via Resend API (if configured)
+  // 5. Channel: Email via Resend API
   if (EMAIL_API_KEY && EMAIL_TO) {
+    configuredSinks.push('email');
     const emailPayload = {
       from: 'Edclipse DLQ Watchdog <alerts@edclipse.com>',
       to: [EMAIL_TO],
@@ -321,6 +444,7 @@ async function dispatchAlert(options) {
     };
     const res = await postWithRetry('https://api.resend.com/emails', emailPayload);
     results.channels.push({ channel: 'email', success: res.success, statusCode: res.statusCode, error: res.error });
+    if (res.success) anySinkSucceeded = true;
   }
 
   // 6. Local Logging Fallback
@@ -331,10 +455,37 @@ async function dispatchAlert(options) {
     console.log(`${logPrefix} ${sanitizedTitle}: ${sanitizedMessage}`);
   }
 
+  // If no external sinks are configured, local logging counts as valid dispatch
+  if (configuredSinks.length === 0) {
+    anySinkSucceeded = true;
+    results.channels.push({ channel: 'local_console', success: true });
+  }
+
+  // 7. Phase 2: Commit Delivery Confirmation ONLY if a sink succeeded
+  if (anySinkSucceeded) {
+    commitSuccessfulDelivery(state, alertKey, severity, status);
+    results.dispatched = true;
+  } else {
+    // Delivery failed! Record failure in state WITHOUT consuming cooldown
+    console.error(`[Alert Dispatcher] CRITICAL: All configured notification sinks failed to deliver alert '${alertKey}'. Delivery cooldown NOT consumed.`);
+    if (!state.deliveryFailures) state.deliveryFailures = [];
+    state.deliveryFailures.push({
+      alertKey,
+      severity,
+      attemptedAt: timestamp,
+      channels: results.channels
+    });
+    // Keep last 50 failures max
+    if (state.deliveryFailures.length > 50) state.deliveryFailures.shift();
+    saveAlertState(state);
+    results.dispatched = false;
+    results.error = 'All notification sinks failed';
+  }
+
   return results;
 }
 
-// 7. CLI Entry Point
+// CLI Entry Point
 if (require.main === module) {
   const args = process.argv.slice(2);
   const getArg = (flag) => {
@@ -353,7 +504,7 @@ if (require.main === module) {
   dispatchAlert({ category, severity, title, message, entityId, status, force })
     .then((res) => {
       console.log(`[Alert Dispatcher] Result:`, JSON.stringify(res, null, 2));
-      process.exit(0);
+      process.exit(res.dispatched ? 0 : 1);
     })
     .catch((err) => {
       console.error(`[Alert Dispatcher] Fatal Error:`, err);
@@ -364,8 +515,11 @@ if (require.main === module) {
 module.exports = {
   dispatchAlert,
   redactSecrets,
+  validateDestinationUrl,
+  formatWebhookPayload,
   loadAlertState,
   saveAlertState,
-  checkDeduplicationAndRateLimit,
+  evaluateAlertAllowance,
+  commitSuccessfulDelivery,
   postWithRetry
 };

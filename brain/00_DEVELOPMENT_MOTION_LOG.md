@@ -5951,3 +5951,45 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Re-engaged strict Master Rule 18 standdown. Zero production systemd mutations or credential provisions executed.
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_DESIGN_REPORT.md`
 - **Status**: **DLQ MONITORING & RECOVERY ENGINE COMPLETE — 29/29 ISOLATED TESTS PASSED (100% GREEN) — RUNBOOK ALIGNED WITH PRISMA SCHEMA — LEAST-PRIVILEGE BOUNDARY VERIFIED — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 4.2 Motion 66: Pre-Deployment Safety Remediation & Hardened Verification (Directive 47A)
+- **Scope & Objectives**: Fulfill Founder Directive 47A under development, code corrections, read-only production audit, documentation, and isolated testing authorization; systematically remediate watchdog fail-closed error handling in `scripts/dlq_watchdog.cjs` (Docker inspection errors, missing financial script, malformed systemd inspection, malformed PostgreSQL JSON, completed invocation log parsing, and bounded Type=oneshot activating state handling); remediate alert delivery reliability in `scripts/dlq_alert_dispatcher.cjs` (two-phase delivery confirmation, cooldown non-consumption on sink failure, restrictive 0600 atomic state persistence, HTTPS destination validation, provider-specific formatting for Slack and Discord, and complete secret redaction); harden recovery tool financial safety in `scripts/recover_quarantined_dlq_job.cjs` (Prisma schema alignment with table `"PaymentDeadLetterJob"`, in-transaction row-level locks via `SELECT ... FOR UPDATE`, double-fulfillment & duplicate enrollment prevention, permitted source state restrictions, conditional CTE audit logging, parameterized SQL, authorizer identity/permission verification against `"User"` table, and strict watchdog decoupling); extend isolated test battery `tests/test_dlq_watchdog_isolated.cjs` covering all failure modes; verify 54/54 assertions passing (100% green); author `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_SAFETY_REMEDIATION_REPORT.md`; update living documentation under Master Rule 17; and re-engage Master Rule 18 standdown.
+- **Target Surfaces**: `scripts/dlq_watchdog.cjs`, `scripts/dlq_alert_dispatcher.cjs`, `scripts/recover_quarantined_dlq_job.cjs`, `tests/test_dlq_watchdog_isolated.cjs`, `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_SAFETY_REMEDIATION_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_DLQ_MONITORING_SAFETY_REMEDIATION_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >7h, 0 restarts)
+- **Active DLQ Timer**: `edclipse-dlq.timer` (enabled & active, 15-minute schedule `*:0/15`)
+- **Action Summary**:
+  1. **Watchdog Fail-Closed Corrections (`scripts/dlq_watchdog.cjs`)**:
+     - Docker inspection errors fail closed (`passed: false`, never true).
+     - Missing `verify_financial_integrity.cjs` fails closed (`passed: false`, severity `CRITICAL`).
+     - Malformed systemd inspection fails closed (never defaults to exit 0 or result success).
+     - Malformed PostgreSQL JSON fails closed (never assumes 0 quarantined jobs).
+     - Completed invocation parsing enforced: requires explicit completion markers (`DLQ pass completed successfully`, `Worker Exit Code:`, `Pass complete in ...`, etc.) rather than arbitrary timestamps.
+     - Type=oneshot activating state safely handled: in-flight $\le 120$s = PASS, hung $> 120$s = FAIL.
+  2. **Alert Delivery Confirmation & Reliability (`scripts/dlq_alert_dispatcher.cjs`)**:
+     - Two-phase delivery confirmation: state and cooldown only committed when at least one destination sink confirms success. Failed sink attempts record to `deliveryFailures` without consuming cooldown.
+     - Destination validation enforces HTTPS in production; allows plain HTTP strictly for localhost in test mode.
+     - Provider-specific payload formatting: Slack `attachments` layout, Discord `embeds` layout, generic JSON.
+     - Restrictive 0600 permissions and atomic rename on state file.
+     - Comprehensive secret redaction across payloads, errors, headers, and traces.
+  3. **Recovery Tool Financial Safety (`scripts/recover_quarantined_dlq_job.cjs`)**:
+     - Aligned strictly with authentic Prisma schema model `PaymentDeadLetterJob` (table `"PaymentDeadLetterJob"`).
+     - Single-transaction row-level locking (`SELECT ... FOR UPDATE` on job, `FOR SHARE` on order).
+     - Idempotency interlocks: reject replay if Order is `PAID`/`COMPLETED`/`SETTLED`/`FULFILLED` or if active `Enrollment` exists.
+     - Permitted state transitions: replay ONLY from `EXHAUSTED_QUARANTINED`; resolve/discard reject `DISCARDED` $\leftrightarrow$ `RESOLVED`.
+     - Conditional audit logging via CTE: `AuditLog` inserted ONLY if the `UPDATE` affects exactly 1 row.
+     - Parameterized SQL execution (`psql -v var="val"`) preventing string injection.
+     - Authorizer verification: checks `"User"` table to confirm existence, `status = 'ACTIVE'`, and `role = 'ADMIN'` or `superAdminClaimedAt IS NOT NULL`.
+     - Strict watchdog decoupling: recovery commands blocked when `DLQ_WATCHDOG_CONTEXT=1`.
+     - Invariant: Zero recovery mutations executed against production.
+  4. **Automated Isolated Regression Battery (54 / 54 Assertions Green)**:
+     - Executed `tests/test_dlq_watchdog_isolated.cjs`: **54/54 assertions passed (100% green)** across all 8 vectors.
+  5. **Operational Recommendation & Standdown**:
+     - Authored `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_SAFETY_REMEDIATION_REPORT.md`.
+     - Deployment Recommendation: **NO-GO FOR PRODUCTION DEPLOYMENT UNTIL FOUNDER APPROVES; GO FOR STAGED WATCHDOG DEPLOYMENT READINESS**.
+     - Re-engaged strict Master Rule 18 standdown. Zero production systemd units installed.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_SAFETY_REMEDIATION_REPORT.md`
+- **Status**: **SAFETY REMEDIATION COMPLETE — 54/54 ISOLATED TESTS PASSED (100% GREEN) — FAIL-CLOSED INVARIANTS ENFORCED — TWO-PHASE ALERT CONFIRMATION ACTIVE — RECOVERY ENGINE HARDENED — MASTER RULE 18 STANDDOWN RE-ENGAGED**
