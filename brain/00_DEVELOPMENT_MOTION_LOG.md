@@ -5802,3 +5802,38 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Re-engaged strict Master Rule 18 standdown.
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_TIMER_ACTIVATION_READINESS_REPORT.md`
 - **Status**: **STAGED DLQ INSTALLATION VERIFIED — 15-MINUTE SCHEDULE & ACTIVATION REQUIREMENTS DEFINED — RUNBOOKS PREPARED — ZERO PRODUCTION MUTATIONS — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 4.2 Motion 62: Production Activation Script Correction & Isolated Fault Testing (Directive 45A)
+- **Scope & Objectives**: Fulfill Founder Directive 45A by remediating `scripts/activate_dlq_timer.sh` without executing production changes; correct financial baseline API mismatch (use `--capture-baseline <secure-temp-file>` with 0600 permissions and deterministic cleanup, aborting before any systemd mutation); implement independent tracking of timer enablement and starting with comprehensive partial-activation rollback and verification; refine residual process matching to prevent matching the verifier itself or inspection tools while capturing authentic node/bash workers; implement pre-existing drop-in safety (reject unexpected existing drop-in, preserve directory and third-party files on rollback); correlate scheduled-pass observation with invocation timestamp and new log lines, accepting legitimate non-empty queue activity as valid observable work while preserving strict failure handling; author and verify isolated fault-injection test suite `tests/test_activation_script_fault_injection.sh` (33/33 tests green on VPS); verify script parity across local, remote, and VPS; update living documentation; and re-engage strict Master Rule 18 standdown.
+- **Target Surfaces**: `scripts/activate_dlq_timer.sh`, `tests/test_activation_script_fault_injection.sh`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy, 0 restarts, uptime >5.2h)
+- **Action Summary**:
+  1. **Financial Baseline API Correction**:
+     - Replaced invalid `--snapshot` with supported `--capture-baseline "${FINANCIAL_BASELINE_FILE}"`.
+     - File created via `mktemp` with strict `0600` permissions.
+     - Aborts before any systemd drop-in or timer mutation if capture fails or file is empty.
+     - Deterministic cleanup added to EXIT trap.
+  2. **Partial Activation Rollback & Outcome Verification**:
+     - Separated tracking into `TIMER_ENABLED=true` (set immediately after `systemctl enable`) and `TIMER_STARTED=true` (set immediately after `systemctl start`).
+     - Handled partial activation: if start fails, timer is explicitly disabled and drop-in removed.
+     - Verified rollback outcome with post-rollback status checks, reporting fatal error if rollback is incomplete.
+  3. **Precise Residual Process Detection**:
+     - Authored `check_residual_dlq_processes()` excluding current shell, parent process, inspection tools (`sha256sum`, `cat`, `grep`, `nano`), and `activate_dlq_timer.sh` itself.
+     - Matches ONLY authentic worker processes: `node.*run_dlq_worker.(cjs|js|ts)` and `bash.*run_dlq_oneshot.sh`.
+  4. **Pre-Existing Drop-In Safety**:
+     - Added preflight check rejecting pre-existing `/etc/systemd/system/edclipse-dlq.service.d/10-enable-dlq.conf`.
+     - Tracked `DROPIN_DIR_PREEXISTED` to preserve existing directories and unrelated `.conf` files during rollback.
+  5. **Scheduled-Pass Observation & Non-Empty Queue Handling**:
+     - Captured `PRE_INVOCATION_EPOCH` and `PRE_LOG_LINES`.
+     - Filtered post-execution evaluation strictly to new log lines generated after pre-activation baseline.
+     - Updated telemetry regex `Pass complete in [0-9]+ms: claimed=([0-9]+)...` to accept legitimate non-empty queue activity as observable work while failing closed on worker errors or quarantine transitions.
+  6. **Automated Isolated Regression Battery (33/33 Tests Green)**:
+     - Authored `tests/test_activation_script_fault_injection.sh` testing baseline failure, drop-in safety, partial enable/start rollback, process matching precision, and log telemetry.
+     - Executed on Contabo VPS: **33/33 tests passed (100% green)**.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_TIMER_ACTIVATION_READINESS_REPORT.md` (Updated)
+- **Status**: **ACTIVATION SCRIPT REMEDIATION COMPLETE — 33/33 FAULT INJECTION TESTS PASSED (100% GREEN) — TIMERS STRICTLY DORMANT — PRODUCTION UNTOUCHED — MASTER RULE 18 STANDDOWN RE-ENGAGED**

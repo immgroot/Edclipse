@@ -1579,3 +1579,27 @@ The following verification gates represent outstanding real-world validation req
    - Authoritative Report: `EDCLIPSE_PHASE_4_2_DLQ_TIMER_ACTIVATION_READINESS_REPORT.md`.
    - Recommendation: **GO (CONDITIONAL ON SYSTEMD DROP-IN ACTIVATION)**.
    - Master Rule 18 standdown re-engaged; zero timer activation or file modifications performed autonomously.
+
+
+## 52. Phase 4.2 Production Activation Script Correction & Isolated Fault Testing (Directive 45A)
+
+1. **Activation Script Remediation Summary**:
+   - Scope: Fulfill Founder Directive 45A by addressing 5 critical safety and compatibility issues in `scripts/activate_dlq_timer.sh`.
+   - Authorization: Code corrections, isolated testing, and read-only verification only — zero production modifications, timer strictly dormant.
+2. **Corrected Architecture & Invariants**:
+   - Financial Baseline API: Replaced unsupported `--snapshot` with `--capture-baseline <temp-file>`. Temp file created via `mktemp` with 0600 permissions, verified non-empty, and cleaned up deterministically in EXIT trap. Aborts before any systemd mutation.
+   - Partial Activation Rollback: Separated tracking into `TIMER_ENABLED=true` (immediately after enable) and `TIMER_STARTED=true` (immediately after start). Failures during start explicitly invoke `systemctl disable` and remove drop-in. Rollback outcome is verified.
+   - Precise Process Matching: Implemented `check_residual_dlq_processes()` excluding inspection tools (`sha256sum`, `cat`, `grep`, `nano`, etc.) and `activate_dlq_timer.sh` itself. Matches only genuine `node.*run_dlq_worker` and `bash.*run_dlq_oneshot.sh` processes.
+   - Pre-Existing Drop-In Safety: Preflight rejects unexpected existing `/etc/systemd/system/edclipse-dlq.service.d/10-enable-dlq.conf`. Rollback preserves pre-existing directories and unrelated `.conf` files.
+   - Scheduled-Pass Correlation: Tracks `PRE_INVOCATION_EPOCH` and `PRE_LOG_LINES`, evaluating strictly new log lines. Accepts legitimate non-empty queue activity (`claimed>0`) as observable work while failing closed on any worker or cleanup error.
+3. **Automated Isolated Regression Battery (33 / 33 Assertions Green)**:
+   - Authored `tests/test_activation_script_fault_injection.sh` covering baseline API, drop-in safety, partial activation rollback, process matching precision, and log telemetry.
+   - Executed on Contabo VPS: **33/33 passed (100% green)**.
+4. **Cryptographic Checksum Audit**:
+   - `scripts/activate_dlq_timer.sh`: SHA-256 `a11326e94335b272cda4aeaf51ed3688681662fb93d9cf7808d7f1a62f1408f7` (100% parity across local, git, and VPS).
+   - `tests/test_activation_script_fault_injection.sh`: SHA-256 `01e0f2dd49054c8b925168798f0bf39710cbd403db470f77adf43748714e5418` (100% parity).
+5. **Dormancy Maintained & Master Rule 18 Standdown**:
+   - `edclipse-dlq.timer` remains strictly `disabled` and `inactive`.
+   - Production web container `edclipse_web` continuously healthy (0 restarts, uptime >5.2h).
+   - All 10 financial ledger invariants intact.
+   - Zero production changes executed; Master Rule 18 standdown re-engaged.
