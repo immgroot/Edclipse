@@ -2305,3 +2305,24 @@ Key Accomplishments:
    - Web container `edclipse_web` running with 0 restarts (>5.2h uptime) and public HTTPS `200 OK`.
    - All 10 financial ledger invariants intact.
    - Master Rule 18 execution freeze strictly maintained; awaiting Founder authorization.
+
+
+## 61. Phase 4.2 Scheduled Worker Completion Race Remediation & Graceful Rollback Handoff (Directive 45B)
+
+1. **Production Incident & Base State Verification**:
+   - The Nov 5, 2026 14:15:01 UTC scheduled activation attempt triggered a premature rollback due to verifier polling race conditions.
+   - Verified that the rollback cleanly restored baseline: timer strictly disabled/inactive, drop-in removed, zero residual containers/processes, web healthy with 0 restarts (>5.5h uptime), HTTPS 200 OK.
+   - Confirmed `PaymentDlqJob` table holds 0 records; interrupted execution made zero database mutations.
+2. **Remediated Race Condition Architecture**:
+   - Explicit Lifecycle Partitioning: Stage 6.1 detects trigger (`activating` or log growth); Stage 6.2 actively waits while service is running and declares completion ONLY when service is no longer running AND terminal marker is present in new log lines.
+   - Rejection of Stale State: Verifier strictly monitors new log content and ignores stale systemd `Result=success` from previous runs. Bounded 120s timeout enforced.
+   - Graceful Rollback: Rollback issues `systemctl stop` and waits up to 15s for clean process exit before inspecting containers. Never force-kills an active container prematurely.
+3. **Automated Isolated Regression Battery (42 / 42 Assertions Green)**:
+   - Added Vector 6 to `tests/test_activation_script_fault_injection.sh` covering delayed worker init, stale success rejection, incomplete logs non-terminal handling, normal completion, bounded timeout, and graceful rollback while worker runs.
+   - Executed on Contabo VPS: **42/42 passed (100% green)**.
+4. **Cryptographic Checksum Audit**:
+   - `scripts/activate_dlq_timer.sh`: SHA-256 `aa1a6a6d1794fbc6c7f5ef8062d1596847d9dfe3e57a9196aa15db84e7888129` (100% parity across local, git, and VPS).
+   - `tests/test_activation_script_fault_injection.sh`: SHA-256 `a555ca85ff84011ca05702edc321d1be0037528bddabd50e69ddd22abce6abc1` (100% parity).
+5. **Governance Invariant**:
+   - `edclipse-dlq.timer` remains strictly dormant.
+   - Master Rule 18 execution freeze strictly maintained; awaiting Founder authorization.

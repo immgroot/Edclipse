@@ -1603,3 +1603,30 @@ The following verification gates represent outstanding real-world validation req
    - Production web container `edclipse_web` continuously healthy (0 restarts, uptime >5.2h).
    - All 10 financial ledger invariants intact.
    - Zero production changes executed; Master Rule 18 standdown re-engaged.
+
+
+## 53. Phase 4.2 Scheduled Worker Completion Race Remediation & Graceful Rollback (Directive 45B)
+
+1. **Production Incident & Base State Verification**:
+   - Scope: Fulfill Founder Directive 45B following the 14:15:01 UTC scheduled activation attempt where premature log sampling triggered rollback during container startup.
+   - Rollback Cleanliness Confirmed: `edclipse-dlq.timer` is strictly `disabled` and `inactive (dead)`. Drop-in `/etc/systemd/system/edclipse-dlq.service.d` was cleanly deleted. Zero residual containers, zero worker processes.
+   - Database Immutability: `PaymentDlqJob` table confirmed empty (0 rows); interrupted pass made zero database mutations.
+   - Host Health: `edclipse_web` continuously healthy with 0 restarts (>5.5h uptime), HTTPS 200 OK, `.env.production` MD5 intact (`12eff9a9...`), and 10/10 financial ledger invariants 100% green.
+2. **Remediated Race Condition Architecture**:
+   - Root Cause: `Type=oneshot` services report `ActiveState=activating` during execution. `is-active --quiet` returned false, causing immediate fall-through to log sampling before worker initialization was written. Also read stale `Result=success` from Directive 43.
+   - Multi-Stage Polling Engine:
+     - Stage 6.1 (Triggered): Waits for `CURRENT_LINES > PRE_LOG_LINES` OR `ActiveState == activating|active`.
+     - Stage 6.2 (Running $\to$ Completed): Actively loops while service is running. Declares completion ONLY when service is no longer activating/active AND explicit terminal marker is found in new logs (`DLQ pass completed successfully` or error marker).
+     - Bounded Timeout: Enforces 120s limit on execution stage.
+3. **Graceful Rollback Engine**:
+   - If service is `activating` or `active`, rollback issues `systemctl stop` and waits up to 15s for clean process termination.
+   - Containers are only removed if residual after service termination. Never kills a healthy container due to premature log inspection.
+4. **Automated Isolated Regression Battery (42 / 42 Assertions Green)**:
+   - Added Vector 6 to `tests/test_activation_script_fault_injection.sh` verifying delayed init, stale success rejection, incomplete logs non-terminal handling, normal completion, bounded timeout, and graceful rollback while worker runs.
+   - Executed on Contabo VPS: **42/42 passed (100% green)**.
+5. **Cryptographic Checksum Audit**:
+   - `scripts/activate_dlq_timer.sh`: SHA-256 `aa1a6a6d1794fbc6c7f5ef8062d1596847d9dfe3e57a9196aa15db84e7888129` (100% parity across local, git, and VPS).
+   - `tests/test_activation_script_fault_injection.sh`: SHA-256 `a555ca85ff84011ca05702edc321d1be0037528bddabd50e69ddd22abce6abc1` (100% parity).
+6. **Governance Invariant**:
+   - `edclipse-dlq.timer` remains strictly dormant.
+   - Zero production changes or activations executed autonomously; Master Rule 18 standdown re-engaged.

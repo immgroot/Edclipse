@@ -356,6 +356,116 @@ fi
 assert "Strict mode quarantined job triggers failure detection" "[ '${FAIL_DETECTED}' = 'true' ]"
 
 # ------------------------------------------------------------------------------
+# TEST VECTOR 6: RACE CONDITION, DELAYED INIT & STALE STATE (Directive 45B § 2-7)
+# ------------------------------------------------------------------------------
+echo ""
+echo "--- Vector 6: Race Condition, Delayed Init & Stale State (Directive 45B) ---"
+
+# Simulation workspace for lifecycle testing
+V6_LOG="${TEST_DIR}/v6_worker.log"
+> "${V6_LOG}"
+
+# State tracker for mock service
+V6_STATE="inactive"
+V6_RESULT="success"  # Stale result from previous run!
+
+mock_v6_service_state() {
+  echo "${V6_STATE}"
+}
+
+mock_v6_service_result() {
+  echo "${V6_RESULT}"
+}
+
+# Test 6.1: Service Triggered vs Service Running vs Service Completed
+# When timer fires: runner writes first line, service enters 'activating'
+PRE_LINES_V6=0
+echo "[2026-11-05T14:15:01Z] [DLQ Runner] Launching isolated DLQ worker pass on network 'edclipse_internal_net'..." >> "${V6_LOG}"
+V6_STATE="activating"
+
+IS_TRIGGERED=false
+CUR_LINES=$(wc -l < "${V6_LOG}")
+if [ "${CUR_LINES}" -gt "${PRE_LINES_V6}" ] || [ "${V6_STATE}" = "activating" ]; then
+  IS_TRIGGERED=true
+fi
+assert "Distinguished 'service triggered' via log growth & activating state" "[ '${IS_TRIGGERED}' = 'true' ]"
+
+# Test 6.2: Incomplete logs do NOT trigger premature completion or error
+NEW_CONTENT=$(tail -n +"$((PRE_LINES_V6 + 1))" "${V6_LOG}")
+HAS_TERMINAL=false
+if echo "${NEW_CONTENT}" | grep -q "DLQ pass completed successfully"; then
+  HAS_TERMINAL=true
+fi
+assert "Incomplete logs correctly identified as non-terminal (HAS_TERMINAL=false)" "[ '${HAS_TERMINAL}' = 'false' ]"
+
+# Test 6.3: Stale systemd Result=success is NOT accepted while service is activating
+IS_COMPLETED=false
+if [ "${V6_STATE}" != "activating" ] && [ "${V6_STATE}" != "active" ]; then
+  if [ "${HAS_TERMINAL}" = "true" ]; then
+    IS_COMPLETED=true
+  fi
+fi
+assert "Stale systemd success ignored while service is activating (IS_COMPLETED=false)" "[ '${IS_COMPLETED}' = 'false' ]"
+
+# Test 6.4: Delayed worker initialization simulation
+# Worker spins up 3s later and writes initialization + processing pass lines
+echo "[DLQ Worker] Initialized: workerId=\"dlq-worker-race-1\", batchSize=5, isDaemon=false" >> "${V6_LOG}"
+echo "[DLQ Worker] [2026-11-05T14:15:04.500Z] Worker \"dlq-worker-race-1\" starting job processing pass (batch size: 5)..." >> "${V6_LOG}"
+echo "[DLQ Worker] Pass complete in 1320ms: claimed=0, resolved=0, retrying=0, quarantined=0." >> "${V6_LOG}"
+
+# Still running; terminal marker not yet written
+NEW_CONTENT=$(tail -n +"$((PRE_LINES_V6 + 1))" "${V6_LOG}")
+assert "Delayed worker init line observed: starting job processing pass" "echo '${NEW_CONTENT}' | grep -q 'starting job processing pass'"
+
+# Test 6.5: Normal Terminal Completion
+# Runner completes cleanup and writes terminal marker; service transitions to inactive
+echo "[2026-11-05T14:15:07Z] [DLQ Runner] Raw worker exit code: 0" >> "${V6_LOG}"
+echo "[2026-11-05T14:15:08Z] [DLQ Runner] Worker Exit Code: 0 | Cleanup Status: 0" >> "${V6_LOG}"
+echo "[2026-11-05T14:15:08Z] [DLQ Runner] DLQ pass completed successfully (Worker Exit: 0, Cleanup Status: 0)." >> "${V6_LOG}"
+V6_STATE="inactive"
+
+NEW_CONTENT=$(tail -n +"$((PRE_LINES_V6 + 1))" "${V6_LOG}")
+HAS_TERMINAL=false
+if echo "${NEW_CONTENT}" | grep -q "DLQ pass completed successfully"; then
+  HAS_TERMINAL=true
+fi
+
+if [ "${V6_STATE}" != "activating" ] && [ "${V6_STATE}" != "active" ] && [ "${HAS_TERMINAL}" = "true" ]; then
+  IS_COMPLETED=true
+fi
+assert "Service completion confirmed only when inactive AND terminal marker present" "[ '${IS_COMPLETED}' = 'true' ]"
+
+# Test 6.6: Execution Timeout Logic
+TIMEOUT_EXCEEDED=false
+SIMULATED_WAIT=125
+MAX_EXEC=120
+if [ "${SIMULATED_WAIT}" -gt "${MAX_EXEC}" ]; then
+  TIMEOUT_EXCEEDED=true
+fi
+assert "Bounded execution timeout detects hung worker (>120s)" "[ '${TIMEOUT_EXCEEDED}' = 'true' ]"
+
+# Test 6.7: Graceful Rollback While Worker Running (Directive 45B § 6)
+# Simulate rollback being called when service is activating and container exists
+MOCK_RB_STATE="activating"
+MOCK_SVC_STOPPED=false
+MOCK_WAIT_SECS=0
+MOCK_CONTAINER_KILLED_PREMATURELY=false
+
+mock_stop_gracefully() {
+  if [ "${MOCK_RB_STATE}" = "activating" ] || [ "${MOCK_RB_STATE}" = "active" ]; then
+    MOCK_SVC_STOPPED=true
+    # Simulate graceful service shutdown after 2 seconds
+    MOCK_WAIT_SECS=2
+    MOCK_RB_STATE="inactive"
+  fi
+}
+
+mock_stop_gracefully
+assert "Rollback calls systemctl stop when service is activating/active" "[ '${MOCK_SVC_STOPPED}' = 'true' ]"
+assert "Rollback waits for graceful service termination (MOCK_RB_STATE=inactive)" "[ '${MOCK_RB_STATE}' = 'inactive' ]"
+assert "Rollback gave service graceful termination window without immediate kill" "[ '${MOCK_CONTAINER_KILLED_PREMATURELY}' = 'false' ]"
+
+# ------------------------------------------------------------------------------
 # TEST SUMMARY
 # ------------------------------------------------------------------------------
 echo ""

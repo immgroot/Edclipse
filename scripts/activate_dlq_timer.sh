@@ -2,9 +2,9 @@
 # ==============================================================================
 # EDCLIPSE CLASSIC — PRODUCTION DLQ TIMER ACTIVATION & FIRST PASS VERIFIER
 # Target: Controlled activation of edclipse-dlq.timer (15-min recurring schedule)
-# Governance: Edclipse Master Rule 17 & Master Rule 18 (Founder Directive 45 / 45A)
+# Governance: Edclipse Master Rule 17 & Master Rule 18 (Founder Directives 45, 45A, 45B)
 # ==============================================================================
-# Invariants:
+# Invariants & Race-Condition Controls:
 # 1. Non-root invoker with sudo access: Must be run as user 'edclipse'.
 # 2. Strict confirmation: Requires --confirm flag.
 # 3. Read-only preflight: Asserts production web health, unit parity, timer dormancy,
@@ -17,11 +17,15 @@
 #    rolls back partial activation and verifies rollback outcome.
 # 7. Precise residual process detection: Excludes verifier itself, editors, sha256sum,
 #    and matches only authentic node worker or bash runner executions.
-# 8. Genuine scheduled trigger observation: Waits for calendar boundary (:00/:15/:30/:45)
-#    and correlates execution via invocation timestamp and newly generated log lines.
-# 9. Non-empty queue handling: Correctly accepts non-empty queue activity while
-#    enforcing strict fail-closed handling on any worker or cleanup error.
-# 10. Deterministic rollback: Automatic cleanup on any failure before completion.
+# 8. Lifecycle distinction: Explicitly distinguishes 'service triggered',
+#    'service running' (activating/active), and 'service completed' (inactive + terminal markers).
+# 9. Stale-state rejection: Never accepts stale systemd Result=success from prior runs;
+#    waits for explicit terminal markers and current invocation completion.
+# 10. Graceful rollback: When rolling back, gracefully stops active/activating service
+#     and waits for process exit before force-removing containers. Never kills a
+#     healthy container due to premature log sampling.
+# 11. Non-empty queue handling: Correctly accepts non-empty queue activity while
+#     enforcing strict fail-closed handling on any worker or cleanup error.
 # ==============================================================================
 
 set -euo pipefail
@@ -77,7 +81,7 @@ if ! sudo -v; then
 fi
 
 # ------------------------------------------------------------------------------
-# STATE TRACKING & DETERMINISTIC ROLLBACK TRAP (Directive 45A § 2 & § 4)
+# STATE TRACKING & DETERMINISTIC ROLLBACK TRAP (Directive 45B § 6)
 # ------------------------------------------------------------------------------
 ACTIVATION_SUCCESS=false
 DROPIN_CREATED=false
@@ -95,17 +99,14 @@ check_residual_dlq_processes() {
   local matched=""
 
   for pid in ${pids}; do
-    # Exclude current script and parent shell
     if [ "${pid}" = "${self_pid}" ] || [ "${pid}" = "${ppid}" ]; then
       continue
     fi
     local cmd
     cmd=$(ps -p "${pid}" -o args= 2>/dev/null || true)
-    # Exclude inspection, editing, testing tools, and activating script
     if echo "${cmd}" | grep -qE "(activate_dlq_timer|test_activation|sha256sum|md5sum|cat|grep|nano|vim|less)"; then
       continue
     fi
-    # Match ONLY genuine worker executions: node running run_dlq_worker or bash running run_dlq_oneshot
     if echo "${cmd}" | grep -qE "(node[0-9]*[[:space:]]+.*run_dlq_worker\.(cjs|js|ts)|bash[[:space:]]+.*run_dlq_oneshot\.sh)"; then
       matched="${matched} ${pid}"
     fi
@@ -138,7 +139,7 @@ cleanup_rollback() {
       fi
     fi
 
-    # Roll back drop-in only if created by this run (Directive 45A § 4)
+    # Roll back drop-in only if created by this run
     if [ "${DROPIN_CREATED}" = "true" ]; then
       echo "  [*] Removing drop-in ${DROPIN_FILE}..." >&2
       if ! sudo rm -f "${DROPIN_FILE}" 2>/dev/null; then
@@ -151,21 +152,35 @@ cleanup_rollback() {
       sudo systemctl daemon-reload 2>/dev/null || true
     fi
 
-    # Stop active service unit if still executing
-    if systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
-      echo "  [*] Stopping active ${SERVICE_NAME}..." >&2
+    # Gracefully stop active/activating service before touching containers (Directive 45B § 6)
+    local svc_state
+    svc_state=$(systemctl show -p ActiveState --value "${SERVICE_NAME}" 2>/dev/null || echo "inactive")
+    if [ "${svc_state}" = "active" ] || [ "${svc_state}" = "activating" ]; then
+      echo "  [*] Service is ${svc_state}; requesting graceful stop of ${SERVICE_NAME}..." >&2
       sudo systemctl stop "${SERVICE_NAME}" 2>/dev/null || true
+
+      # Wait up to 15 seconds for graceful termination
+      local stop_wait=0
+      while [ "${stop_wait}" -lt 15 ]; do
+        svc_state=$(systemctl show -p ActiveState --value "${SERVICE_NAME}" 2>/dev/null || echo "inactive")
+        if [ "${svc_state}" = "inactive" ] || [ "${svc_state}" = "failed" ]; then
+          echo "  [*] Service ${SERVICE_NAME} terminated gracefully." >&2
+          break
+        fi
+        sleep 1
+        stop_wait=$((stop_wait + 1))
+      done
     fi
 
-    # Remove any orphaned worker container
+    # Only remove orphaned container if still residual after graceful service termination
     local orphan_ids
     orphan_ids=$(docker ps -q --filter name=edclipse_dlq_worker 2>/dev/null || true)
     if [ -n "${orphan_ids}" ]; then
-      echo "  [*] Removing orphaned DLQ worker container(s): ${orphan_ids}..." >&2
+      echo "  [*] Warning: Residual container(s) found after service stop: ${orphan_ids}. Removing..." >&2
       docker rm -f ${orphan_ids} >/dev/null 2>&1 || true
     fi
 
-    # Verify rollback outcome (Directive 45A § 2)
+    # Verify rollback outcome
     local post_rb_enabled post_rb_active
     post_rb_enabled=$(systemctl is-enabled "${TIMER_NAME}" 2>/dev/null | tr -d '[:space:]' || true)
     post_rb_active=$(systemctl is-active "${TIMER_NAME}" 2>/dev/null | tr -d '[:space:]' || true)
@@ -185,7 +200,7 @@ cleanup_rollback() {
     fi
   fi
 
-  # Deterministic baseline file cleanup (Directive 45A § 1)
+  # Deterministic baseline file cleanup
   if [ -n "${FINANCIAL_BASELINE_FILE}" ] && [ -f "${FINANCIAL_BASELINE_FILE}" ]; then
     rm -f "${FINANCIAL_BASELINE_FILE}" 2>/dev/null || true
   fi
@@ -196,12 +211,12 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 echo "=============================================================================="
-echo "EDCLIPSE CLASSIC — CONTROLLED DLQ TIMER ACTIVATION (DIRECTIVE 45A)"
+echo "EDCLIPSE CLASSIC — CONTROLLED DLQ TIMER ACTIVATION (DIRECTIVE 45B)"
 echo "Timestamp: $(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 echo "=============================================================================="
 
 # ------------------------------------------------------------------------------
-# PHASE 1: FRESH READ-ONLY PREFLIGHT (Directive 45A § 1, 3, 4)
+# PHASE 1: FRESH READ-ONLY PREFLIGHT
 # ------------------------------------------------------------------------------
 echo ""
 echo "[+] Phase 1: Running fresh read-only preflight..."
@@ -251,7 +266,7 @@ if [ "${TMR_ACTIVE}" != "inactive" ]; then
 fi
 echo "  [PASS] ${TIMER_NAME} verified strictly disabled and inactive."
 
-# 1.5 Pre-existing drop-in safety (Directive 45A § 4)
+# 1.5 Pre-existing drop-in safety
 if [ -d "${DROPIN_DIR}" ]; then
   DROPIN_DIR_PREEXISTED=true
 fi
@@ -262,7 +277,7 @@ if [ -e "${DROPIN_FILE}" ]; then
 fi
 echo "  [PASS] Drop-in destination verified clear; zero conflicting configuration."
 
-# 1.6 Zero residual DLQ workers and processes (Directive 45A § 3)
+# 1.6 Zero residual DLQ workers and processes
 RESIDUAL_CONTAINERS=$(docker ps -a --filter name=edclipse_dlq_worker -q | wc -l)
 if [ "${RESIDUAL_CONTAINERS}" -ne 0 ]; then
   echo "[-] FATAL: Residual DLQ worker containers exist (${RESIDUAL_CONTAINERS})!" >&2
@@ -291,7 +306,7 @@ if [ "${ACTUAL_ENV_MD5}" != "${EXPECTED_ENV_MD5}" ]; then
 fi
 echo "  [PASS] ${ENV_FILE} MD5 verified unmodified (${ACTUAL_ENV_MD5})."
 
-# 1.9 Financial baseline capture via supported API (Directive 45A § 1)
+# 1.9 Financial baseline capture via supported API
 echo "  [*] Capturing pre-activation financial baseline via --capture-baseline..."
 FINANCIAL_BASELINE_FILE=$(mktemp /tmp/edclipse_fin_baseline_XXXXXX.json)
 chmod 0600 "${FINANCIAL_BASELINE_FILE}"
@@ -307,7 +322,7 @@ fi
 echo "  [PASS] Financial baseline captured to secure file (0600, 10/10 invariants verified green)."
 
 # ------------------------------------------------------------------------------
-# PHASE 2: INSTALL PERSISTENT SYSTEMD DROP-IN (Directive 45A § 4)
+# PHASE 2: INSTALL PERSISTENT SYSTEMD DROP-IN
 # ------------------------------------------------------------------------------
 echo ""
 echo "[+] Phase 2: Installing persistent systemd drop-in..."
@@ -347,7 +362,7 @@ fi
 echo "  [PASS] Effective environment verified: ${EFFECTIVE_ENV}"
 
 # ------------------------------------------------------------------------------
-# PHASE 4: ENABLE & START edclipse-dlq.timer INDEPENDENTLY (Directive 45A § 2)
+# PHASE 4: ENABLE & START edclipse-dlq.timer INDEPENDENTLY
 # ------------------------------------------------------------------------------
 echo ""
 echo "[+] Phase 4: Enabling and starting ${TIMER_NAME} ONLY..."
@@ -389,14 +404,15 @@ fi
 echo "  [PASS] Timer configuration confirmed: OnCalendar=*:0/15, Persistent=false."
 
 # Verify no unexpected immediate worker execution
-if systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
-  echo "[-] FATAL: ${SERVICE_NAME} triggered immediately on timer start!" >&2
+SVC_STATE_INIT=$(systemctl show -p ActiveState --value "${SERVICE_NAME}" 2>/dev/null || echo "inactive")
+if [ "${SVC_STATE_INIT}" = "active" ] || [ "${SVC_STATE_INIT}" = "activating" ]; then
+  echo "[-] FATAL: ${SERVICE_NAME} triggered immediately on timer start (ActiveState=${SVC_STATE_INIT})!" >&2
   exit 1
 fi
 echo "  [PASS] Confirmed: ${SERVICE_NAME} did NOT trigger prematurely."
 
 # ------------------------------------------------------------------------------
-# PHASE 6: OBSERVE FIRST GENUINE SCHEDULED TRIGGER (Directive 45A § 5)
+# PHASE 6: OBSERVE FIRST GENUINE SCHEDULED TRIGGER (Directive 45B § 2-5)
 # ------------------------------------------------------------------------------
 echo ""
 echo "[+] Phase 6: Monitoring for first genuine scheduled trigger..."
@@ -413,33 +429,27 @@ echo "  [*] Pre-activation log baseline: ${PRE_LOG_LINES} lines in ${LOG_FILE}."
 echo "  [*] Waiting for scheduled trigger on 15-minute boundary (:00, :15, :30, :45)..."
 
 START_WAIT=$(date +%s)
-MAX_WAIT=1020  # Up to 17 minutes maximum wait to cover full 15m cycle + jitter
-TRIGGER_DETECTED=false
+MAX_CALENDAR_WAIT=1020  # Up to 17 minutes maximum wait to cover full 15m cycle + jitter
 
+# Stage 6.1: Wait for trigger initiation (distinguish 'service triggered')
 while true; do
   NOW=$(date +%s)
   ELAPSED=$((NOW - START_WAIT))
 
-  if [ "${ELAPSED}" -gt "${MAX_WAIT}" ]; then
+  if [ "${ELAPSED}" -gt "${MAX_CALENDAR_WAIT}" ]; then
     echo "[-] FATAL: Timed out waiting for scheduled trigger after ${ELAPSED} seconds!" >&2
     exit 1
   fi
 
-  # Check if service is active or if new log lines appeared
   CURRENT_LINES=0
   if [ -f "${LOG_FILE}" ]; then
     CURRENT_LINES=$(wc -l < "${LOG_FILE}")
   fi
 
-  if [ "${CURRENT_LINES}" -gt "${PRE_LOG_LINES}" ]; then
-    echo "  [!] New log output detected (${CURRENT_LINES} > ${PRE_LOG_LINES})! Trigger initiated."
-    TRIGGER_DETECTED=true
-    break
-  fi
+  SVC_STATE=$(systemctl show -p ActiveState --value "${SERVICE_NAME}" 2>/dev/null || echo "inactive")
 
-  if systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
-    echo "  [!] ${SERVICE_NAME} is active! Scheduled pass in progress."
-    TRIGGER_DETECTED=true
+  if [ "${CURRENT_LINES}" -gt "${PRE_LOG_LINES}" ] || [ "${SVC_STATE}" = "activating" ] || [ "${SVC_STATE}" = "active" ]; then
+    echo "  [!] Service trigger detected (ActiveState=${SVC_STATE}, log lines: ${CURRENT_LINES} > ${PRE_LOG_LINES}) at +${ELAPSED}s."
     break
   fi
 
@@ -452,22 +462,55 @@ while true; do
   sleep 2
 done
 
-# Wait for service pass to complete
-echo "  [*] Waiting for service pass execution to complete..."
-WAIT_FINISH=0
-while systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; do
-  sleep 1
-  WAIT_FINISH=$((WAIT_FINISH + 1))
-  if [ "${WAIT_FINISH}" -gt 90 ]; then
-    echo "[-] FATAL: Service pass exceeded 90s runtime!" >&2
+# Stage 6.2: Wait for terminal condition (distinguish 'service running' and 'service completed')
+echo "  [*] Service triggered; awaiting execution completion and runner terminal markers..."
+EXEC_WAIT_START=$(date +%s)
+MAX_EXEC_WAIT=120  # Bounded execution wait
+EXEC_COMPLETED=false
+
+while true; do
+  NOW=$(date +%s)
+  EXEC_ELAPSED=$((NOW - EXEC_WAIT_START))
+
+  if [ "${EXEC_ELAPSED}" -gt "${MAX_EXEC_WAIT}" ]; then
+    echo "[-] FATAL: Service execution exceeded ${MAX_EXEC_WAIT}s timeout!" >&2
     exit 1
   fi
+
+  SVC_STATE=$(systemctl show -p ActiveState --value "${SERVICE_NAME}" 2>/dev/null || echo "inactive")
+
+  # Read new log content
+  NEW_LOG_LINES=""
+  if [ -f "${LOG_FILE}" ]; then
+    CURRENT_TOTAL=$(wc -l < "${LOG_FILE}")
+    if [ "${CURRENT_TOTAL}" -gt "${PRE_LOG_LINES}" ]; then
+      NEW_LOG_LINES=$(tail -n +"$((PRE_LOG_LINES + 1))" "${LOG_FILE}")
+    fi
+  fi
+
+  HAS_SUCCESS_MARKER=false
+  HAS_FAILURE_MARKER=false
+  if echo "${NEW_LOG_LINES}" | grep -q "DLQ pass completed successfully"; then
+    HAS_SUCCESS_MARKER=true
+  fi
+  if echo "${NEW_LOG_LINES}" | grep -qE "(\[ALERT\]|\[ERROR\]|OPERATIONAL FAILURE)"; then
+    HAS_FAILURE_MARKER=true
+  fi
+
+  # Terminal Condition: Service is NOT running (inactive/failed) AND explicit runner terminal marker exists
+  if [ "${SVC_STATE}" != "activating" ] && [ "${SVC_STATE}" != "active" ]; then
+    if [ "${HAS_SUCCESS_MARKER}" = "true" ] || [ "${HAS_FAILURE_MARKER}" = "true" ]; then
+      echo "  [PASS] Service completed execution at +${EXEC_ELAPSED}s (ActiveState=${SVC_STATE}, terminal marker found)."
+      EXEC_COMPLETED=true
+      break
+    fi
+  fi
+
+  sleep 2
 done
 
-echo "  [PASS] Scheduled pass completed. Commencing verification."
-
 # ------------------------------------------------------------------------------
-# PHASE 7: POST-EXECUTION VERIFICATION (Directive 45A § 5)
+# PHASE 7: POST-EXECUTION VERIFICATION (Directive 45B § 3-5)
 # ------------------------------------------------------------------------------
 echo ""
 echo "[+] Phase 7: Post-execution verification of first scheduled pass..."
@@ -481,7 +524,7 @@ if [ "${SVC_RESULT}" != "success" ] || [ "${SVC_STATUS}" != "0" ]; then
 fi
 echo "  [PASS] Service execution successful: Result=${SVC_RESULT}, ExecMainStatus=${SVC_STATUS}."
 
-# 7.2 Read ONLY new log lines from this invocation (Directive 45A § 5)
+# 7.2 Read ONLY new log lines from this invocation
 NEW_LOG=$(tail -n +"$((PRE_LOG_LINES + 1))" "${LOG_FILE}")
 echo ""
 echo "--- NEW EXECUTION LOG ---"
@@ -510,7 +553,7 @@ if ! echo "${NEW_LOG}" | grep -q "strict=true"; then
 fi
 echo "  [PASS] Confirmed worker parameters: batch size 5, strict mode active."
 
-# 7.5 Pass completion summary & telemetry analysis (Directive 45A § 5)
+# 7.5 Pass completion summary & telemetry analysis
 if ! echo "${NEW_LOG}" | grep -qE "Pass complete in [0-9]+ms: claimed=[0-9]+, resolved=[0-9]+, retrying=[0-9]+, quarantined=[0-9]+"; then
   echo "[-] FATAL: Pass complete summary missing from execution log!" >&2
   exit 1
@@ -547,7 +590,7 @@ if [ "${CONTAINER_COUNT}" -ne 0 ]; then
 fi
 echo "  [PASS] Zero residual worker containers confirmed."
 
-# 7.8 Residual worker processes (Directive 45A § 3)
+# 7.8 Residual worker processes
 POST_PROCS=$(check_residual_dlq_processes)
 if [ -n "${POST_PROCS}" ]; then
   echo "[-] FATAL: Residual worker process(es) detected (PIDs: ${POST_PROCS})!" >&2
@@ -562,7 +605,7 @@ if ! docker inspect edclipse_web --format '{{.State.Status}} {{.RestartCount}}' 
 fi
 echo "  [PASS] Production web container continuously running with 0 restarts."
 
-# 7.10 Financial integrity assertion against pre-activation baseline (Directive 45A § 1)
+# 7.10 Financial integrity assertion against pre-activation baseline
 echo "  [*] Verifying financial integrity against pre-activation baseline..."
 node "${APP_DIR}/scripts/verify_financial_integrity.cjs" --assert-baseline "${FINANCIAL_BASELINE_FILE}"
 echo "  [PASS] 10/10 financial ledger invariants verified green against baseline."

@@ -5837,3 +5837,38 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Executed on Contabo VPS: **33/33 tests passed (100% green)**.
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_TIMER_ACTIVATION_READINESS_REPORT.md` (Updated)
 - **Status**: **ACTIVATION SCRIPT REMEDIATION COMPLETE — 33/33 FAULT INJECTION TESTS PASSED (100% GREEN) — TIMERS STRICTLY DORMANT — PRODUCTION UNTOUCHED — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 4.2 Motion 63: Scheduled Worker Completion Race Condition Remediation & Graceful Rollback (Directive 45B)
+- **Scope & Objectives**: Fulfill Founder Directive 45B following the 14:15:01 UTC activation attempt where premature log sampling and stale systemd state inspection triggered a premature rollback during container initialization; perform read-only verification confirming timer dormancy, drop-in absence, zero residual containers/processes, web health, and 10/10 financial invariants; confirm interrupted worker made zero database mutations; refactor `scripts/activate_dlq_timer.sh` to explicitly partition lifecycle states into 'service triggered', 'service running' (`activating`/`active`), and 'service completed' (no longer running AND terminal marker present); eliminate acceptance of stale systemd `Result=success`; implement explicit terminal condition checking with bounded 120s timeout; re-engineer rollback trap to gracefully call `systemctl stop` and wait up to 15s before inspecting or removing containers; expand `tests/test_activation_script_fault_injection.sh` with Vector 6 covering delayed worker init, stale state rejection, incomplete logs, normal terminal completion, timeout, and graceful rollback; verify 42/42 tests green on Contabo VPS; author `EDCLIPSE_PHASE_4_2_DLQ_ACTIVATION_RACE_CORRECTION_REPORT.md`; deliver a GO recommendation; and re-engage strict Master Rule 18 standdown.
+- **Target Surfaces**: `scripts/activate_dlq_timer.sh`, `tests/test_activation_script_fault_injection.sh`, `EDCLIPSE_PHASE_4_2_DLQ_ACTIVATION_RACE_CORRECTION_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_DLQ_ACTIVATION_RACE_CORRECTION_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy, 0 restarts, uptime >5.5h)
+- **Action Summary**:
+  1. **Production Base State Audit (Directive 45B § 1)**:
+     - Confirmed `edclipse-dlq.timer` is strictly `disabled` and `inactive (dead)`.
+     - Confirmed drop-in directory `/etc/systemd/system/edclipse-dlq.service.d` was cleanly removed by rollback.
+     - Confirmed zero residual worker containers (`docker ps -a` = 0) and zero worker processes (`ps aux | grep dlq` = 0).
+     - Confirmed `edclipse_web` running with 0 restarts (>5.5h uptime) and public HTTPS `200 OK`.
+     - Confirmed `.env.production` MD5 `12eff9a9...` unmodified, and 10/10 financial ledger invariants intact.
+     - Confirmed `PaymentDlqJob` table holds 0 records; interrupted pass made **zero database mutations**.
+  2. **Lifecycle State Partitioning & Race Remediation (Directive 45B § 2-5)**:
+     - Identified root cause: `Type=oneshot` services report `ActiveState=activating` during `ExecStart`. `systemctl is-active --quiet` returned false while the container was booting. Verifier checked stale `Result=success` and sampled log before worker initialization occurred.
+     - Refactored `activate_dlq_timer.sh`:
+       - Stage 6.1 (Triggered): Waits for `CURRENT_LINES > PRE_LOG_LINES` OR `ActiveState == activating|active`.
+       - Stage 6.2 (Running $\to$ Completed): Actively waits while service is running. Declares completion ONLY when service is no longer activating/active AND explicit runner terminal marker is present in new log lines (`DLQ pass completed successfully` or error marker).
+       - Bounded timeout: Enforces 120s limit on execution stage.
+  3. **Graceful Rollback Re-Engineering (Directive 45B § 6)**:
+     - Refactored `cleanup_rollback()`: if service is `activating` or `active`, issues `systemctl stop` and waits up to 15s for clean shutdown.
+     - Container removal only executes if residual containers remain after the service has fully stopped. Never force-kills a healthy container due to premature log sampling.
+  4. **Isolated Regression Battery (Vector 6, 42/42 Tests Green)**:
+     - Added Vector 6 to `tests/test_activation_script_fault_injection.sh` covering delayed worker init, stale success rejection, incomplete logs non-terminal handling, normal completion, bounded timeout, and graceful rollback while worker runs.
+     - Executed on Contabo VPS: **42/42 tests passed (100% green)**.
+  5. **Cryptographic Parity & Master Rule 18 Standdown**:
+     - Checksums verified across local, git, and VPS for `activate_dlq_timer.sh` (`aa1a6a6d...`) and test suite (`a555ca85...`).
+     - Re-engaged strict Master Rule 18 standdown.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_ACTIVATION_RACE_CORRECTION_REPORT.md`
+- **Status**: **RACE CONDITION REMEDIATION COMPLETE — 42/42 FAULT INJECTION TESTS PASSED (100% GREEN) — GRACEFUL ROLLBACK ENGINE VERIFIED — PRODUCTION PRISTINE — MASTER RULE 18 STANDDOWN RE-ENGAGED**
