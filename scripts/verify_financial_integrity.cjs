@@ -1,13 +1,26 @@
 const { spawnSync } = require('child_process');
+const fs = require('fs');
+
+const isVPS = fs.existsSync('/home/edclipse/Edclipse') && process.platform === 'linux';
 
 function runPsql(sql) {
-  const result = spawnSync('ssh', [
-    '-o', 'StrictHostKeyChecking=no',
-    '-o', 'BatchMode=yes',
-    'edclipse@169.58.74.10',
-    `docker exec -i edclipse_postgres psql -U edclipse_admin -d edclipse_prod -c "${sql}"`
-  ], { encoding: 'utf-8', timeout: 60000 });
-  return result.stdout ? result.stdout.trim() : result.stderr;
+  const cleanSql = sql.replace(/\\"/g, '"');
+  if (isVPS) {
+    const result = spawnSync('docker', [
+      'exec', '-i', 'edclipse_postgres',
+      'psql', '-U', 'edclipse_admin', '-d', 'edclipse_prod',
+      '-c', cleanSql
+    ], { encoding: 'utf-8', timeout: 60000 });
+    return result.stdout ? result.stdout.trim() : (result.stderr || result.error?.message);
+  } else {
+    const result = spawnSync('ssh', [
+      '-o', 'StrictHostKeyChecking=no',
+      '-o', 'BatchMode=yes',
+      'edclipse@169.58.74.10',
+      `docker exec -i edclipse_postgres psql -U edclipse_admin -d edclipse_prod -c "${cleanSql.replace(/"/g, '\\"')}"`
+    ], { encoding: 'utf-8', timeout: 60000 });
+    return result.stdout ? result.stdout.trim() : (result.stderr || result.error?.message);
+  }
 }
 
 console.log('=== FINANCIAL INTEGRITY VERIFICATION SUITE (READ-ONLY) ===\n');
