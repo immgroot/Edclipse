@@ -50,6 +50,36 @@ In strict accordance with **Founder Directive 37** and the Founder's final safet
 
 ---
 
+## 2. Fail-Safe Recovery Mechanism & Process-Start Boundary Architecture
+
+### 2.1 The Pre-Start Offline Risk & Remediation
+Stopping `edclipse_web` in Stage 2 drains active writes, but an unexpected failure before Stage 5 (database query timeout, backup failure, entropy generation failure, or Compose syntax error) could leave production offline if unhandled. 
+
+To eliminate this vulnerability, the runbook establishes an authoritative fail-safe state machine:
+- `WEB_STOPPED`: Tracked as `true` as soon as `docker stop` is initiated in Stage 2.
+- `CONFIG_BACKUP_EXISTS`: Tracked as `true` once `cp -p .env.production .env.production.bak.${TS}` succeeds.
+- `NEW_PROCESS_STARTED`: Tracked as `false` through Stages 1–4, and transitions to `true` immediately when `docker compose up -d web` runs in Stage 5.
+- `DEPLOY_SUCCESS`: Set to `true` only upon successful completion of all 10 stages.
+
+### 2.2 Dual-Boundary Recovery Logic (`fail_safe_cleanup`)
+```text
++------------------------+---------------------+-------------------+---------------------------------------------------------------+
+| Failure Phase          | WEB_STOPPED         | NEW_PROCESS_STARTED| Automatic Recovery Behavior                                   |
++------------------------+---------------------+-------------------+---------------------------------------------------------------+
+| Pre-Quiescence (Stg 1) | false               | false             | No-op on web service; abort with exit 1                       |
+| Quiescence (Stage 2)   | true                | false             | Recover previous web container (no config restore); exit 1    |
+| Config Append (Stage 3)| true                | false             | Restore original .env.production; recover web container; exit 1|
+| Compose Check (Stage 4)| true                | false             | Restore original .env.production; recover web container; exit 1|
+| Post-Start (Stage 5+)  | true                | true              | Key PRESERVED; automatic rollback PROHIBITED; alert Founder   |
+| Normal Success (Stg 10)| true                | true              | DEPLOY_SUCCESS=true; No recovery triggered; exit 0            |
++------------------------+---------------------+-------------------+---------------------------------------------------------------+
+```
+
+### 2.3 Non-Interference Invariants
+1. **Deployment Preservation**: `fail_safe_cleanup()` checks `[ "${DEPLOY_SUCCESS}" = "true" ] && [ ${code} -eq 0 ]`. Clean runs exit 0 immediately without touching containers or configuration.
+2. **Post-Start Key Protection**: Once `NEW_PROCESS_STARTED=true`, automatic rollback is permanently disabled. In the event of post-start failure, the persistent key is retained in `.env.production` to avoid corrupting authentic customer proofs.
+3. **Worker Trap Safety**: `WORKER_CONTAINER` cleanup executes without swallowing errors and verifies container absence via `docker inspect`.
+
 ## 2. Controlled Payment-Write Quiescence & Process-Start Rollback Boundary
 
 ### 2.1 Why Passive Counting Was Insufficient

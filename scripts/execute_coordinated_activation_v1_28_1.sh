@@ -16,6 +16,85 @@ START_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 echo "=== EDCLIPSE PRODUCTION ACTIVATION ROLLOUT (START: ${START_TIME}) ==="
 
 # ------------------------------------------------------------------------------
+# FAIL-SAFE STATE MACHINE TRACKING & TRAP HANDLER
+# ------------------------------------------------------------------------------
+DEPLOY_SUCCESS=false
+WEB_STOPPED=false
+NEW_PROCESS_STARTED=false
+CONFIG_BACKUP_EXISTS=false
+BACKUP_FILE=""
+WORKER_CONTAINER="edclipse_dlq_worker_oneshot"
+LOCK_FILE="/var/lock/edclipse_dlq_worker.lock"
+
+fail_safe_cleanup() {
+  local code=$?
+  trap - EXIT INT TERM
+
+  # 1. Normal successful termination: do not modify state or services
+  if [ "${DEPLOY_SUCCESS}" = "true" ] && [ ${code} -eq 0 ]; then
+    exit 0
+  fi
+
+  # 2. Worker Container Cleanup: if worker container exists, remove it without silencing errors
+  if docker inspect "${WORKER_CONTAINER}" >/dev/null 2>&1; then
+    echo "Fail-safe: Removing residual worker container '${WORKER_CONTAINER}'..." >&2
+    if ! docker rm -f "${WORKER_CONTAINER}"; then
+      echo "ERROR: Fail-safe failed to remove worker container '${WORKER_CONTAINER}'" >&2
+      if [ ${code} -eq 0 ]; then code=1; fi
+    fi
+  fi
+  if docker inspect "${WORKER_CONTAINER}" >/dev/null 2>&1; then
+    echo "CRITICAL: Worker container '${WORKER_CONTAINER}' still present after cleanup!" >&2
+    if [ ${code} -eq 0 ]; then code=1; fi
+  fi
+
+  # 3. Pre-Start Failure Recovery: Web container was stopped, but new process NEVER started
+  if [ "${WEB_STOPPED}" = "true" ] && [ "${NEW_PROCESS_STARTED}" = "false" ]; then
+    echo "FAIL-SAFE RECOVERY: Failure occurred before new process started. Restoring service..." >&2
+    
+    # If backup was created, restore original environment file
+    if [ "${CONFIG_BACKUP_EXISTS}" = "true" ] && [ -n "${BACKUP_FILE}" ] && [ -f "${BACKUP_FILE}" ]; then
+      echo "Restoring original .env.production from ${BACKUP_FILE}..." >&2
+      cp -p "${BACKUP_FILE}" /home/edclipse/Edclipse/.env.production
+    fi
+
+    # Recover the previous healthy web container
+    echo "Recovering previous web service..." >&2
+    cd /home/edclipse/Edclipse
+    if ! docker compose -f docker-compose.prod.yml -f docker-compose.candidate-v1.28.1.yml up -d --no-deps web; then
+      echo "CRITICAL: Failed to restart web container during fail-safe recovery!" >&2
+    fi
+
+    # Wait up to 15s to confirm recovery
+    local recovered=false
+    for i in $(seq 1 15); do
+      if [ "$(docker inspect -f '{{.State.Status}}' edclipse_web 2>/dev/null)" = "running" ]; then
+        recovered=true
+        echo "FAIL-SAFE RECOVERY: Web service successfully recovered to running state." >&2
+        break
+      fi
+      sleep 1
+    done
+    if [ "$recovered" != "true" ]; then
+      echo "CRITICAL: Web service could not be confirmed running after recovery!" >&2
+    fi
+    if [ ${code} -eq 0 ]; then code=1; fi
+  fi
+
+  # 4. Post-Start Failure Alert: Failure occurred after new-key process started
+  if [ "${NEW_PROCESS_STARTED}" = "true" ] && [ ${code} -ne 0 ]; then
+    echo "POST-START FAILURE ALERT: Failure occurred after new-key process started." >&2
+    echo "AUTOMATIC ROLLBACK IS PROHIBITED. Persistent key in .env.production is PRESERVED." >&2
+    echo "Further rollout is STOPPED. Report immediately to Founder for manual recovery." >&2
+  fi
+
+  # Stable lock descriptor 200 (if acquired) is closed automatically upon exit.
+  # The lock file /var/lock/edclipse_dlq_worker.lock is NEVER unlinked.
+  exit ${code}
+}
+trap fail_safe_cleanup EXIT INT TERM
+
+# ------------------------------------------------------------------------------
 # STAGE 1: PREFLIGHT PRODUCTION HEALTH & FINANCIAL BASELINE (TIMEOUT: 30s)
 # ------------------------------------------------------------------------------
 echo "--- STAGE 1: Verifying baseline health & financial integrity ---"
@@ -41,7 +120,8 @@ echo "[STAGE 1 PASS] Health and financial baseline verified (DLQ jobs: 0)."
 echo "--- STAGE 2: Establishing real payment-write quiescence boundary ---"
 TRANSITION_START=$(date -u +"%Y-%m-%d %H:%M:%S")
 
-# Drain in-flight requests gracefully by stopping web container (15s bounded grace period)
+# Mark web container as stopped and drain in-flight requests gracefully (15s bounded grace period)
+WEB_STOPPED=true
 docker stop -t 15 edclipse_web >/dev/null
 
 # Confirm container is in Exited state
@@ -66,6 +146,7 @@ TS=$(date -u +%Y%m%d_%H%M%S)
 BACKUP_FILE="/home/edclipse/Edclipse/.env.production.bak.${TS}"
 cp -p /home/edclipse/Edclipse/.env.production "${BACKUP_FILE}"
 chmod 0600 "${BACKUP_FILE}"
+CONFIG_BACKUP_EXISTS=true
 
 NEW_SECRET=$(openssl rand -hex 32)
 if [ ${#NEW_SECRET} -ne 64 ]; then
@@ -78,9 +159,7 @@ echo "PAYMENT_INTERNAL_PROOF_SECRET=${NEW_SECRET}" >> /home/edclipse/Edclipse/.e
 chmod 0600 /home/edclipse/Edclipse/.env.production
 
 if [ $(grep -c '^PAYMENT_INTERNAL_PROOF_SECRET=' /home/edclipse/Edclipse/.env.production) -ne 1 ]; then
-  echo "ABORT: Corrupted secret append before new process started; executing automatic configuration rollback...";
-  cp -p "${BACKUP_FILE}" /home/edclipse/Edclipse/.env.production;
-  docker compose -f docker-compose.prod.yml -f docker-compose.candidate-v1.28.1.yml up -d --no-deps web;
+  echo "ABORT: Corrupted secret append before new process started";
   exit 1;
 fi
 echo "[STAGE 3 PASS] Canonical secret generated and appended to .env.production."
@@ -91,9 +170,7 @@ echo "[STAGE 3 PASS] Canonical secret generated and appended to .env.production.
 echo "--- STAGE 4: Validating Docker Compose syntax (Pre-Start Boundary) ---"
 cd /home/edclipse/Edclipse
 if ! timeout 15 docker compose -f docker-compose.prod.yml -f docker-compose.candidate-v1.28.1.yml config --quiet; then
-  echo "ABORT: Docker compose syntax invalid before new process started; executing automatic configuration rollback...";
-  cp -p "${BACKUP_FILE}" /home/edclipse/Edclipse/.env.production;
-  docker compose -f docker-compose.prod.yml -f docker-compose.candidate-v1.28.1.yml up -d --no-deps web;
+  echo "ABORT: Docker compose syntax invalid before new process started";
   exit 1;
 fi
 echo "[STAGE 4 PASS] Compose syntax valid."
@@ -103,6 +180,7 @@ echo "[STAGE 4 PASS] Compose syntax valid."
 # ------------------------------------------------------------------------------
 echo "--- STAGE 5: Recreating web container with persistent secret ---"
 # POINT OF NO RETURN FOR AUTOMATIC ROLLBACK: New-key web process starts here and may receive traffic
+NEW_PROCESS_STARTED=true
 docker compose -f docker-compose.prod.yml -f docker-compose.candidate-v1.28.1.yml up -d --no-deps web
 
 HEALTHY=false
@@ -162,40 +240,11 @@ echo "[STAGE 7 PASS] Worker bundle SHA-256 and permissions verified."
 # STAGE 8: CONTROLLED DLQ ONE-SHOT EXECUTION (BATCH SIZE 5, STRICT MODE)
 # ------------------------------------------------------------------------------
 echo "--- STAGE 8: Executing controlled one-shot DLQ pass (Batch Size 5) ---"
-WORKER_CONTAINER="edclipse_dlq_worker_oneshot"
-LOCK_FILE="/var/lock/edclipse_dlq_worker.lock"
 touch "${LOCK_FILE}"
 chmod 0600 "${LOCK_FILE}"
 
 exec 200>"${LOCK_FILE}"
 flock -n 200 || { echo "CRITICAL: Could not acquire flock on ${LOCK_FILE}"; exit 1; }
-
-cleanup_worker() {
-  local code=$?
-  trap - EXIT INT TERM
-  local trap_cleanup_fail=0
-
-  if docker inspect "${WORKER_CONTAINER}" >/dev/null 2>&1; then
-    echo "Trap: Cleaning up worker container '${WORKER_CONTAINER}'..."
-    if ! docker rm -f "${WORKER_CONTAINER}"; then
-      echo "ERROR: Trap failed to remove worker container '${WORKER_CONTAINER}'" >&2
-      trap_cleanup_fail=1
-    fi
-  fi
-
-  if docker inspect "${WORKER_CONTAINER}" >/dev/null 2>&1; then
-    echo "CRITICAL: Worker container '${WORKER_CONTAINER}' is still present after trap cleanup!" >&2
-    trap_cleanup_fail=1
-  fi
-
-  if [ ${trap_cleanup_fail} -ne 0 ] && [ ${code} -eq 0 ]; then
-    code=1
-  fi
-
-  # NOTE: NEVER UNLINK LOCK_FILE! Stable lock descriptor 200 closes upon process exit.
-  exit ${code}
-}
-trap cleanup_worker EXIT INT TERM
 
 set +e
 timeout 60 docker run \
@@ -279,5 +328,6 @@ echo "[STAGE 10 PASS] All 10 financial ledger invariants confirmed 100% intact."
 # ------------------------------------------------------------------------------
 # SUCCESS COMPLETION GATE
 # ------------------------------------------------------------------------------
+DEPLOY_SUCCESS=true
 END_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 echo "=== PRODUCTION ACTIVATION ROLLOUT SUCCESSFULLY COMPLETED at ${END_TIME} ==="

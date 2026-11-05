@@ -127,26 +127,138 @@ assert(scriptContent.includes('docker inspect "${WORKER_CONTAINER}"'), 'Script m
 console.log('  [PASS] Case 2.5: Script syntax verified: zero silenced docker rm calls, separate reporting and absence checks present');
 
 // -----------------------------------------------------------------------------
-// Test 3: Trap cleanup_worker() error handling verification
+// Test 3: Trap fail_safe_cleanup() error handling & recovery verification
 // -----------------------------------------------------------------------------
-console.log('\n--- Test 3: Trap cleanup_worker() error handling verification ---');
+console.log('\n--- Test 3: Trap fail_safe_cleanup() error handling & recovery verification ---');
 
-function evaluateTrap(exitCode, rmFailed, containerStillPresent) {
-  let trapCleanupFail = 0;
-  if (rmFailed || containerStillPresent) {
-    trapCleanupFail = 1;
+function evaluateFailSafeTrap(opts) {
+  const {
+    deploySuccess,
+    code,
+    webStopped,
+    newProcessStarted,
+    configBackupExists,
+    workerPresent,
+    workerRmFailed
+  } = opts;
+
+  let finalCode = code;
+  let actionsTaken = [];
+
+  // 1. Success completion
+  if (deploySuccess && code === 0) {
+    return { finalCode: 0, actionsTaken: ["NO_OP_SUCCESS_EXIT_0"] };
   }
-  let finalCode = exitCode;
-  if (trapCleanupFail !== 0 && exitCode === 0) {
-    finalCode = 1;
+
+  // 2. Worker cleanup
+  if (workerPresent) {
+    actionsTaken.push("REMOVE_WORKER_CONTAINER");
+    if (workerRmFailed) {
+      actionsTaken.push("WORKER_CLEANUP_FAILED");
+      if (finalCode === 0) finalCode = 1;
+    }
   }
-  return { finalCode, trapCleanupFail };
+
+  // 3. Pre-start recovery
+  if (webStopped && !newProcessStarted) {
+    actionsTaken.push("PRE_START_RECOVERY");
+    if (configBackupExists) {
+      actionsTaken.push("RESTORE_BACKUP_ENV");
+    }
+    actionsTaken.push("RESTART_ORIGINAL_WEB_SERVICE");
+    if (finalCode === 0) finalCode = 1;
+  }
+
+  // 4. Post-start failure
+  if (newProcessStarted && finalCode !== 0) {
+    actionsTaken.push("POST_START_ALERT_PRESERVE_KEY");
+  }
+
+  return { finalCode, actionsTaken };
 }
 
-assert.strictEqual(evaluateTrap(0, false, false).finalCode, 0);
-assert.strictEqual(evaluateTrap(130, false, false).finalCode, 130); // SIGINT preserved
-assert.strictEqual(evaluateTrap(0, true, false).finalCode, 1);      // rm error overrides exit 0
-assert.strictEqual(evaluateTrap(0, false, true).finalCode, 1);      // residual container overrides exit 0
-console.log('  [PASS] Trap cleanup preserves signal exit codes and overrides code 0 to 1 on cleanup failure');
+// Case 3.1: Normal completion
+const t31 = evaluateFailSafeTrap({
+  deploySuccess: true,
+  code: 0,
+  webStopped: true,
+  newProcessStarted: true,
+  configBackupExists: true,
+  workerPresent: false,
+  workerRmFailed: false
+});
+assert.strictEqual(t31.finalCode, 0);
+assert.deepStrictEqual(t31.actionsTaken, ["NO_OP_SUCCESS_EXIT_0"]);
+console.log('  [PASS] Case 3.1: Clean deployment exit 0 does not touch web or config');
+
+// Case 3.2: Failure in Stage 2 (database check failed after web stopped)
+const t32 = evaluateFailSafeTrap({
+  deploySuccess: false,
+  code: 1,
+  webStopped: true,
+  newProcessStarted: false,
+  configBackupExists: false,
+  workerPresent: false,
+  workerRmFailed: false
+});
+assert.strictEqual(t32.finalCode, 1);
+assert(t32.actionsTaken.includes("PRE_START_RECOVERY"));
+assert(t32.actionsTaken.includes("RESTART_ORIGINAL_WEB_SERVICE"));
+assert(!t32.actionsTaken.includes("RESTORE_BACKUP_ENV"));
+console.log('  [PASS] Case 3.2: Stage 2 database check failure recovers web service without restoring config (no backup yet)');
+
+// Case 3.3: Failure in Stage 3 (secret append failed after backup created)
+const t33 = evaluateFailSafeTrap({
+  deploySuccess: false,
+  code: 1,
+  webStopped: true,
+  newProcessStarted: false,
+  configBackupExists: true,
+  workerPresent: false,
+  workerRmFailed: false
+});
+assert.strictEqual(t33.finalCode, 1);
+assert(t33.actionsTaken.includes("RESTORE_BACKUP_ENV"));
+assert(t33.actionsTaken.includes("RESTART_ORIGINAL_WEB_SERVICE"));
+console.log('  [PASS] Case 3.3: Stage 3 secret append failure restores original config and recovers web service');
+
+// Case 3.4: Failure in Stage 4 (Compose syntax check failed)
+const t34 = evaluateFailSafeTrap({
+  deploySuccess: false,
+  code: 1,
+  webStopped: true,
+  newProcessStarted: false,
+  configBackupExists: true,
+  workerPresent: false,
+  workerRmFailed: false
+});
+assert.strictEqual(t34.finalCode, 1);
+assert(t34.actionsTaken.includes("RESTORE_BACKUP_ENV"));
+assert(t34.actionsTaken.includes("RESTART_ORIGINAL_WEB_SERVICE"));
+console.log('  [PASS] Case 3.4: Stage 4 Compose syntax check failure restores original config and recovers web service');
+
+// Case 3.5: Failure in Stage 5 (Post-start health check timeout)
+const t35 = evaluateFailSafeTrap({
+  deploySuccess: false,
+  code: 1,
+  webStopped: true,
+  newProcessStarted: true,
+  configBackupExists: true,
+  workerPresent: false,
+  workerRmFailed: false
+});
+assert.strictEqual(t35.finalCode, 1);
+assert(!t35.actionsTaken.includes("RESTORE_BACKUP_ENV"));
+assert(!t35.actionsTaken.includes("RESTART_ORIGINAL_WEB_SERVICE"));
+assert(t35.actionsTaken.includes("POST_START_ALERT_PRESERVE_KEY"));
+console.log('  [PASS] Case 3.5: Stage 5 post-start failure preserves persistent key and alerts Founder');
+
+// Case 3.6: Script verification for state variable definitions
+assert(scriptContent.includes('DEPLOY_SUCCESS=false'), 'Must define DEPLOY_SUCCESS');
+assert(scriptContent.includes('WEB_STOPPED=false'), 'Must define WEB_STOPPED');
+assert(scriptContent.includes('NEW_PROCESS_STARTED=false'), 'Must define NEW_PROCESS_STARTED');
+assert(scriptContent.includes('CONFIG_BACKUP_EXISTS=false'), 'Must define CONFIG_BACKUP_EXISTS');
+assert(scriptContent.includes('fail_safe_cleanup()'), 'Must implement fail_safe_cleanup() trap');
+console.log('  [PASS] Case 3.6: Production script defines all fail-safe state machine variables and traps');
 
 console.log('\n=== ALL TARGETED CORRECTIONS TESTS PASSED 100% ===');

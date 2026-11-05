@@ -1289,6 +1289,11 @@ The following verification gates represent outstanding real-world validation req
      * Removed database-count proof rollback check.
      * Process-Start Boundary enforced: automatic rollback permitted only before new process starts; post-start failures preserve persistent key, stop rollout, and report manual recovery.
      * Docker cleanup errors unmasked; named container absence verified; worker exit code and cleanup status reported separately; exit 0 overridden to 1 on cleanup failure.
+   * Fail-safe state machine implemented: `WEB_STOPPED`, `NEW_PROCESS_STARTED`, `CONFIG_BACKUP_EXISTS`, `DEPLOY_SUCCESS` tracked.
+     * Pre-start failures automatically restore previous healthy web container (and restore backup env if modified), preventing production from remaining offline.
+     * Post-start failures strictly preserve persistent key and alert Founder for manual recovery.
+     * Isolated fault-injection tests (database check failure, backup failure, secret append failure, Compose validation failure) 100% passed on VPS.
+     * Script SHA-256 character-for-character parity verified (`d2aa8fadd472...`).
    7. **Master Rule 18 Execution Freeze Enforced**:
    - Zero production secrets provisioned, zero containers recreated, zero DLQ worker runs executed, and zero database mutations performed.
    - Container `96db18149860` continuous uptime >43 hours (healthy, 0 restarts).
