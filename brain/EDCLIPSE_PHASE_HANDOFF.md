@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 4.2 HANDOFF & PLATFORM STATE
 
 **Current Baseline Commit**: `057a296e74e93fb1d9edc090352f88bf2740d04b` (`origin/main`, PR #50 Squash-Merged; Post-Merge CI Run 41456695921 Passed 100% Green)
-**Active Working Branch**: `main` (Release v1.28.1 Deployed to Container `96db18149860`; 21 Active Migrations; Directive 35 Key Synchronization Audit 100% Complete; Rule 18 Enforced with DLQ Worker Dormant)
-**Current Milestone**: Phase 4.2 Commercial Payment Reconciliation Automation & DLQ (v1.28.1 DIRECTIVE 35 KEY SYNCHRONIZATION AUDIT 100% PASS — 10-STAGE COORDINATED ROLLOUT PLAN READY)
-**Status**: **`PHASE 4.2 v1.28.1 DIRECTIVE 35 KEY SYNCHRONIZATION AUDIT PASSED 100% (686 DB COLUMNS AUDITED WITH 0 PROOFS; PROCESS ENVIRONMENT IMMUTABILITY VERIFIED; WEB RECREATION IMPACT ~2s DOWNTIME IDENTIFIED; 10-STAGE COORDINATED ACTIVATION RUNBOOK HARDENED); PRODUCTION CONTAINER 96db18149860 ACTIVE & HEALTHY (>151,000s UPTIME, 0 RESTARTS); 10/10 FINANCIAL INVARIANTS INTACT; DLQ TABLE 0 RECORDS; DLQ WORKER DORMANT UNDER MASTER RULE 18 AWAITING EXPLICIT FOUNDER ACTIVATION DIRECTIVE`**
+**Active Working Branch**: `main` (Release v1.28.1 Deployed to Container `96db18149860`; 21 Active Migrations; Directive 36 Activation Runbook Hardening 100% Complete; Rule 18 Enforced with DLQ Worker Dormant)
+**Current Milestone**: Phase 4.2 Commercial Payment Reconciliation Automation & DLQ (v1.28.1 DIRECTIVE 36 RUNBOOK HARDENING 100% PASS — 10-STAGE COORDINATED ROLLOUT READY)
+**Status**: **`PHASE 4.2 v1.28.1 DIRECTIVE 36 RUNBOOK HARDENING PASSED 100% (DOCKER COMPOSE SECRET INJECTION VERIFIED; 8/8 ISOLATED TESTS GREEN; DUAL-BOUNDARY ROLLBACK VERIFIED; NON-DISCLOSING FINGERPRINT PROTOCOL ESTABLISHED; 10-STAGE BOUNDED RUNBOOK READY); PRODUCTION CONTAINER 96db18149860 ACTIVE & HEALTHY (>155,000s UPTIME, 0 RESTARTS); 10/10 FINANCIAL INVARIANTS INTACT; DLQ TABLE 0 RECORDS; DLQ WORKER DORMANT UNDER MASTER RULE 18 AWAITING EXPLICIT FOUNDER ACTIVATION DIRECTIVE`**
 **Last Synchronized**: 2026-11-05
 
 ---
@@ -1942,5 +1942,40 @@ Key Accomplishments:
 
 5. **Operational State & Master Rule 18 Standdown**:
    - Authoritative report authored: `EDCLIPSE_PHASE_4_2_KEY_SYNCHRONIZATION_AND_COORDINATED_ACTIVATION_REPORT.md`.
+   - Zero production secrets provisioned, zero containers recreated, zero worker runs initiated, and zero database mutations performed.
+   - Engineering stands down awaiting explicit Founder authorization under Master Rule 18.
+
+
+## 48. Phase 4.2 Coordinated Production Activation Runbook Hardening Handoff (Founder Directive 36)
+
+1. **SSH Execution Bounds & Production Health Confirmation**:
+   - Diagnosed interactive pseudo-terminal hang in PowerShell on Windows. Stalled task cancelled cleanly.
+   - Enforced strict execution bounds on all subsequent SSH commands: `BatchMode=yes`, `ConnectTimeout=10`, and hard execution timeouts (15–30s).
+   - Audited production VPS: verified zero orphan test processes, zero test containers, and zero residual locks.
+   - Production container `96db18149860` verified healthy (>43h continuous uptime, 0 restarts). Database and Caddy healthy; 10/10 financial ledger invariants intact.
+
+2. **Docker Compose Secret Injection & Non-Disclosing Fingerprinting**:
+   - Verified that Docker Compose injects all `.env.production` entries into service `web` runtime environment via `env_file: - .env.production`. Zero YAML configuration modifications required.
+   - Verified that worker receives the identical secret via `docker run --env-file /home/edclipse/Edclipse/.env.production`.
+   - Formulated and verified non-disclosing SHA-256 fingerprint verification protocol (`printf "%s" "$SECRET" | sha256sum | awk '{print $1}'`), comparing secret identity character-for-character with zero plaintext logging.
+
+3. **Isolated Rollback & Dual-Boundary Safety (8/8 Tests Passed)**:
+   - **Pre-Traffic Rollback**: Bounded 30-second healthcheck failure automatically reverts `.env.production` to `.env.production.bak.${TS}` and restores previous container state before traffic is routed.
+   - **Post-Traffic Key Preservation**: Once the recreated web container passes healthchecks and accepts traffic, reverting `PAYMENT_INTERNAL_PROOF_SECRET` is strictly prohibited, preventing accidental invalidation of newly issued proofs.
+   - Bounded timeout, exit-code preservation (codes 0, 1, 2, 124), and `trap cleanup_worker EXIT INT TERM` container destruction verified in both Node.js unit suite and VPS isolated shell suite.
+
+4. **10-Stage Hardened Executable Runbook**:
+   - Stage 1: Baseline health, financial invariants, and traffic-drain check.
+   - Stage 2: 256-bit CSPRNG secret generation and timestamped backup (`0600`).
+   - Stage 3: Docker Compose configuration syntax validation (`docker compose config`).
+   - Stage 4: Controlled web recreation with 30s bounded health loop.
+   - Stage 5: Non-disclosing SHA-256 fingerprint adoption check.
+   - Stage 6: Worker bundle SHA-256 checksum verification (`c102c87576ea...`, mode `0444`).
+   - Stage 7 & 8: Controlled one-shot DLQ pass (batch size 5, strict mode, single-instance flock, named-container trap).
+   - Stage 9: Post-execution 10-point financial ledger invariant audit.
+   - Stage 10: Worker dormancy and cleanup confirmation.
+
+5. **Operational State & Master Rule 18 Standdown**:
+   - Authoritative report authored: `EDCLIPSE_PHASE_4_2_COORDINATED_ACTIVATION_RUNBOOK_HARDENING_REPORT.md`.
    - Zero production secrets provisioned, zero containers recreated, zero worker runs initiated, and zero database mutations performed.
    - Engineering stands down awaiting explicit Founder authorization under Master Rule 18.
