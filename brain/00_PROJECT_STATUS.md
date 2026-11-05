@@ -1550,3 +1550,32 @@ The following verification gates represent outstanding real-world validation req
    - Web container `77a2b87c1ebe` healthy (`HTTP/2 200 OK`, 0 restarts, uptime >4.0 hours).
    - 10/10 financial invariants verified intact.
    - Master Rule 18 execution freeze strictly maintained; stopped before interactive sudo execution.
+
+
+## 51. Phase 4.2 Staged DLQ Installation Verification & Timer Activation Readiness (Directive 44)
+
+1. **Directive 43 Installation Verification**:
+   - Scope: Verify Founder Directive 43 installation results following the interactive execution of `scripts/install_dlq_systemd_units.sh --confirm` on Nov 5, 2026 (~13:15 UTC).
+   - Authoritative Completion Banner: `>>> STAGED DLQ SYSTEMD UNIT INSTALLATION & SERVICE PASS SUCCESSFUL <<<`.
+   - All 13 Phase 5 post-execution assertions verified: systemd oneshot completion (`Result=success`, `ExecMainStatus=0`), ephemeral drop-in purge, container/process destruction, and 10/10 financial invariants green against baseline.
+   - Worker Telemetry: Pass completed in 1,491 ms, claimed 0 jobs from clean queue, exit code 0, cleanup status 0.
+2. **Host Cleanliness & Secret Integrity**:
+   - Residual containers: 0 (`docker ps -a --filter name=edclipse_dlq_worker`).
+   - Residual processes: 0 (`ps aux | grep dlq`).
+   - Drop-in directory `/etc/systemd/system/edclipse-dlq.service.d` cleanly absent.
+   - Production environment MD5 `12eff9a9...` byte-for-byte unmodified.
+   - Signing key fingerprint `ebc02fdc...` verified with 100% host/container parity.
+   - Web container `edclipse_web` running with 0 restarts (>4.8h uptime) and public HTTPS `200 OK`.
+3. **Unit Parity & Schedule Verification**:
+   - Installed units `/etc/systemd/system/edclipse-dlq.service` (`d148c2c3...`) and `edclipse-dlq.timer` (`d9429271...`) verified with 100% parity against GitHub `origin/main`.
+   - Timer configuration: `OnCalendar=*:0/15`, `AccuracySec=10s`, `Persistent=false`, `Unit=edclipse-dlq.service`.
+   - Architectural Finding: `scripts/run_dlq_oneshot.sh` contains the disabled-by-default guard. Because `DLQ_WORKER_ENABLED` is absent from `.env.production` and the base service unit, scheduled runs would exit cleanly (0) without executing the worker container.
+   - Solution: Recommended persistent systemd drop-in `/etc/systemd/system/edclipse-dlq.service.d/10-enable-dlq.conf` exporting `DLQ_WORKER_ENABLED=true` prior to enabling the timer.
+4. **Operational Runbooks & Criteria**:
+   - Provided complete activation, live log monitoring, alert auditing, and emergency rollback runbooks.
+   - Defined 5-pillar success criteria for the first scheduled execution.
+   - Documented operational limitation: empty queue baseline (`PaymentDlqJob` has 0 rows).
+5. **Recommendation & Master Rule 18 Gate**:
+   - Authoritative Report: `EDCLIPSE_PHASE_4_2_DLQ_TIMER_ACTIVATION_READINESS_REPORT.md`.
+   - Recommendation: **GO (CONDITIONAL ON SYSTEMD DROP-IN ACTIVATION)**.
+   - Master Rule 18 standdown re-engaged; zero timer activation or file modifications performed autonomously.

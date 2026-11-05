@@ -5769,3 +5769,36 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Stopped before interactive sudo execution; strict Master Rule 18 standdown re-engaged.
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_INSTALLER_TIMER_STATE_CORRECTION_REPORT.md`
 - **Status**: **TIMER STATE PARSER REMEDIATION COMPLETE — 36/36 FAULT-INJECTION ASSERTIONS PASSED (100% GREEN) — BASE STATE RESTORATION VERIFIED POST-ROLLBACK — ZERO DLQ WORKER EXECUTIONS — PRODUCTION HEALTHY — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 4.2 Motion 61: Staged DLQ Installation Verification & Timer Activation Readiness (Directive 44)
+- **Scope & Objectives**: Fulfill Founder Directive 44 following the successful interactive execution of `scripts/install_dlq_systemd_units.sh --confirm` on Nov 5, 2026 at ~13:15 UTC; confirm Directive 43 completion banner and programmatic financial integrity verification; verify host cleanliness (zero residual containers or processes, drop-in purged, `.env.production` unchanged, web continuous); verify systemd unit definition parity against GitHub `origin/main`; analyze the 15-minute schedule (`OnCalendar=*:0/15`, `AccuracySec=10s`) and identify the architectural gap where `DLQ_WORKER_ENABLED` is absent causing scheduled runs to exit cleanly (0) without running the worker; prepare concrete operational runbooks for timer activation, monitoring, alerting, and emergency rollback; establish success criteria for the first scheduled run; document the empty queue operational baseline limitation; author `EDCLIPSE_PHASE_4_2_DLQ_TIMER_ACTIVATION_READINESS_REPORT.md`; deliver a conditional GO recommendation; and maintain strict Master Rule 18 standdown.
+- **Target Surfaces**: `EDCLIPSE_PHASE_4_2_DLQ_TIMER_ACTIVATION_READINESS_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_DLQ_TIMER_ACTIVATION_READINESS_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy, 0 restarts, uptime >4.8h)
+- **Action Summary**:
+  1. **Directive 43 Installation & Service Pass Audit**:
+     - Verified final installer banner: `>>> STAGED DLQ SYSTEMD UNIT INSTALLATION & SERVICE PASS SUCCESSFUL <<<`.
+     - Confirmed all 13 Phase 5 post-execution assertions passed: systemd oneshot completion (`Result=success`, `ExecMainStatus=0`), ephemeral drop-in purge, container/process destruction, log correlation, and 10/10 financial invariants green against baseline.
+     - Confirmed worker execution metrics from `logs/dlq_worker.log`: `Pass complete in 1491ms: claimed=0, resolved=0, retrying=0, quarantined=0.`, `Worker Exit Code: 0 | Cleanup Status: 0`.
+  2. **Host, Secrets & Web Continuity Audit**:
+     - Verified 0 residual containers (`docker ps -a --filter name=edclipse_dlq_worker`), 0 residual processes, and drop-in directory `/etc/systemd/system/edclipse-dlq.service.d` cleanly absent.
+     - Confirmed `.env.production` MD5 `12eff9a9...` unmodified, and signing key fingerprint `ebc02fdc...` matches host and web container 100%.
+     - Confirmed web container `edclipse_web` running with 0 restarts (>4.8h uptime) and public HTTPS `200 OK`.
+  3. **Unit Definition & Schedule Analysis**:
+     - Confirmed unit files in `/etc/systemd/system/` match GitHub `origin/main` commit `8cb8c3c` and `cc89c8a`: `edclipse-dlq.service` (`d148c2c3...`) and `edclipse-dlq.timer` (`d9429271...`).
+     - Verified schedule: `OnCalendar=*:0/15`, `AccuracySec=10s`, `Persistent=false`.
+     - Identified Architectural Gap: `scripts/run_dlq_oneshot.sh` checks `DLQ_WORKER_ENABLED`. Because this variable is absent from `.env.production` and the base service unit, scheduled runs would exit cleanly (0) without executing the worker container. Formulated recommended persistent drop-in `/etc/systemd/system/edclipse-dlq.service.d/10-enable-dlq.conf` to enable the worker without mutating `.env.production`.
+  4. **Operational Runbooks & Success Criteria**:
+     - Authored copy-pasteable activation, live monitoring, alerting audit, and emergency rollback commands.
+     - Defined 5-pillar success criteria for the first scheduled run (trigger timing, worker telemetry, deterministic container destruction, systemd unit status, ledger invariants).
+     - Documented operational limitation: empty queue baseline (0 jobs in `PaymentDlqJob`), with authentic retry exercising deferred until a genuine failure occurs.
+  5. **Governance & Recommendation**:
+     - Authored `EDCLIPSE_PHASE_4_2_DLQ_TIMER_ACTIVATION_READINESS_REPORT.md`.
+     - Evaluated recommendation as **GO (CONDITIONAL ON SYSTEMD DROP-IN ACTIVATION)**.
+     - Re-engaged strict Master Rule 18 standdown.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_TIMER_ACTIVATION_READINESS_REPORT.md`
+- **Status**: **STAGED DLQ INSTALLATION VERIFIED — 15-MINUTE SCHEDULE & ACTIVATION REQUIREMENTS DEFINED — RUNBOOKS PREPARED — ZERO PRODUCTION MUTATIONS — MASTER RULE 18 STANDDOWN RE-ENGAGED**

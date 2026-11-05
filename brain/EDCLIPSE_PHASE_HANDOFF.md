@@ -2253,3 +2253,31 @@ Key Accomplishments:
 5. **Governance Invariant**:
    - Zero systemd units installed in `/etc/systemd/system/`.
    - Master Rule 18 execution freeze strictly maintained; stopped before interactive sudo execution.
+
+
+## 59. Phase 4.2 Staged DLQ Installation Verification & Timer Activation Readiness Handoff (Directive 44)
+
+1. **Directive 43 Execution Verification**:
+   - Confirmed staged installation success banner: `>>> STAGED DLQ SYSTEMD UNIT INSTALLATION & SERVICE PASS SUCCESSFUL <<<`.
+   - All 13 post-execution assertions passed, including systemd oneshot completion (`Result=success`, `ExecMainStatus=0`), transient drop-in purge, container/process absence, and 10/10 financial invariants green against baseline.
+   - Worker pass completed in 1,491 ms, claimed 0 jobs from clean queue, exit code 0, cleanup status 0.
+2. **Host & Secret Invariants**:
+   - Residual containers: 0 (`docker ps -a --filter name=edclipse_dlq_worker`).
+   - Residual processes: 0 (`ps aux | grep dlq`).
+   - Drop-in directory `/etc/systemd/system/edclipse-dlq.service.d` cleanly absent.
+   - Production `.env.production` MD5 `12eff9a9...` byte-for-byte unmodified.
+   - Signing key fingerprint `ebc02fdc...` matches host and web container 100%.
+   - Web container `edclipse_web` running with 0 restarts (>4.8h uptime) and public HTTPS `200 OK`.
+3. **Unit Parity & 15-Minute Schedule Audit**:
+   - Installed `/etc/systemd/system/edclipse-dlq.service` (`d148c2c3...`) and `edclipse-dlq.timer` (`d9429271...`) match GitHub `origin/main` 100%.
+   - Timer configuration: `OnCalendar=*:0/15`, `AccuracySec=10s`, `Persistent=false`.
+   - Architectural Finding: `scripts/run_dlq_oneshot.sh` contains the disabled-by-default guard. Because `DLQ_WORKER_ENABLED` is absent from `.env.production` and the base service unit, scheduled runs would exit cleanly (0) without executing the worker container.
+   - Solution: Recommended persistent systemd drop-in `/etc/systemd/system/edclipse-dlq.service.d/10-enable-dlq.conf` exporting `DLQ_WORKER_ENABLED=true` prior to enabling the timer.
+4. **Operational Runbooks & Criteria**:
+   - Defined copy-pasteable activation, live log monitoring, alert auditing, and emergency rollback runbooks.
+   - Established 5-pillar success criteria for the first scheduled run.
+   - Documented operational limitation: empty queue baseline (`PaymentDlqJob` has 0 rows).
+5. **Governance & Recommendation**:
+   - Authoritative Report: `EDCLIPSE_PHASE_4_2_DLQ_TIMER_ACTIVATION_READINESS_REPORT.md`.
+   - Recommendation: **GO (CONDITIONAL ON SYSTEMD DROP-IN ACTIVATION)**.
+   - Master Rule 18 standdown re-engaged; zero timer activation or file modifications performed autonomously.
