@@ -12,14 +12,20 @@ const files = [
   'brain/EDCLIPSE_PHASE_4_2_DLQ_ACTIVATION_PREFLIGHT_PACKAGE.md',
   'brain/EDCLIPSE_PHASE_4_2_DLQ_RUNTIME_VERIFICATION_REPORT.md',
   'brain/EDCLIPSE_PHASE_4_2_DLQ_BUNDLE_INTEGRITY_REPORT.md',
+  'brain/EDCLIPSE_PHASE_4_2_PAYMENT_PROOF_SECRET_COMPATIBILITY_REPORT.md',
   'EDCLIPSE_PHASE_4_2_V1_28_1_FINAL_PRODUCTION_AUTHORIZATION_PACKAGE.md',
   'EDCLIPSE_PHASE_4_2_V1_28_1_PRODUCTION_CUTOVER_REPORT.md',
   'EDCLIPSE_PHASE_4_2_DLQ_ACTIVATION_PREFLIGHT_PACKAGE.md',
   'EDCLIPSE_PHASE_4_2_DLQ_RUNTIME_VERIFICATION_REPORT.md',
-  'EDCLIPSE_PHASE_4_2_DLQ_BUNDLE_INTEGRITY_REPORT.md'
+  'EDCLIPSE_PHASE_4_2_DLQ_BUNDLE_INTEGRITY_REPORT.md',
+  'EDCLIPSE_PHASE_4_2_PAYMENT_PROOF_SECRET_COMPATIBILITY_REPORT.md'
 ];
 
 for (const file of files) {
+  if (!fs.existsSync(file)) {
+    console.warn(`  [SKIP] Local file does not exist: ${file}`);
+    continue;
+  }
   const content = fs.readFileSync(file, 'utf-8').replace(/\r\n/g, '\n');
   const target = `/home/edclipse/Edclipse/${file}`;
   console.log(`Syncing ${file} -> ${target}...`);
