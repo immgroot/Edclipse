@@ -5513,3 +5513,25 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   9. Audited financial ledger: 10/10 invariants confirmed intact (8 Orders, 2 PaymentAttempts, 1 Enrollment, 5 Users, 0 DLQ jobs).
   10. Authoritative report authored: `EDCLIPSE_PHASE_4_2_COORDINATED_ACTIVATION_EXECUTION_REPORT.md`.
 - **Status**: **COORDINATED ACTIVATION V1.28.1 SUCCESSFULLY COMPLETED — PERSISTENT HMAC KEY ADOPTED — DLQ ONE-SHOT PASS VERIFIED — ZERO MUTATIONS — PRODUCTION HEALTHY (HTTP 200) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 4.2 Motion 53: Post-Activation Production Verification & DLQ Readiness (Directive 38)
+- **Scope & Objectives**: Perform strict, read-only production verification following the live coordinated activation of v1.28.1; verify public HTTPS (`200 OK`), internal health (`/api/health`), container status, zero restarts (`RestartCount=0`), Caddy proxy error logs (zero 5xx during/after rollout), and PostgreSQL 16 health across all 21 Prisma migrations; audit all 10 financial ledger invariants and payment webhooks (0 incoming, 0 dropped, 0 retried); reconcile execution script provenance (authorized commit `1f02cc94` vs executed `0ff2e411`); investigate the root cause of DLQ worker `batchSize=10` log output; confirm 0 residual workers and inactive recurring timer; and deliver a definitive GO/NO-GO operational readiness recommendation under Master Rules 17 and 18.
+- **Target Surfaces**: Contabo VPS (`169.58.74.10`), `edclipse_web` (`77a2b87c1ebe`), `edclipse_postgres` (`fc309567a489`), `edclipse_caddy` (`07ba1d11c44e`), `PaymentDeadLetterJob`, `scripts/run_dlq_worker.ts`, `scripts/dist/run_dlq_worker.cjs`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy, 0 restarts, uptime >30m)
+- **Key Fingerprint Parity**: Host `.env.production` and Container `PAYMENT_INTERNAL_PROOF_SECRET` SHA-256: `ebc02fdc1b054f28eca19eab5afe429338de6d2168c549ab70728ab9cabd626c` (100% match).
+- **Audit Findings**:
+  1. **Production Health (PASS)**: Public HTTPS returns `200 OK` with full CSP/HSTS headers; internal health returns `{"status":"healthy","database":"connected"}`; `edclipse_web` has 0 restarts and 0 OOM kills; Caddy logged 0 5xx responses during and after rollout (pre-activation 502s traced to external automated vulnerability scanner `3.237.104.199`); PostgreSQL has been up >17 days with 10 active connections and all 21 migrations active (0 rolled back).
+  2. **Financial Integrity (PASS)**: 10/10 financial ledger invariants confirmed intact (8 Orders, 2 PaymentAttempts, 1 Enrollment, 5 Users, 0 DLQ jobs, 0 settled recon lines, 0 audit entries since cutover); 0 incoming payment webhooks during activation window; 0 dropped webhooks.
+  3. **Execution Provenance Reconciliation (PASS)**: Commit `0ff2e411` added `cd /home/edclipse/Edclipse` immediately post-lock to resolve SSH non-login working directory dependency on `/home/edclipse` (which had triggered a safe preflight abort in `1f02cc94` with zero state changes); SHA-256 `ce64d143...` verified on local and VPS.
+  4. **DLQ Worker Batch-Size Root Cause (IDENTIFIED)**: `scripts/run_dlq_worker.ts` parses `process.env.DLQ_WORKER_BATCH_SIZE` but does not check `process.argv` for `--batch-size`. Because `-e DLQ_WORKER_BATCH_SIZE=5` was omitted in `docker run`, the parser fell back to default `10`. Because `PaymentDeadLetterJob` was empty, this had zero impact on processing.
+  5. **Worker Dormancy (PASS)**: 0 residual containers, 0 residual processes, and systemd units `edclipse-dlq.timer`/`.service` absent/inactive.
+  6. **Readiness Recommendation**:
+     - Web Service (v1.28.1 with persistent secret): **GO** (Healthy, active traffic maintained).
+     - Recurring DLQ Automation: **NO-GO (STANDDOWN)** until worker CLI argument parser is patched, bundle recompiled, systemd units authored, and Founder authorization granted.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_POST_ACTIVATION_VERIFICATION_REPORT.md`
+- **Status**: **POST-ACTIVATION VERIFICATION COMPLETE — 100% PRODUCTION HEALTH & FINANCIAL INTEGRITY CONFIRMED — BATCH-SIZE ROOT CAUSE DIAGNOSED — DLQ WORKER STRICTLY DORMANT — RECURRING DLQ NO-GO STANDDOWN ENFORCED UNDER MASTER RULE 18**

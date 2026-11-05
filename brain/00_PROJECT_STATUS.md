@@ -1322,3 +1322,27 @@ The following verification gates represent outstanding real-world validation req
    - Public HTTPS verified (`HTTP/1.1 200 OK`).
    - Authoritative report authored: `EDCLIPSE_PHASE_4_2_COORDINATED_ACTIVATION_EXECUTION_REPORT.md`.
    - Master Rule 18 execution freeze re-engaged.
+
+
+## 43. Phase 4.2 Post-Activation Production Verification & DLQ Readiness (Directive 38)
+
+1. **Production Health & Infrastructure Verification**:
+   - Public HTTPS (`https://edclipse.com`): `HTTP/1.1 200 OK`, response fast, strict CSP/HSTS/Permissions security headers intact.
+   - Internal health endpoint (`/api/health`): `{"status":"healthy","database":"connected","uptime":1435+}`.
+   - Container Status: `edclipse_web` (`77a2b87c1ebe`) Up >30m, `RestartCount=0`, `OOMKilled=false`, `ExitCode=0`.
+   - Caddy Proxy Audit: Exactly 0 5xx responses between activation start (`08:37:36 UTC`) and present. Pre-activation 502s traced to external automated vulnerability scanner `3.237.104.199` sending malformed chunked multipart payloads.
+   - PostgreSQL 16: Up >17 days, 10 active connections, all 21 Prisma migrations active (`_prisma_migrations`), 0 rolled back.
+   - Host Telemetry: Load `0.14, 0.39, 0.39`, RAM `1.46 GiB` / `7.94 GiB`, Web container RAM `160.9 MiB` (6.28%).
+2. **Financial Integrity & Webhook Audit**:
+   - 10/10 financial ledger invariants confirmed intact (8 Orders, 2 PaymentAttempts, 1 Enrollment, 5 Users, 0 DLQ jobs, 0 settled recon lines, 0 audit entries since cutover).
+   - Payment webhooks: Exactly 0 incoming webhooks during activation window; 0 dropped webhooks, 0 unhandled retries.
+   - Persistent signing key adoption: SHA-256 `ebc02fdc1b054f28eca19eab5afe429338de6d2168c549ab70728ab9cabd626c` confirmed 100% identical between `.env.production` and `edclipse_web` environment (non-disclosing check).
+3. **Execution Provenance Reconciliation**:
+   - Executed script commit `0ff2e411` reconciled with authorized commit `1f02cc94`.
+   - Single difference: addition of `cd /home/edclipse/Edclipse` immediately post-lock to resolve SSH non-login working directory dependency on `/home/edclipse`, which had triggered a safe preflight abort in `1f02cc94` with zero state changes. SHA-256 `ce64d143...` verified on local and VPS.
+4. **DLQ Worker Batch-Size Root Cause**:
+   - Worker logged `batchSize=10` instead of `--batch-size 5` because `scripts/run_dlq_worker.ts` parses `process.env.DLQ_WORKER_BATCH_SIZE` and ignores `--batch-size` in `process.argv`. Because `-e DLQ_WORKER_BATCH_SIZE=5` was omitted from `docker run`, the parser fell back to default 10. Empty DLQ table meant zero operational impact.
+5. **Operational Standdown & Recommendation**:
+   - Web Service: **GO** (Healthy, active traffic maintained under v1.28.1 with persistent secret).
+   - Recurring DLQ Automation: **NO-GO (STANDDOWN)** until worker CLI argument parser is patched, bundle recompiled, systemd units authored, and Founder authorization granted.
+   - Master Rule 18 execution freeze remains strictly enforced.

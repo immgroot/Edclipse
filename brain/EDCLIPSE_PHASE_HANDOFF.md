@@ -2048,3 +2048,34 @@ Key Accomplishments:
    - Public HTTPS verified (`https://edclipse.com` -> `HTTP/1.1 200 OK`).
    - Authoritative report authored: `EDCLIPSE_PHASE_4_2_COORDINATED_ACTIVATION_EXECUTION_REPORT.md`.
    - Master Rule 18 execution freeze re-engaged. DLQ worker is strictly dormant.
+
+
+## 51. Phase 4.2 Post-Activation Verification & Operational Standdown Handoff (Directive 38)
+
+1. **Production Status & Release State**:
+   - Production Host: Contabo VPS `169.58.74.10` (Ubuntu 24.04 LTS).
+   - Web Container: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy, 0 restarts, uptime >30m).
+   - Database Container: `fc309567a489` (`postgres:16-alpine`, Up >17 days, healthy, 10 active connections, 21 migrations).
+   - Reverse Proxy: `07ba1d11c44e` (`caddy:2.8-alpine`, Up >2 weeks, 0 5xx responses during or post rollout).
+   - Public HTTPS: `https://edclipse.com` returning `HTTP/1.1 200 OK` with full security headers.
+2. **Persistent Signing Key Synchronization**:
+   - Dedicated CSPRNG 256-bit key in `.env.production` is adopted by `edclipse_web` with 100% SHA-256 fingerprint parity: `ebc02fdc1b054f28eca19eab5afe429338de6d2168c549ab70728ab9cabd626c`.
+   - Backup preserved at `.env.production.bak.20261105_083737` (mode `0600`).
+3. **Financial Ledger Invariants & Audit Records**:
+   - All 10 financial ledger invariants confirmed intact (8 Orders: 2 PROCESSING, 6 CANCELLED; 2 PaymentAttempts: AWAITING_PAYMENT; 1 Enrollment; 5 Users; 0 DLQ jobs; 0 settled recon lines; 0 unexpected audit entries).
+   - Webhook audit: 0 incoming payment webhooks during activation window, 0 dropped events, 0 unhandled retries.
+4. **Execution Provenance Reconciliation**:
+   - Reconciled commit `0ff2e411` with authorized commit `1f02cc94`.
+   - Difference: `cd /home/edclipse/Edclipse` added post-lock to resolve SSH non-login session working directory dependency on `$HOME`, which had safely aborted preflight in `1f02cc94` without modifying any state. Checksum parity (`ce64d143...`) verified.
+5. **DLQ Worker Batch-Size Root Cause & Dormancy**:
+   - Worker reported `batchSize=10` instead of `--batch-size 5` because `scripts/run_dlq_worker.ts` parses `process.env.DLQ_WORKER_BATCH_SIZE` and ignores `--batch-size` in `process.argv`.
+   - DLQ worker dormancy verified: 0 residual containers, 0 residual processes, and systemd DLQ units absent/inactive.
+   - Worker was NOT executed again.
+6. **Definitive Operational Readiness Recommendations**:
+   - Web Tier (v1.28.1 with persistent secret): **GO** (Maintain active production web service).
+   - Recurring DLQ Automation: **NO-GO (STANDDOWN)** pending remediation:
+     1. Patch `scripts/run_dlq_worker.ts` to parse `--batch-size <n>` from `process.argv`.
+     2. Rebuild production bundle `scripts/dist/run_dlq_worker.cjs` and verify checksum/permissions.
+     3. Package and author systemd timer/service units (`edclipse-dlq.timer`, `edclipse-dlq.service`) with explicit `DLQ_WORKER_BATCH_SIZE=5`.
+     4. Request explicit Founder Authorization under Master Rule 18 prior to any recurring activation.
+   - Master Rule 18 execution freeze strictly re-engaged. All automated mutations remain blocked.
