@@ -5734,3 +5734,38 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Stopped all execution before interactive sudo installation; strict Master Rule 18 standdown re-engaged.
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_INSTALLER_INTEGRATION_REPORT.md`
 - **Status**: **FINAL INSTALLER-TO-RUNNER INTEGRATION COMPATIBILITY VERIFIED (26/26 TESTS GREEN) — REAL RUNNER EXECUTION TESTED ACROSS ALL 5 FAILURE VECTORS — CRYPTOGRAPHIC PARITY CONFIRMED — UNITS DORMANT — PRODUCTION HEALTHY — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 4.2 Motion 60: Timer State Parser Remediation & Regression Verification (Directive 43C)
+- **Scope & Objectives**: Fulfill Founder Directive 43C following the November 5, 2026 12:31:35 UTC installer execution failure at Phase 3; resolve the root cause of string duplication (`disabled\n disabled`) caused by `systemctl is-enabled` returning exit code 1 with stdout `disabled` triggering fallback echo; verify that the automatic rollback successfully restored base state (staged units and transient drop-in purged, zero residual containers/processes, zero worker execution); verify web container health (`77a2b87c1ebe`), environment checksum, signing key parity, and 10/10 financial invariants remain unchanged; implement `validate_timer_state` in `scripts/install_dlq_systemd_units.sh` with clean systemctl output capture across Phase 1 (`preflight`), Phase 3 (`post-placement`), and Phase 5 (`post-execution`); explicitly categorize acceptable (`disabled`/`inactive`), unacceptable (`enabled`/`active`), and anomalous fail-closed states (`masked`, `failed`, unknown, command error); expand `tests/test_installer_fault_injection.sh` with Vector 7 reproducing the bug and verifying all 10 state transitions; verify 36/36 tests green on Contabo VPS; author `EDCLIPSE_PHASE_4_2_DLQ_INSTALLER_TIMER_STATE_CORRECTION_REPORT.md`; and re-engage strict Master Rule 18 standdown.
+- **Target Surfaces**: `scripts/install_dlq_systemd_units.sh`, `tests/test_installer_fault_injection.sh`, `EDCLIPSE_PHASE_4_2_DLQ_INSTALLER_TIMER_STATE_CORRECTION_REPORT.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy, 0 restarts, uptime >4.0h)
+- **Action Summary**:
+  1. **Production Incident & Rollback Audit (Directive 43C § 5 & § 6)**:
+     - Investigated installer failure at 12:31:35 UTC: Phase 1 (preflight) and Phase 2 (unit copy, chmod, daemon-reload, systemd-analyze verify) succeeded, but Phase 3 failed closed due to `disabled\n disabled` string duplication.
+     - Confirmed automatic rollback executed cleanly: `ls /etc/systemd/system/edclipse-dlq*` returned `No such file or directory`, transient drop-in `edclipse-dlq.service.d` was purged, timer remained dormant/uninstalled (`Unit edclipse-dlq.timer could not be found`).
+     - Confirmed zero DLQ worker executions: `logs/dlq_worker.log` absent, zero Docker worker containers.
+     - Confirmed production web container `77a2b87c1ebe` healthy (0 restarts, uptime >4 hours), HTTPS 200 OK on `https://edclipse.com`, `.env.production` MD5 intact (`12eff9a9...`), signing key fingerprint intact (`ebc02fdc...`), and all 10 financial invariants 100% green.
+  2. **Timer State Engine Remediation (Directive 43C § 1 - § 3)**:
+     - Identified root cause: `systemctl is-enabled` prints `disabled\n` and returns exit code 1 under standard systemd spec. Shell `|| echo "disabled"` appended fallback text to already valid status.
+     - Implemented `validate_timer_state()`: captures raw stdout cleanly with `|| true`, trims whitespace, completely eliminates fallback text appending.
+     - Explicitly partitioned states:
+       - Acceptable: `disabled` and `inactive` (and `not-found` in preflight).
+       - Unacceptable: `enabled` and `active` (aborts with fatal error specifically identifying timer violation).
+       - Anomalous (fail closed): `masked`, `failed`, empty string, command errors.
+     - Wired into Phase 1 (`preflight`), Phase 3 (`post-placement`), and Phase 5 (`post-execution`).
+  3. **Isolated Regression Test Battery (Vector 7, 36/36 Assertions Green on VPS)**:
+     - Added Vector 7 to `tests/test_installer_fault_injection.sh` with a mock `systemctl` reproducing authentic exit codes (disabled=1, inactive=3, not-found=4, etc.).
+     - Vector 7.1: Explicitly reproduces the old bug where `systemctl is-enabled ... || echo "disabled"` produced `disabled\ndisabled`.
+     - Vector 7.2: Verifies new clean capture yields single string `disabled`.
+     - Vectors 7.3 - 7.10: Validated acceptable states, unacceptable enabled/active rejections, masked/failed fail-closed handling, and command error aborts.
+     - Executed test suite on Contabo VPS: **36/36 passed (100% green)**.
+  4. **Cryptographic Parity & Master Rule 18 Standdown**:
+     - Cryptographic SHA-256 parity confirmed across local workspace, GitHub, and Contabo VPS for installer (`230612e9...`) and test suite (`396fb799...`).
+     - Stopped before interactive sudo execution; strict Master Rule 18 standdown re-engaged.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_INSTALLER_TIMER_STATE_CORRECTION_REPORT.md`
+- **Status**: **TIMER STATE PARSER REMEDIATION COMPLETE — 36/36 FAULT-INJECTION ASSERTIONS PASSED (100% GREEN) — BASE STATE RESTORATION VERIFIED POST-ROLLBACK — ZERO DLQ WORKER EXECUTIONS — PRODUCTION HEALTHY — MASTER RULE 18 STANDDOWN RE-ENGAGED**

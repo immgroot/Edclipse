@@ -2227,3 +2227,29 @@ Key Accomplishments:
    - Web container `77a2b87c1ebe` healthy (`HTTP/2 200 OK`, 0 restarts, uptime >3.3 hours).
    - 10/10 financial invariants verified intact.
    - Master Rule 18 execution freeze strictly maintained; stopped before interactive sudo execution.
+
+
+## 58. Phase 4.2 Timer State Parser Remediation & Regression Verification Handoff (Directive 43C)
+
+1. **Remediation & Incident Analysis**:
+   - Resolved the Phase 3 timer-state string duplication failure (`disabled\n disabled`) from the Nov 5, 2026 12:31:35 UTC installer run.
+   - Root cause: `systemctl is-enabled` returns exit code 1 with stdout `disabled`. Shell fallback `|| echo "disabled"` appended duplicate status to command substitution.
+   - Solution: Implemented `validate_timer_state()` in `scripts/install_dlq_systemd_units.sh` capturing clean stdout with `|| true` and zero fallback text appending.
+   - Validation Engine: Explicitly distinguishes acceptable (`disabled`/`inactive`), unacceptable (`enabled`/`active`), and anomalous fail-closed states (`masked`, `failed`, unknown, command error).
+2. **Automated Isolated Regression Battery (36 / 36 Assertions Green)**:
+   - Added Vector 7 to `tests/test_installer_fault_injection.sh` with a mock `systemctl` CLI.
+   - Reproduced the bug (Vector 7.1), proved clean capture (Vector 7.2), and verified all 8 edge-case state validations (Vectors 7.3 - 7.10).
+   - Executed on Contabo VPS in isolated temporary workspace: **36/36 passed (100% green)**.
+3. **Post-Rollback Production Status Verified**:
+   - Zero systemd units installed in `/etc/systemd/system/` (automatic rollback confirmed clean).
+   - Transient drop-in directory `edclipse-dlq.service.d` was completely purged.
+   - Zero DLQ worker executions occurred (`logs/dlq_worker.log` absent, zero Docker containers).
+   - Production web container `77a2b87c1ebe` continuously healthy (0 restarts, uptime >4.0 hours).
+   - Public HTTPS `https://edclipse.com` returning HTTP 200 OK.
+   - Environment MD5 (`12eff9a9...`), signing key fingerprint (`ebc02fdc...`), and all 10 financial invariants 100% green.
+4. **Cryptographic Checksum Audit**:
+   - `scripts/install_dlq_systemd_units.sh`: SHA-256 `230612e9bc3f03d3a3551e4ec9bc3960e34310cea36aac4d6ebc53c28f053505` (100% parity).
+   - `tests/test_installer_fault_injection.sh`: SHA-256 `396fb79991ac3f2bc51f6529564bdc562bdac96ffdc1d94075bf499ad7da6299` (100% parity).
+5. **Governance Invariant**:
+   - Zero systemd units installed in `/etc/systemd/system/`.
+   - Master Rule 18 execution freeze strictly maintained; stopped before interactive sudo execution.

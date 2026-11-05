@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# EDCLIPSE CLASSIC — STAGED DLQ SYSTEMD UNIT INSTALLATION & VERIFICATION (DIRECTIVE 43B)
+# EDCLIPSE CLASSIC — STAGED DLQ SYSTEMD UNIT INSTALLATION & VERIFICATION (DIRECTIVE 43C)
 # ==============================================================================
 # Installs edclipse-dlq.service and edclipse-dlq.timer into /etc/systemd/system/
 # Governed by Edclipse Master Rules 17 & 18.
@@ -17,6 +17,7 @@
 # 9. Current-invocation correlation via systemd InvocationID and log offset slicing
 # 10. Financial invariants asserted programmatically against pre-run baseline
 # 11. Runner telemetry verified against exact production fingerprints (Directive 43B)
+# 12. Robust timer-state parser without fallback text pollution (Directive 43C)
 # ==============================================================================
 
 set -euo pipefail
@@ -183,10 +184,95 @@ rollback_on_failure() {
 trap rollback_on_failure EXIT
 
 # ------------------------------------------------------------------------------
+# TIMER STATE VALIDATION ENGINE (DIRECTIVE 43C § 1 - § 3)
+# ------------------------------------------------------------------------------
+# Captures systemctl is-enabled and is-active states cleanly without appending
+# fallback text to valid statuses (Directive 43C § 2).
+# Explicitly distinguishes:
+#   - Acceptable: disabled and inactive
+#   - Unacceptable: enabled or active
+#   - Anomalous (fail closed): masked, failed, unknown, or command error
+# ------------------------------------------------------------------------------
+validate_timer_state() {
+  local context="$1"  # "preflight", "post-placement", or "post-execution"
+  local raw_enabled
+  local raw_active
+  local timer_enabled
+  local timer_active
+
+  # Capture systemctl output cleanly without appending fallback text (Directive 43C § 2)
+  raw_enabled=$(systemctl is-enabled edclipse-dlq.timer 2>/dev/null || true)
+  raw_active=$(systemctl is-active edclipse-dlq.timer 2>/dev/null || true)
+
+  # Trim leading/trailing whitespace and line breaks
+  timer_enabled=$(echo "${raw_enabled}" | tr -d '[:space:]')
+  timer_active=$(echo "${raw_active}" | tr -d '[:space:]')
+
+  echo "[+] Timer State Verification (${context}): is-enabled='${timer_enabled}', is-active='${timer_active}'"
+
+  # 1. Reject unacceptable enabled or active state (Directive 43C § 3)
+  if [ "${timer_enabled}" = "enabled" ]; then
+    echo "[-] FATAL: edclipse-dlq.timer is ENABLED (MANDATORY INVARIANT: Timer must remain strictly disabled)!" >&2
+    exit 1
+  fi
+  if [ "${timer_active}" = "active" ]; then
+    echo "[-] FATAL: edclipse-dlq.timer is ACTIVE (MANDATORY INVARIANT: Timer must remain strictly inactive)!" >&2
+    exit 1
+  fi
+
+  # 2. Fail closed on unknown, masked, failed or command errors (Directive 43C § 3)
+  if [ "${timer_enabled}" = "masked" ] || [ "${timer_active}" = "masked" ]; then
+    echo "[-] FATAL: edclipse-dlq.timer is MASKED (Enabled: '${timer_enabled}', Active: '${timer_active}'). Failing closed." >&2
+    exit 1
+  fi
+  if [ "${timer_enabled}" = "failed" ] || [ "${timer_active}" = "failed" ]; then
+    echo "[-] FATAL: edclipse-dlq.timer reports FAILED state (Enabled: '${timer_enabled}', Active: '${timer_active}'). Failing closed." >&2
+    exit 1
+  fi
+  if [ -z "${timer_enabled}" ] || [ -z "${timer_active}" ]; then
+    echo "[-] FATAL: Systemd reported empty timer state (Enabled: '${timer_enabled}', Active: '${timer_active}'). Failing closed." >&2
+    exit 1
+  fi
+
+  # 3. Context-specific acceptable states:
+  if [ "${context}" = "preflight" ]; then
+    # In preflight: if pre-existing, timer must be disabled; if not pre-existing, 'not-found' or 'disabled' is acceptable
+    if [ "${PRE_EXISTING_TIMER:-false}" = "true" ]; then
+      if [ "${timer_enabled}" != "disabled" ] || [ "${timer_active}" != "inactive" ]; then
+        echo "[-] FATAL: Pre-existing edclipse-dlq.timer is not dormant (Enabled: '${timer_enabled}', Active: '${timer_active}')! Failing closed." >&2
+        exit 1
+      fi
+    else
+      if [ "${timer_enabled}" != "not-found" ] && [ "${timer_enabled}" != "disabled" ]; then
+        echo "[-] FATAL: Unexpected timer enablement state in preflight: '${timer_enabled}'. Failing closed." >&2
+        exit 1
+      fi
+      if [ "${timer_active}" != "inactive" ]; then
+        echo "[-] FATAL: Unexpected timer active state in preflight: '${timer_active}'. Failing closed." >&2
+        exit 1
+      fi
+    fi
+  else
+    # In post-placement (Phase 3) and post-execution (Phase 5), the unit file has been placed in /etc/systemd/system/.
+    # Only strictly 'disabled' and strictly 'inactive' are acceptable.
+    if [ "${timer_enabled}" != "disabled" ]; then
+      echo "[-] FATAL: edclipse-dlq.timer is '${timer_enabled}' (must be strictly 'disabled')! Failing closed." >&2
+      exit 1
+    fi
+    if [ "${timer_active}" != "inactive" ]; then
+      echo "[-] FATAL: edclipse-dlq.timer is '${timer_active}' (must be strictly 'inactive')! Failing closed." >&2
+      exit 1
+    fi
+  fi
+
+  echo "  [PASS] edclipse-dlq.timer verified strictly acceptable (${context}: Enabled='${timer_enabled}', Active='${timer_active}')."
+}
+
+# ------------------------------------------------------------------------------
 # PHASE 1: MANDATORY PREFLIGHT CHECKS & BASELINE CAPTURE
 # ------------------------------------------------------------------------------
 echo "=============================================================================="
-echo "EDCLIPSE CLASSIC — STAGED DLQ AUTOMATION INSTALLER (DIRECTIVE 43A)"
+echo "EDCLIPSE CLASSIC — STAGED DLQ AUTOMATION INSTALLER (DIRECTIVE 43C)"
 echo "Timestamp: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
 echo "=============================================================================="
 
@@ -203,6 +289,9 @@ if [ -f "${SYSTEMD_DEST_DIR}/edclipse-dlq.timer" ]; then
   cp -p "${SYSTEMD_DEST_DIR}/edclipse-dlq.timer" "${BACKUP_DIR}/edclipse-dlq.timer"
   echo "  [INFO] Pre-existing edclipse-dlq.timer detected; backed up to ${BACKUP_DIR}."
 fi
+
+# 1.0b Pre-Installation Timer Dormancy Check (Directive 43C § 1)
+validate_timer_state "preflight"
 
 # 1.1 Source Unit Checksums
 ACTUAL_SERVICE_HASH=$(sha256sum "${SYSTEMD_SRC_DIR}/edclipse-dlq.service" | awk '{print $1}')
@@ -312,24 +401,12 @@ fi
 echo "  [PASS] systemd-analyze verify passed with 0 errors."
 
 # ------------------------------------------------------------------------------
-# PHASE 3: CONFIRM TIMER REMAINS DISABLED & INACTIVE
+# PHASE 3: CONFIRM TIMER REMAINS DISABLED & INACTIVE (DIRECTIVE 43C § 1 - § 3)
 # ------------------------------------------------------------------------------
 echo ""
 echo "[+] Phase 3: Verifying timer state (MANDATORY: Must be disabled and inactive)..."
 
-TIMER_ENABLED=$(systemctl is-enabled edclipse-dlq.timer 2>/dev/null || echo "disabled")
-TIMER_ACTIVE=$(systemctl is-active edclipse-dlq.timer 2>/dev/null || echo "inactive")
-
-if [ "${TIMER_ENABLED}" != "disabled" ]; then
-  echo "[-] FATAL: edclipse-dlq.timer is ${TIMER_ENABLED} (MUST be disabled)!" >&2
-  exit 1
-fi
-if [ "${TIMER_ACTIVE}" != "inactive" ]; then
-  echo "[-] FATAL: edclipse-dlq.timer is ${TIMER_ACTIVE} (MUST be inactive)!" >&2
-  exit 1
-fi
-
-echo "  [PASS] edclipse-dlq.timer verified strictly DISABLED and INACTIVE."
+validate_timer_state "post-placement"
 
 # ------------------------------------------------------------------------------
 # PHASE 4: INVOCATION-SCOPED TEMPORARY ENABLEMENT & SERVICE PASS (DIRECTIVE 43A § 2)
@@ -465,14 +542,8 @@ if [ "${POST_KEY_FP}" != "${EXPECTED_KEY_FP}" ]; then
 fi
 echo "  [PASS] Signing key fingerprint unchanged (${POST_KEY_FP:0:16}...)."
 
-# 5.12 Timer Remains Strictly Inactive
-POST_TIMER_ENABLED=$(systemctl is-enabled edclipse-dlq.timer 2>/dev/null || echo "disabled")
-POST_TIMER_ACTIVE=$(systemctl is-active edclipse-dlq.timer 2>/dev/null || echo "inactive")
-if [ "${POST_TIMER_ENABLED}" != "disabled" ] || [ "${POST_TIMER_ACTIVE}" != "inactive" ]; then
-  echo "[-] FATAL: Timer was activated during execution (Enabled: ${POST_TIMER_ENABLED}, Active: ${POST_TIMER_ACTIVE})!" >&2
-  exit 1
-fi
-echo "  [PASS] edclipse-dlq.timer confirmed strictly disabled and inactive."
+# 5.12 Timer Remains Strictly Inactive (Directive 43C § 1 - § 3)
+validate_timer_state "post-execution"
 
 # 5.13 Programmatic Financial Invariants Assertion against Baseline (Directive 43A § 4)
 echo ""

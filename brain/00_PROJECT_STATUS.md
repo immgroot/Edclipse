@@ -1513,3 +1513,40 @@ The following verification gates represent outstanding real-world validation req
    - Web container `77a2b87c1ebe` healthy (`HTTP/2 200 OK`, 0 restarts, uptime >3.3 hours).
    - 10/10 financial invariants verified intact.
    - Master Rule 18 execution freeze strictly maintained; stopped before interactive sudo execution.
+
+
+## 50. Phase 4.2 Timer State Parser Remediation & Regression Verification (Directive 43C)
+
+1. **Remediation Overview**:
+   - Scope: Fulfill Founder Directive 43C following the Nov 5, 2026 12:31:35 UTC installer execution failure at Phase 3 caused by timer-state string duplication (`disabled\n disabled`).
+   - Target Surfaces: `scripts/install_dlq_systemd_units.sh`, `tests/test_installer_fault_injection.sh`.
+   - Authorization: Targeted code correction and read-only production verification only — zero production changes, units dormant.
+2. **Post-Rollback Production Status Verified**:
+   - Automatic rollback confirmed 100% successful: `ls /etc/systemd/system/edclipse-dlq*` returned `No such file or directory`.
+   - Transient drop-in directory `edclipse-dlq.service.d` was completely purged.
+   - Zero DLQ worker executions occurred (`logs/dlq_worker.log` absent, zero Docker containers).
+   - Production web container `77a2b87c1ebe` continuously healthy (0 restarts, uptime >4 hours).
+   - Public HTTPS `https://edclipse.com` returning HTTP 200 OK.
+   - Environment MD5 (`12eff9a9...`), signing key fingerprint (`ebc02fdc...`), and all 10 financial invariants 100% green.
+3. **Timer State Engine Architecture**:
+   - Implemented `validate_timer_state()`: captures raw stdout without appending fallback text to valid statuses.
+   - Handles standard systemd behavior where `systemctl is-enabled` prints `disabled` and returns exit code 1.
+   - Explicitly partitions:
+     - Acceptable: `disabled` and `inactive` (and `not-found` in preflight).
+     - Unacceptable: `enabled` and `active` (aborts with fatal violation error).
+     - Anomalous (fail closed): `masked`, `failed`, empty string, command errors.
+   - Active across Phase 1 (`preflight`), Phase 3 (`post-placement`), and Phase 5 (`post-execution`).
+4. **Automated Isolated Regression Battery (36 / 36 Assertions Green)**:
+   - Added Vector 7 to `tests/test_installer_fault_injection.sh` with a mock `systemctl` simulating authentic exit codes.
+   - Vector 7.1 reproduced the bug where old logic captured `disabled\ndisabled`.
+   - Vector 7.2 verified clean capture of `disabled`.
+   - Vectors 7.3 - 7.10 verified clean passes for acceptable states and fail-closed behavior for enabled, active, masked, failed, and empty error states.
+   - Executed on Contabo VPS: **36/36 passed (100% green)**.
+5. **Cryptographic Checksum Audit**:
+   - `scripts/install_dlq_systemd_units.sh`: SHA-256 `230612e9bc3f03d3a3551e4ec9bc3960e34310cea36aac4d6ebc53c28f053505` (100% parity).
+   - `tests/test_installer_fault_injection.sh`: SHA-256 `396fb79991ac3f2bc51f6529564bdc562bdac96ffdc1d94075bf499ad7da6299` (100% parity).
+6. **Dormancy Maintained & Master Rule 18 Standdown**:
+   - Zero systemd units installed in `/etc/systemd/system/`.
+   - Web container `77a2b87c1ebe` healthy (`HTTP/2 200 OK`, 0 restarts, uptime >4.0 hours).
+   - 10/10 financial invariants verified intact.
+   - Master Rule 18 execution freeze strictly maintained; stopped before interactive sudo execution.

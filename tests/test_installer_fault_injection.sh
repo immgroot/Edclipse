@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# EDCLIPSE CLASSIC — STAGED DLQ INSTALLER FAULT-INJECTION TEST SUITE (DIRECTIVE 43B)
+# EDCLIPSE CLASSIC — STAGED DLQ INSTALLER FAULT-INJECTION TEST SUITE (DIRECTIVE 43C)
 # ==============================================================================
 # Verifies atomic installation, reliable rollback, configuration preservation,
 # current-invocation verification, real runner execution with mocked Docker,
-# and financial integrity assertions.
+# financial integrity assertions, and timer-state parser regression battery.
 # ==============================================================================
 
 set -euo pipefail
@@ -29,7 +29,7 @@ chmod 0700 "${TEST_ROOT}"
 trap 'rm -rf "${TEST_ROOT}" 2>/dev/null || true' EXIT
 
 echo "=============================================================================="
-echo "EDCLIPSE DLQ INSTALLER FAULT-INJECTION BATTERY (DIRECTIVE 43A)"
+echo "EDCLIPSE DLQ INSTALLER FAULT-INJECTION BATTERY (DIRECTIVE 43C)"
 echo "Test Workspace: ${TEST_ROOT}"
 echo "=============================================================================="
 
@@ -447,6 +447,210 @@ if [ -f "${FIN_SCRIPT}" ]; then
   set -e
   assert "Vector 6.4: Fails closed (exit 1) on settled reconciliation line discrepancy" '[ "${RECON_EXIT}" -ne 0 ]'
 fi
+
+# ------------------------------------------------------------------------------
+# TEST VECTOR 7: TIMER STATE PARSER REGRESSION & VALIDATION (DIRECTIVE 43C)
+# ------------------------------------------------------------------------------
+echo ""
+echo "[+] Vector 7: Timer state parser regression & validation battery (Directive 43C)..."
+
+# Setup mock systemctl binary
+MOCK_SYSCTL_BIN="${TEST_ROOT}/mock_sysctl_bin"
+mkdir -p "${MOCK_SYSCTL_BIN}"
+
+cat << 'EOF' > "${MOCK_SYSCTL_BIN}/systemctl"
+#!/usr/bin/env bash
+SUB="${1:-}"
+UNIT="${2:-}"
+
+case "${SUB}" in
+  is-enabled)
+    case "${MOCK_TIMER_ENABLED_MODE:-disabled_nonzero}" in
+      disabled_nonzero)
+        # Authentic systemd behavior: prints 'disabled' to stdout and exits with returncode 1
+        echo "disabled"
+        exit 1
+        ;;
+      enabled)
+        echo "enabled"
+        exit 0
+        ;;
+      masked)
+        echo "masked"
+        exit 1
+        ;;
+      not_found)
+        echo "not-found"
+        exit 4
+        ;;
+      empty_error)
+        exit 1
+        ;;
+      corrupted)
+        echo "corrupted_state_string"
+        exit 1
+        ;;
+      *)
+        echo "disabled"
+        exit 1
+        ;;
+    esac
+    ;;
+  is-active)
+    case "${MOCK_TIMER_ACTIVE_MODE:-inactive_nonzero}" in
+      inactive_nonzero)
+        # Authentic systemd behavior: prints 'inactive' to stdout and exits with returncode 3
+        echo "inactive"
+        exit 3
+        ;;
+      active)
+        echo "active"
+        exit 0
+        ;;
+      failed)
+        echo "failed"
+        exit 3
+        ;;
+      masked)
+        echo "masked"
+        exit 1
+        ;;
+      empty_error)
+        exit 1
+        ;;
+      corrupted)
+        echo "corrupted_state_string"
+        exit 3
+        ;;
+      *)
+        echo "inactive"
+        exit 3
+        ;;
+    esac
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+EOF
+chmod +x "${MOCK_SYSCTL_BIN}/systemctl"
+
+# Extract validate_timer_state function from production installer script
+EXTRACTED_FN=$(sed -n '/^validate_timer_state() {/,/^}/p' "${APP_DIR_TEST}/scripts/install_dlq_systemd_units.sh")
+
+# Vector 7.1: Reproduction of bug where fallback text produced duplicated 'disabled\ndisabled'
+OLD_CAPTURED=$(PATH="${MOCK_SYSCTL_BIN}:${PATH}" MOCK_TIMER_ENABLED_MODE="disabled_nonzero" bash -c 'systemctl is-enabled edclipse-dlq.timer 2>/dev/null || echo "disabled"')
+assert "Vector 7.1: Old parser reproduces duplicated 'disabled\ndisabled' string on exit 1" \
+  '[ "$(echo "${OLD_CAPTURED}" | grep -c "disabled")" -eq 2 ]'
+
+# Vector 7.2: New clean capture without fallback pollution
+RAW_CAPTURED=$(PATH="${MOCK_SYSCTL_BIN}:${PATH}" MOCK_TIMER_ENABLED_MODE="disabled_nonzero" bash -c 'raw=$(systemctl is-enabled edclipse-dlq.timer 2>/dev/null || true); echo "${raw}" | tr -d "[:space:]"')
+assert "Vector 7.2: New parser captures exact single status 'disabled' without fallback pollution" \
+  '[ "${RAW_CAPTURED}" = "disabled" ]'
+
+# Vector 7.3: Acceptable state (disabled exit 1, inactive exit 3) passes post-placement
+set +e
+V7_3_OUT=$(
+  PATH="${MOCK_SYSCTL_BIN}:${PATH}" \
+  MOCK_TIMER_ENABLED_MODE="disabled_nonzero" \
+  MOCK_TIMER_ACTIVE_MODE="inactive_nonzero" \
+  bash -c "${EXTRACTED_FN}; validate_timer_state 'post-placement'" 2>&1
+)
+V7_3_EXIT=$?
+set -e
+assert "Vector 7.3: Acceptable state (disabled exit 1, inactive exit 3) passes post-placement" \
+  '[ "${V7_3_EXIT}" -eq 0 ] && echo "${V7_3_OUT}" | grep -q "verified strictly acceptable"'
+
+# Vector 7.4: Acceptable preflight state (not-found, inactive) passes preflight
+set +e
+V7_4_OUT=$(
+  PATH="${MOCK_SYSCTL_BIN}:${PATH}" \
+  MOCK_TIMER_ENABLED_MODE="not_found" \
+  MOCK_TIMER_ACTIVE_MODE="inactive_nonzero" \
+  bash -c "${EXTRACTED_FN}; validate_timer_state 'preflight'" 2>&1
+)
+V7_4_EXIT=$?
+set -e
+assert "Vector 7.4: Acceptable preflight state (not-found, inactive) passes preflight" \
+  '[ "${V7_4_EXIT}" -eq 0 ] && echo "${V7_4_OUT}" | grep -q "verified strictly acceptable"'
+
+# Vector 7.5: Unacceptable enabled state (enabled exit 0) fails closed
+set +e
+V7_5_OUT=$(
+  PATH="${MOCK_SYSCTL_BIN}:${PATH}" \
+  MOCK_TIMER_ENABLED_MODE="enabled" \
+  MOCK_TIMER_ACTIVE_MODE="inactive_nonzero" \
+  bash -c "${EXTRACTED_FN}; validate_timer_state 'post-placement'" 2>&1
+)
+V7_5_EXIT=$?
+set -e
+assert "Vector 7.5: Unacceptable enabled state fails closed (exit 1)" \
+  '[ "${V7_5_EXIT}" -ne 0 ] && echo "${V7_5_OUT}" | grep -q "is ENABLED"'
+
+# Vector 7.6: Unacceptable active state (active exit 0) fails closed
+set +e
+V7_6_OUT=$(
+  PATH="${MOCK_SYSCTL_BIN}:${PATH}" \
+  MOCK_TIMER_ENABLED_MODE="disabled_nonzero" \
+  MOCK_TIMER_ACTIVE_MODE="active" \
+  bash -c "${EXTRACTED_FN}; validate_timer_state 'post-placement'" 2>&1
+)
+V7_6_EXIT=$?
+set -e
+assert "Vector 7.6: Unacceptable active state fails closed (exit 1)" \
+  '[ "${V7_6_EXIT}" -ne 0 ] && echo "${V7_6_OUT}" | grep -q "is ACTIVE"'
+
+# Vector 7.7: Anomalous masked state fails closed
+set +e
+V7_7_OUT=$(
+  PATH="${MOCK_SYSCTL_BIN}:${PATH}" \
+  MOCK_TIMER_ENABLED_MODE="masked" \
+  MOCK_TIMER_ACTIVE_MODE="inactive_nonzero" \
+  bash -c "${EXTRACTED_FN}; validate_timer_state 'post-placement'" 2>&1
+)
+V7_7_EXIT=$?
+set -e
+assert "Vector 7.7: Anomalous masked state fails closed (exit 1)" \
+  '[ "${V7_7_EXIT}" -ne 0 ] && echo "${V7_7_OUT}" | grep -q "is MASKED"'
+
+# Vector 7.8: Anomalous failed state fails closed
+set +e
+V7_8_OUT=$(
+  PATH="${MOCK_SYSCTL_BIN}:${PATH}" \
+  MOCK_TIMER_ENABLED_MODE="disabled_nonzero" \
+  MOCK_TIMER_ACTIVE_MODE="failed" \
+  bash -c "${EXTRACTED_FN}; validate_timer_state 'post-placement'" 2>&1
+)
+V7_8_EXIT=$?
+set -e
+assert "Vector 7.8: Anomalous failed state fails closed (exit 1)" \
+  '[ "${V7_8_EXIT}" -ne 0 ] && echo "${V7_8_OUT}" | grep -q "reports FAILED state"'
+
+# Vector 7.9: Command error / empty state fails closed
+set +e
+V7_9_OUT=$(
+  PATH="${MOCK_SYSCTL_BIN}:${PATH}" \
+  MOCK_TIMER_ENABLED_MODE="empty_error" \
+  MOCK_TIMER_ACTIVE_MODE="empty_error" \
+  bash -c "${EXTRACTED_FN}; validate_timer_state 'post-placement'" 2>&1
+)
+V7_9_EXIT=$?
+set -e
+assert "Vector 7.9: Command error / empty state fails closed (exit 1)" \
+  '[ "${V7_9_EXIT}" -ne 0 ] && echo "${V7_9_OUT}" | grep -q "empty timer state"'
+
+# Vector 7.10: Post-placement rejection of not-found (unit must be installed)
+set +e
+V7_10_OUT=$(
+  PATH="${MOCK_SYSCTL_BIN}:${PATH}" \
+  MOCK_TIMER_ENABLED_MODE="not_found" \
+  MOCK_TIMER_ACTIVE_MODE="inactive_nonzero" \
+  bash -c "${EXTRACTED_FN}; validate_timer_state 'post-placement'" 2>&1
+)
+V7_10_EXIT=$?
+set -e
+assert "Vector 7.10: Post-placement rejection of not-found fails closed (exit 1)" \
+  '[ "${V7_10_EXIT}" -ne 0 ] && echo "${V7_10_OUT}" | grep -q "must be strictly '\''disabled'\''"'
 
 echo ""
 echo "=============================================================================="
