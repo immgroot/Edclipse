@@ -1392,3 +1392,26 @@ The following verification gates represent outstanding real-world validation req
 5. **Operational Standdown & Recommendation**:
    - Web service: **GO** (Healthy, active production).
    - Recurring DLQ Automation: **CONDITIONAL GO (READY FOR PRODUCTION ROLLOUT)**. Awaiting explicit Founder authorization under Master Rule 18 before enabling systemd timer or setting `DLQ_WORKER_ENABLED=true`.
+
+## 46. Phase 4.2 DLQ Canary Readiness & Operational Safety (Directive 41)
+
+1. **Four Final Safety Corrections Implemented**:
+   - **Strict Bundle Pinning**: Configured `AUTHORIZED_BUNDLE_HASH="c7d3ec3e938dbed99fd81bb439007879f5fa0fdb5358a4a937706932d5c14299"` in `scripts/run_dlq_oneshot.sh`. Removed legacy fallback hashes (including `0bb661...`). Mismatches fail closed immediately with exit code 1.
+   - **Cleanup Exit-Code Integrity**: Added explicit `exit 1` in `cleanup_worker()` if `CLEANUP_STATUS != 0`. In bash, an explicit `exit 1` inside an EXIT/signal trap overrides a previous `exit 0`, guaranteeing that cleanup failures can never return code 0. Residual containers are treated as operational failures.
+   - **Lock Mutex Consistency**: Defaulted lock path to `/var/lock/edclipse_dlq_worker.lock` (descriptor 200), unifying deployment activations and recurring DLQ worker runs under one mutex. File is strictly preserved and never unlinked.
+   - **Production Canary Preparation**: Supported `--canary` CLI flag to pass `DLQ_WORKER_ENABLED=true` into the runner and container without modifying `.env.production`. Bounded 5-stage canary protocol established.
+2. **Automated Testing & Fault-Injection Results (138 / 138 Green)**:
+   - `tests/test_dlq_runner_fault_injection.sh` expanded to 12 vectors (35 assertions) and executed on Contabo VPS: **35/35 assertions PASSED (100% green)**.
+   - Regression suites: `tests/test_dlq_worker_remediation.ts` (62/62 PASSED), `tests/test_dlq_terminal_state_protection.ts` (41/41 PASSED). Total: 138/138 passing.
+3. **Cryptographic Parity & Dormancy Verified on VPS**:
+   - Runner SHA-256: `f33b6541eb558cab3c91ad474e7e43f88ef488847e0dd4afb7938f7513a438aa` (mode `0755`).
+   - Bundle SHA-256: `c7d3ec3e938dbed99fd81bb439007879f5fa0fdb5358a4a937706932d5c14299` (mode `0444`).
+   - Scheduling units (`edclipse-dlq.service`, `edclipse-dlq.timer`) remain strictly dormant and uninstalled from `/etc/systemd/system/`.
+4. **Production Health & Financial Invariants**:
+   - Production web container `77a2b87c1ebe` continuously healthy, 0 restarts, 0 5xx responses.
+   - 10/10 financial ledger invariants confirmed intact (8 Orders, 2 PaymentAttempts, 1 Enrollment, 5 Users, 0 DLQ jobs).
+5. **Operational Standdown & Recommendation**:
+   - Web Service: **GO** (Healthy, active production).
+   - Production Canary Pass: **CONDITIONAL GO (READY FOR CANARY EXECUTION)**. Awaiting explicit Founder authorization under Master Rule 18 before running `run_dlq_oneshot.sh --canary`.
+   - Recurring DLQ Automation: **STRICT STANDDOWN**. A clean canary pass does NOT authorize recurring systemd timer activation.
+

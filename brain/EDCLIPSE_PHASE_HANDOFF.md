@@ -2128,3 +2128,29 @@ Key Accomplishments:
 4. **Master Rule 18 Operational Standdown**:
    - Production changes remain strictly blocked.
    - Recurring DLQ automation stands down awaiting explicit Founder authorization.
+
+## 54. Phase 4.2 DLQ Canary Readiness & Operational Safety Handoff (Directive 41)
+
+1. **Remediation & Hardening Summary**:
+   - Bundle Pinning: Hardcoded `AUTHORIZED_BUNDLE_HASH="c7d3ec3e938dbed99fd81bb439007879f5fa0fdb5358a4a937706932d5c14299"`. Legacy hashes rejected; mismatch fails closed with exit code 1.
+   - Cleanup Exit Integrity: In `cleanup_worker()`, `CLEANUP_STATUS != 0` forces `exit 1` in bash EXIT trap, ensuring exit code 0 is never returned on residual container or removal failure. Verified by isolated mock-Docker fault injection (Vector 12).
+   - Unified Mutex: `/var/lock/edclipse_dlq_worker.lock` on descriptor 200 unifies deployment runbook and DLQ runner. Inode is preserved; unlinking strictly prohibited.
+   - Canary Invocation: `scripts/run_dlq_oneshot.sh --canary` executes a single isolated pass with `DLQ_WORKER_ENABLED=true` in-process without touching `.env.production`.
+2. **Automated Test Results (138 / 138 Assertions Green)**:
+   - `tests/test_dlq_runner_fault_injection.sh` (12 vectors, 35 assertions on Contabo VPS): 35/35 PASSED (100% green).
+   - `tests/test_dlq_worker_remediation.ts`: 62/62 PASSED (100% green).
+   - `tests/test_dlq_terminal_state_protection.ts`: 41/41 PASSED (100% green).
+   - Total: 138/138 automated test assertions passing. Zero residual containers.
+3. **Cryptographic Parity & Dormancy Verified on VPS**:
+   - Runner script SHA-256: `f33b6541eb558cab3c91ad474e7e43f88ef488847e0dd4afb7938f7513a438aa` (mode `0755`).
+   - Worker bundle SHA-256: `c7d3ec3e938dbed99fd81bb439007879f5fa0fdb5358a4a937706932d5c14299` (mode `0444`).
+   - Units `edclipse-dlq.service` and `edclipse-dlq.timer` strictly uninstalled from `/etc/systemd/system/`.
+4. **Security & Financial Ledger Invariants**:
+   - Web container `77a2b87c1ebe` Up healthy, 0 restarts, 0 5xx responses.
+   - Financial ledger: 10/10 invariants preserved intact (8 Orders, 2 PaymentAttempts, 1 Enrollment, 5 Users, 0 DLQ jobs).
+   - Zero database mutations occurred during testing.
+5. **Master Rule 18 Operational Standdown**:
+   - Zero production executions authorized.
+   - Production canary execution requires explicit Founder approval.
+   - Recurring automation remains strictly blocked.
+

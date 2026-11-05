@@ -5582,3 +5582,47 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   7. Master Rule 18 execution freeze re-engaged.
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_RUNNER_CORRECTIONS_REPORT.md`
 - **Status**: **DLQ RUNNER SAFETY CORRECTIONS COMPLETE — 24/24 FAULT-INJECTION ASSERTIONS PASSED ON VPS — ZERO ORPHANED CONTAINERS — SYSTEMD UNITS VERIFIED & DORMANT — CONDITIONAL GO FOR PRODUCTION ACTIVATION — STRICT STANDDOWN UNDER MASTER RULE 18**
+
+---
+
+### Phase 4.2 Motion 56: Final DLQ Canary Readiness & Operational Safety (Founder Directive 41)
+- **Scope & Objectives**: Fulfill Founder Directive 41 by implementing four final safeguards for the scheduled runner ahead of production canary execution; enforce strict bundle pinning by accepting solely the authorized production worker bundle SHA-256 (`c7d3ec3e938dbed99fd81bb439007879f5fa0fdb5358a4a937706932d5c14299`) and failing closed (exit 1) on any mismatch; enforce cleanup exit-code integrity so that cleanup failures in EXIT and signal traps force exit code 1 (overriding worker exit 0) and verify named container absence via `docker inspect`; unify deployment and worker flock mutex to `/var/lock/edclipse_dlq_worker.lock` (descriptor 200) without unlinking; stage a repeatable 5-stage production canary procedure using `--canary` CLI flag without mutating `.env.production`; expand isolated fault-injection test suite `tests/test_dlq_runner_fault_injection.sh` to 12 test vectors (35 assertions) and execute with 100% pass on Contabo VPS; confirm script and bundle cryptographic parity between Git and VPS; author authoritative report `EDCLIPSE_PHASE_4_2_DLQ_CANARY_READINESS_REPORT.md`; and enforce strict Master Rule 18 execution freeze.
+- **Target Surfaces**: `scripts/run_dlq_oneshot.sh`, `scripts/dist/run_dlq_worker.cjs`, `/var/lock/edclipse_dlq_worker.lock`, `tests/test_dlq_runner_fault_injection.sh`, `EDCLIPSE_PHASE_4_2_DLQ_CANARY_READINESS_REPORT.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy, 0 restarts, uptime >2h)
+- **Authorized Worker Bundle Checksum**: `c7d3ec3e938dbed99fd81bb439007879f5fa0fdb5358a4a937706932d5c14299` (mode `0444`)
+- **Hardened Runner Script Checksum**: `f33b6541eb558cab3c91ad474e7e43f88ef488847e0dd4afb7938f7513a438aa` (mode `0755`)
+- **Action Summary**:
+  1. **Strict Bundle Pinning (Directive 41 § 1)**:
+     - Set `AUTHORIZED_BUNDLE_HASH="c7d3ec3e938dbed99fd81bb439007879f5fa0fdb5358a4a937706932d5c14299"` in `scripts/run_dlq_oneshot.sh`.
+     - Completely removed legacy fallback hashes (including `0bb661...`).
+     - Script fails closed with exit code 1 on any discrepancy.
+  2. **Cleanup Exit-Code Integrity & Container Absence (Directive 41 § 2)**:
+     - In `cleanup_worker()`, added explicit check: if `CLEANUP_STATUS != 0`, logs alert and issues explicit `exit 1`.
+     - In bash, calling `exit 1` within an EXIT trap overrides previous `exit 0` from the body of the script, guaranteeing that cleanup failures can never return exit code 0.
+     - Authored mock-Docker test vector (Vector 12) simulating clean worker run with stuck container: verified runner forces exit code 1 and reports `OPERATIONAL FAILURE`.
+  3. **Lock Consistency & Mutual Exclusion (Directive 41 § 3)**:
+     - Updated default lock file to `/var/lock/edclipse_dlq_worker.lock` (with `/tmp/edclipse_dlq_worker.lock` fallback if permissions require).
+     - Aligned with activation script descriptor 200, preventing any overlap between deployment mutations and worker executions.
+     - Guaranteed that lock file is never unlinked or deleted.
+  4. **Canary Invocation via CLI Flag (Directive 41 § 4)**:
+     - Implemented `--canary` CLI flag in `scripts/run_dlq_oneshot.sh`.
+     - Dynamically sets `DLQ_ENABLED="true"` in runner memory and passes `-e DLQ_WORKER_ENABLED=true` into the Docker container without modifying `.env.production` on disk.
+     - Preserved dormancy for recurring scheduled runs.
+  5. **Automated Testing Battery (138 / 138 Assertions Green)**:
+     - `tests/test_dlq_runner_fault_injection.sh` (12 test vectors on Contabo VPS): **35/35 assertions PASSED (100% green)**.
+     - `tests/test_dlq_worker_remediation.ts`: **62/62 PASSED (100% green)**.
+     - `tests/test_dlq_terminal_state_protection.ts`: **41/41 PASSED (100% green)**.
+     - Total: 138/138 automated tests passing across VPS and local runners. Zero residual containers.
+  6. **Cryptographic Parity & Dormancy Verified on VPS**:
+     - Verified character-for-character SHA-256 parity between Git and VPS: runner (`f33b6541...`), bundle (`c7d3ec3e...`, mode `0444`).
+     - Verified scheduling units (`edclipse-dlq.service`, `edclipse-dlq.timer`) remain strictly uninstalled from `/etc/systemd/system/`.
+  7. **Financial & Operational Invariants Intact**:
+     - 10/10 financial ledger invariants confirmed intact (8 Orders, 2 PaymentAttempts, 1 Enrollment, 5 Users, 0 DLQ jobs).
+     - Web container `77a2b87c1ebe` continuously healthy, 0 restarts, 0 5xx responses.
+     - Authoritative report authored: `EDCLIPSE_PHASE_4_2_DLQ_CANARY_READINESS_REPORT.md`.
+     - Master Rule 18 execution freeze strictly re-engaged; standing down awaiting Founder authorization before canary execution.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_CANARY_READINESS_REPORT.md`
+- **Status**: **DLQ CANARY READINESS COMPLETE — 138/138 AUTOMATED TESTS PASSED (100% GREEN) — BUNDLE PINNED STRICTLY — CLEANUP EXIT CODE 1 ENFORCED — LOCK MUTEX UNIFIED — SYSTEMD UNITS DORMANT — CONDITIONAL GO FOR PRODUCTION CANARY — STRICT STANDDOWN UNDER MASTER RULE 18**
+

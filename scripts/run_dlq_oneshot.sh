@@ -22,9 +22,9 @@
 
 set -euo pipefail
 
-LOCK_FILE="${LOCK_FILE:-/run/lock/edclipse_dlq.lock}"
-if [ "${LOCK_FILE}" = "/run/lock/edclipse_dlq.lock" ] && [ ! -w "/run/lock" ] 2>/dev/null; then
-  LOCK_FILE="/tmp/edclipse_dlq.lock"
+LOCK_FILE="${LOCK_FILE:-/var/lock/edclipse_dlq_worker.lock}"
+if [ "${LOCK_FILE}" = "/var/lock/edclipse_dlq_worker.lock" ] && [ ! -w "/var/lock" ] 2>/dev/null && [ ! -w "/run/lock" ] 2>/dev/null; then
+  LOCK_FILE="/tmp/edclipse_dlq_worker.lock"
 fi
 exec 200>"${LOCK_FILE}"
 
@@ -50,7 +50,11 @@ if [ "${ENV_PERMS}" != "600" ]; then
 fi
 
 # 2. Disabled-by-default control
-DLQ_ENABLED=$(grep '^DLQ_WORKER_ENABLED=' "${ENV_FILE}" 2>/dev/null | cut -d= -f2 | tr -d '\r\n"' || echo "false")
+DLQ_ENABLED="${DLQ_WORKER_ENABLED:-$(grep '^DLQ_WORKER_ENABLED=' "${ENV_FILE}" 2>/dev/null | cut -d= -f2 | tr -d '\r\n"' || echo "false")}"
+if [ "${1:-}" = "--canary" ]; then
+  DLQ_ENABLED="true"
+  echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] [DLQ Runner] CANARY MODE: Explicit --canary flag detected. Executing single controlled pass."
+fi
 if [ "${DLQ_ENABLED}" != "true" ]; then
   echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] [DLQ Runner] DLQ_WORKER_ENABLED is not 'true'. Worker is disabled by default. Exiting (0)."
   exit 0
@@ -70,11 +74,10 @@ if [ ! -f "${BUNDLE_FILE}" ]; then
   exit 1
 fi
 
-EXPECTED_BUNDLE_HASH="${EXPECTED_BUNDLE_HASH:-c7d3ec3e938dbed99fd81bb439007879f5fa0fdb5358a4a937706932d5c14299}"
+AUTHORIZED_BUNDLE_HASH="c7d3ec3e938dbed99fd81bb439007879f5fa0fdb5358a4a937706932d5c14299"
+EXPECTED_BUNDLE_HASH="${EXPECTED_BUNDLE_HASH:-${AUTHORIZED_BUNDLE_HASH}}"
 ACTUAL_BUNDLE_HASH=$(sha256sum "${BUNDLE_FILE}" | awk '{print $1}')
-if [ "${ACTUAL_BUNDLE_HASH}" != "${EXPECTED_BUNDLE_HASH}" ] && \
-   [ "${ACTUAL_BUNDLE_HASH}" != "c7d3ec3e938dbed99fd81bb439007879f5fa0fdb5358a4a937706932d5c14299" ] && \
-   [ "${ACTUAL_BUNDLE_HASH}" != "0bb661163ce5604f15300fbdbfc5c40b35c31f043bb9f31313177230b3c4c5ae" ]; then
+if [ "${ACTUAL_BUNDLE_HASH}" != "${EXPECTED_BUNDLE_HASH}" ]; then
   echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] [DLQ Runner] ERROR: Worker bundle checksum mismatch! Expected ${EXPECTED_BUNDLE_HASH}, got ${ACTUAL_BUNDLE_HASH}. Aborting." >&2
   exit 1
 fi
@@ -101,6 +104,10 @@ cleanup_worker() {
     if docker inspect "${CONTAINER_NAME}" >/dev/null 2>&1; then
       echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] [DLQ Runner] OPERATIONAL FAILURE: Container '${CONTAINER_NAME}' is still present in Docker engine post-cleanup!" >&2
       CLEANUP_STATUS=1
+    fi
+    if [ "${CLEANUP_STATUS}" -ne 0 ]; then
+      echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] [DLQ Runner] [ALERT] Container cleanup failure detected in ${trap_sig} handler (CLEANUP_STATUS=${CLEANUP_STATUS}). Forcing non-zero exit code 1." >&2
+      exit 1
     fi
   fi
 }
