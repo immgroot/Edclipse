@@ -5487,4 +5487,8 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      * Post-start failure safety: once new process starts (`NEW_PROCESS_STARTED=true`), automatic key reversion is strictly prohibited, persistent key is preserved, and manual recovery is reported.
      * Verified all 4 pre-start failure paths (database check failure, backup failure, secret generation failure, Compose validation failure) and post-start invariants via isolated fault-injection battery on Ubuntu 24.04 VPS (6/6 PASS).
      * Verified character-for-character SHA-256 parity between local and VPS script (`d2aa8fadd472...`).
+* Early Deployment Concurrency Lock: moved `flock -n 200` acquisition on `/var/lock/edclipse_dlq_worker.lock` to immediately after `--confirm` authorization check, guarding all 10 stages, fail-safe recovery, and worker cleanup under a single continuous lock.
+     * Trap Non-Interference Guard: enforced `[ "${LOCK_ACQUIRED:-false}" != "true" ]` bypass in `fail_safe_cleanup()`, guaranteeing that blocked concurrent invocations exit immediately with zero mutations and zero trap side effects on the running authorized deployment.
+     * Verified concurrency blocking, trap isolation, and lock reacquisition on Ubuntu 24.04 VPS (4/4 PASS).
+     * Verified local and remote script character-for-character SHA-256 parity (`3723311723a7...`).
 - **Status**: **DIRECTIVE 37 SAFETY CORRECTIONS COMPLETE — REAL PAYMENT-WRITE QUIESCENCE VERIFIED — STABLE OS LOCKING INVARIANT VERIFIED — CLEANUP & SUCCESS GATES HARDENED — SINGLE EXECUTION SCRIPT STAGED WITH --CONFIRM INTERLOCK — CONDITIONAL GO RECOMMENDED — STRICT STANDDOWN UNDER MASTER RULE 18**

@@ -2021,6 +2021,10 @@ Key Accomplishments:
      * Post-start failures strictly preserve persistent key and alert Founder for manual recovery.
      * Isolated fault-injection tests (database check failure, backup failure, secret append failure, Compose validation failure) 100% passed on VPS.
      * Script SHA-256 character-for-character parity verified (`d2aa8fadd472...`).
+   * Early exclusive deployment lock: acquired immediately post-confirm, held across all 10 stages.
+     * Trap non-interference: unacquired invocations exit immediately with zero mutations.
+     * Isolated concurrency and trap isolation tests 100% passed on VPS.
+     * Script SHA-256 character-for-character parity verified (`3723311723a7...`).
    6. **Operational State & Master Rule 18 Execution Freeze**:
    - Zero production secrets provisioned, zero containers recreated, zero worker runs executed, and zero database mutations performed.
    - Production container `96db18149860` continuous uptime >43 hours (healthy, 0 restarts).

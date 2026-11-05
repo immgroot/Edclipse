@@ -12,8 +12,25 @@ if [ "${1:-}" != "--confirm" ]; then
   exit 1
 fi
 
+# ------------------------------------------------------------------------------
+# EXCLUSIVE DEPLOYMENT & DLQ ACTIVATION LOCK ACQUISITION
+# ------------------------------------------------------------------------------
+LOCK_FILE="/var/lock/edclipse_dlq_worker.lock"
+touch "${LOCK_FILE}"
+chmod 0600 "${LOCK_FILE}"
+
+exec 200>"${LOCK_FILE}"
+if ! flock -n 200; then
+  echo "ABORT: Another deployment or DLQ worker process holds the exclusive lock." >&2
+  echo "Exclusive lock on ${LOCK_FILE} could not be acquired." >&2
+  echo "Terminating immediately with ZERO production mutations or side effects." >&2
+  exit 1
+fi
+LOCK_ACQUIRED=true
+
 START_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 echo "=== EDCLIPSE PRODUCTION ACTIVATION ROLLOUT (START: ${START_TIME}) ==="
+echo "[LOCK ACQUIRED] Exclusive deployment lock held on ${LOCK_FILE} across all 10 stages."
 
 # ------------------------------------------------------------------------------
 # FAIL-SAFE STATE MACHINE TRACKING & TRAP HANDLER
@@ -24,11 +41,15 @@ NEW_PROCESS_STARTED=false
 CONFIG_BACKUP_EXISTS=false
 BACKUP_FILE=""
 WORKER_CONTAINER="edclipse_dlq_worker_oneshot"
-LOCK_FILE="/var/lock/edclipse_dlq_worker.lock"
 
 fail_safe_cleanup() {
   local code=$?
   trap - EXIT INT TERM
+
+  # Safety Invariant: If this invocation did not acquire the lock, touch nothing!
+  if [ "${LOCK_ACQUIRED:-false}" != "true" ]; then
+    exit ${code}
+  fi
 
   # 1. Normal successful termination: do not modify state or services
   if [ "${DEPLOY_SUCCESS}" = "true" ] && [ ${code} -eq 0 ]; then
@@ -88,7 +109,7 @@ fail_safe_cleanup() {
     echo "Further rollout is STOPPED. Report immediately to Founder for manual recovery." >&2
   fi
 
-  # Stable lock descriptor 200 (if acquired) is closed automatically upon exit.
+  # Stable lock descriptor 200 closes automatically upon process exit.
   # The lock file /var/lock/edclipse_dlq_worker.lock is NEVER unlinked.
   exit ${code}
 }
@@ -240,11 +261,7 @@ echo "[STAGE 7 PASS] Worker bundle SHA-256 and permissions verified."
 # STAGE 8: CONTROLLED DLQ ONE-SHOT EXECUTION (BATCH SIZE 5, STRICT MODE)
 # ------------------------------------------------------------------------------
 echo "--- STAGE 8: Executing controlled one-shot DLQ pass (Batch Size 5) ---"
-touch "${LOCK_FILE}"
-chmod 0600 "${LOCK_FILE}"
-
-exec 200>"${LOCK_FILE}"
-flock -n 200 || { echo "CRITICAL: Could not acquire flock on ${LOCK_FILE}"; exit 1; }
+echo "Exclusive deployment lock on descriptor 200 (${LOCK_FILE}) continuously held."
 
 set +e
 timeout 60 docker run \

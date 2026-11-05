@@ -119,6 +119,18 @@ sequenceDiagram
 
 ---
 
+## 3. Early Deployment Lock Acquisition & Concurrency Invariant
+
+### 3.1 Vulnerability of Late Lock Acquisition
+Acquiring the exclusive lock only at Stage 8 created a race window: two concurrent script invocations could independently execute Stage 2 (stopping `edclipse_web`), Stage 3 (generating and appending secrets to `.env.production`), and Stage 5 (recreating `edclipse_web`) before serializing at the worker pass.
+
+### 3.2 Early Lock Invariant & Trap Non-Interference
+To guarantee absolute mutual exclusion across the entire rollout:
+1. **Immediate Acquisition**: `flock -n 200` on `/var/lock/edclipse_dlq_worker.lock` is acquired immediately after verifying the `--confirm` flag, **before** any preflight checks, container drains, configuration writes, or worker invocations.
+2. **Continuous Hold**: The same stable file descriptor (200) is held open continuously through all 10 stages, fail-safe recovery, and container cleanup.
+3. **Trap Non-Interference**: `fail_safe_cleanup()` checks `[ "${LOCK_ACQUIRED:-false}" != "true" ]`. If a concurrent invocation fails to acquire the lock, it aborts immediately with exit code 1 without running any container cleanup, service recovery, or file reversion, guaranteeing zero interference with the authorized active deployment.
+4. **Stable Inode Preservation**: The lock file is **never unlinked (`rm`)**, preventing inode race conditions.
+
 ## 3. Correct OS Locking Invariant (Stable File Inode)
 
 ### 3.1 The Flaw of Lock File Unlinking
