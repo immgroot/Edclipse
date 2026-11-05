@@ -5626,3 +5626,40 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_CANARY_READINESS_REPORT.md`
 - **Status**: **DLQ CANARY READINESS COMPLETE — 138/138 AUTOMATED TESTS PASSED (100% GREEN) — BUNDLE PINNED STRICTLY — CLEANUP EXIT CODE 1 ENFORCED — LOCK MUTEX UNIFIED — SYSTEMD UNITS DORMANT — CONDITIONAL GO FOR PRODUCTION CANARY — STRICT STANDDOWN UNDER MASTER RULE 18**
 
+---
+
+### Phase 4.2 Motion 57: Controlled Production DLQ Canary Execution (Founder Directive 42)
+- **Scope & Objectives**: Fulfill Founder Directive 42 by executing exactly one controlled production canary pass of the Payment Dead-Letter Queue (DLQ) worker against live production on Contabo VPS (`169.58.74.10`); complete mandatory 10-gate preflight (v1.28.1 health, PostgreSQL migrations, worker bundle SHA-256 `c7d3ec...`, mode `0444`, lock path `/var/lock/edclipse_dlq_worker.lock`, signing key fingerprint `ebc02fdc...`, zero residual containers, zero systemd units in `/etc/systemd/system/`, 10-point financial baseline); execute `/home/edclipse/Edclipse/scripts/run_dlq_oneshot.sh --canary` under exclusive flock descriptor 200; dynamically supply `DLQ_WORKER_ENABLED=true` in memory with zero mutations to `.env.production`; record worker exit code, cleanup status, claimed/resolved/retrying/quarantined job counts, container absence, process absence, and Caddy logs; audit all 10 financial ledger invariants post-execution; confirm systemd units remain dormant; author authoritative report `EDCLIPSE_PHASE_4_2_PRODUCTION_DLQ_CANARY_EXECUTION_REPORT.md`; synchronize governance documentation; and enforce strict Master Rule 18 execution freeze.
+- **Target Surfaces**: Contabo VPS (`169.58.74.10`), `scripts/run_dlq_oneshot.sh`, `scripts/dist/run_dlq_worker.cjs`, `PaymentDeadLetterJob`, `edclipse_web` container (`77a2b87c1ebe`), `EDCLIPSE_PHASE_4_2_PRODUCTION_DLQ_CANARY_EXECUTION_REPORT.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy, 0 restarts, uptime >2h)
+- **Worker Bundle Checksum**: `c7d3ec3e938dbed99fd81bb439007879f5fa0fdb5358a4a937706932d5c14299` (mode `0444`)
+- **Key Fingerprint Parity**: `ebc02fdc1b054f28eca19eab5afe429338de6d2168c549ab70728ab9cabd626c` (100% match)
+- **Action Summary**:
+  1. **Mandatory Preflight (Directive 42 § 1)**:
+     - All 10 preflight gates verified and passed (100% green). Public HTTPS `HTTP/2 200 OK`; internal health `database: connected`; web container `77a2b87c1ebe` healthy with 0 restarts; PostgreSQL has all 21 migrations applied; worker bundle SHA-256 confirmed `c7d3ec...;` permissions `0444`; shared lock path `/var/lock/edclipse_dlq_worker.lock` writable; signing key fingerprint confirmed `ebc02fdc...`; 0 residual containers and 0 processes; systemd DLQ units uninstalled from `/etc/systemd/system/`; `.env.production` MD5 recorded (`12eff9a9d554096450400cec20ab5a37`).
+  2. **Authorized Canary Invocation (Directive 42 § 2)**:
+     - Executed `/home/edclipse/Edclipse/scripts/run_dlq_oneshot.sh --canary` under exclusive flock descriptor 200 on `/var/lock/edclipse_dlq_worker.lock`.
+     - Flag `--canary` dynamically set `DLQ_ENABLED="true"` for the process, injecting `-e DLQ_WORKER_ENABLED=true` into Docker. `.env.production` was not touched.
+     - Worker spawned container on `edclipse_internal_net` with `--memory 512m`, `--cpus 1.0`, and CLI flags `--batch-size 5 --strict`.
+  3. **Runtime Execution & Telemetry (Directive 42 § 3)**:
+     - Worker process `dlq-worker-cad6004dde6c-1` initialized cleanly: `batchSize=5`, `isDaemon=false`.
+     - Processing pass completed in **730 ms**: claimed=0, resolved=0, retrying=0, quarantined=0.
+     - Raw worker exit code: 0.
+     - Cleanup exit status: 0. Named container removed and verified absent.
+     - Total runner exit code: 0.
+  4. **Post-Execution Verification (Directive 42 § 3)**:
+     - 0 residual containers, 0 orphan worker processes.
+     - `.env.production` MD5: `12eff9a9d554096450400cec20ab5a37` (100% unchanged).
+     - Web container `77a2b87c1ebe` uninterrupted: continuous uptime >2h, 0 restarts, `HTTP/2 200 OK`.
+     - Caddy proxy: 0 5xx responses logged during the canary window.
+     - Signing key fingerprint preserved (`ebc02fdc...`).
+     - Financial ledger: 10/10 invariants verified intact (8 Orders, 2 PaymentAttempts, 1 Enrollment, 5 Users, 0 DLQ jobs, 0 settled lines).
+  5. **Dormancy Maintained & Master Rule 18 Standdown (Directive 42 § 4 & § 5)**:
+     - Confirmed `edclipse-dlq.service` and `edclipse-dlq.timer` remain strictly uninstalled from `/etc/systemd/system/`.
+     - Authoritative report authored: `EDCLIPSE_PHASE_4_2_PRODUCTION_DLQ_CANARY_EXECUTION_REPORT.md`.
+     - Master Rule 18 execution freeze strictly re-engaged; clean canary does NOT authorize recurring automation.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_PRODUCTION_DLQ_CANARY_EXECUTION_REPORT.md`
+- **Status**: **CONTROLLED PRODUCTION DLQ CANARY COMPLETED (100% CLEAN: WORKER EXIT 0, CLEANUP STATUS 0, PASS IN 730ms, 0 MUTATIONS, 10/10 FINANCIAL INVARIANTS INTACT) — UNITS STRICTLY DORMANT — PRODUCTION HEALTHY — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+

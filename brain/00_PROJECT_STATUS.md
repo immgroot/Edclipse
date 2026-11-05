@@ -1415,3 +1415,38 @@ The following verification gates represent outstanding real-world validation req
    - Production Canary Pass: **CONDITIONAL GO (READY FOR CANARY EXECUTION)**. Awaiting explicit Founder authorization under Master Rule 18 before running `run_dlq_oneshot.sh --canary`.
    - Recurring DLQ Automation: **STRICT STANDDOWN**. A clean canary pass does NOT authorize recurring systemd timer activation.
 
+## 47. Phase 4.2 Controlled Production DLQ Canary Execution (Directive 42)
+
+1. **Canary Execution Overview**:
+   - Authorized Scope: Exactly ONE production DLQ worker pass pursuant to Founder Directive 42.
+   - Invocation: `/home/edclipse/Edclipse/scripts/run_dlq_oneshot.sh --canary` executed on Contabo VPS (`169.58.74.10`) under exclusive `flock` descriptor 200 on `/var/lock/edclipse_dlq_worker.lock`.
+   - In-Process Flag: `--canary` supplied `DLQ_WORKER_ENABLED=true` in runner memory without modifying `.env.production` (`md5sum: 12eff9a9d554096450400cec20ab5a37` byte-for-byte identical before and after).
+2. **Worker Processing Telemetry**:
+   - Worker ID: `dlq-worker-cad6004dde6c-1`.
+   - Batch Size: 5 (enforced by CLI parser `--batch-size 5`).
+   - Strict Mode: `true` (`--strict`).
+   - Execution Duration: **730 ms** (claimed=0, resolved=0, retrying=0, quarantined=0).
+   - Worker Exit Code: **0**.
+   - Cleanup Status: **0**.
+   - Overall Runner Exit Code: **0**.
+3. **Zero Platform Side Effects & Health Verification**:
+   - Web Container `77a2b87c1ebe`: Continuous uptime >2 hours, **0 restarts**, **0 crashes**, `HTTP/2 200 OK`.
+   - Caddy Proxy: Exactly **0 5xx responses** during the execution window.
+   - Signing Key: Fingerprint `ebc02fdc1b054f28eca19eab5afe429338de6d2168c549ab70728ab9cabd626c` strictly preserved (zero rotation).
+   - Zero database migrations or schema mutations.
+   - Zero residual worker containers or orphan background processes.
+4. **Post-Canary Financial Invariants (10/10 Intact)**:
+   - 8 Orders: 2 PROCESSING ($6.48 USD), 6 CANCELLED ($120.00 USD).
+   - 2 PaymentAttempts: both AWAITING_PAYMENT, 0 PAID.
+   - 1 Enrollment, 0 SubscriptionPeriods.
+   - 5 Users: total wallet balance 0 USD.
+   - 0 duplicate active enrollments.
+   - 0 settled orders or settled payment attempts.
+   - 0 audit entries since cutover.
+   - 0 settled reconciliation lines, 0 batches.
+   - 0 DLQ jobs (0 pending, 0 non-pending).
+5. **Dormancy Maintained & Master Rule 18 Standdown**:
+   - Systemd units (`edclipse-dlq.service`, `edclipse-dlq.timer`) remain strictly uninstalled from `/etc/systemd/system/`.
+   - In accordance with Founder Directive 42, a successful canary pass does NOT authorize recurring DLQ automation.
+   - All production modification remains strictly frozen awaiting separate Founder authorization.
+

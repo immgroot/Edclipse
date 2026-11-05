@@ -2154,3 +2154,26 @@ Key Accomplishments:
    - Production canary execution requires explicit Founder approval.
    - Recurring automation remains strictly blocked.
 
+## 55. Phase 4.2 Controlled Production DLQ Canary Execution Handoff (Directive 42)
+
+1. **Canary Execution Deliverables**:
+   - Single authorized DLQ pass executed at 2026-11-05 10:37:36 UTC via `/home/edclipse/Edclipse/scripts/run_dlq_oneshot.sh --canary`.
+   - Exclusive deployment lock held on descriptor 200 (`/var/lock/edclipse_dlq_worker.lock`).
+   - In-memory `--canary` flag bypassed dormancy with zero mutations to `.env.production` (MD5 `12eff9a9d554096450400cec20ab5a37` identical).
+   - Worker executed on `edclipse_internal_net` with `--memory 512m` and `--cpus 1.0`.
+2. **Recorded Telemetry & Metrics**:
+   - Worker ID: `dlq-worker-cad6004dde6c-1`
+   - Batch size: 5, strict mode: true
+   - Processing duration: 730 ms (claimed=0, resolved=0, retrying=0, quarantined=0)
+   - Worker exit code: 0, cleanup exit status: 0, runner exit code: 0
+   - Residual containers: 0, residual processes: 0
+   - Caddy 5xx errors: 0
+3. **Platform Health & Financial Integrity**:
+   - Production web container `77a2b87c1ebe` Up 2+ hours (healthy, 0 restarts, HTTP/2 200 OK).
+   - Signing key fingerprint unchanged (`ebc02fdc...`).
+   - 10/10 financial ledger invariants confirmed intact (8 Orders, 2 PaymentAttempts, 1 Enrollment, 5 Users, 0 DLQ jobs).
+4. **Dormancy & Governance Invariant**:
+   - Units `edclipse-dlq.service` and `edclipse-dlq.timer` strictly uninstalled from `/etc/systemd/system/`.
+   - Authoritative report authored: `EDCLIPSE_PHASE_4_2_PRODUCTION_DLQ_CANARY_EXECUTION_REPORT.md`.
+   - Under Master Rule 18, engineering re-engages strict standdown; recurring automation is NOT authorized without separate Founder authorization.
+
