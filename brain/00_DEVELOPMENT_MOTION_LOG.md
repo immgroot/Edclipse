@@ -6180,3 +6180,50 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   5. **Master Rule 18 Standdown**: Zero production mutations executed; standing down awaiting Founder interactive activation review and authorization.
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_ACTIVATION_SAFETY_REPORT.md`
 - **Status**: **ACTIVATION RUNNER HARDENED — FAULT-INJECTION BATTERY 100% GREEN (69/69 PASS) — INVOCATION IDENTITY & MONOTONICITY ENFORCED — ROLLBACK INTEGRITY VERIFIED — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 4.2 Motion 72: Final Rollback Atomicity Correction (Directive 50B)
+- **Scope & Objectives**: Fulfill Founder Directive 50B under development, isolated fault-injection testing, and documentation authorization; resolve final installation/rollback atomicity issues in `scripts/activate_dlq_watchdog.sh`:
+  1. Fix the interruption window between unit-file rename and setting the installation tracking flag by setting tracking flags prior to atomic move operations.
+  2. Ensure rollback removes every newly created unit file even if installation was interrupted before bookkeeping completed (`[ "$SERVICE_PREEXISTED" != "true" ] && { [ "$SERVICE_COPIED" = "true" ] || [ -e "${SERVICE_DEST}" ]; }`).
+  3. Guarantee strict preservation of all pre-existing systemd unit files without modification or deletion.
+  4. Count and report any failure to stop the watchdog service, remove temporary files, disable the timer, or reload systemd.
+  5. Add executable fault-injection tests covering:
+     - Interruption immediately after service-file rename (exit 130, service uninstalled, timer never installed).
+     - Interruption immediately after timer-file rename (exit 130, service uninstalled, timer uninstalled).
+     - Failure to stop the watchdog service during rollback (warning reported, failures counted).
+     - Failure to remove temporary files during rollback (warning reported, failures counted).
+     - Preservation of pre-existing units (service and timer).
+     - Successful end-to-end activation after corrections (happy path).
+  6. Re-run complete behavioral fault-injection suite on Contabo VPS (`169.58.74.10`) and verify exact pass/fail counts (85/85 PASS, 100% green).
+  7. Re-engage Master Rule 18 standdown.
+- **Target Surfaces**: `scripts/activate_dlq_watchdog.sh`, `tests/test_watchdog_activation_fault_injection.sh`, `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_ROLLBACK_ATOMICITY_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >18h, 0 restarts)
+- **Active DLQ Timer**: `edclipse-dlq.timer` (enabled & active, 15-minute schedule `*:0/15`, next trigger registered)
+- **Action Summary**:
+  1. **Interruption Window Eliminated**:
+     - Pre-rename flag setting (`SERVICE_COPIED=true` / `TIMER_COPIED=true` immediately before `sudo mv`) guarantees zero window where a unit is renamed but unflagged.
+     - Rollback unit file removal hardened with decoupled existence check (`if [ "$SERVICE_PREEXISTED" != "true" ] && { [ "$SERVICE_COPIED" = "true" ] || [ -e "${SERVICE_DEST}" ]; }; then`) ensuring files created prior to bookkeeping completion are unconditionally uninstalled.
+  2. **Rollback Failure Tracking Hardened**:
+     - Service stop during rollback (`sudo systemctl stop "${SERVICE_NAME}"`) explicitly checks for failure and increments `rollback_failures`.
+     - Temporary file removal (`sudo rm -f "${tmp_file}"`) explicitly iterates existing `.tmp` files, checks for removal failure, and increments `rollback_failures`.
+     - Step 7 verifies temporary files no longer exist on disk.
+  3. **Fault-Injection Test Battery Expanded (85 / 85 Assertions Green)**:
+     - Added mock hooks in `mock_bin/sudo` for `interrupt_after_service_rename`, `interrupt_after_timer_rename`, and `fail_rm_tmp`.
+     - Added mock hook in `mock_bin/systemctl` for `fail_stop_${unit}`.
+     - Section 4 expanded from 6 assertions to 22 assertions:
+       * Pre-existing timer preservation: 3/3 PASS
+       * Pre-existing service preservation: 3/3 PASS
+       * Interruption after service rename: 4/4 PASS
+       * Interruption after timer rename: 3/3 PASS
+       * Service stop failure reporting: 3/3 PASS
+       * Temporary file removal failure reporting: 3/3 PASS
+       * Partial `.tmp` file cleanup: 1/1 PASS
+       * Start failure triggers rollback: 2/2 PASS
+     - Suite executed on Contabo VPS (`169.58.74.10`): **85 passed, 0 failed (100% green)**.
+  4. **Master Rule 18 Standdown**: Zero production mutations executed; activation runner held awaiting Founder interactive execution.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_ROLLBACK_ATOMICITY_REPORT.md`
+- **Status**: **ROLLBACK ATOMICITY RESOLVED — POST-RENAME WINDOW ELIMINATED — FAULT-INJECTION BATTERY 100% GREEN (85/85 PASS) — MASTER RULE 18 STANDDOWN RE-ENGAGED**

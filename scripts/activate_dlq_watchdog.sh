@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# EDCLIPSE CLASSIC — STAGE 1 PRODUCTION DLQ WATCHDOG ACTIVATION & VERIFICATION (50A)
+# EDCLIPSE CLASSIC — STAGE 1 PRODUCTION DLQ WATCHDOG ACTIVATION & VERIFICATION (50B)
 # ==============================================================================
 # Target: Controlled installation and scheduled observation of edclipse-dlq-watchdog.timer
-# Governance: Edclipse Master Rule 17 & Master Rule 18 (Founder Directives 50 & 50A)
+# Governance: Edclipse Master Rule 17 & Master Rule 18 (Founder Directives 50, 50A, 50B)
 #
-# Mandatory Operational Controls (Directive 50A):
+# Mandatory Operational Controls (Directives 50, 50A, 50B):
 # 1. Non-root user guard: Must be executed as 'edclipse' (NEVER 'sudo bash ...')
 # 2. Strict --confirm command-line interlock required
 # 3. Exact SHA-256 pinning for unit definitions and watchdog scripts
 # 4. Comprehensive read-only Pre-Activation Gate (fail-closed on web restarts != 0,
 #    HTTP != 200, container state != running, destination unit conflict, checksums)
-# 5. Atomic installation with rollback integrity: tracks pre-existing files,
-#    never deletes pre-existing units, removes partial/tmp files, verifies rollback
-#    outcome explicitly, and preserves signal exit codes (130 on INT, 143 on TERM).
+# 5. Atomic installation with rollback integrity: eliminates interruption windows
+#    between unit-file renames and bookkeeping, removes every newly created unit file
+#    even if bookkeeping was interrupted, preserves all pre-existing systemd files,
+#    counts and reports any failure to stop service, remove temporary files, disable timer,
+#    or reload systemd, and preserves signal exit codes (130 on INT, 143 on TERM).
 # 6. Scheduled-pass identity: authentic timer-triggered passes, distinct non-empty
 #    InvocationIDs, strictly monotonic timestamps, correlated log slices.
 # 7. Full 6-dimension verification, financial integrity (10/10 PASS), zero residual
@@ -158,15 +160,33 @@ rollback() {
     fi
   fi
 
-  # 3. Stop service if running
-  echo "[*] Stopping ${SERVICE_NAME} if active..."
-  sudo systemctl stop "${SERVICE_NAME}" 2>/dev/null || true
+  # 3. Stop watchdog service if active or installed
+  if [ "$SERVICE_PREEXISTED" != "true" ]; then
+    local svc_active
+    svc_active=$(systemctl is-active "${SERVICE_NAME}" 2>/dev/null || echo "inactive")
+    if [ "${svc_active}" = "active" ] || [ "${svc_active}" = "activating" ] || [ "$SERVICE_COPIED" = "true" ] || [ -e "${SERVICE_DEST}" ]; then
+      echo "[*] Stopping ${SERVICE_NAME}..."
+      if ! sudo systemctl stop "${SERVICE_NAME}" 2>/dev/null; then
+        echo "[-] WARNING: Failed to stop ${SERVICE_NAME}" >&2
+        rollback_failures=$((rollback_failures + 1))
+      fi
+    fi
+  fi
 
   # 4. Remove temporary / partially created files
-  sudo rm -f "${SERVICE_DEST}.tmp" "${TIMER_DEST}.tmp" 2>/dev/null || true
+  for tmp_file in "${SERVICE_DEST}.tmp" "${TIMER_DEST}.tmp"; do
+    if [ -e "${tmp_file}" ] || [ -L "${tmp_file}" ]; then
+      echo "[*] Removing temporary file: ${tmp_file}..."
+      if ! sudo rm -f "${tmp_file}" 2>/dev/null; then
+        echo "[-] WARNING: Failed to remove temporary file: ${tmp_file}" >&2
+        rollback_failures=$((rollback_failures + 1))
+      fi
+    fi
+  done
 
   # 5. Remove unit files created by this run ONLY (never touch pre-existing)
-  if [ "$SERVICE_COPIED" = "true" ] && [ "$SERVICE_PREEXISTED" != "true" ]; then
+  # Handles cases where installation was interrupted before bookkeeping completed
+  if [ "$SERVICE_PREEXISTED" != "true" ] && { [ "$SERVICE_COPIED" = "true" ] || [ -e "${SERVICE_DEST}" ]; }; then
     echo "[*] Removing installed ${SERVICE_DEST}..."
     if ! sudo rm -f "${SERVICE_DEST}" 2>/dev/null; then
       echo "[-] WARNING: Failed to remove ${SERVICE_DEST}" >&2
@@ -174,7 +194,7 @@ rollback() {
     fi
   fi
 
-  if [ "$TIMER_COPIED" = "true" ] && [ "$TIMER_PREEXISTED" != "true" ]; then
+  if [ "$TIMER_PREEXISTED" != "true" ] && { [ "$TIMER_COPIED" = "true" ] || [ -e "${TIMER_DEST}" ]; }; then
     echo "[*] Removing installed ${TIMER_DEST}..."
     if ! sudo rm -f "${TIMER_DEST}" 2>/dev/null; then
       echo "[-] WARNING: Failed to remove ${TIMER_DEST}" >&2
@@ -214,6 +234,13 @@ rollback() {
     echo "[-] ERROR: ${TIMER_DEST} still exists after rollback!" >&2
     rollback_failures=$((rollback_failures + 1))
   fi
+
+  for tmp_file in "${SERVICE_DEST}.tmp" "${TIMER_DEST}.tmp"; do
+    if [ -e "${tmp_file}" ] || [ -L "${tmp_file}" ]; then
+      echo "[-] ERROR: Temporary file ${tmp_file} still exists after rollback!" >&2
+      rollback_failures=$((rollback_failures + 1))
+    fi
+  done
 
   # 8. Verify existing DLQ worker timer remains active and healthy
   echo "[*] Verifying existing edclipse-dlq.timer status after rollback..."
@@ -378,14 +405,15 @@ ACTIVATION_START_EPOCH=$(date +%s)
 
 echo "[*] Copying unit files atomically to ${SYSTEMD_DIR}..."
 # Use .tmp + atomic move to avoid leaving corrupted partial files on abort
+# Set tracking flags before move to eliminate post-rename interruption window (Directive 50B § 1)
 sudo cp "${SERVICE_SRC}" "${SERVICE_DEST}.tmp"
-sudo mv "${SERVICE_DEST}.tmp" "${SERVICE_DEST}"
 SERVICE_COPIED=true
+sudo mv "${SERVICE_DEST}.tmp" "${SERVICE_DEST}"
 SERVICE_INSTALLED=true
 
 sudo cp "${TIMER_SRC}" "${TIMER_DEST}.tmp"
-sudo mv "${TIMER_DEST}.tmp" "${TIMER_DEST}"
 TIMER_COPIED=true
+sudo mv "${TIMER_DEST}.tmp" "${TIMER_DEST}"
 TIMER_INSTALLED=true
 
 echo "[*] Setting ownership to root:root and permissions to 0644..."

@@ -167,11 +167,38 @@ EOF
   echo "${p2_date}" > "${mock_state}/pass2_exit"
 
   # Mock binaries
-  cat << 'EOF' > "${mock_bin}/sudo"
+  cat << EOF > "${mock_bin}/sudo"
 #!/usr/bin/env bash
-if [ "$1" = "-v" ]; then exit 0; fi
-if [ "$1" = "chown" ]; then exit 0; fi
-exec "$@"
+if [ "\$1" = "-v" ]; then exit 0; fi
+if [ "\$1" = "chown" ]; then exit 0; fi
+
+state_dir="${mock_state}"
+
+if [ "\$1" = "rm" ] && [ -f "\${state_dir}/fail_rm_tmp" ]; then
+  for arg in "\$@"; do
+    if [[ "\$arg" == *".tmp"* ]]; then
+      exit 1
+    fi
+  done
+fi
+
+if [ "\$1" = "mv" ]; then
+  /bin/mv "\$2" "\$3"
+  ret=\$?
+  if [ -f "\${state_dir}/interrupt_after_service_rename" ] && [[ "\$3" == *"edclipse-dlq-watchdog.service" ]]; then
+    rm -f "\${state_dir}/interrupt_after_service_rename"
+    kill -INT \$PPID 2>/dev/null || true
+    exit 130
+  fi
+  if [ -f "\${state_dir}/interrupt_after_timer_rename" ] && [[ "\$3" == *"edclipse-dlq-watchdog.timer" ]]; then
+    rm -f "\${state_dir}/interrupt_after_timer_rename"
+    kill -INT \$PPID 2>/dev/null || true
+    exit 130
+  fi
+  exit \$ret
+fi
+
+exec "\$@"
 EOF
   chmod +x "${mock_bin}/sudo"
 
@@ -333,7 +360,7 @@ case "\$cmd" in
     ;;
   stop)
     unit="\$1"
-    if [ -f "\${state_dir}/fail_stop" ]; then exit 1; fi
+    if [ -f "\${state_dir}/fail_stop" ] || [ -f "\${state_dir}/fail_stop_\${unit}" ]; then exit 1; fi
     echo "inactive" > "\${state_dir}/\${unit}.active"
     exit 0
     ;;
@@ -447,21 +474,70 @@ assert_contains "Destination conflict error message logged" "${OUT_V6}" "Conflic
 assert "Pre-existing unit in destination is NOT overwritten" "[ \"\$(cat '${V6_DIR}/systemd/edclipse-dlq-watchdog.service')\" = 'PRE-EXISTING-CUSTOM-CONTENT' ]"
 
 # ------------------------------------------------------------------------------
-# SECTION 4: ATOMIC COPY, PARTIAL COPY & ROLLBACK INTEGRITY (Directive 50A § 1)
+# SECTION 4: ATOMIC COPY, PARTIAL COPY & ROLLBACK INTEGRITY (Directive 50A & 50B)
 # ------------------------------------------------------------------------------
 echo ""
 echo "--- Section 4: Atomic Copy & Rollback Integrity ---"
 
-# Test 4.1: Pre-existing units are NEVER deleted during rollback
-V7_DIR=$(setup_mock_env "v3_preserve_preexisting")
+# Test 4.1: Pre-existing timer unit is NEVER deleted during rollback
+V7_DIR=$(setup_mock_env "v3_preserve_preexisting_timer")
 echo "EXISTING-TIMER-NEVER-DELETE" > "${V7_DIR}/systemd/edclipse-dlq-watchdog.timer"
 EXIT_V7=0
 OUT_V7=$(PATH="${V7_DIR}/bin:${PATH}" APP_DIR="${V7_DIR}/app" SYSTEMD_DEST_DIR="${V7_DIR}/systemd" SKIP_USER_CHECK="true" bash "${SCRIPT_UNDER_TEST}" --confirm 2>&1) || EXIT_V7=$?
-assert_equals "Conflict aborts cleanly" "1" "${EXIT_V7}"
+assert_equals "Timer conflict aborts cleanly" "1" "${EXIT_V7}"
 assert "Pre-existing timer unit preserved during rollback" "[ -f '${V7_DIR}/systemd/edclipse-dlq-watchdog.timer' ]"
 assert "Pre-existing timer content preserved intact" "[ \"\$(cat '${V7_DIR}/systemd/edclipse-dlq-watchdog.timer')\" = 'EXISTING-TIMER-NEVER-DELETE' ]"
 
-# Test 4.2: Partial / temporary unit files are deterministically cleaned up on rollback
+# Test 4.2: Pre-existing service unit is NEVER deleted during rollback (Directive 50B § 3)
+V7B_DIR=$(setup_mock_env "v3_preserve_preexisting_service")
+echo "EXISTING-SERVICE-NEVER-DELETE" > "${V7B_DIR}/systemd/edclipse-dlq-watchdog.service"
+EXIT_V7B=0
+OUT_V7B=$(PATH="${V7B_DIR}/bin:${PATH}" APP_DIR="${V7B_DIR}/app" SYSTEMD_DEST_DIR="${V7B_DIR}/systemd" SKIP_USER_CHECK="true" bash "${SCRIPT_UNDER_TEST}" --confirm 2>&1) || EXIT_V7B=$?
+assert_equals "Service conflict aborts cleanly" "1" "${EXIT_V7B}"
+assert "Pre-existing service unit preserved during rollback" "[ -f '${V7B_DIR}/systemd/edclipse-dlq-watchdog.service' ]"
+assert "Pre-existing service content preserved intact" "[ \"\$(cat '${V7B_DIR}/systemd/edclipse-dlq-watchdog.service')\" = 'EXISTING-SERVICE-NEVER-DELETE' ]"
+
+# Test 4.3: Interruption immediately after service-file rename (Directive 50B § 1 & § 5)
+V_INT_SVC=$(setup_mock_env "v3_int_service_rename")
+touch "${V_INT_SVC}/state/interrupt_after_service_rename"
+EXIT_INT_SVC=0
+OUT_INT_SVC=$(PATH="${V_INT_SVC}/bin:${PATH}" APP_DIR="${V_INT_SVC}/app" SYSTEMD_DEST_DIR="${V_INT_SVC}/systemd" SKIP_USER_CHECK="true" bash "${SCRIPT_UNDER_TEST}" --confirm 2>&1) || EXIT_INT_SVC=$?
+assert_equals "Interruption after service rename exits 130" "130" "${EXIT_INT_SVC}"
+assert "Service unit uninstalled after interrupted service rename" "[ ! -f '${V_INT_SVC}/systemd/edclipse-dlq-watchdog.service' ]"
+assert "Service tmp file cleaned up after interrupted service rename" "[ ! -f '${V_INT_SVC}/systemd/edclipse-dlq-watchdog.service.tmp' ]"
+assert "Timer unit was never created on interrupted service rename" "[ ! -f '${V_INT_SVC}/systemd/edclipse-dlq-watchdog.timer' ]"
+
+# Test 4.4: Interruption immediately after timer-file rename (Directive 50B § 1 & § 5)
+V_INT_TMR=$(setup_mock_env "v3_int_timer_rename")
+touch "${V_INT_TMR}/state/interrupt_after_timer_rename"
+EXIT_INT_TMR=0
+OUT_INT_TMR=$(PATH="${V_INT_TMR}/bin:${PATH}" APP_DIR="${V_INT_TMR}/app" SYSTEMD_DEST_DIR="${V_INT_TMR}/systemd" SKIP_USER_CHECK="true" bash "${SCRIPT_UNDER_TEST}" --confirm 2>&1) || EXIT_INT_TMR=$?
+assert_equals "Interruption after timer rename exits 130" "130" "${EXIT_INT_TMR}"
+assert "Service unit uninstalled after interrupted timer rename" "[ ! -f '${V_INT_TMR}/systemd/edclipse-dlq-watchdog.service' ]"
+assert "Timer unit uninstalled after interrupted timer rename" "[ ! -f '${V_INT_TMR}/systemd/edclipse-dlq-watchdog.timer' ]"
+
+# Test 4.5: Failure to stop watchdog service during rollback (Directive 50B § 4 & § 5)
+V_FAIL_SVC_STOP=$(setup_mock_env "v3_fail_service_stop")
+touch "${V_FAIL_SVC_STOP}/state/fail_stop_edclipse-dlq-watchdog.service"
+touch "${V_FAIL_SVC_STOP}/state/fail_enable"
+EXIT_FAIL_SVC_STOP=0
+OUT_FAIL_SVC_STOP=$(PATH="${V_FAIL_SVC_STOP}/bin:${PATH}" APP_DIR="${V_FAIL_SVC_STOP}/app" SYSTEMD_DEST_DIR="${V_FAIL_SVC_STOP}/systemd" SKIP_USER_CHECK="true" bash "${SCRIPT_UNDER_TEST}" --confirm 2>&1) || EXIT_FAIL_SVC_STOP=$?
+assert_equals "Service stop failure exits non-zero" "1" "${EXIT_FAIL_SVC_STOP}"
+assert_contains "Failure to stop watchdog service is reported" "${OUT_FAIL_SVC_STOP}" "WARNING: Failed to stop edclipse-dlq-watchdog.service"
+assert_contains "Rollback failures counted on service stop error" "${OUT_FAIL_SVC_STOP}" "CRITICAL: Rollback encountered [0-9]+ errors"
+
+# Test 4.6: Failure to remove temporary files during rollback (Directive 50B § 4 & § 5)
+V_FAIL_RM_TMP=$(setup_mock_env "v3_fail_rm_tmp")
+touch "${V_FAIL_RM_TMP}/systemd/edclipse-dlq-watchdog.service.tmp"
+touch "${V_FAIL_RM_TMP}/state/fail_rm_tmp"
+echo "500" > "${V_FAIL_RM_TMP}/state/curl_http_code"
+EXIT_FAIL_RM_TMP=0
+OUT_FAIL_RM_TMP=$(PATH="${V_FAIL_RM_TMP}/bin:${PATH}" APP_DIR="${V_FAIL_RM_TMP}/app" SYSTEMD_DEST_DIR="${V_FAIL_RM_TMP}/systemd" SKIP_USER_CHECK="true" bash "${SCRIPT_UNDER_TEST}" --confirm 2>&1) || EXIT_FAIL_RM_TMP=$?
+assert_equals "Failure to remove temporary files exits non-zero" "1" "${EXIT_FAIL_RM_TMP}"
+assert_contains "Failure to remove temporary files is reported" "${OUT_FAIL_RM_TMP}" "WARNING: Failed to remove temporary file"
+assert_contains "Rollback failures counted on temporary file removal error" "${OUT_FAIL_RM_TMP}" "CRITICAL: Rollback encountered [0-9]+ errors"
+
+# Test 4.7: Partial / temporary unit files are deterministically cleaned up on rollback
 V8_DIR=$(setup_mock_env "v3_tmp_cleanup")
 touch "${V8_DIR}/systemd/edclipse-dlq-watchdog.service.tmp"
 touch "${V8_DIR}/systemd/edclipse-dlq-watchdog.timer.tmp"
@@ -470,7 +546,7 @@ EXIT_V8=0
 OUT_V8=$(PATH="${V8_DIR}/bin:${PATH}" APP_DIR="${V8_DIR}/app" SYSTEMD_DEST_DIR="${V8_DIR}/systemd" SKIP_USER_CHECK="true" bash "${SCRIPT_UNDER_TEST}" --confirm 2>&1) || EXIT_V8=$?
 assert "Partial .tmp files cleaned up during rollback" "[ ! -f '${V8_DIR}/systemd/edclipse-dlq-watchdog.service.tmp' ] && [ ! -f '${V8_DIR}/systemd/edclipse-dlq-watchdog.timer.tmp' ]"
 
-# Test 4.3: Rollback failure reporting when rollback step fails
+# Test 4.8: Rollback failure reporting when rollback step fails
 V9_DIR=$(setup_mock_env "v3_rollback_failure")
 touch "${V9_DIR}/state/fail_disable"
 touch "${V9_DIR}/state/fail_start"

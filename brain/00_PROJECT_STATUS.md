@@ -1887,3 +1887,30 @@ The following verification gates represent outstanding real-world validation req
 5. **Operational Verdict**:
    - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_ACTIVATION_SAFETY_REPORT.md` (root, `brain/`, and artifact).
    - Status: **NO-GO FOR ACTIVATION RUNNER EXECUTION — AWAITING FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.
+
+
+## 62. Phase 4.2 Final Rollback Atomicity Correction (Directive 50B)
+
+1. **Directive 50B Authorization & Scope**:
+   - Authorized Scope: Development, isolated fault-injection testing, and documentation only.
+   - Core Invariant: "Master Rule 18 standdown remains active."
+   - Objective: Resolve final installation/rollback atomicity issues in `scripts/activate_dlq_watchdog.sh`.
+2. **Key Corrections Implemented (`scripts/activate_dlq_watchdog.sh`)**:
+   - Interruption window eliminated: Setting `SERVICE_COPIED=true` and `TIMER_COPIED=true` prior to `sudo mv` eliminates the post-rename interruption window.
+   - Bookkeeping-independent unit removal: Rollback checks `if [ "$SERVICE_PREEXISTED" != "true" ] && { [ "$SERVICE_COPIED" = "true" ] || [ -e "${SERVICE_DEST}" ]; }; then`, ensuring newly created files are uninstalled even if bookkeeping was interrupted.
+   - Pre-existing unit preservation: Pre-existing systemd units (`SERVICE_PREEXISTED=true`, `TIMER_PREEXISTED=true`) are strictly protected from modification or deletion during abort or rollback.
+   - Comprehensive failure tracking: Rollback counts and reports failures to stop watchdog service (`sudo systemctl stop "${SERVICE_NAME}"`), remove temporary files (`sudo rm -f "${tmp_file}"`), disable timer (`sudo systemctl disable "${TIMER_NAME}"`), or reload daemon (`sudo systemctl daemon-reload`).
+   - Rollback state verification: Explicitly verifies temporary files and newly created units do not remain on disk after rollback.
+3. **Executable Fault-Injection Suite (`tests/test_watchdog_activation_fault_injection.sh`)**:
+   - Added mock hooks in `mock_bin/sudo` and `mock_bin/systemctl` for rename interruptions, service stop failures, and `.tmp` removal errors.
+   - Expanded Section 4 test battery with dedicated test cases covering:
+     * Interruption immediately after service-file rename (exit code 130, unit removed, timer never created).
+     * Interruption immediately after timer-file rename (exit code 130, service & timer units removed).
+     * Failure to stop watchdog service during rollback (warning reported, failures counted).
+     * Failure to remove temporary files during rollback (warning reported, failures counted).
+     * Preservation of pre-existing timer and service units without modification.
+     * End-to-end happy path activation.
+   - Re-executed complete test battery on Contabo VPS (`169.58.74.10`): **85 passed, 0 failed (100% green)**.
+4. **Final Operational Verdict**:
+   - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_ROLLBACK_ATOMICITY_REPORT.md` (root, `brain/`, and artifact).
+   - Status: **NO-GO FOR PRODUCTION ACTIVATION — AWAITING FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.
