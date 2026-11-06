@@ -2535,3 +2535,37 @@ Key Accomplishments:
 5. **Interactive Execution Runbook Delivered**:
    - Command: `cd /home/edclipse/Edclipse && bash scripts/activate_dlq_watchdog.sh --confirm`.
    - Master Rule 18 standdown re-engaged awaiting Founder terminal execution.
+
+
+## 69. Phase 4.2 Production Watchdog Activation Runner Safety Remediation Handoff (Directive 50A)
+
+1. **Directive 50A Authorization & Mandatory Invariants**:
+   - Authorized Scope: Development, isolated testing, read-only production checks, and documentation only.
+   - Core Invariant: "Current Deployment Decision: NO-GO — do not execute the activation script yet."
+   - Master Rule 18 Invariant: Zero production systemd unit installations, zero DLQ timer modifications, zero external notifications, zero recovery mutations, zero service restarts, zero credential modifications.
+2. **Key Technical Remediations (`scripts/activate_dlq_watchdog.sh`)**:
+   - Rollback integrity: Atomic `.tmp` copy and move; pre-existing unit tracking (`SERVICE_PREEXISTED`, `TIMER_PREEXISTED`) guarantees pre-existing units are never touched on rollback; discrete state tracking (`TIMER_ENABLED`, `TIMER_STARTED`); verified rollback state; verified `edclipse-dlq.timer` health; rollback error counter (`rollback_failures > 0`) reporting critical errors explicitly; signal traps unset before exiting to preserve exact exit codes (130 on SIGINT, 143 on SIGTERM).
+   - Scheduled-pass identity: Verifies authentic timer-triggered passes via systemd `InvocationID` parsing; asserts non-empty, distinct (`PASS1 != PASS2`), and distinct from pre-activation invocation (`PASS != PRE_ACTIVATION_INVOCATION`); asserts strictly monotonic execution timestamps (`PASS2_START > PASS1_START >= ACTIVATION_START`).
+   - Log slicing & correlation: Exact line slicing (`PRE_LOG_LINES` to `POST_LOG_LINES`); parses audit header timestamp and enforces skew <= 15s relative to service start; rejects duplicate audit timestamps.
+   - Full verification for both passes: Enforces 6/6 health dimensions `[PASS]` on each pass (`TIMER_STATUS`, `EXECUTION_RECENCY`, `WORKER_HEALTH`, `CONTAINER_CLEANUP`, `QUARANTINED_JOBS`, `FINANCIAL_INTEGRITY`); confirms `Overall Health: HEALTHY`; runs independent database financial integrity check (10/10 PASS); verifies zero residual watchdog processes (`pgrep -f "node.*dlq_watchdog\.cjs"`); verifies existing `edclipse-dlq.timer` health.
+   - Fail-closed preflight: Non-zero web container restart count (`WEB_RESTART_COUNT != 0`) and malformed telemetry immediately fail closed; HTTP code != 200 fails closed; non-running container fails closed; destination unit conflict fails closed.
+3. **Automated Fault-Injection Verification (69 / 69 Assertions Green)**:
+   - Full executable mock test suite `tests/test_watchdog_activation_fault_injection.sh` covering 9 sections and 69 assertions with stateful mock systemctl, sudo, docker, curl, node, and filesystem.
+   - Executed on Contabo production VPS (`169.58.74.10`): **69 passed, 0 failed (100% green)**.
+4. **Cryptographic Checksum Registry (SHA-256)**:
+   - `scripts/activate_dlq_watchdog.sh`: `9d9ec50dbc132012840335064f54fa5d1f755383d287304f3bc0a2f90ba5fe29`
+   - `tests/test_watchdog_activation_fault_injection.sh`: `2433b3535d3714de0ce3a7de16c9f3f12827fca1e09ede89c87d9f831da883f4`
+   - `scripts/systemd/edclipse-dlq-watchdog.service`: `3aa39cdfb849fe368dd4418b73a693076ab52ba02f1a1f6c82ff15bb23965197`
+   - `scripts/systemd/edclipse-dlq-watchdog.timer`: `c5164c2630c7313cea2343870e87d1b8c96a963368259fa6e9041c57d7292ee1`
+   - `scripts/dlq_watchdog.cjs`: `4ba393f9f7b628a63df9df643b4a7b029f535c754254ba574cea2601335b8648`
+   - `scripts/verify_financial_integrity.cjs`: `7d39a64ed318afc2d0e376a18e85b62639daaf7de982a430875f0d8ad1180712`
+5. **Live Production Status**:
+   - `edclipse-dlq.timer`: enabled & active on 15-minute schedule (`*:0/15`).
+   - Web container: `77a2b87c1ebe` running, 0 restarts, HTTPS 200 OK.
+   - Destination `/etc/systemd/system/edclipse-dlq-watchdog*`: verified clean (0 conflicting units).
+   - Financial ledger: 10/10 PASS on live PostgreSQL.
+6. **Deliverable Report**:
+   - `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_ACTIVATION_SAFETY_REPORT.md` (root, `brain/`, and artifact).
+7. **Operational Recommendation & Standdown**:
+   - Master Rule 18 standdown strictly re-engaged.
+   - Deployment Decision: **NO-GO FOR ACTIVATION RUNNER EXECUTION — AWAITING FOUNDER AUTHORIZATION**.

@@ -1861,3 +1861,29 @@ The following verification gates represent outstanding real-world validation req
 5. **Interactive Execution Runbook Delivered**:
    - Command: `cd /home/edclipse/Edclipse && bash scripts/activate_dlq_watchdog.sh --confirm`.
    - Master Rule 18 standdown re-engaged awaiting Founder terminal execution.
+
+
+## 61. Phase 4.2 Production Watchdog Activation Runner Safety Remediation (Directive 50A)
+
+1. **Directive 50A Authorization & Scope**:
+   - Authorized Scope: Development, isolated testing, read-only production checks, and documentation only.
+   - Core Invariant: "Current Deployment Decision: NO-GO — do not execute the activation script yet."
+   - Master Rule 18 Invariant: Zero production mutations, zero watchdog installations in `/etc/systemd/system/`, zero modifications to live `edclipse-dlq.timer` or `.env.production`.
+2. **Remediation Implementations (`scripts/activate_dlq_watchdog.sh`)**:
+   - Atomic installation: Copies units to `${DEST}.tmp` and moves atomically.
+   - Rollback integrity: Tracks pre-existing units (`SERVICE_PREEXISTED`, `TIMER_PREEXISTED`) and guarantees pre-existing files are never removed. Stops/disables units, cleans `.tmp` files, verifies rollback state, verifies original `edclipse-dlq.timer` health, captures rollback errors (`rollback_failures > 0`), reports rollback failures explicitly, and preserves signal exit statuses (130 on INT, 143 on TERM).
+   - Scheduled-pass identity: Extracts systemd `InvocationID` on each pass, asserting non-empty, distinct (`PASS1 != PASS2`), and distinct from pre-activation state (`PASS != PRE_ACTIVATION_INVOCATION`). Enforces monotonic timestamp advancement (`PASS2_START > PASS1_START >= ACTIVATION_START`).
+   - Log slicing & skew tolerance: Slices log hermetically between pre/post line counts, extracts audit header timestamp, asserts skew <= 15s relative to systemd start, and rejects duplicate audit timestamps.
+   - Comprehensive pass verification: Enforces 6/6 health dimensions `[PASS]` on both passes, programmatic financial verification (10/10 PASS), and zero residual watchdog processes (`pgrep -f "node.*dlq_watchdog\.cjs"`).
+   - Fail-closed preflight: Fails closed immediately on non-zero web container restart count (`WEB_RESTART_COUNT != 0`), invalid integer format, HTTP code != 200, container status != running, and destination unit conflicts.
+3. **Executable Fault-Injection Suite (`tests/test_watchdog_activation_fault_injection.sh`)**:
+   - Replaced grep-only assertions with isolated integration test battery simulating mocked systemd, sudo, Docker, curl, node, and filesystem.
+   - 69 assertions across 9 sections executed on Contabo VPS (`169.58.74.10`): **69 passed, 0 failed (100% green)**.
+4. **Live Production Pre-Activation Verification**:
+   - `edclipse-dlq.timer`: enabled & active on 15-minute schedule (`*:0/15`).
+   - Web container: `edclipse_web` running, 0 restarts, HTTPS 200 OK.
+   - Destination `/etc/systemd/system/edclipse-dlq-watchdog*`: verified clean (0 conflicting units).
+   - Financial ledger: 10/10 PASS on live PostgreSQL.
+5. **Operational Verdict**:
+   - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_ACTIVATION_SAFETY_REPORT.md` (root, `brain/`, and artifact).
+   - Status: **NO-GO FOR ACTIVATION RUNNER EXECUTION — AWAITING FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.
