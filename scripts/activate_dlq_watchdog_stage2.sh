@@ -606,13 +606,23 @@ if [ "${EXEC_RESULT}" != "success" ] || [ "${EXEC_STATUS}" -ne 0 ]; then
   exit 1
 fi
 
-if [ "${EXEC_START_EPOCH}" -gt 0 ] && [ "${EXEC_START_EPOCH}" -lt "$((ACTIVATION_START_EPOCH - 5))" ]; then
+if [ -z "${EXEC_START_EPOCH}" ] || [ "${EXEC_START_EPOCH}" -le 0 ]; then
+  echo "[-] ERROR: Failed to obtain valid scheduled execution start epoch (raw: '${EXEC_START}', epoch: '${EXEC_START_EPOCH}')!" >&2
+  exit 1
+fi
+
+if [ -z "${ACTIVATION_START_EPOCH}" ] || [ "${ACTIVATION_START_EPOCH}" -le 0 ]; then
+  echo "[-] ERROR: Activation start epoch is invalid or missing (epoch: '${ACTIVATION_START_EPOCH}')!" >&2
+  exit 1
+fi
+
+if [ "${EXEC_START_EPOCH}" -lt "$((ACTIVATION_START_EPOCH - 5))" ]; then
   echo "[-] ERROR: Scheduled execution start timestamp (${EXEC_START_EPOCH}) predates activation start (${ACTIVATION_START_EPOCH})!" >&2
   exit 1
 fi
 echo "[+] Scheduled execution exit status verified: Result=success, ExitCode=0."
 
-# Step 4.2: Exact Log Slice Correlation & Single-Invocation Parsing (Directive 52C)
+# Step 4.2: Exact Log Slice Correlation & Single-Invocation Parsing (Directive 52C & 52D)
 POST_LOG_LINES=0
 if [ -f "${WATCHDOG_LOG}" ]; then
   POST_LOG_LINES=$(wc -l < "${WATCHDOG_LOG}" | tr -d ' ')
@@ -630,10 +640,31 @@ LOG_SLICE=$(tail -n +"$((PRE_LOG_LINES + 1))" "${WATCHDOG_LOG}" | head -n "${SLI
 
 echo "[*] Parsing discrete audit records and validating single-invocation correlation..."
 set +e
-PARSE_RESULT=$(EXEC_START_EPOCH="${EXEC_START_EPOCH}" ACTIVATION_START_EPOCH="${ACTIVATION_START_EPOCH}" printf '%s\n' "${LOG_SLICE}" | node -e '
+export EXEC_START_EPOCH="${EXEC_START_EPOCH}"
+export ACTIVATION_START_EPOCH="${ACTIVATION_START_EPOCH}"
+PARSE_RESULT=$(printf '%s\n' "${LOG_SLICE}" | EXEC_START_EPOCH="${EXEC_START_EPOCH}" ACTIVATION_START_EPOCH="${ACTIVATION_START_EPOCH}" node -e '
   const fs = require("fs");
-  const execStartEpoch = parseInt(process.env.EXEC_START_EPOCH || "0", 10);
-  const activationStartEpoch = parseInt(process.env.ACTIVATION_START_EPOCH || "0", 10);
+  const rawExecStart = (process.env.EXEC_START_EPOCH || "").trim();
+  const rawActivationStart = (process.env.ACTIVATION_START_EPOCH || "").trim();
+
+  if (!rawExecStart || !rawActivationStart) {
+    console.error("[-] ERROR: Mandatory timing environment variables missing (EXEC_START_EPOCH or ACTIVATION_START_EPOCH absent)!");
+    process.exit(19);
+  }
+
+  const execStartEpoch = parseInt(rawExecStart, 10);
+  const activationStartEpoch = parseInt(rawActivationStart, 10);
+
+  if (isNaN(execStartEpoch) || execStartEpoch <= 0 || isNaN(activationStartEpoch) || activationStartEpoch <= 0) {
+    console.error(`[-] ERROR: Invalid timing environment variables (EXEC_START_EPOCH=${rawExecStart}, ACTIVATION_START_EPOCH=${rawActivationStart}; must be positive epoch integers)!`);
+    process.exit(19);
+  }
+
+  if (execStartEpoch < activationStartEpoch - 5) {
+    console.error(`[-] ERROR: Scheduled execution start timestamp (${execStartEpoch}) predates activation start (${activationStartEpoch})!`);
+    process.exit(19);
+  }
+
   const input = fs.readFileSync(0, "utf-8");
 
   const lines = input.split("\n");
@@ -750,15 +781,13 @@ PARSE_RESULT=$(EXEC_START_EPOCH="${EXEC_START_EPOCH}" ACTIVATION_START_EPOCH="${
   // Exactly one record
   const record = records[0];
 
-  // 6. Verify skew against systemd ExecMainStartTimestamp
-  if (execStartEpoch > 0) {
-    const skew = record.epoch - execStartEpoch;
-    if (skew < -30 || skew > 30) {
-      console.error(`[-] ERROR: Scheduled execution log timestamp skew too large (${skew}s between audit and service start)!`);
-      process.exit(26);
-    }
+  // 6. Verify skew against systemd ExecMainStartTimestamp (mandatory fail-closed)
+  const skew = record.epoch - execStartEpoch;
+  if (skew < -30 || skew > 30) {
+    console.error(`[-] ERROR: Scheduled execution log timestamp skew too large (${skew}s between audit and service start)!`);
+    process.exit(26);
   }
-  if (activationStartEpoch > 0 && record.epoch < activationStartEpoch - 5) {
+  if (record.epoch < activationStartEpoch - 5) {
     console.error(`[-] ERROR: Scheduled execution audit record timestamp (${record.epoch}) predates activation start (${activationStartEpoch})!`);
     process.exit(27);
   }

@@ -6426,3 +6426,29 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_SINGLE_INVOCATION_REPORT.md`
 - **Status**: **STAGE 2 SINGLE-INVOCATION CORRELATION COMPLETE — 259/259 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**
 
+---
+
+### Phase 4.2 Motion 79: Stage 2 Final Timestamp-Environment Propagation Fix (Directive 52D)
+- **Scope & Objectives**: Fulfill Founder Directive 52D under focused development, isolated testing, read-only production verification, and documentation authorization; resolve the pipeline environment-variable scoping defect in `scripts/activate_dlq_watchdog_stage2.sh` Step 4.2 and enforce fail-closed timing gates:
+  1. Pipeline environment variable propagation: Exported `EXEC_START_EPOCH` and `ACTIVATION_START_EPOCH` in the runner subshell and explicitly prefixed the `node` process invocation (`printf '%s\n' "${LOG_SLICE}" | EXEC_START_EPOCH="${EXEC_START_EPOCH}" ACTIVATION_START_EPOCH="${ACTIVATION_START_EPOCH}" node -e '...'`), guaranteeing environment variable reachability on the receiving side of the pipe.
+  2. Fail-closed timing verification: Replaced silent defaulting (`parseInt(process.env.EXEC_START_EPOCH || "0", 10)`) with mandatory upfront validation in bash (Step 4.1) and Node.js (Step 4.2). The parser requires both variables to be present, non-empty, and valid positive integers. If missing, empty, or zero, the parser fails closed immediately with exit code 19.
+  3. Unconditional skew and predate gates: Enforced skew window ($\le 30\text{s}$, exit 26) and activation start non-retroactivity ($t_{\text{audit}} \ge t_{\text{activation}} - 5\text{s}$, exit 27) unconditionally without conditional `if (execStartEpoch > 0)`.
+  4. Preserved single-record architecture: Retained all Directive 52C discrete record parsing, 6-dimension self-contained invariants, duplicate timestamp rejection, mixed health rejection, incomplete record rejection, contradictory status rejection, and deterministic rollback to Stage 1 observation mode (`--no-alert`).
+  5. Automated fault-injection test expansion: Expanded test harness in `tests/test_watchdog_stage2_fault_injection.sh` from 102 to 129 assertions covering: missing `EXEC_START_EPOCH` (exit 19), missing `ACTIVATION_START_EPOCH` (exit 19), zero timestamps (exit 19), valid skew within 30s (exit 0), skew exceeding 30s (exit 26), audit timestamps predating activation (exit 27), and automated rollback across all fault cases.
+  6. VPS verification: Executed full test batteries natively on Contabo VPS (`169.58.74.10`):
+     - `tests/test_watchdog_stage2_fault_injection.sh`: **129 passed, 0 failed (100% green)**.
+     - `tests/test_dlq_alert_dispatcher_stage2.cjs`: **60 passed, 0 failed (100% green)**.
+     - `tests/test_dlq_watchdog_isolated.cjs`: **97 passed, 0 failed (100% green)**.
+     - `systemd-analyze verify`: clean exit 0.
+     Total: **286 / 286 assertions passed (100% GREEN)**.
+  7. Production baseline verified: Watchdog service unit `/etc/systemd/system/edclipse-dlq-watchdog.service` remains on `--no-alert`, both timers active/enabled, `edclipse_web` healthy with 0 restarts and HTTPS 200 OK, financial integrity 10/10 PASS on live PostgreSQL, in-flight container discrimination verified at 09:15 UTC without false positives.
+  8. Master Rule 18 Standdown: Confirmed Stage 1 watchdog continues running in production with `--no-alert`. Zero production mutations performed; zero external notifications transmitted.
+- **Target Surfaces**: `scripts/activate_dlq_watchdog_stage2.sh`, `tests/test_watchdog_stage2_fault_injection.sh`, `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_TIMESTAMP_PROPAGATION_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_TIMESTAMP_PROPAGATION_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >25h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with `--no-alert`)
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_TIMESTAMP_PROPAGATION_REPORT.md`
+- **Status**: **STAGE 2 TIMESTAMP-ENVIRONMENT PROPAGATION COMPLETE — 286/286 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+

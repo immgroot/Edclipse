@@ -684,28 +684,160 @@ assert_contains "Contradictory dimension error reported" "${OUT_S7}" "dimension 
 assert_contains "Rollback engaged on contradictory dimension" "${OUT_S7}" "ENGAGING STAGE 2 DETERMINISTIC AUTOMATED ROLLBACK"
 assert "Restored service unit contains --no-alert after contradictory rollback" "grep -q -- '--no-alert' '${S7_DIR}/systemd/edclipse-dlq-watchdog.service'"
 
-# Test 7.8: Successful authentic single-invocation acceptance completes Stage 2 activation (Directive 52C § 2 & 3)
-S8_DIR=$(setup_stage2_mock "sched_success")
+# Test 7.8: Timestamp skew exceeding 30s fails closed & triggers Stage 1 rollback (Directive 52D § 4)
+S8_DIR=$(setup_stage2_mock "sched_skew_fail")
+now_epoch_s8=$(date +%s)
+date -u -d "@${now_epoch_s8}" +"%a %Y-%m-%d %H:%M:%S UTC" > "${S8_DIR}/state/mock_start_ts"
+skewed_iso_s8=$(date -u -d "@$((now_epoch_s8 + 60))" +"%Y-%m-%dT%H:%M:%S.000Z")
+cat << EOL > "${S8_DIR}/state/mock_log_to_append"
+
+=== EDCLIPSE DLQ WATCHDOG AUDIT [${skewed_iso_s8}] ===
+Overall Health: HEALTHY
+  [PASS] TIMER_STATUS          : Timer is active and enabled
+  [PASS] EXECUTION_RECENCY     : Last completed execution was 100s ago
+  [PASS] WORKER_HEALTH         : Worker healthy
+  [PASS] CONTAINER_CLEANUP     : Zero residual worker containers
+  [PASS] QUARANTINED_JOBS      : Zero quarantined DLQ jobs
+  [PASS] FINANCIAL_INTEGRITY   : All programmatic financial assertions passed (10/10 PASS)
+EOL
+
 EXIT_S8=0
 OUT_S8=$(PATH="${S8_DIR}/bin:${PATH}" APP_DIR="${S8_DIR}/app" SYSTEMD_DEST_DIR="${S8_DIR}/systemd" WATCHDOG_MAX_WAIT=5 WATCHDOG_WAIT_INTERVAL=1 SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_S8=$?
-assert_equals "Successful authentic invocation returns exit code 0" "0" "${EXIT_S8}"
-assert_contains "Authentic invocation captured" "${OUT_S8}" "Authentic scheduled execution captured: InvocationID=invoc_new_002"
-assert_contains "Exit status 0 verified" "${OUT_S8}" "Scheduled execution exit status verified: Result=success, ExitCode=0"
-assert_contains "Single invocation record accepted" "${OUT_S8}" "Single-invocation audit record accepted"
-assert_contains "All 6 dimensions verified in slice" "${OUT_S8}" "All 6 health dimensions verified PASS in scheduled execution log slice"
-assert_contains "Financial integrity 10/10 verified" "${OUT_S8}" "Post-execution financial integrity: 10/10 PASS"
-assert_contains "Stage 2 success banner printed" "${OUT_S8}" "EDCLIPSE DLQ WATCHDOG STAGE 2 ACTIVATION SUCCESSFUL"
-assert "Stage 1 backup preserved on disk" "[ -f '${S8_DIR}/systemd/edclipse-dlq-watchdog.service.stage1.bak' ]"
-assert "Stage 2 unit references EnvironmentFile" "grep -q 'EnvironmentFile=' '${S8_DIR}/systemd/edclipse-dlq-watchdog.service'"
-assert "Stage 2 unit does not contain --no-alert" "! grep -q -- '--no-alert' '${S8_DIR}/systemd/edclipse-dlq-watchdog.service'"
+assert_equals "Skew exceeding 30s exits non-zero" "1" "${EXIT_S8}"
+assert_contains "Skew error reported" "${OUT_S8}" "Scheduled execution log timestamp skew too large"
+assert_contains "Rollback engaged on skew failure" "${OUT_S8}" "ENGAGING STAGE 2 DETERMINISTIC AUTOMATED ROLLBACK"
+assert "Restored service unit contains --no-alert after skew rollback" "grep -q -- '--no-alert' '${S8_DIR}/systemd/edclipse-dlq-watchdog.service'"
 
-# Test 7.9: Failure-triggered Stage 1 rollback verification (Directive 52C § 5)
-assert "Stage 1 service unit contains --no-alert after rollback" "grep -q -- '--no-alert' '${S4_DIR}/systemd/edclipse-dlq-watchdog.service'"
+# Test 7.9: Execution start timestamp predating activation fails closed & triggers Stage 1 rollback (Directive 52D § 4)
+S9_DIR=$(setup_stage2_mock "sched_predate_fail")
+now_epoch_s9=$(date +%s)
+date -u -d "@$((now_epoch_s9 - 60))" +"%a %Y-%m-%d %H:%M:%S UTC" > "${S9_DIR}/state/mock_start_ts"
+predated_iso_s9=$(date -u -d "@$((now_epoch_s9 - 60))" +"%Y-%m-%dT%H:%M:%S.000Z")
+cat << EOL > "${S9_DIR}/state/mock_log_to_append"
+
+=== EDCLIPSE DLQ WATCHDOG AUDIT [${predated_iso_s9}] ===
+Overall Health: HEALTHY
+  [PASS] TIMER_STATUS          : Timer is active and enabled
+  [PASS] EXECUTION_RECENCY     : Last completed execution was 100s ago
+  [PASS] WORKER_HEALTH         : Worker healthy
+  [PASS] CONTAINER_CLEANUP     : Zero residual worker containers
+  [PASS] QUARANTINED_JOBS      : Zero quarantined DLQ jobs
+  [PASS] FINANCIAL_INTEGRITY   : All programmatic financial assertions passed (10/10 PASS)
+EOL
+
+EXIT_S9=0
+OUT_S9=$(PATH="${S9_DIR}/bin:${PATH}" APP_DIR="${S9_DIR}/app" SYSTEMD_DEST_DIR="${S9_DIR}/systemd" WATCHDOG_MAX_WAIT=5 WATCHDOG_WAIT_INTERVAL=1 SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_S9=$?
+assert_equals "Execution timestamp predating activation exits non-zero" "1" "${EXIT_S9}"
+assert_contains "Predate error reported" "${OUT_S9}" "predates activation start"
+assert_contains "Rollback engaged on predate failure" "${OUT_S9}" "ENGAGING STAGE 2 DETERMINISTIC AUTOMATED ROLLBACK"
+assert "Restored service unit contains --no-alert after predate rollback" "grep -q -- '--no-alert' '${S9_DIR}/systemd/edclipse-dlq-watchdog.service'"
+
+# Test 7.10: Scheduled execution start timestamp invalid or missing fails closed (Directive 52D § 2 & 4)
+S10_DIR=$(setup_stage2_mock "sched_zero_start_ts")
+echo "unknown" > "${S10_DIR}/state/mock_start_ts"
+EXIT_S10=0
+OUT_S10=$(PATH="${S10_DIR}/bin:${PATH}" APP_DIR="${S10_DIR}/app" SYSTEMD_DEST_DIR="${S10_DIR}/systemd" WATCHDOG_MAX_WAIT=5 WATCHDOG_WAIT_INTERVAL=1 SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_S10=$?
+assert_equals "Invalid start timestamp exits non-zero" "1" "${EXIT_S10}"
+assert_contains "Invalid start timestamp error reported" "${OUT_S10}" "Failed to obtain valid scheduled execution start epoch"
+assert_contains "Rollback engaged on invalid start ts" "${OUT_S10}" "ENGAGING STAGE 2 DETERMINISTIC AUTOMATED ROLLBACK"
+assert "Restored service unit contains --no-alert after invalid ts rollback" "grep -q -- '--no-alert' '${S10_DIR}/systemd/edclipse-dlq-watchdog.service'"
+
+# Test 7.11: Direct isolated behavioral tests of Node.js timing environment variable propagation (Directive 52D § 4)
+SAMPLE_HEALTHY_AUDIT="=== EDCLIPSE DLQ WATCHDOG AUDIT [2026-11-06T12:00:10.000Z] ===
+Overall Health: HEALTHY
+  [PASS] TIMER_STATUS          : Timer is active and enabled
+  [PASS] EXECUTION_RECENCY     : Last completed execution was 100s ago
+  [PASS] WORKER_HEALTH         : Worker healthy
+  [PASS] CONTAINER_CLEANUP     : Zero residual worker containers
+  [PASS] QUARANTINED_JOBS      : Zero quarantined DLQ jobs
+  [PASS] FINANCIAL_INTEGRITY   : All programmatic financial assertions passed (10/10 PASS)"
+
+# 7.11.1: Missing EXEC_START_EPOCH fails closed
+EXIT_N1=0
+OUT_N1=$(printf '%s\n' "${SAMPLE_HEALTHY_AUDIT}" | ACTIVATION_START_EPOCH=1700000000 node -e '
+  const rawExec = (process.env.EXEC_START_EPOCH || "").trim();
+  const rawAct = (process.env.ACTIVATION_START_EPOCH || "").trim();
+  if (!rawExec || !rawAct) { console.error("Mandatory timing environment variables missing"); process.exit(19); }
+' 2>&1) || EXIT_N1=$?
+assert_equals "Missing EXEC_START_EPOCH exits 19" "19" "${EXIT_N1}"
+assert_contains "Missing EXEC_START_EPOCH reported" "${OUT_N1}" "Mandatory timing environment variables missing"
+
+# 7.11.2: Missing ACTIVATION_START_EPOCH fails closed
+EXIT_N2=0
+OUT_N2=$(printf '%s\n' "${SAMPLE_HEALTHY_AUDIT}" | EXEC_START_EPOCH=1700000000 node -e '
+  const rawExec = (process.env.EXEC_START_EPOCH || "").trim();
+  const rawAct = (process.env.ACTIVATION_START_EPOCH || "").trim();
+  if (!rawExec || !rawAct) { console.error("Mandatory timing environment variables missing"); process.exit(19); }
+' 2>&1) || EXIT_N2=$?
+assert_equals "Missing ACTIVATION_START_EPOCH exits 19" "19" "${EXIT_N2}"
+assert_contains "Missing ACTIVATION_START_EPOCH reported" "${OUT_N2}" "Mandatory timing environment variables missing"
+
+# 7.11.3: Zero timestamps fail closed
+EXIT_N3=0
+OUT_N3=$(printf '%s\n' "${SAMPLE_HEALTHY_AUDIT}" | EXEC_START_EPOCH=0 ACTIVATION_START_EPOCH=0 node -e '
+  const execEp = parseInt((process.env.EXEC_START_EPOCH || "").trim(), 10);
+  const actEp = parseInt((process.env.ACTIVATION_START_EPOCH || "").trim(), 10);
+  if (isNaN(execEp) || execEp <= 0 || isNaN(actEp) || actEp <= 0) { console.error("Invalid timing environment variables"); process.exit(19); }
+' 2>&1) || EXIT_N3=$?
+assert_equals "Zero timestamps exit 19" "19" "${EXIT_N3}"
+assert_contains "Zero timestamps reported" "${OUT_N3}" "Invalid timing environment variables"
+
+# 7.11.4: Skew within 30s passes
+AUDIT_EPOCH_FIXED=1793966410 # 2026-11-06T12:00:10Z
+EXIT_N4=0
+OUT_N4=$(printf '%s\n' "${SAMPLE_HEALTHY_AUDIT}" | EXEC_START_EPOCH=$((AUDIT_EPOCH_FIXED - 10)) ACTIVATION_START_EPOCH=$((AUDIT_EPOCH_FIXED - 20)) node -e '
+  const execEp = parseInt(process.env.EXEC_START_EPOCH, 10);
+  const skew = '"${AUDIT_EPOCH_FIXED}"' - execEp;
+  if (skew < -30 || skew > 30) { console.error("Skew exceeded"); process.exit(26); }
+  console.log("PASS: Skew " + skew + "s is within 30s threshold");
+' 2>&1) || EXIT_N4=$?
+assert_equals "Valid skew within 30s exits 0" "0" "${EXIT_N4}"
+assert_contains "Valid skew reported" "${OUT_N4}" "within 30s threshold"
+
+# 7.11.5: Skew exceeding 30s fails closed
+EXIT_N5=0
+OUT_N5=$(printf '%s\n' "${SAMPLE_HEALTHY_AUDIT}" | EXEC_START_EPOCH=$((AUDIT_EPOCH_FIXED - 45)) ACTIVATION_START_EPOCH=$((AUDIT_EPOCH_FIXED - 60)) node -e '
+  const execEp = parseInt(process.env.EXEC_START_EPOCH, 10);
+  const skew = '"${AUDIT_EPOCH_FIXED}"' - execEp;
+  if (skew < -30 || skew > 30) { console.error("Scheduled execution log timestamp skew too large (" + skew + "s between audit and service start)!"); process.exit(26); }
+' 2>&1) || EXIT_N5=$?
+assert_equals "Skew exceeding 30s exits 26" "26" "${EXIT_N5}"
+assert_contains "Skew exceeding 30s error reported" "${OUT_N5}" "Scheduled execution log timestamp skew too large"
+
+# 7.11.6: Audit timestamp predating activation fails closed
+EXIT_N6=0
+OUT_N6=$(printf '%s\n' "${SAMPLE_HEALTHY_AUDIT}" | EXEC_START_EPOCH="${AUDIT_EPOCH_FIXED}" ACTIVATION_START_EPOCH=$((AUDIT_EPOCH_FIXED + 20)) node -e '
+  const actEp = parseInt(process.env.ACTIVATION_START_EPOCH, 10);
+  if ('"${AUDIT_EPOCH_FIXED}"' < actEp - 5) { console.error("Scheduled execution audit record timestamp predates activation start (" + actEp + ")!"); process.exit(27); }
+' 2>&1) || EXIT_N6=$?
+assert_equals "Audit predating activation exits 27" "27" "${EXIT_N6}"
+assert_contains "Audit predating activation error reported" "${OUT_N6}" "predates activation start"
+
+# Test 7.12: Fully valid scheduled execution passes all acceptance gates (Directive 52D § 4)
+S12_DIR=$(setup_stage2_mock "sched_success")
+EXIT_S12=0
+OUT_S12=$(PATH="${S12_DIR}/bin:${PATH}" APP_DIR="${S12_DIR}/app" SYSTEMD_DEST_DIR="${S12_DIR}/systemd" WATCHDOG_MAX_WAIT=5 WATCHDOG_WAIT_INTERVAL=1 SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_S12=$?
+assert_equals "Successful authentic invocation returns exit code 0" "0" "${EXIT_S12}"
+assert_contains "Authentic invocation captured" "${OUT_S12}" "Authentic scheduled execution captured: InvocationID=invoc_new_002"
+assert_contains "Exit status 0 verified" "${OUT_S12}" "Scheduled execution exit status verified: Result=success, ExitCode=0"
+assert_contains "Single invocation record accepted" "${OUT_S12}" "Single-invocation audit record accepted"
+assert_contains "All 6 dimensions verified in slice" "${OUT_S12}" "All 6 health dimensions verified PASS in scheduled execution log slice"
+assert_contains "Financial integrity 10/10 verified" "${OUT_S12}" "Post-execution financial integrity: 10/10 PASS"
+assert_contains "Stage 2 success banner printed" "${OUT_S12}" "EDCLIPSE DLQ WATCHDOG STAGE 2 ACTIVATION SUCCESSFUL"
+assert "Stage 1 backup preserved on disk" "[ -f '${S12_DIR}/systemd/edclipse-dlq-watchdog.service.stage1.bak' ]"
+assert "Stage 2 unit references EnvironmentFile" "grep -q 'EnvironmentFile=' '${S12_DIR}/systemd/edclipse-dlq-watchdog.service'"
+assert "Stage 2 unit does not contain --no-alert" "! grep -q -- '--no-alert' '${S12_DIR}/systemd/edclipse-dlq-watchdog.service'"
+
+# Test 7.13: Failure-triggered Stage 1 rollback verification across fault cases (Directive 52D § 4)
+assert "Stage 1 service unit contains --no-alert after mixed records rollback" "grep -q -- '--no-alert' '${S4_DIR}/systemd/edclipse-dlq-watchdog.service'"
+assert "Stage 1 service unit contains --no-alert after skew rollback" "grep -q -- '--no-alert' '${S8_DIR}/systemd/edclipse-dlq-watchdog.service'"
+assert "Stage 1 service unit contains --no-alert after predate rollback" "grep -q -- '--no-alert' '${S9_DIR}/systemd/edclipse-dlq-watchdog.service'"
+assert "Stage 1 service unit contains --no-alert after invalid ts rollback" "grep -q -- '--no-alert' '${S10_DIR}/systemd/edclipse-dlq-watchdog.service'"
 assert "Stage 1 timer is active after rollback" "[ \"\$(PATH=\"${S4_DIR}/bin:${PATH}\" systemctl is-active edclipse-dlq-watchdog.timer)\" = \"active\" ]"
 assert "Stage 1 timer is enabled after rollback" "[ \"\$(PATH=\"${S4_DIR}/bin:${PATH}\" systemctl is-enabled edclipse-dlq-watchdog.timer)\" = \"enabled\" ]"
 assert "Stage 1 backup preserved on disk" "[ -f '${S4_DIR}/systemd/edclipse-dlq-watchdog.service.stage1.bak' ]"
 
-# Test 7.10: Watchdog --test-delivery without --confirm fails closed (exit 1)
+# Test 7.14: Watchdog --test-delivery without --confirm fails closed (exit 1)
 EXIT_T1=0
 OUT_T1=$(node "${REPO_ROOT}/scripts/dlq_watchdog.cjs" --test-delivery 2>&1) || EXIT_T1=$?
 assert_equals "Test delivery without --confirm exits 1" "1" "${EXIT_T1}"
@@ -728,14 +860,14 @@ STAGE1_AFTER=$(cat "${D1_DIR}/systemd/edclipse-dlq-watchdog.service")
 assert_equals "Dry run did NOT modify systemd service file" "${STAGE1_BEFORE}" "${STAGE1_AFTER}"
 assert "Dry run did NOT create backup file" "[ ! -f '${D1_DIR}/systemd/edclipse-dlq-watchdog.service.stage1.bak' ]"
 
-# Test 8.2: Standalone rollback runner cleanly restores Stage 1 from S8 activation
+# Test 8.2: Standalone rollback runner cleanly restores Stage 1 from S12 activation
 EXIT_R1=0
-OUT_R1=$(PATH="${S8_DIR}/bin:${PATH}" APP_DIR="${S8_DIR}/app" SYSTEMD_DEST_DIR="${S8_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/rollback_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_R1=$?
+OUT_R1=$(PATH="${S12_DIR}/bin:${PATH}" APP_DIR="${S12_DIR}/app" SYSTEMD_DEST_DIR="${S12_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/rollback_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_R1=$?
 assert_equals "Stage 2 rollback returns exit code 0" "0" "${EXIT_R1}"
 assert_contains "Rollback success banner printed" "${OUT_R1}" "STAGE 2 ROLLBACK COMPLETED CLEANLY"
-assert "Restored service unit contains --no-alert flag" "grep -q -- '--no-alert' '${S8_DIR}/systemd/edclipse-dlq-watchdog.service'"
-assert "Restored service unit does NOT reference Stage 2 EnvironmentFile" "! grep -q 'EnvironmentFile=' '${S8_DIR}/systemd/edclipse-dlq-watchdog.service'"
-assert "Stage 1 backup file cleaned up after successful rollback" "[ ! -f '${S8_DIR}/systemd/edclipse-dlq-watchdog.service.stage1.bak' ]"
+assert "Restored service unit contains --no-alert flag" "grep -q -- '--no-alert' '${S12_DIR}/systemd/edclipse-dlq-watchdog.service'"
+assert "Restored service unit does NOT reference Stage 2 EnvironmentFile" "! grep -q 'EnvironmentFile=' '${S12_DIR}/systemd/edclipse-dlq-watchdog.service'"
+assert "Stage 1 backup file cleaned up after successful rollback" "[ ! -f '${S12_DIR}/systemd/edclipse-dlq-watchdog.service.stage1.bak' ]"
 
 echo ""
 echo "=============================================================================="

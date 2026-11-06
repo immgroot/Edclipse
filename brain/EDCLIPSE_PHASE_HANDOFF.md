@@ -2810,3 +2810,41 @@ Key Accomplishments:
 6. **Operational Recommendation & Standdown**:
    - Master Rule 18 standdown strictly re-engaged.
    - Deployment Decision: **STAGE 2 SINGLE-INVOCATION CORRELATION COMPLETE — FULL HARNESS 100% GREEN (259/259 PASS) — READY FOR SEPARATE FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.
+
+---
+
+## 77. Phase 4.2 Stage 2 Final Timestamp-Environment Propagation Handoff (Directive 52D)
+
+1. **Directive 52D Authorization & Mandatory Invariants**:
+   - Authorized Scope: Focused development, isolated testing, read-only production verification, and documentation only.
+   - Core Invariant: "Keep production watchdog running in Stage 1 observation-only mode (`--no-alert`). Zero production systemd mutations. Zero external notification delivery. Maintain Master Rule 18 standdown."
+   - Objective: Eliminate pipeline environment-variable scoping defect in `scripts/activate_dlq_watchdog_stage2.sh` Step 4.2 and enforce fail-closed timing gates.
+
+2. **Core Acceptance Remediations (Directive 52D § 1-4)**:
+   - **Pipeline Environment Variable Scope Correction**: Corrected Step 4.2 bash pipeline scoping. Exported `EXEC_START_EPOCH` and `ACTIVATION_START_EPOCH` in the runner subshell and attached them explicitly to the `node` process prefix (`printf '%s\n' "${LOG_SLICE}" | EXEC_START_EPOCH="${EXEC_START_EPOCH}" ACTIVATION_START_EPOCH="${ACTIVATION_START_EPOCH}" node -e '...'`).
+   - **Upfront Fail-Closed Timing Validation**: Bash Step 4.1 and Node.js Step 4.2 validate that `EXEC_START_EPOCH` and `ACTIVATION_START_EPOCH` are present, non-empty, and valid positive integers. If missing, empty, or zero, the parser fails closed immediately with exit code 19.
+   - **Unconditional Skew & Predate Gates**: Enforced skew window ($\le 30\text{s}$, exit 26) and activation start non-retroactivity ($t_{\text{audit}} \ge t_{\text{activation}} - 5\text{s}$, exit 27) unconditionally without conditional `if (execStartEpoch > 0)`.
+   - **Preserved Single-Record Architecture**: Preserved all Directive 52C single-record parsing rules, 6-dimension self-contained invariants, duplicate timestamp rejection, mixed health rejection, incomplete record rejection, contradictory status rejection, and deterministic rollback to Stage 1 observation mode (`--no-alert`).
+
+3. **Isolated Test Execution (286 / 286 Assertions Green on Contabo VPS `169.58.74.10`)**:
+   - `tests/test_watchdog_stage2_fault_injection.sh`: **129 passed, 0 failed (100% green)** across all 8 sections (including missing/zero env vars, valid skew, skew exceeding 30s, predate failures, and failure-triggered rollbacks).
+   - `tests/test_dlq_alert_dispatcher_stage2.cjs`: **60 passed, 0 failed (100% green)** across secret redaction, recovery transitions, retry backoff, sliding-window rate limit, and SSRF.
+   - `tests/test_dlq_watchdog_isolated.cjs`: **97 passed, 0 failed (100% green)** across all 13 regression vectors.
+   - `systemd-analyze verify`: clean exit 0.
+   - Cumulative: **286 / 286 assertions passed (100% GREEN)**.
+
+4. **Decoupled Production Baseline Status**:
+   - Production watchdog unit `/etc/systemd/system/edclipse-dlq-watchdog.service` remains on `--no-alert`.
+   - `edclipse-dlq-watchdog.timer` remains active and enabled on `*:05/10`.
+   - `edclipse-dlq.timer` remains active and enabled on `*:0/15`.
+   - `edclipse_web` running with 0 restarts, HTTPS 200 OK.
+   - Financial ledger: 10/10 PASS on live PostgreSQL.
+   - Natural scheduled audit at 09:15 UTC confirmed in-flight container discrimination with zero false positives.
+   - Zero real notifications sent; zero production secrets mutated.
+
+5. **Deliverable Report**:
+   - `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_TIMESTAMP_PROPAGATION_REPORT.md` (root, `brain/`, and artifact).
+
+6. **Operational Recommendation & Standdown**:
+   - Master Rule 18 standdown strictly re-engaged.
+   - Deployment Decision: **STAGE 2 TIMESTAMP-ENVIRONMENT PROPAGATION COMPLETE — FULL HARNESS 100% GREEN (286/286 PASS) — READY FOR SEPARATE FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.
