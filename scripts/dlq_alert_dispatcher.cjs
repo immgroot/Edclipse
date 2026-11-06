@@ -618,34 +618,52 @@ function resolveDimensionKey(category, entityId) {
  */
 function formatDiscordPayload(payload) {
   const isDeliveryTest = payload.category === 'DLQ_DELIVERY_TEST' || payload.title === 'Stage 2 Controlled Outbound Delivery Verification';
-  const severity = (payload.severity || 'WARNING').toUpperCase();
+  const rawSeverity = (payload.severity || 'WARNING').toUpperCase();
 
-  // Failed or errored checks must never be represented as successful
+  // Explicitly failed health checks or error states must never be represented as successful or informational
   const hasFailedDetails = Boolean(
     payload.status === 'FAILED' ||
-    (payload.details && typeof payload.details === 'object' && payload.details.passed === false) ||
-    payload.error
+    payload.status === 'ERROR' ||
+    (payload.details && typeof payload.details === 'object' && (payload.details.passed === false || payload.details.status === 'FAILED' || payload.details.status === 'ERROR')) ||
+    (payload.details && typeof payload.details === 'object' && Boolean(payload.details.error)) ||
+    (typeof payload.error === 'string' && payload.error.trim().length > 0) ||
+    (payload.error && typeof payload.error !== 'string')
   );
 
-  const isDeliveryTestSuccess = isDeliveryTest && !hasFailedDetails && severity !== 'CRITICAL' && severity !== 'HIGH';
-  const isDeliveryTestFailed = isDeliveryTest && (hasFailedDetails || severity === 'CRITICAL' || severity === 'HIGH');
+  const isDeliveryTestSuccess = isDeliveryTest && !hasFailedDetails && rawSeverity !== 'CRITICAL' && rawSeverity !== 'HIGH';
+  const isDeliveryTestFailed = isDeliveryTest && (hasFailedDetails || rawSeverity === 'CRITICAL' || rawSeverity === 'HIGH');
 
   // Recovery must be explicitly RESOLVED and NOT have failed details, and cannot be a delivery test
   const isResolved = payload.status === 'RESOLVED' && !hasFailedDetails && !isDeliveryTest;
 
-  // Visual State Determination
+  // Visual State & Effective Severity Determination
+  // Fail-closed invariant: Any explicitly failed check is rendered as an unmistakable failure regardless of original severity
   let visualState = 'WARNING';
   let color = 16096779; // Amber (0xF59E0B)
+  let effectiveSeverity = rawSeverity;
 
-  if (isDeliveryTestSuccess || isResolved) {
+  if (hasFailedDetails) {
+    if (rawSeverity === 'WARNING') {
+      visualState = 'WARNING';
+      color = 16096779; // Amber (0xF59E0B)
+      effectiveSeverity = 'WARNING';
+    } else {
+      visualState = 'CRITICAL';
+      color = 15548997; // Red (0xED4245)
+      effectiveSeverity = 'CRITICAL';
+    }
+  } else if (isDeliveryTestSuccess || isResolved) {
     visualState = 'SUCCESS';
     color = 3066993; // Green (0x2ECC71)
-  } else if (severity === 'CRITICAL' || severity === 'HIGH' || isDeliveryTestFailed) {
+    effectiveSeverity = 'INFO';
+  } else if (rawSeverity === 'CRITICAL' || rawSeverity === 'HIGH' || isDeliveryTestFailed) {
     visualState = 'CRITICAL';
     color = 15548997; // Red (0xED4245)
-  } else if (severity === 'INFO') {
+    effectiveSeverity = 'CRITICAL';
+  } else if (rawSeverity === 'INFO') {
     visualState = 'INFO';
     color = 3066993; // Green (0x2ECC71)
+    effectiveSeverity = 'INFO';
   }
 
   const dimKey = resolveDimensionKey(payload.category, payload.entityId);
@@ -819,7 +837,7 @@ function formatDiscordPayload(payload) {
     timestamp: payload.timestamp || new Date().toISOString()
   };
 
-  const pushBanner = redactSecrets(truncateField(`**[${severity}] ${embedTitle.replace(/^[🟢🟡🔴]\s*/u, '')}**`, 2000));
+  const pushBanner = redactSecrets(truncateField(`**[${effectiveSeverity}] ${embedTitle.replace(/^[🟢🟡🔴]\s*/u, '')}**`, 2000));
 
   return {
     content: pushBanner,

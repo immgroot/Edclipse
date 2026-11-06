@@ -2949,3 +2949,33 @@ Key Accomplishments:
    - Master Rule 18 standdown strictly re-engaged.
    - Dedicated Branch: `fix/dlq-discord-alert-safety-directive-54a` created, tested, committed, pushed to `origin`, and PR opened.
    - Deployment Decision: **STAGE 2 DISCORD ALERT ACCURACY & SAFETY REMEDIATION COMPLETE — 384/384 TESTS GREEN — HELD IN PR PENDING SEPARATE FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.
+
+
+---
+
+## 81. Phase 4.2 Stage 2 Final Fail-Closed Discord Alert Correction Handoff (Directive 54B)
+
+1. **Directive 54B Authorization & Mandatory Invariants**:
+   - Authorized Scope: Targeted defect remediation on dedicated branch `fix/dlq-discord-alert-safety-directive-54a` to update open Pull Request #51.
+   - Core Invariant: "Production authorization NOT GRANTED; Stage 2 activation strictly PROHIBITED; do not merge directly into main; keep production watchdog running in Stage 1 observation-only mode (`--no-alert`). Zero production systemd mutations. Zero external notification delivery. Maintain Master Rule 18 standdown."
+   - Objective: Eliminate the fail-closed loophole where `severity: 'INFO'` alerts containing failed diagnostics or error telemetry rendered with green styling, ensure visual and push banner consistency, and verify complete 414-test battery.
+
+2. **Completed Architecture & UX Deliverables**:
+   - Fail-Closed Promotion: Health check failures (`passed === false`, `status === 'FAILED'` / `'ERROR'`, or error message) are promoted immediately to Red `15548997`, `🔴 Incident: ...` title, `🔴 CRITICAL` severity, and `🔴 ACTIVE` status.
+   - Banner Synchronization: Lock-screen push banner interpolates `effectiveSeverity` (`**[CRITICAL]**`), ensuring push alerts are aligned with rich embed state.
+   - Distinct Verified States: Successful delivery tests (`🟢 VERIFIED`) and confirmed recoveries (`🟢 RESOLVED`) remain fully functional and distinct.
+
+3. **Test Battery Totals & Provenance Synchronization**:
+   - `tests/test_dlq_alert_dispatcher_stage2.cjs`: **188 / 188 PASS** (Section 11 added 30 new assertions).
+   - `tests/test_dlq_watchdog_isolated.cjs`: **97 / 97 PASS**.
+   - `tests/test_watchdog_stage2_fault_injection.sh`: **129 / 129 PASS**.
+   - Cumulative Harness: **414 / 414 tests green (100% PASS)**.
+   - Pinned Checksum Updated: `scripts/activate_dlq_watchdog_stage2.sh` updated with normalized LF hash of `scripts/dlq_alert_dispatcher.cjs`: `e6f1406ba130e7e3c091962976edfedbf43490ecc3f190d8044aa9d92ec52e7c`.
+
+4. **Deliverable Report**:
+   - `EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_FAILCLOSED_CORRECTION_REPORT.md` (root, `brain/`, and artifact).
+
+5. **Operational Recommendation & Standdown**:
+   - Master Rule 18 standdown strictly re-engaged.
+   - Dedicated Branch: `fix/dlq-discord-alert-safety-directive-54a` updated with Directive 54B commit and pushed to `origin`, updating PR #51.
+   - Deployment Decision: **STAGE 2 DISCORD ALERT FAIL-CLOSED CORRECTION COMPLETE — 414/414 TESTS GREEN — HELD IN PR #51 PENDING SEPARATE FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.

@@ -769,6 +769,108 @@ async function runStage2TestSuite() {
     assert(`Dimension ${key} does NOT contain SQL queries exposing customer data`, !actionsJoined.includes('SELECT * FROM "Order"'));
   }
 
+  // --------------------------------------------------------------------------
+  // SECTION 11: DIRECTIVE 54B FAIL-CLOSED CORRECTIONS FOR INFO SEVERITY
+  // --------------------------------------------------------------------------
+  console.log('\n--- Section 11: Directive 54B Fail-Closed Corrections for INFO Severity ---');
+
+  // 11.1: INFO + failed details (passed === false)
+  const infoFailedDetails = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_WORKER_HEALTH',
+    severity: 'INFO',
+    title: 'Worker check routine',
+    message: 'Worker health evaluation',
+    details: { dimension: 'WORKER_HEALTH', passed: false, exitCode: 1 },
+    status: 'ACTIVE'
+  });
+  assert('INFO + failed details renders Red color (15548997)', infoFailedDetails.embeds[0].color === 15548997);
+  assert('INFO + failed details renders 🔴 Incident title', infoFailedDetails.embeds[0].title.startsWith('🔴 Incident:'));
+  assert('INFO + failed details renders 🔴 CRITICAL severity field', infoFailedDetails.embeds[0].fields.some(f => f.name === 'Severity' && f.value === '🔴 CRITICAL'));
+  assert('INFO + failed details renders 🔴 ACTIVE status field', infoFailedDetails.embeds[0].fields.some(f => f.name === 'Status' && f.value === '🔴 ACTIVE'));
+  assert('INFO + failed details renders [CRITICAL] in notification banner', infoFailedDetails.content.includes('[CRITICAL]'));
+  assert('INFO + failed details renders Immediate Recommended Action', infoFailedDetails.embeds[0].fields.some(f => f.name === 'Immediate Recommended Action'));
+
+  // 11.2: INFO + FAILED status
+  const infoFailedStatus = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_TIMER_STATUS',
+    severity: 'INFO',
+    title: 'Timer routine check',
+    message: 'Timer unit failed',
+    status: 'FAILED'
+  });
+  assert('INFO + FAILED status renders Red color (15548997)', infoFailedStatus.embeds[0].color === 15548997);
+  assert('INFO + FAILED status renders 🔴 Incident title', infoFailedStatus.embeds[0].title.startsWith('🔴 Incident:'));
+  assert('INFO + FAILED status renders 🔴 CRITICAL severity field', infoFailedStatus.embeds[0].fields.some(f => f.name === 'Severity' && f.value === '🔴 CRITICAL'));
+  assert('INFO + FAILED status renders 🔴 ACTIVE status field', infoFailedStatus.embeds[0].fields.some(f => f.name === 'Status' && f.value === '🔴 ACTIVE'));
+  assert('INFO + FAILED status renders [CRITICAL] in notification banner', infoFailedStatus.content.includes('[CRITICAL]'));
+
+  // 11.3: INFO + nonempty error
+  const infoError = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_FINANCIAL_INTEGRITY',
+    severity: 'INFO',
+    title: 'Financial audit routine',
+    message: 'Database query timeout',
+    error: 'Postgres connection timeout at pool checkout',
+    status: 'ACTIVE'
+  });
+  assert('INFO + error renders Red color (15548997)', infoError.embeds[0].color === 15548997);
+  assert('INFO + error renders 🔴 Incident title', infoError.embeds[0].title.startsWith('🔴 Incident:'));
+  assert('INFO + error renders 🔴 CRITICAL severity field', infoError.embeds[0].fields.some(f => f.name === 'Severity' && f.value === '🔴 CRITICAL'));
+  assert('INFO + error renders 🔴 ACTIVE status field', infoError.embeds[0].fields.some(f => f.name === 'Status' && f.value === '🔴 ACTIVE'));
+  assert('INFO + error renders [CRITICAL] in notification banner', infoError.content.includes('[CRITICAL]'));
+
+  const infoDetailsError = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_CONTAINER_CLEANUP',
+    severity: 'INFO',
+    title: 'Container routine inspection',
+    message: 'Inspection error',
+    details: { error: 'Docker daemon socket unreachable' },
+    status: 'ACTIVE'
+  });
+  assert('INFO + details.error renders Red color (15548997)', infoDetailsError.embeds[0].color === 15548997);
+  assert('INFO + details.error renders 🔴 CRITICAL severity field', infoDetailsError.embeds[0].fields.some(f => f.name === 'Severity' && f.value === '🔴 CRITICAL'));
+  assert('INFO + details.error renders [CRITICAL] in notification banner', infoDetailsError.content.includes('[CRITICAL]'));
+
+  // 11.4: Failed recovery events
+  const failedRecoveryWithDetails = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_TIMER_STATUS',
+    severity: 'INFO',
+    title: 'Timer recovery ping',
+    message: 'Attempted recovery verification failed',
+    details: { dimension: 'TIMER_STATUS', passed: false, active: 'inactive' },
+    status: 'RESOLVED'
+  });
+  assert('Failed recovery (passed:false) renders Red color (15548997)', failedRecoveryWithDetails.embeds[0].color === 15548997);
+  assert('Failed recovery (passed:false) renders 🔴 Incident title', failedRecoveryWithDetails.embeds[0].title.startsWith('🔴 Incident:'));
+  assert('Failed recovery (passed:false) renders 🔴 CRITICAL severity field', failedRecoveryWithDetails.embeds[0].fields.some(f => f.name === 'Severity' && f.value === '🔴 CRITICAL'));
+  assert('Failed recovery (passed:false) renders 🔴 ACTIVE status field (NOT RESOLVED)', failedRecoveryWithDetails.embeds[0].fields.some(f => f.name === 'Status' && f.value === '🔴 ACTIVE'));
+  assert('Failed recovery (passed:false) renders [CRITICAL] in notification banner', failedRecoveryWithDetails.content.includes('[CRITICAL]'));
+
+  const failedRecoveryWithError = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_EXECUTION_RECENCY',
+    severity: 'INFO',
+    title: 'Recency recovery ping',
+    message: 'Log read failure during recovery',
+    error: 'ENOENT dlq_worker.log missing',
+    status: 'RESOLVED'
+  });
+  assert('Failed recovery (error) renders Red color (15548997)', failedRecoveryWithError.embeds[0].color === 15548997);
+  assert('Failed recovery (error) renders 🔴 ACTIVE status field (NOT RESOLVED)', failedRecoveryWithError.embeds[0].fields.some(f => f.name === 'Status' && f.value === '🔴 ACTIVE'));
+  assert('Failed recovery (error) renders [CRITICAL] in notification banner', failedRecoveryWithError.content.includes('[CRITICAL]'));
+
+  // 11.5: Failed delivery test with INFO severity
+  const failedDeliveryTestInfo = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_DELIVERY_TEST',
+    severity: 'INFO',
+    title: 'Stage 2 Controlled Outbound Delivery Verification',
+    message: 'Webhook error',
+    error: 'Webhook HTTP 500 error',
+    status: 'FAILED'
+  });
+  assert('Failed delivery test with INFO severity renders Red color (15548997)', failedDeliveryTestInfo.embeds[0].color === 15548997);
+  assert('Failed delivery test with INFO severity renders 🔴 TEST FAILED status', failedDeliveryTestInfo.embeds[0].fields.some(f => f.name === 'Status' && f.value === '🔴 TEST FAILED'));
+  assert('Failed delivery test with INFO severity renders [CRITICAL] in notification banner', failedDeliveryTestInfo.content.includes('[CRITICAL]'));
+
   // Clean test dir
   try {
     fs.rmSync(testDir, { recursive: true, force: true });
