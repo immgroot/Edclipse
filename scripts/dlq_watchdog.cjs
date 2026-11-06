@@ -553,7 +553,8 @@ function checkWorkerHealth() {
 
 /**
  * Dimension 4: Container Cleanup Check
- * Fails closed on Docker inspection errors.
+ * Distinguishes legitimate in-flight DLQ worker execution from genuinely residual/orphaned containers.
+ * Fails closed on Docker inspection errors, uncleaned stopped containers, orphaned workers, or timeouts.
  */
 function checkContainerCleanup() {
   if (process.env.MOCK_DOCKER_INSPECT_ERROR) {
@@ -562,6 +563,59 @@ function checkContainerCleanup() {
       passed: false,
       residualCount: null,
       details: 'Docker inspection command failed (exit 1): Docker daemon unavailable; failing closed'
+    };
+  }
+
+  // Mock overrides for isolated unit testing
+  if (process.env.MOCK_ACTIVE_WORKER_CONTAINER !== undefined) {
+    const isRunning = process.env.MOCK_ACTIVE_WORKER_STATUS !== 'exited';
+    const runningSec = parseInt(process.env.MOCK_ACTIVE_WORKER_RUNNING_SEC || '5', 10);
+    const count = parseInt(process.env.MOCK_ACTIVE_WORKER_COUNT || '1', 10);
+    const serviceState = process.env.MOCK_ACTIVE_WORKER_SERVICE_STATE || 'activating';
+
+    if (count > 1) {
+      return {
+        dimension: 'CONTAINER_CLEANUP',
+        passed: false,
+        residualCount: count,
+        details: `${count} worker containers present (multiple containers violate single-worker limit); failing closed`
+      };
+    }
+
+    if (!isRunning) {
+      return {
+        dimension: 'CONTAINER_CLEANUP',
+        passed: false,
+        residualCount: 1,
+        details: '1 stopped/dead residual worker container detected (status: exited); failing closed'
+      };
+    }
+
+    if (serviceState !== 'activating' && serviceState !== 'active') {
+      return {
+        dimension: 'CONTAINER_CLEANUP',
+        passed: false,
+        residualCount: 1,
+        details: `1 orphaned worker container running while edclipse-dlq.service is in '${serviceState}' state; failing closed`
+      };
+    }
+
+    if (runningSec > 120) {
+      return {
+        dimension: 'CONTAINER_CLEANUP',
+        passed: false,
+        residualCount: 1,
+        details: `Worker container has been running for ${runningSec}s (exceeds 120s timeout window); failing closed`
+      };
+    }
+
+    return {
+      dimension: 'CONTAINER_CLEANUP',
+      passed: true,
+      residualCount: 0,
+      inFlight: true,
+      runningSec,
+      details: `DLQ worker currently in-flight (container running for ${runningSec}s under active edclipse-dlq.service, within 120s timeout)`
     };
   }
 
@@ -577,29 +631,149 @@ function checkContainerCleanup() {
   }
 
   const cmd = IS_VPS ? 'docker' : 'ssh';
-  const args = IS_VPS
-    ? ['ps', '-a', '--filter', 'name=edclipse_dlq_worker', '--format', '{{.ID}} {{.CreatedAt}} {{.Status}}']
-    : ['-o', 'StrictHostKeyChecking=no', '-o', 'BatchMode=yes', SSH_TARGET, 'docker ps -a --filter name=edclipse_dlq_worker --format "{{.ID}} {{.CreatedAt}} {{.Status}}"'];
+  const listArgs = IS_VPS
+    ? ['ps', '-a', '--filter', 'name=edclipse_dlq_worker', '--format', '{{.ID}}']
+    : ['-o', 'StrictHostKeyChecking=no', '-o', 'BatchMode=yes', SSH_TARGET, 'docker ps -a --filter name=edclipse_dlq_worker --format "{{.ID}}"'];
 
-  const res = runCmd(cmd, args);
+  const res = runCmd(cmd, listArgs);
   if (res.status !== 0 || res.error) {
     return {
       dimension: 'CONTAINER_CLEANUP',
       passed: false,
       residualCount: null,
-      details: `Docker inspection command failed (status ${res.status}): ${res.stderr || res.stdout || 'command error'}`
+      details: `Docker inspection command failed (status ${res.status}): ${res.stderr || res.stdout || 'command error'}; failing closed`
     };
   }
 
-  const containers = res.stdout ? res.stdout.split('\n').filter(Boolean) : [];
-  const passed = containers.length === 0;
+  const containerIds = res.stdout ? res.stdout.split('\n').map(s => s.trim()).filter(Boolean) : [];
 
+  // Case 1: Zero containers present - completely clean idle state
+  if (containerIds.length === 0) {
+    return {
+      dimension: 'CONTAINER_CLEANUP',
+      passed: true,
+      residualCount: 0,
+      containers: [],
+      details: 'Zero residual worker containers'
+    };
+  }
+
+  // Case 2: Multiple containers present - violates single-worker exclusivity rule
+  if (containerIds.length > 1) {
+    return {
+      dimension: 'CONTAINER_CLEANUP',
+      passed: false,
+      residualCount: containerIds.length,
+      containerIds,
+      details: `${containerIds.length} worker containers present (multiple containers violate single-worker limit); failing closed`
+    };
+  }
+
+  // Case 3: Exactly 1 container present - inspect whether it is an expected in-flight worker or a residual container
+  const targetId = containerIds[0];
+  const inspectArgs = IS_VPS
+    ? ['inspect', targetId, '--format', '{{.State.Status}}|{{.State.Running}}|{{.State.StartedAt}}|{{.Name}}']
+    : ['-o', 'StrictHostKeyChecking=no', '-o', 'BatchMode=yes', SSH_TARGET, `docker inspect ${targetId} --format "{{.State.Status}}|{{.State.Running}}|{{.State.StartedAt}}|{{.Name}}"`];
+
+  const inspectRes = runCmd(cmd, inspectArgs);
+  if (inspectRes.status !== 0 || !inspectRes.stdout) {
+    return {
+      dimension: 'CONTAINER_CLEANUP',
+      passed: false,
+      residualCount: 1,
+      targetId,
+      details: `Failed to inspect container ${targetId} (status ${inspectRes.status}): ${inspectRes.stderr || 'no data'}; failing closed`
+    };
+  }
+
+  const parts = inspectRes.stdout.trim().split('|');
+  const containerStatus = parts[0] || 'unknown';
+  const isRunning = parts[1] === 'true';
+  const startedAtStr = parts[2] || '';
+  const containerName = parts[3] || targetId;
+
+  // If container is NOT running (e.g. exited, dead, created), it is a stopped residual container whose cleanup failed
+  if (!isRunning || containerStatus !== 'running') {
+    return {
+      dimension: 'CONTAINER_CLEANUP',
+      passed: false,
+      residualCount: 1,
+      containerName,
+      containerStatus,
+      details: `1 stopped/dead residual worker container detected (${containerName}, status: ${containerStatus}); failing closed`
+    };
+  }
+
+  // Container IS running. Check whether it corresponds to an active edclipse-dlq.service in-flight pass.
+  const sysProps = getSystemdServiceProperties();
+  if (sysProps.status !== 0) {
+    return {
+      dimension: 'CONTAINER_CLEANUP',
+      passed: false,
+      residualCount: 1,
+      containerName,
+      details: `Cannot verify systemd DLQ service state for running container ${containerName}: ${sysProps.error || 'systemd inspection error'}; failing closed`
+    };
+  }
+
+  const { activeState } = sysProps;
+
+  // The systemd DLQ service MUST be actively executing (activating or active)
+  if (activeState !== 'activating' && activeState !== 'active') {
+    return {
+      dimension: 'CONTAINER_CLEANUP',
+      passed: false,
+      residualCount: 1,
+      containerName,
+      activeState,
+      details: `1 orphaned worker container running (${containerName}) while edclipse-dlq.service is in '${activeState}' state; failing closed`
+    };
+  }
+
+  // Check elapsed running time of the container
+  let runningSec = null;
+  if (startedAtStr) {
+    const startedEpoch = new Date(startedAtStr).getTime();
+    if (!isNaN(startedEpoch)) {
+      runningSec = Math.max(0, Math.floor((Date.now() - startedEpoch) / 1000));
+    }
+  }
+
+  if (runningSec === null) {
+    return {
+      dimension: 'CONTAINER_CLEANUP',
+      passed: false,
+      residualCount: 1,
+      containerName,
+      details: `Cannot determine start time for running container ${containerName}; failing closed`
+    };
+  }
+
+  if (runningSec > 120) {
+    return {
+      dimension: 'CONTAINER_CLEANUP',
+      passed: false,
+      residualCount: 1,
+      containerName,
+      runningSec,
+      details: `Worker container ${containerName} has been running for ${runningSec}s (exceeds 120s timeout window); failing closed`
+    };
+  }
+
+  // All verification checks passed:
+  // 1. Exactly 1 container
+  // 2. Container status is 'running'
+  // 3. edclipse-dlq.service is 'activating' / 'active'
+  // 4. Container running time <= 120s
+  // 5. Systemd service inspection verified
   return {
     dimension: 'CONTAINER_CLEANUP',
-    passed,
-    residualCount: containers.length,
-    containers,
-    details: passed ? 'Zero residual worker containers' : `${containers.length} residual worker container(s) present in Docker engine`
+    passed: true,
+    residualCount: 0,
+    inFlight: true,
+    containerName,
+    runningSec,
+    details: `DLQ worker currently in-flight (container running for ${runningSec}s under active edclipse-dlq.service, within 120s timeout)`
   };
 }
 

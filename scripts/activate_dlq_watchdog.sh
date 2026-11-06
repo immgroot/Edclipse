@@ -36,9 +36,9 @@ DLQ_WORKER_LOG="${APP_DIR}/logs/dlq_worker.log"
 HTTP_ENDPOINT="${HTTP_ENDPOINT:-https://edclipse.com}"
 SCHEDULE_TIMEOUT="${SCHEDULE_TIMEOUT:-720}"
 
-EXPECTED_SERVICE_SHA="3aa39cdfb849fe368dd4418b73a693076ab52ba02f1a1f6c82ff15bb23965197"
+EXPECTED_SERVICE_SHA="3fbc39ba8adb1745b34846054706fc64678e72469c615fee709cd706ccf416ff"
 EXPECTED_TIMER_SHA="c5164c2630c7313cea2343870e87d1b8c96a963368259fa6e9041c57d7292ee1"
-EXPECTED_WATCHDOG_SHA="4ba393f9f7b628a63df9df643b4a7b029f535c754254ba574cea2601335b8648"
+EXPECTED_WATCHDOG_SHA="a27b707af54fd0fd658164da248f1758e6a4a6b2eb82793b0248e371b2436dfa"
 EXPECTED_FIN_INTEGRITY_SHA="7d39a64ed318afc2d0e376a18e85b62639daaf7de982a430875f0d8ad1180712"
 
 # ------------------------------------------------------------------------------
@@ -391,6 +391,21 @@ if ! grep -F -q 'dlq_watchdog.cjs --no-alert' "${SERVICE_SRC}"; then
   exit 1
 fi
 echo "[+] Service ExecStart verified with --no-alert."
+
+# Check 1.9: Watchdog log file permissions, ownership, and writability (Directive 50D § 4)
+echo "[*] Verifying watchdog log file permissions, ownership, and writability..."
+mkdir -p "${APP_DIR}/logs"
+if [ ! -f "${WATCHDOG_LOG}" ]; then
+  touch "${WATCHDOG_LOG}"
+fi
+sudo chown edclipse:edclipse "${WATCHDOG_LOG}" 2>/dev/null || chown edclipse:edclipse "${WATCHDOG_LOG}" 2>/dev/null || true
+chmod 640 "${WATCHDOG_LOG}" 2>/dev/null || true
+
+if [ ! -w "${WATCHDOG_LOG}" ]; then
+  echo "[-] ERROR: Watchdog log file ${WATCHDOG_LOG} is not writable by $(id -un)!" >&2
+  exit 1
+fi
+echo "[+] Watchdog log file verified: writable by edclipse (mode $(stat -c '%a' "${WATCHDOG_LOG}" 2>/dev/null || echo '0640'))."
 echo "[+] All Pre-Activation Gate checks PASSED."
 
 # ------------------------------------------------------------------------------

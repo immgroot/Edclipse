@@ -1914,3 +1914,29 @@ The following verification gates represent outstanding real-world validation req
 4. **Final Operational Verdict**:
    - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_ROLLBACK_ATOMICITY_REPORT.md` (root, `brain/`, and artifact).
    - Status: **NO-GO FOR PRODUCTION ACTIVATION — AWAITING FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.
+
+
+## 63. Phase 4.2 Watchdog Container Race Remediation (Directive 50D)
+
+1. **Directive 50D Authorization & Scope**:
+   - Authorized Scope: Development, read-only production diagnostics, isolated testing, and documentation only.
+   - Core Invariant: "Master Rule 18 standdown remains active."
+   - Objective: Resolve container detection race on coincident timer executions, fix systemd service failure logging permissions, and verify fail-closed invariants.
+2. **Incident Root Cause & Forensic Evidence**:
+   - Schedule overlap: `edclipse-dlq.timer` (`*:0/15`) and `edclipse-dlq-watchdog.timer` (`*:05/10`) coincide at `:15` and `:45` of every hour.
+   - At `04:45 UTC`, worker ran: container started `04:45:01Z`, finished jobs at `04:45:03.402Z`, deleted cleanly at `04:45:04Z`.
+   - Watchdog inspected Docker at `04:45:01.985Z` and naively asserted `count === 0`, misclassifying the legitimate in-flight worker as residual.
+   - `ExecStopPost` had redundant shell redirection `>>` that failed with permission denied when running as `User=edclipse` against a log file created with root ownership.
+3. **Key Remediations Implemented**:
+   - `scripts/dlq_watchdog.cjs`: Upgraded `checkContainerCleanup()` to inspect container running state, running time (<= 120s), and `edclipse-dlq.service` active/activating state, distinguishing active worker runs while failing closed on dead/hung/orphaned containers or errors.
+   - `scripts/systemd/edclipse-dlq-watchdog.service`: Removed redundant `>>` redirection from `ExecStopPost`, utilizing systemd's pre-opened `StandardOutput=append:` stream.
+   - `scripts/activate_dlq_watchdog.sh`: Added Check 1.9 verifying `dlq_watchdog.log` permissions (`640`), ownership (`edclipse:edclipse`), and writability. Pinned updated SHA-256 hashes for service and watchdog.
+4. **Verification & Test Battery Results (100% Green on Contabo VPS `169.58.74.10`)**:
+   - `tests/test_dlq_watchdog_isolated.cjs`: **97 passed, 0 failed (100% green)**.
+   - `tests/test_watchdog_activation_fault_injection.sh`: **85 passed, 0 failed (100% green)**.
+   - `systemd-analyze verify`: clean 0.
+   - Live read-only audit: `Overall Health: HEALTHY`, 6/6 PASS, financial integrity 10/10 PASS.
+5. **Final Operational Verdict**:
+   - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE1_REMEDIATION_REPORT.md` (root, `brain/`, and artifact).
+   - Status: **READY FOR SECOND INTERACTIVE ACTIVATION — AWAITING FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.
+

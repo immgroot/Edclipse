@@ -2609,3 +2609,32 @@ Key Accomplishments:
 6. **Operational Recommendation & Standdown**:
    - Master Rule 18 standdown strictly re-engaged.
    - Deployment Decision: **NO-GO FOR PRODUCTION ACTIVATION — AWAITING FOUNDER AUTHORIZATION**.
+
+
+## 71. Phase 4.2 Watchdog Container Race Remediation Handoff (Directive 50D)
+
+1. **Directive 50D Authorization & Scope**:
+   - Authorized Scope: Development, read-only production diagnostics, isolated testing, and documentation only.
+   - Core Invariant: "Master Rule 18 standdown remains active."
+   - Objective: Resolve container detection race on coincident timer executions, fix systemd service failure logging permissions, and verify fail-closed invariants.
+2. **Key Technical Remediations**:
+   - `scripts/dlq_watchdog.cjs`: Upgraded `checkContainerCleanup()` to inspect container running state, running time (<= 120s), and `edclipse-dlq.service` active/activating state, distinguishing active worker runs while failing closed on dead/hung/orphaned containers or errors.
+   - `scripts/systemd/edclipse-dlq-watchdog.service`: Removed redundant `>>` redirection from `ExecStopPost`, utilizing systemd's pre-opened `StandardOutput=append:` stream.
+   - `scripts/activate_dlq_watchdog.sh`: Added Check 1.9 verifying `dlq_watchdog.log` permissions (`640`), ownership (`edclipse:edclipse`), and writability. Pinned updated SHA-256 hashes for service and watchdog.
+3. **Automated Verification Suites (100% Green on Contabo VPS `169.58.74.10`)**:
+   - `tests/test_dlq_watchdog_isolated.cjs`: **97 passed, 0 failed (100% green)**.
+   - `tests/test_watchdog_activation_fault_injection.sh`: **85 passed, 0 failed (100% green)**.
+   - `systemd-analyze verify`: clean exit 0.
+   - Live read-only watchdog audit (`node scripts/dlq_watchdog.cjs --no-alert`): HEALTHY, 6/6 PASS, financial integrity 10/10 PASS.
+4. **Live Production Status**:
+   - `edclipse-dlq.timer`: enabled & active on 15-minute schedule (`*:0/15`).
+   - Web container: `77a2b87c1ebe` running, 0 restarts, HTTPS 200 OK.
+   - Destination `/etc/systemd/system/edclipse-dlq-watchdog*`: clean (0 units installed).
+   - Financial ledger: 10/10 PASS on live PostgreSQL.
+   - Watchdog log: mode `640`, ownership `edclipse:edclipse`, writable by user `edclipse`.
+5. **Deliverable Report**:
+   - `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE1_REMEDIATION_REPORT.md` (root, `brain/`, and artifact).
+6. **Operational Recommendation & Standdown**:
+   - Master Rule 18 standdown strictly re-engaged.
+   - Deployment Decision: **GO FOR SECOND INTERACTIVE STAGE 1 ACTIVATION UNDER FOUNDER EXECUTION**.
+

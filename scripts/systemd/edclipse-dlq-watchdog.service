@@ -17,8 +17,8 @@ MemoryMax=256M
 CPUQuota=50%
 Restart=no
 
-# Failure logging marker
-ExecStopPost=/bin/bash -c 'if [ "$$EXIT_STATUS" != "0" ] && [ "$$EXIT_STATUS" != "" ]; then echo "[$(date -u +"%%Y-%%m-%%dT%%H:%%M:%%SZ")] [ALERT] Watchdog failure: exit_status=$$EXIT_STATUS" >> /home/edclipse/Edclipse/logs/dlq_watchdog.log; fi'
+# Failure logging marker (routed to StandardOutput/StandardError by systemd)
+ExecStopPost=/bin/bash -c 'if [ "$$EXIT_STATUS" != "0" ] && [ "$$EXIT_STATUS" != "" ]; then echo "[$(date -u +"%%Y-%%m-%%dT%%H:%%M:%%SZ")] [ALERT] Watchdog failure: exit_status=$$EXIT_STATUS"; fi'
 
 [Install]
 WantedBy=multi-user.target

@@ -399,9 +399,9 @@ assert "User edclipse guard present in script" "grep -q 'id -un.*!=.*edclipse' '
 assert "Early sudo validation with sudo -v" "grep -q 'sudo -v' '${SCRIPT_UNDER_TEST}'"
 
 # Test 1.3: Checksum pinning in script
-assert "Service template SHA-256 pinned" "grep -q 'EXPECTED_SERVICE_SHA=\"3aa39cdfb849fe368dd4418b73a693076ab52ba02f1a1f6c82ff15bb23965197\"' '${SCRIPT_UNDER_TEST}'"
+assert "Service template SHA-256 pinned" "grep -q 'EXPECTED_SERVICE_SHA=\"3fbc39ba8adb1745b34846054706fc64678e72469c615fee709cd706ccf416ff\"' '${SCRIPT_UNDER_TEST}'"
 assert "Timer template SHA-256 pinned" "grep -q 'EXPECTED_TIMER_SHA=\"c5164c2630c7313cea2343870e87d1b8c96a963368259fa6e9041c57d7292ee1\"' '${SCRIPT_UNDER_TEST}'"
-assert "Watchdog script SHA-256 pinned" "grep -q 'EXPECTED_WATCHDOG_SHA=\"4ba393f9f7b628a63df9df643b4a7b029f535c754254ba574cea2601335b8648\"' '${SCRIPT_UNDER_TEST}'"
+assert "Watchdog script SHA-256 pinned" "grep -q 'EXPECTED_WATCHDOG_SHA=\"a27b707af54fd0fd658164da248f1758e6a4a6b2eb82793b0248e371b2436dfa\"' '${SCRIPT_UNDER_TEST}'"
 assert "Financial integrity script SHA-256 pinned" "grep -q 'EXPECTED_FIN_INTEGRITY_SHA=\"7d39a64ed318afc2d0e376a18e85b62639daaf7de982a430875f0d8ad1180712\"' '${SCRIPT_UNDER_TEST}'"
 
 # Test 1.4: Strict --no-alert enforcement

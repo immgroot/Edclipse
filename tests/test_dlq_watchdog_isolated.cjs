@@ -79,6 +79,30 @@ async function runTestSuite() {
   const testDir = path.resolve('./temp_test_watchdog_47a');
   if (!fs.existsSync(testDir)) fs.mkdirSync(testDir, { recursive: true });
 
+  // Ensure bcryptjs is resolvable in isolated environments without full node_modules
+  const mockNodeModules = path.join(testDir, 'node_modules');
+  const mockBcryptDir = path.join(mockNodeModules, 'bcryptjs');
+  let hasBcrypt = false;
+  try {
+    require('bcryptjs');
+    hasBcrypt = true;
+  } catch {
+    hasBcrypt = false;
+  }
+  if (!hasBcrypt) {
+    if (!fs.existsSync(mockBcryptDir)) fs.mkdirSync(mockBcryptDir, { recursive: true });
+    fs.writeFileSync(path.join(mockBcryptDir, 'package.json'), JSON.stringify({ name: 'bcryptjs', main: 'index.js' }));
+    fs.writeFileSync(path.join(mockBcryptDir, 'index.js'), `
+      const crypto = require('crypto');
+      module.exports = {
+        hashSync: (pass, salt) => '$2a$08$' + crypto.createHash('sha256').update(String(pass)).digest('hex'),
+        compareSync: (pass, hash) => ('$2a$08$' + crypto.createHash('sha256').update(String(pass)).digest('hex')) === hash
+      };
+    `);
+    process.env.NODE_PATH = mockNodeModules + (process.env.NODE_PATH ? path.delimiter + process.env.NODE_PATH : '');
+    require('module').Module._initPaths();
+  }
+
   const sinkFile = path.join(testDir, 'alert_sink.jsonl');
   const stateFile = path.join(testDir, 'alert_state.json');
   const mockLogFile = path.join(testDir, 'test_dlq_worker.log');
@@ -178,7 +202,7 @@ async function runTestSuite() {
   delete process.env.MOCK_SYSTEMD_MALFORMED;
 
   // --------------------------------------------------------------------------
-  // Vector 4: Container Cleanup & Docker Fail-Closed
+  // Vector 4: Container Cleanup & Docker Fail-Closed (Directive 50D Remediation)
   // --------------------------------------------------------------------------
   console.log('\n--- Vector 4: Container Cleanup & Docker Fail-Closed ---');
   process.env.MOCK_RESIDUAL_CONTAINERS = '2';
@@ -192,6 +216,55 @@ async function runTestSuite() {
   assert('Docker inspection error FAILS CLOSED (passed: false, never true)', cleanupRes.passed === false);
   assert('Details report Docker inspection failed', cleanupRes.details.includes('failing closed'));
   delete process.env.MOCK_DOCKER_INSPECT_ERROR;
+
+  // Directive 50D Test 4.1: Legitimate active worker in-flight under activating systemd service passes cleanly
+  process.env.MOCK_ACTIVE_WORKER_CONTAINER = '1';
+  process.env.MOCK_ACTIVE_WORKER_STATUS = 'running';
+  process.env.MOCK_ACTIVE_WORKER_RUNNING_SEC = '4';
+  process.env.MOCK_ACTIVE_WORKER_COUNT = '1';
+  process.env.MOCK_ACTIVE_WORKER_SERVICE_STATE = 'activating';
+  cleanupRes = checkContainerCleanup();
+  assert('In-flight worker under activating service PASSES (passed: true, inFlight: true)', cleanupRes.passed === true && cleanupRes.inFlight === true);
+  assert('Details report DLQ worker currently in-flight within 120s', cleanupRes.details.includes('currently in-flight'));
+
+  // Directive 50D Test 4.2: Legitimate active worker in-flight under active systemd service passes cleanly
+  process.env.MOCK_ACTIVE_WORKER_SERVICE_STATE = 'active';
+  cleanupRes = checkContainerCleanup();
+  assert('In-flight worker under active service PASSES (passed: true, inFlight: true)', cleanupRes.passed === true && cleanupRes.inFlight === true);
+
+  // Directive 50D Test 4.3: Stopped/dead residual container fails closed
+  process.env.MOCK_ACTIVE_WORKER_STATUS = 'exited';
+  cleanupRes = checkContainerCleanup();
+  assert('Stopped/dead residual container FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details flag stopped/dead residual container', cleanupRes.details.includes('stopped/dead residual'));
+
+  // Directive 50D Test 4.4: Orphan worker container (running while service is inactive) fails closed
+  process.env.MOCK_ACTIVE_WORKER_STATUS = 'running';
+  process.env.MOCK_ACTIVE_WORKER_SERVICE_STATE = 'inactive';
+  cleanupRes = checkContainerCleanup();
+  assert('Orphan worker running while service inactive FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details flag orphaned worker container', cleanupRes.details.includes('orphaned worker container'));
+
+  // Directive 50D Test 4.5: Hung worker container (runningSec > 120) fails closed
+  process.env.MOCK_ACTIVE_WORKER_SERVICE_STATE = 'activating';
+  process.env.MOCK_ACTIVE_WORKER_RUNNING_SEC = '135';
+  cleanupRes = checkContainerCleanup();
+  assert('Hung worker running > 120s FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details flag container timeout window exceeded', cleanupRes.details.includes('exceeds 120s timeout window'));
+
+  // Directive 50D Test 4.6: Multiple worker containers (> 1) fails closed (single-concurrency invariant)
+  process.env.MOCK_ACTIVE_WORKER_COUNT = '2';
+  process.env.MOCK_ACTIVE_WORKER_RUNNING_SEC = '5';
+  cleanupRes = checkContainerCleanup();
+  assert('Multiple worker containers FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details flag violation of single-worker limit', cleanupRes.details.includes('single-worker limit'));
+
+  // Clean up mock env
+  delete process.env.MOCK_ACTIVE_WORKER_CONTAINER;
+  delete process.env.MOCK_ACTIVE_WORKER_STATUS;
+  delete process.env.MOCK_ACTIVE_WORKER_RUNNING_SEC;
+  delete process.env.MOCK_ACTIVE_WORKER_COUNT;
+  delete process.env.MOCK_ACTIVE_WORKER_SERVICE_STATE;
 
   process.env.MOCK_RESIDUAL_CONTAINERS = '0';
   cleanupRes = checkContainerCleanup();
