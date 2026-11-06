@@ -6376,3 +6376,27 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_SAFETY_REMEDIATION_REPORT.md`
 - **Status**: **STAGE 2 ACTIVATION TOOLING HARDENED — FAULT INJECTION BATTERY 100% GREEN (218/218 PASS) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
 
+
+
+### Phase 4.2 Motion 77: Stage 2 Final Scheduled-Execution Acceptance Hardening (Directive 52B)
+- **Scope & Objectives**: Fulfill Founder Directive 52B under development, isolated testing, read-only production diagnostics, and documentation authorization; resolve all remaining Stage 2 activation acceptance gaps identified during independent GitHub review while preserving operational Stage 1 watchdog in observation mode (`--no-alert`):
+  1. Mandatory scheduled-execution verification: Passing `--confirm` alone without `--verify-scheduled` is strictly rejected before modifying any system file. Bypassing scheduled verification is prohibited.
+  2. Exact log slice correlation: Replaced unbounded log scanning with strict line-offset slicing (`tail -n +"$((PRE_LOG_LINES + 1))" | head -n "${SLICE_LINES}"`). Stale log entries from previous runs are completely excluded.
+  3. Telemetry and 6-dimension verification: Enforced fresh `InvocationID`, `Result=success`, `ExecMainStatus=0`, start timestamp >= activation start, audit timestamp skew <= 30s against service start, all 6 health dimensions (`TIMER_STATUS`, `EXECUTION_RECENCY`, `WORKER_HEALTH`, `CONTAINER_CLEANUP`, `QUARANTINED_JOBS`, `FINANCIAL_INTEGRITY`) marked `[PASS]` in the isolated slice, `Overall Health: HEALTHY`, and independent 10/10 financial integrity pass on live PostgreSQL.
+  4. Automated fail-closed rollback: Any failure during scheduled execution (timeout, failure exit, stale log slice, missing health dimension, or financial drift) immediately triggers automated deterministic rollback, restoring Stage 1 `--no-alert`, reloading systemd daemon, verifying the restored unit contains `--no-alert`, asserting timer health, and preserving the `.stage1.bak` backup.
+  5. Expanded isolated fault-injection testing: Expanded test harness in `tests/test_watchdog_stage2_fault_injection.sh` from 61 to 85 assertions covering: `--confirm` without scheduled verification, stale successful log entries, missing health dimensions, failed scheduled execution, timeout, and successful authentic invocation.
+  6. VPS verification: Executed full test batteries natively on Contabo VPS (`169.58.74.10`):
+     - `tests/test_watchdog_stage2_fault_injection.sh`: **85 passed, 0 failed (100% green)**.
+     - `tests/test_dlq_alert_dispatcher_stage2.cjs`: **60 passed, 0 failed (100% green)**.
+     - `tests/test_dlq_watchdog_isolated.cjs`: **97 passed, 0 failed (100% green)**.
+     Total: **242 / 242 assertions passed (100% GREEN)**.
+  7. Master Rule 18 Standdown: Confirmed Stage 1 watchdog continues running in production with `--no-alert`. Zero production mutations performed.
+- **Target Surfaces**: `scripts/activate_dlq_watchdog_stage2.sh`, `tests/test_watchdog_stage2_fault_injection.sh`, `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_ACCEPTANCE_HARDENING_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_ACCEPTANCE_HARDENING_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >23h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with `--no-alert`)
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_ACCEPTANCE_HARDENING_REPORT.md`
+- **Status**: **STAGE 2 ACCEPTANCE GAPS RESOLVED — 242/242 ISOLATED TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+

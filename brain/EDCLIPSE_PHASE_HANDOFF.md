@@ -2730,3 +2730,40 @@ Key Accomplishments:
 6. **Operational Recommendation & Standdown**:
    - Master Rule 18 standdown strictly re-engaged.
    - Deployment Decision: **STAGE 2 ACTIVATION TOOLING FULLY HARDENED & VERIFIED — READY FOR SEPARATE FOUNDER AUTHORIZATION**.
+
+---
+
+## 75. Phase 4.2 Stage 2 Acceptance Hardening Handoff (Directive 52B)
+
+1. **Directive 52B Authorization & Mandatory Invariants**:
+   - Authorized Scope: Development, isolated testing, read-only production diagnostics, and documentation only.
+   - Core Invariant: "Keep production watchdog running in Stage 1 observation-only mode (`--no-alert`). Zero production systemd mutations. Zero external notification delivery. Maintain Master Rule 18 standdown."
+   - Objective: Close remaining Stage 2 activation acceptance gaps identified during independent GitHub review.
+
+2. **Core Acceptance Remediations (Directive 52B § 1-5)**:
+   - **Mandatory Scheduled-Execution Verification**: Passing `--confirm` alone without `--verify-scheduled` is strictly rejected (exit code 1) before modifying any system file. Bypassing scheduled verification during activation is impossible.
+   - **Exact Log Slice Correlation**: Eliminated unbounded `tail -n 50` scanning; records `PRE_LOG_LINES`, captures new invocation, and isolates exact slice via `tail -n +"$((PRE_LOG_LINES + 1))" | head -n "${SLICE_LINES}"`. Added audit header timestamp parsing and skew validation (<= 30s against `ExecMainStartTimestamp`). Stale log entries from previous runs are completely excluded.
+   - **Comprehensive Telemetry & Invariant Checks**: Verifies fresh `InvocationID`, `Result=success`, `ExecMainStatus=0`, start timestamp >= activation start, all 6 health dimensions (`TIMER_STATUS`, `EXECUTION_RECENCY`, `WORKER_HEALTH`, `CONTAINER_CLEANUP`, `QUARANTINED_JOBS`, `FINANCIAL_INTEGRITY`) marked `[PASS]` in the isolated slice, `Overall Health: HEALTHY`, and post-execution live database financial integrity 10/10 PASS.
+   - **Automated Fail-Closed Rollback**: Any failure during scheduled execution (timeout, failure exit, stale log slice, missing health dimension, or financial drift) immediately triggers automated deterministic rollback, restoring Stage 1 `--no-alert`, reloading systemd daemon, verifying the restored unit contains `--no-alert`, asserting timer health, and preserving `.stage1.bak`.
+   - **Preserved Existing Protections**: Preserved signal traps (130 on INT, 143 on TERM), SHA-256 provenance pinning, structured RFC destination validation, SSRF defense, and rejection of unexpected production states.
+
+3. **Isolated Test Execution (242 / 242 Assertions Green on Contabo VPS `169.58.74.10`)**:
+   - `tests/test_watchdog_stage2_fault_injection.sh`: **85 passed, 0 failed (100% green)**.
+   - `tests/test_dlq_alert_dispatcher_stage2.cjs`: **60 passed, 0 failed (100% green)**.
+   - `tests/test_dlq_watchdog_isolated.cjs`: **97 passed, 0 failed (100% green)**.
+   - Total: **242 / 242 assertions passed (100% GREEN)**.
+
+4. **Decoupled Production Baseline Status**:
+   - Production watchdog unit `/etc/systemd/system/edclipse-dlq-watchdog.service` remains on `--no-alert`.
+   - `edclipse-dlq-watchdog.timer` remains active and enabled on `*:05/10`.
+   - `edclipse-dlq.timer` remains active and enabled on `*:0/15`.
+   - `edclipse_web` running with 0 restarts, HTTPS 200 OK.
+   - Financial ledger: 10/10 PASS on live PostgreSQL.
+   - Zero real notifications sent; zero production secrets mutated.
+
+5. **Deliverable Report**:
+   - `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_ACCEPTANCE_HARDENING_REPORT.md` (root, `brain/`, and artifact).
+
+6. **Operational Recommendation & Standdown**:
+   - Master Rule 18 standdown strictly re-engaged.
+   - Deployment Decision: **STAGE 2 ACCEPTANCE GAPS RESOLVED — FULL HARNESS 100% GREEN (242/242 PASS) — READY FOR SEPARATE FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.

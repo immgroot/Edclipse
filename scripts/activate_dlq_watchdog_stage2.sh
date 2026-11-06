@@ -3,11 +3,12 @@
 # EDCLIPSE CLASSIC — STAGE 2 PRODUCTION DLQ WATCHDOG ACTIVATION (ALERTING)
 # ==============================================================================
 # Target: Transition read-only watchdog to outbound alerting via EnvironmentFile
-# Governance: Edclipse Master Rule 17 & Master Rule 18 (Founder Directives 52 & 52A)
+# Governance: Edclipse Master Rule 17 & Master Rule 18 (Founder Directives 52, 52A & 52B)
 #
 # Mandatory Operational Controls:
 # 1. Non-root user guard: Must be executed as 'edclipse' (NEVER 'sudo bash ...')
-# 2. Strict --confirm command-line interlock required
+# 2. Strict --confirm and --verify-scheduled command-line interlocks required:
+#    - --confirm alone MUST NOT bypass scheduled verification (Directive 52B § 1)
 # 3. Deployment provenance & checksum pinning:
 #    - Validates Stage 2 template SHA-256
 #    - Validates dlq_watchdog.cjs SHA-256
@@ -23,12 +24,14 @@
 #    - Confirms financial ledger integrity passes 10/10
 # 6. Deterministic atomic installation with backup and automated rollback trap:
 #    - Backs up existing Stage 1 service file to .stage1.bak
-#    - Restores Stage 1 unit automatically if reload, verify, or timer health fails
+#    - Restores Stage 1 unit automatically if reload, verify, timer health, or scheduled verification fails/times out
 #    - Preserves Stage 1 backup until rollback success is fully established
 #    - Reports partial rollback failures explicitly with exit codes (130 on INT, 143 on TERM)
-# 7. Effective installed unit configuration & scheduled-execution verification:
+# 7. Effective installed unit configuration & mandatory scheduled-execution verification:
 #    - Verifies effective systemd unit properties (ExecStart, EnvironmentFiles)
-#    - Separates scheduled watchdog health verification from outbound delivery verification
+#    - Correlates all six watchdog health dimensions with the exact newly observed systemd invocation (Directive 52B § 2)
+#    - Verifies invocation ID is fresh, result is success, exit code is 0, and financial integrity is 10/10 (Directive 52B § 3)
+#    - Automatically rolls back to Stage 1 --no-alert if scheduled verification fails or times out (Directive 52B § 4)
 # ==============================================================================
 
 set -euo pipefail
@@ -86,7 +89,16 @@ done
 if [ "$CONFIRMED" != "true" ] && [ "$DRY_RUN" != "true" ]; then
   echo "[-] ERROR: This script activates Stage 2 production DLQ watchdog outbound alerts." >&2
   echo "[-] You must pass --confirm under Founder authorization, or --dry-run to validate." >&2
-  echo "[-] Usage: bash $0 --confirm" >&2
+  echo "[-] Usage: bash $0 --confirm --verify-scheduled" >&2
+  exit 1
+fi
+
+# Directive 52B Requirement 1: Authentic scheduled-execution verification is mandatory for production activation.
+# --confirm alone MUST NOT bypass this requirement.
+if [ "$CONFIRMED" = "true" ] && [ "$VERIFY_SCHEDULED" != "true" ]; then
+  echo "[-] ERROR: Authentic scheduled-execution verification is mandatory for Stage 2 production activation." >&2
+  echo "[-] '--confirm' alone cannot bypass scheduled verification. Supply '--verify-scheduled' alongside '--confirm'." >&2
+  echo "[-] Usage: bash $0 --confirm --verify-scheduled" >&2
   exit 1
 fi
 
@@ -97,6 +109,20 @@ if [ "$DRY_RUN" != "true" ]; then
     exit 1
   fi
 fi
+
+parse_epoch() {
+  local ts="$1"
+  if [ -z "${ts}" ] || [ "${ts}" = "n/a" ] || [ "${ts}" = "unknown" ]; then
+    echo "0"
+    return
+  fi
+  local ep
+  ep=$(date -d "${ts}" +%s 2>/dev/null || echo "0")
+  if [ "${ep}" -eq 0 ] && command -v node >/dev/null 2>&1; then
+    ep=$(node -e "const d = new Date(process.argv[1]); console.log(isNaN(d.getTime()) ? 0 : Math.floor(d.getTime()/1000));" "${ts}" 2>/dev/null || echo "0")
+  fi
+  echo "${ep}"
+}
 
 # ------------------------------------------------------------------------------
 # 2. STATE TRACKING & DETERMINISTIC ROLLBACK TRAP (DIRECTIVE 52A § 1)
@@ -428,8 +454,14 @@ fi
 echo ""
 echo "=== STEP 2: CONTROLLED INSTALLATION ==="
 
-# Record pre-activation invocation ID for scheduled verification
+# Record pre-activation invocation ID, activation start epoch, and baseline log lines (Directive 52B § 2 & 3)
+ACTIVATION_START_EPOCH=$(date +%s)
 PRE_INVOCATION=$(systemctl show "${SERVICE_NAME}" -p InvocationID --value 2>/dev/null || echo "none")
+WATCHDOG_LOG="${APP_DIR}/logs/dlq_watchdog.log"
+PRE_LOG_LINES=0
+if [ -f "${WATCHDOG_LOG}" ]; then
+  PRE_LOG_LINES=$(wc -l < "${WATCHDOG_LOG}" | tr -d ' ')
+fi
 
 # Step 2.1: Back up existing Stage 1 service file
 echo "[*] Creating backup of current Stage 1 service unit..."
@@ -518,62 +550,122 @@ fi
 echo "[+] Existing DLQ worker timer confirmed active."
 
 # ------------------------------------------------------------------------------
-# 6. SCHEDULED-EXECUTION ACCEPTANCE GATE (DIRECTIVE 52A § 2)
+# 6. MANDATORY AUTHENTIC SCHEDULED-EXECUTION ACCEPTANCE GATE (DIRECTIVE 52B)
 # ------------------------------------------------------------------------------
-if [ "$VERIFY_SCHEDULED" = "true" ]; then
-  echo ""
-  echo "=== STEP 4: AUTHENTIC SCHEDULED-EXECUTION ACCEPTANCE GATE ==="
-  echo "[*] Waiting for authentic timer-triggered execution (pre-invocation: ${PRE_INVOCATION})..."
-  echo "[*] Maximum wait time: 660 seconds (covering 10-minute schedule + jitter)..."
+echo ""
+echo "=== STEP 4: MANDATORY AUTHENTIC SCHEDULED-EXECUTION ACCEPTANCE GATE ==="
+echo "[*] Waiting for authentic timer-triggered execution (pre-invocation: ${PRE_INVOCATION}, pre-log-lines: ${PRE_LOG_LINES})..."
+MAX_WAIT="${WATCHDOG_MAX_WAIT:-660}"
+WAIT_INTERVAL="${WATCHDOG_WAIT_INTERVAL:-5}"
+echo "[*] Maximum wait time: ${MAX_WAIT} seconds (poll interval: ${WAIT_INTERVAL}s)..."
 
-  ELAPSED=0
-  NEW_INVOCATION=""
-  while [ "${ELAPSED}" -lt 660 ]; do
-    CURRENT_INVOCATION=$(systemctl show "${SERVICE_NAME}" -p InvocationID --value 2>/dev/null || echo "")
-    if [ -n "${CURRENT_INVOCATION}" ] && [ "${CURRENT_INVOCATION}" != "${PRE_INVOCATION}" ]; then
-      # Check if execution finished
-      SERVICE_STATE=$(systemctl show "${SERVICE_NAME}" -p ActiveState --value 2>/dev/null || echo "")
-      if [ "${SERVICE_STATE}" = "inactive" ]; then
-        NEW_INVOCATION="${CURRENT_INVOCATION}"
-        break
-      fi
+ELAPSED=0
+SCHEDULED_INVOCATION=""
+
+while [ "${ELAPSED}" -lt "${MAX_WAIT}" ]; do
+  CURRENT_INVOCATION=$(systemctl show "${SERVICE_NAME}" -p InvocationID --value 2>/dev/null || echo "")
+  if [ -n "${CURRENT_INVOCATION}" ] && [ "${CURRENT_INVOCATION}" != "n/a" ] && [ "${CURRENT_INVOCATION}" != "${PRE_INVOCATION}" ]; then
+    SERVICE_STATE=$(systemctl show "${SERVICE_NAME}" -p ActiveState --value 2>/dev/null || echo "")
+    if [ "${SERVICE_STATE}" = "inactive" ] || [ "${SERVICE_STATE}" = "failed" ]; then
+      SCHEDULED_INVOCATION="${CURRENT_INVOCATION}"
+      break
     fi
-    sleep 5
-    ELAPSED=$((ELAPSED + 5))
-  done
-
-  if [ -z "${NEW_INVOCATION}" ]; then
-    echo "[-] ERROR: Timed out waiting for authentic scheduled execution!" >&2
-    exit 1
   fi
+  sleep "${WAIT_INTERVAL}"
+  ELAPSED=$((ELAPSED + WAIT_INTERVAL))
+done
 
-  echo "[+] Authentic scheduled execution captured: InvocationID=${NEW_INVOCATION}."
-
-  # Verify execution result and exit code
-  EXEC_RESULT=$(systemctl show "${SERVICE_NAME}" -p Result --value 2>/dev/null || echo "unknown")
-  EXEC_STATUS=$(systemctl show "${SERVICE_NAME}" -p ExecMainStatus --value 2>/dev/null || echo "-1")
-
-  if [ "${EXEC_RESULT}" != "success" ] || [ "${EXEC_STATUS}" -ne 0 ]; then
-    echo "[-] ERROR: Scheduled execution failed (Result=${EXEC_RESULT}, ExitStatus=${EXEC_STATUS})!" >&2
-    exit 1
-  fi
-  echo "[+] Scheduled execution exit status verified: Result=success, ExitCode=0."
-
-  # Verify 6 health dimensions in log
-  LOG_FILE="${APP_DIR}/logs/dlq_watchdog.log"
-  if [ -f "${LOG_FILE}" ]; then
-    for dim in "TIMER_STATUS" "EXECUTION_RECENCY" "WORKER_HEALTH" "CONTAINER_CLEANUP" "QUARANTINED_JOBS" "FINANCIAL_INTEGRITY"; do
-      if ! tail -n 50 "${LOG_FILE}" | grep -q "\[PASS\] ${dim}"; then
-        echo "[-] ERROR: Dimension ${dim} not verified [PASS] in recent log output!" >&2
-        exit 1
-      fi
-    done
-    echo "[+] All 6 health dimensions verified PASS in scheduled execution log."
-  fi
-
-  echo "[+] Scheduled watchdog health verification complete."
-  echo "[!] NOTE: Outbound delivery verification is decoupled and requires a separate controlled test."
+if [ -z "${SCHEDULED_INVOCATION}" ]; then
+  echo "[-] ERROR: Timed out waiting for authentic scheduled execution after ${ELAPSED}s!" >&2
+  exit 1
 fi
+
+echo "[+] Authentic scheduled execution captured: InvocationID=${SCHEDULED_INVOCATION}."
+
+# Step 4.1: Verify invocation telemetry, exit status, and start timestamp (Directive 52B § 3)
+EXEC_RESULT=$(systemctl show "${SERVICE_NAME}" -p Result --value 2>/dev/null || echo "unknown")
+EXEC_STATUS=$(systemctl show "${SERVICE_NAME}" -p ExecMainStatus --value 2>/dev/null || echo "-1")
+EXEC_START=$(systemctl show "${SERVICE_NAME}" -p ExecMainStartTimestamp --value 2>/dev/null || echo "")
+EXEC_START_EPOCH=$(parse_epoch "${EXEC_START}")
+
+echo "[+] Scheduled Execution Telemetry: InvocationID=${SCHEDULED_INVOCATION}, Result=${EXEC_RESULT}, Status=${EXEC_STATUS}"
+echo "[+] Scheduled Execution Start: ${EXEC_START} (Epoch: ${EXEC_START_EPOCH})"
+
+if [ -z "${SCHEDULED_INVOCATION}" ] || [ "${SCHEDULED_INVOCATION}" = "n/a" ]; then
+  echo "[-] ERROR: Scheduled execution InvocationID is empty or missing!" >&2
+  exit 1
+fi
+
+if [ -n "${PRE_INVOCATION}" ] && [ "${SCHEDULED_INVOCATION}" = "${PRE_INVOCATION}" ]; then
+  echo "[-] ERROR: Scheduled execution InvocationID matches stale pre-activation invocation!" >&2
+  exit 1
+fi
+
+if [ "${EXEC_RESULT}" != "success" ] || [ "${EXEC_STATUS}" -ne 0 ]; then
+  echo "[-] ERROR: Scheduled execution failed (Result=${EXEC_RESULT}, ExitStatus=${EXEC_STATUS})!" >&2
+  exit 1
+fi
+
+if [ "${EXEC_START_EPOCH}" -gt 0 ] && [ "${EXEC_START_EPOCH}" -lt "$((ACTIVATION_START_EPOCH - 5))" ]; then
+  echo "[-] ERROR: Scheduled execution start timestamp (${EXEC_START_EPOCH}) predates activation start (${ACTIVATION_START_EPOCH})!" >&2
+  exit 1
+fi
+echo "[+] Scheduled execution exit status verified: Result=success, ExitCode=0."
+
+# Step 4.2: Exact Log Slice Correlation (Directive 52B § 2)
+POST_LOG_LINES=0
+if [ -f "${WATCHDOG_LOG}" ]; then
+  POST_LOG_LINES=$(wc -l < "${WATCHDOG_LOG}" | tr -d ' ')
+fi
+
+SLICE_LINES=$((POST_LOG_LINES - PRE_LOG_LINES))
+echo "[*] Correlating exact log slice: pre-lines=${PRE_LOG_LINES}, post-lines=${POST_LOG_LINES}, slice-lines=${SLICE_LINES}..."
+
+if [ "${SLICE_LINES}" -le 0 ]; then
+  echo "[-] ERROR: No log lines generated during scheduled execution (pre=${PRE_LOG_LINES}, post=${POST_LOG_LINES})!" >&2
+  exit 1
+fi
+
+LOG_SLICE=$(tail -n +"$((PRE_LOG_LINES + 1))" "${WATCHDOG_LOG}" | head -n "${SLICE_LINES}")
+
+AUDIT_TS=$(echo "${LOG_SLICE}" | grep -oE '=== EDCLIPSE DLQ WATCHDOG AUDIT \[[^]]+\] ===' | sed -E 's/.*\[([^]]+)\].*/\1/' | tail -n 1 || true)
+AUDIT_EPOCH=$(parse_epoch "${AUDIT_TS}")
+
+if [ -z "${AUDIT_TS}" ] || [ "${AUDIT_EPOCH}" -eq 0 ]; then
+  echo "[-] ERROR: Scheduled execution log slice does not contain valid audit header timestamp!" >&2
+  exit 1
+fi
+
+if [ "${EXEC_START_EPOCH}" -gt 0 ]; then
+  SKEW=$((AUDIT_EPOCH - EXEC_START_EPOCH))
+  if [ "${SKEW}" -lt -30 ] || [ "${SKEW}" -gt 30 ]; then
+    echo "[-] ERROR: Scheduled execution log timestamp skew too large (${SKEW}s between audit and service start)!" >&2
+    exit 1
+  fi
+fi
+
+# Step 4.3: Verify all 6 health dimensions in the EXACT newly observed log slice
+echo "[*] Verifying all 6 health dimensions in scheduled execution log slice..."
+for dim in "TIMER_STATUS" "EXECUTION_RECENCY" "WORKER_HEALTH" "CONTAINER_CLEANUP" "QUARANTINED_JOBS" "FINANCIAL_INTEGRITY"; do
+  if ! echo "${LOG_SLICE}" | grep -q "\[PASS\] ${dim}"; then
+    echo "[-] ERROR: Scheduled execution log slice missing [PASS] for dimension ${dim}!" >&2
+    exit 1
+  fi
+done
+
+if ! echo "${LOG_SLICE}" | grep -q "Overall Health: HEALTHY"; then
+  echo "[-] ERROR: Scheduled execution log slice does not report 'Overall Health: HEALTHY'!" >&2
+  exit 1
+fi
+echo "[+] All 6 health dimensions verified PASS in scheduled execution log slice."
+
+# Step 4.4: Independent verification of financial integrity on live database (Directive 52B § 3)
+echo "[*] Running independent post-scheduled financial integrity verification..."
+if ! node "${FIN_SCRIPT}" > /dev/null 2>&1; then
+  echo "[-] ERROR: Post-execution financial integrity verification failed (10/10 assertions not satisfied)!" >&2
+  exit 1
+fi
+echo "[+] Post-execution financial integrity: 10/10 PASS."
 
 ACTIVATION_SUCCESS=true
 echo ""

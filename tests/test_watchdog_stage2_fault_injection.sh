@@ -2,16 +2,15 @@
 # ==============================================================================
 # EDCLIPSE DLQ WATCHDOG STAGE 2 ACTIVATION FAULT-INJECTION TEST BATTERY
 # ==============================================================================
-# Comprehensive isolated fault-injection harness for Founder Directive 52A:
-# 1. User & Interlock Guards (--confirm, non-root)
+# Comprehensive isolated fault-injection harness for Founder Directives 52A & 52B:
+# 1. User & Interlock Guards (--confirm, --verify-scheduled mandatory, non-root)
 # 2. Deployment Provenance & Unexpected State Rejection (missing --no-alert, lingering backup, checksum mismatch)
 # 3. Credential & Structured Destination Security (0600 mode, embedded credentials, SSRF/metadata, invalid email)
 # 4. Pre-Activation Health Gates (Stage 1 watchdog, web container, DLQ timer, financial integrity)
 # 5. Backup Creation Failure & Interrupted Atomic Rename
 # 6. Failed Stage 1 Restoration & Failed Systemd Daemon Reload (Deterministic Failure Tracking)
-# 7. Scheduled Service Failure & Controlled Delivery Verification
-# 8. Signal Interruption (SIGINT 130, SIGTERM 143) & Partial Rollback Reporting
-# 9. Dry Run Safety & Preservation of Original DLQ Worker and Financial Integrity
+# 7. Mandatory Scheduled-Execution Verification (timeout, failed execution, stale log rejection, missing dimension, success)
+# 8. Dry Run Safety & Standalone Rollback Verification
 # ==============================================================================
 
 set -euo pipefail
@@ -199,6 +198,7 @@ cmd="$1"
 shift || true
 state_dir="$(dirname "$0")/../state"
 sys_dir="$(dirname "$0")/../systemd"
+app_dir="$(dirname "$0")/../app"
 
 case "$cmd" in
   is-enabled)
@@ -242,16 +242,43 @@ case "$cmd" in
       fi
       exit 0
     elif [ "$prop" = "InvocationID" ]; then
+      advance=$(cat "${state_dir}/mock_advance_invoc" 2>/dev/null || echo "true")
       step=$(cat "${state_dir}/invoc_step" 2>/dev/null || echo "0")
       if [ "$step" = "0" ]; then
         echo "invoc_pre_001"
-        echo "1" > "${state_dir}/invoc_step"
+        if [ "$advance" = "true" ]; then
+          echo "1" > "${state_dir}/invoc_step"
+        fi
       else
         echo "invoc_new_002"
+        # If mock_log_to_append exists, append it to dlq_watchdog.log once
+        if [ -f "${state_dir}/mock_log_to_append" ]; then
+          mkdir -p "${app_dir}/logs"
+          cat "${state_dir}/mock_log_to_append" >> "${app_dir}/logs/dlq_watchdog.log"
+          rm -f "${state_dir}/mock_log_to_append"
+        elif [ ! -f "${state_dir}/log_appended" ]; then
+          mkdir -p "${app_dir}/logs"
+          now_iso=$(date -u +"%Y-%m-%dT%H:%M:%S.000Z")
+          cat << EOL >> "${app_dir}/logs/dlq_watchdog.log"
+
+=== EDCLIPSE DLQ WATCHDOG AUDIT [${now_iso}] ===
+Overall Health: HEALTHY
+  [PASS] TIMER_STATUS          : Timer is active and enabled
+  [PASS] EXECUTION_RECENCY     : Last completed execution was 100s ago
+  [PASS] WORKER_HEALTH         : Worker healthy (exit 0, service success, correlated invocation ed94a32694344dbc91188715e9dbb3b6)
+  [PASS] CONTAINER_CLEANUP     : Zero residual worker containers
+  [PASS] QUARANTINED_JOBS      : Zero quarantined DLQ jobs
+  [PASS] FINANCIAL_INTEGRITY   : All programmatic financial assertions passed (10/10 PASS)
+EOL
+          touch "${state_dir}/log_appended"
+        fi
       fi
       exit 0
     elif [ "$prop" = "ActiveState" ]; then
-      echo "inactive"
+      cat "${state_dir}/mock_active_state" 2>/dev/null || echo "inactive"
+      exit 0
+    elif [ "$prop" = "ExecMainStartTimestamp" ]; then
+      cat "${state_dir}/mock_start_ts" 2>/dev/null || date -u +"%a %Y-%m-%d %H:%M:%S UTC"
       exit 0
     elif [ "$prop" = "Result" ]; then
       cat "${state_dir}/exec_result" 2>/dev/null || echo "success"
@@ -273,7 +300,7 @@ EOF
 }
 
 echo "=============================================================================="
-echo "EDCLIPSE DLQ WATCHDOG STAGE 2 ACTIVATION FAULT-INJECTION BATTERY (DIRECTIVE 52A)"
+echo "EDCLIPSE DLQ WATCHDOG STAGE 2 ACTIVATION FAULT-INJECTION BATTERY (DIRECTIVE 52B)"
 echo "=============================================================================="
 
 # ------------------------------------------------------------------------------
@@ -292,6 +319,15 @@ assert "User edclipse guard present in activation script" "grep -q 'id -un.*!=.*
 assert "Non-root guard present in rollback script" "grep -q 'id -u.*-eq 0' '${REPO_ROOT}/scripts/rollback_dlq_watchdog_stage2.sh'"
 assert "User edclipse guard present in rollback script" "grep -q 'id -un.*!=.*edclipse' '${REPO_ROOT}/scripts/rollback_dlq_watchdog_stage2.sh'"
 
+# Test 1.3: --confirm without scheduled verification fails closed (Directive 52B § 1 & 6)
+C1_DIR=$(setup_stage2_mock "noverify_guard")
+EXIT_C1=0
+OUT_C1=$(PATH="${C1_DIR}/bin:${PATH}" APP_DIR="${C1_DIR}/app" SYSTEMD_DEST_DIR="${C1_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_C1=$?
+assert_equals "--confirm without scheduled verification exits non-zero" "1" "${EXIT_C1}"
+assert_contains "--confirm alone rejection reported explicitly" "${OUT_C1}" "'--confirm' alone cannot bypass scheduled verification"
+assert "Service unit untouched when scheduled verification omitted" "grep -q -- '--no-alert' '${C1_DIR}/systemd/edclipse-dlq-watchdog.service'"
+assert "Backup not created when scheduled verification omitted" "[ ! -f '${C1_DIR}/systemd/edclipse-dlq-watchdog.service.stage1.bak' ]"
+
 # ------------------------------------------------------------------------------
 # SECTION 2: DEPLOYMENT PROVENANCE & UNEXPECTED STATE REJECTION (DIRECTIVE 52A § 4)
 # ------------------------------------------------------------------------------
@@ -302,7 +338,7 @@ echo "--- Section 2: Deployment Provenance & Unexpected State Rejection ---"
 P1_DIR=$(setup_stage2_mock "prov_missing_noalert")
 sed -i 's/--no-alert//' "${P1_DIR}/systemd/edclipse-dlq-watchdog.service"
 EXIT_P1=0
-OUT_P1=$(PATH="${P1_DIR}/bin:${PATH}" APP_DIR="${P1_DIR}/app" SYSTEMD_DEST_DIR="${P1_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_P1=$?
+OUT_P1=$(PATH="${P1_DIR}/bin:${PATH}" APP_DIR="${P1_DIR}/app" SYSTEMD_DEST_DIR="${P1_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_P1=$?
 assert_equals "Pre-existing unit missing --no-alert exits non-zero" "1" "${EXIT_P1}"
 assert_contains "Missing --no-alert rejection reported" "${OUT_P1}" "NOT in Stage 1 observation mode"
 
@@ -310,7 +346,7 @@ assert_contains "Missing --no-alert rejection reported" "${OUT_P1}" "NOT in Stag
 P2_DIR=$(setup_stage2_mock "prov_conflict_bak")
 touch "${P2_DIR}/systemd/edclipse-dlq-watchdog.service.stage1.bak"
 EXIT_P2=0
-OUT_P2=$(PATH="${P2_DIR}/bin:${PATH}" APP_DIR="${P2_DIR}/app" SYSTEMD_DEST_DIR="${P2_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_P2=$?
+OUT_P2=$(PATH="${P2_DIR}/bin:${PATH}" APP_DIR="${P2_DIR}/app" SYSTEMD_DEST_DIR="${P2_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_P2=$?
 assert_equals "Conflicting backup file exits non-zero" "1" "${EXIT_P2}"
 assert_contains "Conflicting backup error reported" "${OUT_P2}" "Conflicting backup file already exists"
 
@@ -318,7 +354,7 @@ assert_contains "Conflicting backup error reported" "${OUT_P2}" "Conflicting bac
 P3_DIR=$(setup_stage2_mock "prov_checksum_mismatch")
 echo "# Corrupted template" >> "${P3_DIR}/app/scripts/systemd/edclipse-dlq-watchdog-stage2.service.template"
 EXIT_P3=0
-OUT_P3=$(PATH="${P3_DIR}/bin:${PATH}" APP_DIR="${P3_DIR}/app" SYSTEMD_DEST_DIR="${P3_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_P3=$?
+OUT_P3=$(PATH="${P3_DIR}/bin:${PATH}" APP_DIR="${P3_DIR}/app" SYSTEMD_DEST_DIR="${P3_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_P3=$?
 assert_equals "Corrupted template SHA-256 exits non-zero" "1" "${EXIT_P3}"
 assert_contains "Checksum mismatch reported" "${OUT_P3}" "Template SHA-256 mismatch"
 
@@ -332,7 +368,7 @@ echo "--- Section 3: Credential Permissions & Structured Destination Security --
 E1_DIR=$(setup_stage2_mock "sec_mode")
 chmod 644 "${E1_DIR}/app/config/dlq_watchdog.env"
 EXIT_E1=0
-OUT_E1=$(PATH="${E1_DIR}/bin:${PATH}" APP_DIR="${E1_DIR}/app" SYSTEMD_DEST_DIR="${E1_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_E1=$?
+OUT_E1=$(PATH="${E1_DIR}/bin:${PATH}" APP_DIR="${E1_DIR}/app" SYSTEMD_DEST_DIR="${E1_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_E1=$?
 assert_equals "Insecure credential mode 0644 exits non-zero" "1" "${EXIT_E1}"
 assert_contains "Insecure mode error reported explicitly" "${OUT_E1}" "Insecure file mode"
 
@@ -343,7 +379,7 @@ DLQ_ALERT_WEBHOOK_URL=https://admin:supersecret@discord.com/api/webhooks/123/abc
 EOF
 chmod 600 "${E2_DIR}/app/config/dlq_watchdog.env"
 EXIT_E2=0
-OUT_E2=$(PATH="${E2_DIR}/bin:${PATH}" APP_DIR="${E2_DIR}/app" SYSTEMD_DEST_DIR="${E2_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_E2=$?
+OUT_E2=$(PATH="${E2_DIR}/bin:${PATH}" APP_DIR="${E2_DIR}/app" SYSTEMD_DEST_DIR="${E2_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_E2=$?
 assert_equals "Embedded credentials in URL exits non-zero" "1" "${EXIT_E2}"
 assert_contains "Embedded credentials rejection reported" "${OUT_E2}" "Embedded credentials"
 
@@ -354,7 +390,7 @@ DLQ_ALERT_WEBHOOK_URL=https://169.254.169.254/latest/meta-data
 EOF
 chmod 600 "${E3_DIR}/app/config/dlq_watchdog.env"
 EXIT_E3=0
-OUT_E3=$(PATH="${E3_DIR}/bin:${PATH}" APP_DIR="${E3_DIR}/app" SYSTEMD_DEST_DIR="${E3_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_E3=$?
+OUT_E3=$(PATH="${E3_DIR}/bin:${PATH}" APP_DIR="${E3_DIR}/app" SYSTEMD_DEST_DIR="${E3_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_E3=$?
 assert_equals "Cloud metadata SSRF URL exits non-zero" "1" "${EXIT_E3}"
 assert_contains "SSRF metadata rejection reported" "${OUT_E3}" "Unsafe or internal destination hostname"
 
@@ -365,7 +401,7 @@ DLQ_ALERT_WEBHOOK_URL=https://127.0.0.1:8080/alerts
 EOF
 chmod 600 "${E4_DIR}/app/config/dlq_watchdog.env"
 EXIT_E4=0
-OUT_E4=$(PATH="${E4_DIR}/bin:${PATH}" APP_DIR="${E4_DIR}/app" SYSTEMD_DEST_DIR="${E4_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_E4=$?
+OUT_E4=$(PATH="${E4_DIR}/bin:${PATH}" APP_DIR="${E4_DIR}/app" SYSTEMD_DEST_DIR="${E4_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_E4=$?
 assert_equals "Loopback SSRF URL exits non-zero" "1" "${EXIT_E4}"
 assert_contains "Loopback SSRF rejection reported" "${OUT_E4}" "Unsafe or internal destination hostname"
 
@@ -377,7 +413,7 @@ DLQ_ALERT_EMAIL_TO=not-an-email
 EOF
 chmod 600 "${E5_DIR}/app/config/dlq_watchdog.env"
 EXIT_E5=0
-OUT_E5=$(PATH="${E5_DIR}/bin:${PATH}" APP_DIR="${E5_DIR}/app" SYSTEMD_DEST_DIR="${E5_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_E5=$?
+OUT_E5=$(PATH="${E5_DIR}/bin:${PATH}" APP_DIR="${E5_DIR}/app" SYSTEMD_DEST_DIR="${E5_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_E5=$?
 assert_equals "Invalid email recipient exits non-zero" "1" "${EXIT_E5}"
 assert_contains "Invalid email recipient reported" "${OUT_E5}" "Email recipient validation failed"
 
@@ -389,7 +425,7 @@ ALERT_DEDUPE_COOLDOWN_MS=3600000
 EOF
 chmod 600 "${E6_DIR}/app/config/dlq_watchdog.env"
 EXIT_E6=0
-OUT_E6=$(PATH="${E6_DIR}/bin:${PATH}" APP_DIR="${E6_DIR}/app" SYSTEMD_DEST_DIR="${E6_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_E6=$?
+OUT_E6=$(PATH="${E6_DIR}/bin:${PATH}" APP_DIR="${E6_DIR}/app" SYSTEMD_DEST_DIR="${E6_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_E6=$?
 assert_equals "Missing destinations exits non-zero" "1" "${EXIT_E6}"
 assert_contains "No outbound channels error reported" "${OUT_E6}" "No outbound notification channels configured"
 
@@ -403,7 +439,7 @@ echo "--- Section 4: Pre-Activation Health Gates ---"
 H1_DIR=$(setup_stage2_mock "health_watchdog_inactive")
 echo "inactive" > "${H1_DIR}/state/edclipse-dlq-watchdog.timer.active"
 EXIT_H1=0
-OUT_H1=$(PATH="${H1_DIR}/bin:${PATH}" APP_DIR="${H1_DIR}/app" SYSTEMD_DEST_DIR="${H1_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_H1=$?
+OUT_H1=$(PATH="${H1_DIR}/bin:${PATH}" APP_DIR="${H1_DIR}/app" SYSTEMD_DEST_DIR="${H1_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_H1=$?
 assert_equals "Inactive Stage 1 watchdog timer exits non-zero" "1" "${EXIT_H1}"
 assert_contains "Inactive watchdog timer error reported" "${OUT_H1}" "Existing watchdog timer is not healthy"
 
@@ -411,7 +447,7 @@ assert_contains "Inactive watchdog timer error reported" "${OUT_H1}" "Existing w
 H2_DIR=$(setup_stage2_mock "health_dlq_worker_inactive")
 echo "inactive" > "${H2_DIR}/state/edclipse-dlq.timer.active"
 EXIT_H2=0
-OUT_H2=$(PATH="${H2_DIR}/bin:${PATH}" APP_DIR="${H2_DIR}/app" SYSTEMD_DEST_DIR="${H2_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_H2=$?
+OUT_H2=$(PATH="${H2_DIR}/bin:${PATH}" APP_DIR="${H2_DIR}/app" SYSTEMD_DEST_DIR="${H2_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_H2=$?
 assert_equals "Inactive DLQ worker timer exits non-zero" "1" "${EXIT_H2}"
 assert_contains "Inactive worker timer error reported" "${OUT_H2}" "Existing edclipse-dlq.timer is not healthy"
 
@@ -419,7 +455,7 @@ assert_contains "Inactive worker timer error reported" "${OUT_H2}" "Existing edc
 H3_DIR=$(setup_stage2_mock "health_web_restarts")
 echo "2" > "${H3_DIR}/state/docker_restarts"
 EXIT_H3=0
-OUT_H3=$(PATH="${H3_DIR}/bin:${PATH}" APP_DIR="${H3_DIR}/app" SYSTEMD_DEST_DIR="${H3_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_H3=$?
+OUT_H3=$(PATH="${H3_DIR}/bin:${PATH}" APP_DIR="${H3_DIR}/app" SYSTEMD_DEST_DIR="${H3_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_H3=$?
 assert_equals "Web container restarts != 0 exits non-zero" "1" "${EXIT_H3}"
 assert_contains "Web restart count rejection reported" "${OUT_H3}" "edclipse_web is not healthy"
 
@@ -427,7 +463,7 @@ assert_contains "Web restart count rejection reported" "${OUT_H3}" "edclipse_web
 H4_DIR=$(setup_stage2_mock "health_fin")
 echo "1" > "${H4_DIR}/state/fin_integrity_exit"
 EXIT_H4=0
-OUT_H4=$(PATH="${H4_DIR}/bin:${PATH}" APP_DIR="${H4_DIR}/app" SYSTEMD_DEST_DIR="${H4_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_H4=$?
+OUT_H4=$(PATH="${H4_DIR}/bin:${PATH}" APP_DIR="${H4_DIR}/app" SYSTEMD_DEST_DIR="${H4_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_H4=$?
 assert_equals "Financial integrity failure exits non-zero" "1" "${EXIT_H4}"
 assert_contains "Financial integrity rejection reported" "${OUT_H4}" "financial integrity verification failed"
 
@@ -441,7 +477,7 @@ echo "--- Section 5: Backup Failure & Atomic Rename Fault Injection ---"
 F1_DIR=$(setup_stage2_mock "fault_backup_fail")
 STAGE1_CONTENT_BEFORE=$(cat "${F1_DIR}/systemd/edclipse-dlq-watchdog.service")
 EXIT_F1=0
-OUT_F1=$(PATH="${F1_DIR}/bin:${PATH}" APP_DIR="${F1_DIR}/app" SYSTEMD_DEST_DIR="${F1_DIR}/systemd" MOCK_FAIL_BACKUP="true" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_F1=$?
+OUT_F1=$(PATH="${F1_DIR}/bin:${PATH}" APP_DIR="${F1_DIR}/app" SYSTEMD_DEST_DIR="${F1_DIR}/systemd" MOCK_FAIL_BACKUP="true" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_F1=$?
 assert_equals "Backup creation failure exits non-zero" "1" "${EXIT_F1}"
 assert_contains "Backup creation failure reported" "${OUT_F1}" "Failed to create Stage 1 backup"
 STAGE1_CONTENT_AFTER=$(cat "${F1_DIR}/systemd/edclipse-dlq-watchdog.service")
@@ -450,7 +486,7 @@ assert_equals "Service unit untouched after backup failure" "${STAGE1_CONTENT_BE
 # Test 5.2: Atomic move failure triggers automated rollback and restores Stage 1
 F2_DIR=$(setup_stage2_mock "fault_move_fail")
 EXIT_F2=0
-OUT_F2=$(PATH="${F2_DIR}/bin:${PATH}" APP_DIR="${F2_DIR}/app" SYSTEMD_DEST_DIR="${F2_DIR}/systemd" MOCK_FAIL_STAGE2_MV="true" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_F2=$?
+OUT_F2=$(PATH="${F2_DIR}/bin:${PATH}" APP_DIR="${F2_DIR}/app" SYSTEMD_DEST_DIR="${F2_DIR}/systemd" MOCK_FAIL_STAGE2_MV="true" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_F2=$?
 assert_equals "Stage 2 atomic move failure exits non-zero" "1" "${EXIT_F2}"
 assert_contains "Rollback engaged upon move failure" "${OUT_F2}" "ENGAGING STAGE 2 DETERMINISTIC AUTOMATED ROLLBACK"
 assert "Restored service unit contains --no-alert after rollback" "grep -q -- '--no-alert' '${F2_DIR}/systemd/edclipse-dlq-watchdog.service'"
@@ -465,7 +501,7 @@ echo "--- Section 6: Restoration & Daemon Reload Failure Tracking ---"
 # Test 6.1: Failed Stage 1 restore during rollback reports partial failure explicitly
 F3_DIR=$(setup_stage2_mock "fault_restore_fail")
 EXIT_F3=0
-OUT_F3=$(PATH="${F3_DIR}/bin:${PATH}" APP_DIR="${F3_DIR}/app" SYSTEMD_DEST_DIR="${F3_DIR}/systemd" MOCK_FAIL_STAGE2_MV="true" MOCK_FAIL_RESTORE_CP="true" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_F3=$?
+OUT_F3=$(PATH="${F3_DIR}/bin:${PATH}" APP_DIR="${F3_DIR}/app" SYSTEMD_DEST_DIR="${F3_DIR}/systemd" MOCK_FAIL_STAGE2_MV="true" MOCK_FAIL_RESTORE_CP="true" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_F3=$?
 assert_equals "Rollback with failed restore exits non-zero" "1" "${EXIT_F3}"
 assert_contains "Restore failure reported explicitly" "${OUT_F3}" "Failed to copy backup to"
 assert_contains "Partial rollback failure counted" "${OUT_F3}" "Automated rollback completed with"
@@ -473,38 +509,119 @@ assert_contains "Partial rollback failure counted" "${OUT_F3}" "Automated rollba
 # Test 6.2: Failed daemon-reload during rollback reports reload failure explicitly
 F4_DIR=$(setup_stage2_mock "fault_reload_fail")
 EXIT_F4=0
-OUT_F4=$(PATH="${F4_DIR}/bin:${PATH}" APP_DIR="${F4_DIR}/app" SYSTEMD_DEST_DIR="${F4_DIR}/systemd" MOCK_FAIL_STAGE2_MV="true" MOCK_FAIL_DAEMON_RELOAD="true" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_F4=$?
+OUT_F4=$(PATH="${F4_DIR}/bin:${PATH}" APP_DIR="${F4_DIR}/app" SYSTEMD_DEST_DIR="${F4_DIR}/systemd" MOCK_FAIL_STAGE2_MV="true" MOCK_FAIL_DAEMON_RELOAD="true" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_F4=$?
 assert_equals "Rollback with failed daemon-reload exits non-zero" "1" "${EXIT_F4}"
 assert_contains "Daemon reload failure reported explicitly" "${OUT_F4}" "systemctl daemon-reload failed during rollback"
 
 # ------------------------------------------------------------------------------
-# SECTION 7: SCHEDULED VERIFICATION & CONTROLLED DELIVERY TEST (DIRECTIVE 52A § 2)
+# SECTION 7: MANDATORY SCHEDULED-EXECUTION VERIFICATION & CONTROLLED DELIVERY (DIRECTIVE 52B)
 # ------------------------------------------------------------------------------
 echo ""
-echo "--- Section 7: Scheduled Verification & Controlled Delivery Test ---"
+echo "--- Section 7: Mandatory Scheduled-Execution Verification & Controlled Delivery ---"
 
-# Test 7.1: Scheduled execution failure triggers fail-closed response
-S1_DIR=$(setup_stage2_mock "sched_fail")
-echo "failed" > "${S1_DIR}/state/exec_result"
-echo "1" > "${S1_DIR}/state/exec_status"
-echo "new_invoc_123" > "${S1_DIR}/state/invoc_pre"
-echo "new_invoc_456" > "${S1_DIR}/state/invoc_new"
+# Test 7.1: Timeout waiting for authentic scheduled execution triggers rollback (Directive 52B § 4 & 6)
+S1_DIR=$(setup_stage2_mock "sched_timeout")
+echo "false" > "${S1_DIR}/state/mock_advance_invoc"
 EXIT_S1=0
-OUT_S1=$(PATH="${S1_DIR}/bin:${PATH}" APP_DIR="${S1_DIR}/app" SYSTEMD_DEST_DIR="${S1_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_S1=$?
-assert_equals "Scheduled execution failure exits non-zero" "1" "${EXIT_S1}"
-assert_contains "Scheduled execution error reported" "${OUT_S1}" "Scheduled execution failed"
+OUT_S1=$(PATH="${S1_DIR}/bin:${PATH}" APP_DIR="${S1_DIR}/app" SYSTEMD_DEST_DIR="${S1_DIR}/systemd" WATCHDOG_MAX_WAIT=2 WATCHDOG_WAIT_INTERVAL=1 SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_S1=$?
+assert_equals "Scheduled execution timeout exits non-zero" "1" "${EXIT_S1}"
+assert_contains "Scheduled execution timeout reported" "${OUT_S1}" "Timed out waiting for authentic scheduled execution"
+assert_contains "Rollback engaged upon timeout" "${OUT_S1}" "ENGAGING STAGE 2 DETERMINISTIC AUTOMATED ROLLBACK"
+assert "Restored service unit contains --no-alert after timeout rollback" "grep -q -- '--no-alert' '${S1_DIR}/systemd/edclipse-dlq-watchdog.service'"
+assert "Backup preserved on disk after timeout rollback" "[ -f '${S1_DIR}/systemd/edclipse-dlq-watchdog.service.stage1.bak' ]"
 
-# Test 7.2: Watchdog --test-delivery without --confirm fails closed (exit 1)
+# Test 7.2: Failed scheduled execution triggers fail-closed response & rollback (Directive 52B § 3 & 4)
+S2_DIR=$(setup_stage2_mock "sched_fail")
+echo "failed" > "${S2_DIR}/state/exec_result"
+echo "1" > "${S2_DIR}/state/exec_status"
+EXIT_S2=0
+OUT_S2=$(PATH="${S2_DIR}/bin:${PATH}" APP_DIR="${S2_DIR}/app" SYSTEMD_DEST_DIR="${S2_DIR}/systemd" WATCHDOG_MAX_WAIT=5 WATCHDOG_WAIT_INTERVAL=1 SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_S2=$?
+assert_equals "Scheduled execution failure exits non-zero" "1" "${EXIT_S2}"
+assert_contains "Scheduled execution error reported" "${OUT_S2}" "Scheduled execution failed"
+assert_contains "Rollback engaged upon execution failure" "${OUT_S2}" "ENGAGING STAGE 2 DETERMINISTIC AUTOMATED ROLLBACK"
+assert "Restored service unit contains --no-alert after execution failure rollback" "grep -q -- '--no-alert' '${S2_DIR}/systemd/edclipse-dlq-watchdog.service'"
+assert "Backup preserved on disk after execution failure rollback" "[ -f '${S2_DIR}/systemd/edclipse-dlq-watchdog.service.stage1.bak' ]"
+
+# Test 7.3: Stale successful log entries rejected via exact log slice isolation (Directive 52B § 2)
+S3_DIR=$(setup_stage2_mock "sched_stale_log")
+mkdir -p "${S3_DIR}/app/logs"
+cat << 'EOL' > "${S3_DIR}/app/logs/dlq_watchdog.log"
+=== EDCLIPSE DLQ WATCHDOG AUDIT [2026-11-06T05:00:00.000Z] ===
+Overall Health: HEALTHY
+  [PASS] TIMER_STATUS          : Timer is active and enabled
+  [PASS] EXECUTION_RECENCY     : Last completed execution was 100s ago
+  [PASS] WORKER_HEALTH         : Worker healthy
+  [PASS] CONTAINER_CLEANUP     : Zero residual worker containers
+  [PASS] QUARANTINED_JOBS      : Zero quarantined DLQ jobs
+  [PASS] FINANCIAL_INTEGRITY   : All programmatic financial assertions passed (10/10 PASS)
+EOL
+
+now_iso_s3=$(date -u +"%Y-%m-%dT%H:%M:%S.000Z")
+cat << EOL > "${S3_DIR}/state/mock_log_to_append"
+
+=== EDCLIPSE DLQ WATCHDOG AUDIT [${now_iso_s3}] ===
+Overall Health: DEGRADED
+  [PASS] TIMER_STATUS          : Timer is active and enabled
+  [PASS] EXECUTION_RECENCY     : Last completed execution was 100s ago
+  [PASS] WORKER_HEALTH         : Worker healthy
+  [-] FAIL CONTAINER_CLEANUP   : Residual container leaked
+  [PASS] QUARANTINED_JOBS      : Zero quarantined DLQ jobs
+  [PASS] FINANCIAL_INTEGRITY   : All programmatic financial assertions passed (10/10 PASS)
+EOL
+
+EXIT_S3=0
+OUT_S3=$(PATH="${S3_DIR}/bin:${PATH}" APP_DIR="${S3_DIR}/app" SYSTEMD_DEST_DIR="${S3_DIR}/systemd" WATCHDOG_MAX_WAIT=5 WATCHDOG_WAIT_INTERVAL=1 SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_S3=$?
+assert_equals "Stale log rejection exits non-zero" "1" "${EXIT_S3}"
+assert_contains "Dimension failure reported despite older successful log" "${OUT_S3}" "missing [PASS] for dimension CONTAINER_CLEANUP"
+assert_contains "Rollback engaged on log slice failure" "${OUT_S3}" "ENGAGING STAGE 2 DETERMINISTIC AUTOMATED ROLLBACK"
+assert "Restored service unit contains --no-alert after stale log rollback" "grep -q -- '--no-alert' '${S3_DIR}/systemd/edclipse-dlq-watchdog.service'"
+
+# Test 7.4: Missing health dimension in log slice triggers rollback (Directive 52B § 2 & 4)
+S4_DIR=$(setup_stage2_mock "sched_missing_dim")
+now_iso_s4=$(date -u +"%Y-%m-%dT%H:%M:%S.000Z")
+cat << EOL > "${S4_DIR}/state/mock_log_to_append"
+
+=== EDCLIPSE DLQ WATCHDOG AUDIT [${now_iso_s4}] ===
+Overall Health: HEALTHY
+  [PASS] TIMER_STATUS          : Timer is active and enabled
+  [PASS] EXECUTION_RECENCY     : Last completed execution was 100s ago
+  [PASS] WORKER_HEALTH         : Worker healthy
+  [PASS] CONTAINER_CLEANUP     : Zero residual worker containers
+  [PASS] FINANCIAL_INTEGRITY   : All programmatic financial assertions passed (10/10 PASS)
+EOL
+
+EXIT_S4=0
+OUT_S4=$(PATH="${S4_DIR}/bin:${PATH}" APP_DIR="${S4_DIR}/app" SYSTEMD_DEST_DIR="${S4_DIR}/systemd" WATCHDOG_MAX_WAIT=5 WATCHDOG_WAIT_INTERVAL=1 SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_S4=$?
+assert_equals "Missing dimension exits non-zero" "1" "${EXIT_S4}"
+assert_contains "Missing dimension error reported" "${OUT_S4}" "missing [PASS] for dimension QUARANTINED_JOBS"
+assert_contains "Rollback engaged on missing dimension" "${OUT_S4}" "ENGAGING STAGE 2 DETERMINISTIC AUTOMATED ROLLBACK"
+assert "Restored service unit contains --no-alert after missing dimension rollback" "grep -q -- '--no-alert' '${S4_DIR}/systemd/edclipse-dlq-watchdog.service'"
+
+# Test 7.5: Successful authentic invocation completes Stage 2 activation (Directive 52B § 3)
+S5_DIR=$(setup_stage2_mock "sched_success")
+EXIT_S5=0
+OUT_S5=$(PATH="${S5_DIR}/bin:${PATH}" APP_DIR="${S5_DIR}/app" SYSTEMD_DEST_DIR="${S5_DIR}/systemd" WATCHDOG_MAX_WAIT=5 WATCHDOG_WAIT_INTERVAL=1 SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_S5=$?
+assert_equals "Successful authentic invocation returns exit code 0" "0" "${EXIT_S5}"
+assert_contains "Authentic invocation captured" "${OUT_S5}" "Authentic scheduled execution captured: InvocationID=invoc_new_002"
+assert_contains "Exit status 0 verified" "${OUT_S5}" "Scheduled execution exit status verified: Result=success, ExitCode=0"
+assert_contains "All 6 dimensions verified in slice" "${OUT_S5}" "All 6 health dimensions verified PASS in scheduled execution log slice"
+assert_contains "Financial integrity 10/10 verified" "${OUT_S5}" "Post-execution financial integrity: 10/10 PASS"
+assert_contains "Stage 2 success banner printed" "${OUT_S5}" "EDCLIPSE DLQ WATCHDOG STAGE 2 ACTIVATION SUCCESSFUL"
+assert "Stage 1 backup preserved on disk" "[ -f '${S5_DIR}/systemd/edclipse-dlq-watchdog.service.stage1.bak' ]"
+assert "Stage 2 unit references EnvironmentFile" "grep -q 'EnvironmentFile=' '${S5_DIR}/systemd/edclipse-dlq-watchdog.service'"
+assert "Stage 2 unit does not contain --no-alert" "! grep -q -- '--no-alert' '${S5_DIR}/systemd/edclipse-dlq-watchdog.service'"
+
+# Test 7.6: Watchdog --test-delivery without --confirm fails closed (exit 1)
 EXIT_T1=0
 OUT_T1=$(node "${REPO_ROOT}/scripts/dlq_watchdog.cjs" --test-delivery 2>&1) || EXIT_T1=$?
 assert_equals "Test delivery without --confirm exits 1" "1" "${EXIT_T1}"
 assert_contains "Missing confirm on test delivery reported" "${OUT_T1}" "--test-delivery requires --confirm"
 
 # ------------------------------------------------------------------------------
-# SECTION 8: DRY RUN SAFETY & DETERMINISTIC ROLLBACK CLEANUP
+# SECTION 8: DRY RUN SAFETY & STANDALONE ROLLBACK RUNNER
 # ------------------------------------------------------------------------------
 echo ""
-echo "--- Section 8: Dry Run Safety & Deterministic Rollback Cleanup ---"
+echo "--- Section 8: Dry Run Safety & Standalone Rollback Runner ---"
 
 # Test 8.1: Dry run makes zero mutations
 D1_DIR=$(setup_stage2_mock "dry_run")
@@ -517,24 +634,14 @@ STAGE1_AFTER=$(cat "${D1_DIR}/systemd/edclipse-dlq-watchdog.service")
 assert_equals "Dry run did NOT modify systemd service file" "${STAGE1_BEFORE}" "${STAGE1_AFTER}"
 assert "Dry run did NOT create backup file" "[ ! -f '${D1_DIR}/systemd/edclipse-dlq-watchdog.service.stage1.bak' ]"
 
-# Test 8.2: Happy path activation upgrades unit and preserves backup
-A1_DIR=$(setup_stage2_mock "activate_happy")
-EXIT_A1=0
-OUT_A1=$(PATH="${A1_DIR}/bin:${PATH}" APP_DIR="${A1_DIR}/app" SYSTEMD_DEST_DIR="${A1_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_A1=$?
-assert_equals "Stage 2 activation returns exit code 0" "0" "${EXIT_A1}"
-assert_contains "Stage 2 success banner printed" "${OUT_A1}" "STAGE 2 ACTIVATION SUCCESSFUL"
-assert "Stage 1 backup file created and preserved" "[ -f '${A1_DIR}/systemd/edclipse-dlq-watchdog.service.stage1.bak' ]"
-assert "Stage 2 unit references EnvironmentFile" "grep -q 'EnvironmentFile=' '${A1_DIR}/systemd/edclipse-dlq-watchdog.service'"
-assert "Stage 2 unit removes --no-alert flag" "! grep -q -- '--no-alert' '${A1_DIR}/systemd/edclipse-dlq-watchdog.service'"
-
-# Test 8.3: Standalone rollback runner cleanly restores Stage 1 with --no-alert
+# Test 8.2: Standalone rollback runner cleanly restores Stage 1 from S5 activation
 EXIT_R1=0
-OUT_R1=$(PATH="${A1_DIR}/bin:${PATH}" APP_DIR="${A1_DIR}/app" SYSTEMD_DEST_DIR="${A1_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/rollback_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_R1=$?
+OUT_R1=$(PATH="${S5_DIR}/bin:${PATH}" APP_DIR="${S5_DIR}/app" SYSTEMD_DEST_DIR="${S5_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/rollback_dlq_watchdog_stage2.sh" --confirm 2>&1) || EXIT_R1=$?
 assert_equals "Stage 2 rollback returns exit code 0" "0" "${EXIT_R1}"
 assert_contains "Rollback success banner printed" "${OUT_R1}" "STAGE 2 ROLLBACK COMPLETED CLEANLY"
-assert "Restored service unit contains --no-alert flag" "grep -q -- '--no-alert' '${A1_DIR}/systemd/edclipse-dlq-watchdog.service'"
-assert "Restored service unit does NOT reference Stage 2 EnvironmentFile" "! grep -q 'EnvironmentFile=' '${A1_DIR}/systemd/edclipse-dlq-watchdog.service'"
-assert "Stage 1 backup file cleaned up after successful rollback" "[ ! -f '${A1_DIR}/systemd/edclipse-dlq-watchdog.service.stage1.bak' ]"
+assert "Restored service unit contains --no-alert flag" "grep -q -- '--no-alert' '${S5_DIR}/systemd/edclipse-dlq-watchdog.service'"
+assert "Restored service unit does NOT reference Stage 2 EnvironmentFile" "! grep -q 'EnvironmentFile=' '${S5_DIR}/systemd/edclipse-dlq-watchdog.service'"
+assert "Stage 1 backup file cleaned up after successful rollback" "[ ! -f '${S5_DIR}/systemd/edclipse-dlq-watchdog.service.stage1.bak' ]"
 
 echo ""
 echo "=============================================================================="
