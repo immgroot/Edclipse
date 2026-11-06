@@ -429,6 +429,105 @@ OUT_E6=$(PATH="${E6_DIR}/bin:${PATH}" APP_DIR="${E6_DIR}/app" SYSTEMD_DEST_DIR="
 assert_equals "Missing destinations exits non-zero" "1" "${EXIT_E6}"
 assert_contains "No outbound channels error reported" "${OUT_E6}" "No outbound notification channels configured"
 
+# Test 3.7: Injected runtime exception in validator fails closed (Directive 56A)
+E7_DIR=$(setup_stage2_mock "sec_node_exception")
+cat << 'EOF' > "${E7_DIR}/app/scripts/dlq_alert_dispatcher.cjs"
+module.exports = {
+  validateDestinationUrl: () => { throw new TypeError("Simulated internal parser crash"); },
+  validateEmailRecipient: () => ({ valid: true, recipients: [] }),
+  validateEmailApiKey: () => ({ valid: true, apiKey: 'test' })
+};
+EOF
+EXIT_E7=0
+OUT_E7=$(PATH="${E7_DIR}/bin:${PATH}" APP_DIR="${E7_DIR}/app" SYSTEMD_DEST_DIR="${E7_DIR}/systemd" SKIP_USER_CHECK="true" SKIP_HASH_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_E7=$?
+assert_equals "Unexpected Node exception exits non-zero" "1" "${EXIT_E7}"
+assert_contains "Unexpected Node exception error reported" "${OUT_E7}" "Unexpected validation exception: TypeError"
+
+# Test 3.8: Missing dispatcher script module fails closed (Directive 56A)
+E8_DIR=$(setup_stage2_mock "sec_missing_module")
+cat << 'EOF' > "${E8_DIR}/app/scripts/dlq_alert_dispatcher.cjs"
+require('./nonexistent_dependency_that_does_not_exist.cjs');
+EOF
+EXIT_E8=0
+OUT_E8=$(PATH="${E8_DIR}/bin:${PATH}" APP_DIR="${E8_DIR}/app" SYSTEMD_DEST_DIR="${E8_DIR}/systemd" SKIP_USER_CHECK="true" SKIP_HASH_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_E8=$?
+assert_equals "Missing dispatcher script exits non-zero" "1" "${EXIT_E8}"
+assert_contains "Missing dispatcher module diagnostic reported" "${OUT_E8}" "Structured credential validation failed"
+
+# Test 3.9: Missing VALID_DESTINATIONS marker fails closed (Directive 56A)
+E9_DIR=$(setup_stage2_mock "sec_missing_marker")
+cat << 'EOF' > "${E9_DIR}/bin/node"
+#!/usr/bin/env bash
+for arg in "$@"; do
+  if [[ "$arg" == *"VALID_DESTINATIONS"* ]]; then
+    echo "MALFORMED_OUTPUT_WITHOUT_MARKER"
+    exit 0
+  fi
+done
+exec "$(which node 2>/dev/null || echo /usr/bin/node)" "$@"
+EOF
+chmod +x "${E9_DIR}/bin/node"
+EXIT_E9=0
+OUT_E9=$(PATH="${E9_DIR}/bin:${PATH}" APP_DIR="${E9_DIR}/app" SYSTEMD_DEST_DIR="${E9_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_E9=$?
+assert_equals "Missing VALID_DESTINATIONS marker exits non-zero" "1" "${EXIT_E9}"
+assert_contains "Missing marker error reported" "${OUT_E9}" "without emitting required VALID_DESTINATIONS marker"
+
+# Test 3.10: Single-channel Webhook configuration passes validation (Directive 56A)
+E10_DIR=$(setup_stage2_mock "sec_webhook_only")
+cat << EOF > "${E10_DIR}/app/config/dlq_watchdog.env"
+DLQ_ALERT_WEBHOOK_URL=https://discord.com/api/webhooks/12345/abcdef
+ALERT_STATE_FILE=${E10_DIR}/app/state/alert_state.json
+EOF
+chmod 600 "${E10_DIR}/app/config/dlq_watchdog.env"
+EXIT_E10=0
+OUT_E10=$(PATH="${E10_DIR}/bin:${PATH}" APP_DIR="${E10_DIR}/app" SYSTEMD_DEST_DIR="${E10_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --dry-run 2>&1) || EXIT_E10=$?
+assert_equals "Single-channel webhook dry-run exits zero" "0" "${EXIT_E10}"
+assert_contains "Webhook validated as true" "${OUT_E10}" "Structured destinations validated: Webhook=true, Email=false"
+
+# Test 3.11: Single-channel Email configuration passes validation (Directive 56A)
+E11_DIR=$(setup_stage2_mock "sec_email_only")
+cat << EOF > "${E11_DIR}/app/config/dlq_watchdog.env"
+DLQ_ALERT_EMAIL_API_KEY=re_1234567890abcdef
+DLQ_ALERT_EMAIL_TO=alerts@edclipse.com
+ALERT_STATE_FILE=${E11_DIR}/app/state/alert_state.json
+EOF
+chmod 600 "${E11_DIR}/app/config/dlq_watchdog.env"
+EXIT_E11=0
+OUT_E11=$(PATH="${E11_DIR}/bin:${PATH}" APP_DIR="${E11_DIR}/app" SYSTEMD_DEST_DIR="${E11_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --dry-run 2>&1) || EXIT_E11=$?
+assert_equals "Single-channel email dry-run exits zero" "0" "${EXIT_E11}"
+assert_contains "Email validated as true" "${OUT_E11}" "Structured destinations validated: Webhook=false, Email=true"
+
+# Test 3.12: Dual-channel configuration passes validation (Directive 56A)
+E12_DIR=$(setup_stage2_mock "sec_dual_channel")
+cat << EOF > "${E12_DIR}/app/config/dlq_watchdog.env"
+DLQ_ALERT_WEBHOOK_URL=https://discord.com/api/webhooks/12345/abcdef
+DLQ_ALERT_EMAIL_API_KEY=re_1234567890abcdef
+DLQ_ALERT_EMAIL_TO=alerts@edclipse.com
+ALERT_STATE_FILE=${E12_DIR}/app/state/alert_state.json
+EOF
+chmod 600 "${E12_DIR}/app/config/dlq_watchdog.env"
+EXIT_E12=0
+OUT_E12=$(PATH="${E12_DIR}/bin:${PATH}" APP_DIR="${E12_DIR}/app" SYSTEMD_DEST_DIR="${E12_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --dry-run 2>&1) || EXIT_E12=$?
+assert_equals "Dual-channel dry-run exits zero" "0" "${EXIT_E12}"
+assert_contains "Both channels validated as true" "${OUT_E12}" "Structured destinations validated: Webhook=true, Email=true"
+
+# Test 3.13: Marker present but both channels false fails closed (Directive 56A)
+E13_DIR=$(setup_stage2_mock "sec_both_false")
+cat << 'EOF' > "${E13_DIR}/bin/node"
+#!/usr/bin/env bash
+for arg in "$@"; do
+  if [[ "$arg" == *"VALID_DESTINATIONS"* ]]; then
+    echo "VALID_DESTINATIONS: webhook=false email=false"
+    exit 0
+  fi
+done
+exec "$(which node 2>/dev/null || echo /usr/bin/node)" "$@"
+EOF
+chmod +x "${E13_DIR}/bin/node"
+EXIT_E13=0
+OUT_E13=$(PATH="${E13_DIR}/bin:${PATH}" APP_DIR="${E13_DIR}/app" SYSTEMD_DEST_DIR="${E13_DIR}/systemd" SKIP_USER_CHECK="true" bash "${REPO_ROOT}/scripts/activate_dlq_watchdog_stage2.sh" --confirm --verify-scheduled 2>&1) || EXIT_E13=$?
+assert_equals "Zero active destinations exits non-zero" "1" "${EXIT_E13}"
+assert_contains "Zero destinations error reported" "${OUT_E13}" "without any active outbound destinations"
+
 # ------------------------------------------------------------------------------
 # SECTION 4: PRE-ACTIVATION SUBSYSTEM HEALTH GATES
 # ------------------------------------------------------------------------------

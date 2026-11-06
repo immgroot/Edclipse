@@ -342,66 +342,94 @@ if [ "${ENV_OWNER}" != "edclipse:edclipse" ]; then
 fi
 echo "[+] Credential file verified: mode ${ENV_MODE}, owned by ${ENV_OWNER}."
 
-# Check 1.4: Structured credential & destination validation (Directive 52A § 3)
+# Check 1.4: Structured credential & destination validation (Directive 52A § 3, Directive 56A Fail-Closed Remediation)
 echo "[*] Validating credential destinations in ${ENV_FILE} via structured parser..."
-STRUCTURED_CHECK_OUTPUT=$(node -e "
+STRUCTURED_CHECK_EXIT=0
+STRUCTURED_CHECK_OUTPUT=$(DISPATCHER_SCRIPT="${DISPATCHER_SCRIPT}" ENV_FILE="${ENV_FILE}" node -e "
   const fs = require('fs');
-  const { validateDestinationUrl, validateEmailRecipient, validateEmailApiKey } = require('${DISPATCHER_SCRIPT}');
-  const content = fs.readFileSync('${ENV_FILE}', 'utf-8');
-  const lines = content.split('\n');
-  let webhook = '', emailKey = '', emailTo = '';
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('#')) continue;
-    if (line.startsWith('DLQ_ALERT_WEBHOOK_URL=')) webhook = line.slice(22).trim().replace(/^['\"]|['\"]$/g, '');
-    if (line.startsWith('DLQ_ALERT_EMAIL_API_KEY=')) emailKey = line.slice(24).trim().replace(/^['\"]|['\"]$/g, '');
-    if (line.startsWith('DLQ_ALERT_EMAIL_TO=')) emailTo = line.slice(19).trim().replace(/^['\"]|['\"]$/g, '');
-  }
+  const path = require('path');
+  const dispatcherPath = path.resolve(process.env.DISPATCHER_SCRIPT);
+  const { validateDestinationUrl, validateEmailRecipient, validateEmailApiKey } = require(dispatcherPath);
 
-  let hasWebhook = false;
-  let hasEmail = false;
-
-  if (webhook) {
-    const v = validateDestinationUrl(webhook);
-    if (!v.valid) {
-      console.error('DESTINATION_ERROR: Webhook URL validation failed: ' + v.error);
-      process.exit(10);
+  try {
+    const envPath = path.resolve(process.env.ENV_FILE);
+    const content = fs.readFileSync(envPath, 'utf-8');
+    const lines = content.split('\n');
+    let webhook = '', emailKey = '', emailTo = '';
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) continue;
+      if (line.startsWith('DLQ_ALERT_WEBHOOK_URL=')) webhook = line.slice(22).trim().replace(/^['\"]|['\"]$/g, '');
+      if (line.startsWith('DLQ_ALERT_EMAIL_API_KEY=')) emailKey = line.slice(24).trim().replace(/^['\"]|['\"]$/g, '');
+      if (line.startsWith('DLQ_ALERT_EMAIL_TO=')) emailTo = line.slice(19).trim().replace(/^['\"]|['\"]$/g, '');
     }
-    hasWebhook = true;
-  }
 
-  if (emailKey || emailTo) {
-    const vKey = validateEmailApiKey(emailKey);
-    if (!vKey.valid) {
-      console.error('DESTINATION_ERROR: Email API key validation failed: ' + vKey.error);
-      process.exit(11);
+    let hasWebhook = false;
+    let hasEmail = false;
+
+    if (webhook) {
+      const v = validateDestinationUrl(webhook);
+      if (!v.valid) {
+        console.error('DESTINATION_ERROR: Webhook URL validation failed: ' + v.error);
+        process.exit(10);
+      }
+      hasWebhook = true;
     }
-    const vTo = validateEmailRecipient(emailTo);
-    if (!vTo.valid) {
-      console.error('DESTINATION_ERROR: Email recipient validation failed: ' + vTo.error);
-      process.exit(12);
+
+    if (emailKey || emailTo) {
+      const vKey = validateEmailApiKey(emailKey);
+      if (!vKey.valid) {
+        console.error('DESTINATION_ERROR: Email API key validation failed: ' + vKey.error);
+        process.exit(11);
+      }
+      const vTo = validateEmailRecipient(emailTo);
+      if (!vTo.valid) {
+        console.error('DESTINATION_ERROR: Email recipient validation failed: ' + vTo.error);
+        process.exit(12);
+      }
+      hasEmail = true;
     }
-    hasEmail = true;
+
+    if (!hasWebhook && !hasEmail) {
+      console.error('DESTINATION_ERROR: No outbound notification channels configured');
+      process.exit(13);
+    }
+
+    console.log('VALID_DESTINATIONS: webhook=' + hasWebhook + ' email=' + hasEmail);
+  } catch (err) {
+    console.error('DESTINATION_ERROR: Unexpected validation exception: ' + (err && err.name ? err.name : 'Error'));
+    process.exit(14);
   }
+" 2>&1) || STRUCTURED_CHECK_EXIT=$?
 
-  if (!hasWebhook && !hasEmail) {
-    console.error('DESTINATION_ERROR: No outbound notification channels configured');
-    process.exit(13);
-  }
-
-  console.log('VALID_DESTINATIONS: webhook=' + hasWebhook + ' email=' + hasEmail);
-" 2>&1 || true)
-
-if echo "${STRUCTURED_CHECK_OUTPUT}" | grep -q "DESTINATION_ERROR:"; then
-  DEST_ERR=$(echo "${STRUCTURED_CHECK_OUTPUT}" | grep "DESTINATION_ERROR:" | head -n 1)
-  echo "[-] ERROR: ${DEST_ERR}" >&2
+if [ "${STRUCTURED_CHECK_EXIT}" -ne 0 ]; then
+  if echo "${STRUCTURED_CHECK_OUTPUT}" | grep -q "DESTINATION_ERROR:"; then
+    DEST_ERR=$(echo "${STRUCTURED_CHECK_OUTPUT}" | grep "DESTINATION_ERROR:" | head -n 1)
+    echo "[-] ERROR: ${DEST_ERR}" >&2
+  else
+    echo "[-] ERROR: Structured credential validation failed with exit code ${STRUCTURED_CHECK_EXIT}." >&2
+    if echo "${STRUCTURED_CHECK_OUTPUT}" | grep -q "Cannot find module"; then
+      echo "[-] Diagnostic: Dispatcher script or required dependency missing." >&2
+    fi
+  fi
   exit 1
 fi
 
+if ! echo "${STRUCTURED_CHECK_OUTPUT}" | grep -q "^VALID_DESTINATIONS:"; then
+  echo "[-] ERROR: Structured credential validation succeeded without emitting required VALID_DESTINATIONS marker!" >&2
+  exit 1
+fi
+
+DEST_LINE=$(echo "${STRUCTURED_CHECK_OUTPUT}" | grep "^VALID_DESTINATIONS:" | head -n 1)
 HAS_WEBHOOK=false
 HAS_EMAIL=false
-if echo "${STRUCTURED_CHECK_OUTPUT}" | grep -q "webhook=true"; then HAS_WEBHOOK=true; fi
-if echo "${STRUCTURED_CHECK_OUTPUT}" | grep -q "email=true"; then HAS_EMAIL=true; fi
+if echo "${DEST_LINE}" | grep -q "webhook=true"; then HAS_WEBHOOK=true; fi
+if echo "${DEST_LINE}" | grep -q "email=true"; then HAS_EMAIL=true; fi
+
+if [ "${HAS_WEBHOOK}" != "true" ] && [ "${HAS_EMAIL}" != "true" ]; then
+  echo "[-] ERROR: Structured credential validation completed without any active outbound destinations!" >&2
+  exit 1
+fi
 
 echo "[+] Structured destinations validated: Webhook=${HAS_WEBHOOK}, Email=${HAS_EMAIL}."
 
