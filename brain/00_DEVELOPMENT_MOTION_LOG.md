@@ -6452,3 +6452,24 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_TIMESTAMP_PROPAGATION_REPORT.md`
 - **Status**: **STAGE 2 TIMESTAMP-ENVIRONMENT PROPAGATION COMPLETE — 286/286 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**
 
+---
+
+### Phase 4.2 Motion 80: Stage 2 Production Alerting Pre-Activation Gate (Directive 53)
+- **Scope & Objectives**: Fulfill Founder Directive 53 under read-only verification, documentation, and isolated development/testing authorization; conduct pre-activation gate audit and assemble operational runbooks for Stage 2 alerting without enabling outbound notifications:
+  1. Commit parity & production baseline: Verified 100% parity across local, GitHub `origin/main`, and Contabo VPS (`169.58.74.10`) at commit `2aa7eac02e53da116aa1f50d70aeaa1bd5d29e70`. Confirmed Stage 1 watchdog actively installed with `--no-alert`, timers active/enabled (`edclipse-dlq-watchdog.timer` on `*:05/10`, `edclipse-dlq.timer` on `*:0/15`), `edclipse_web` healthy >25h (0 restarts, HTTPS 200 OK), 6/6 watchdog dimensions PASS, and live financial integrity 10/10 PASS on PostgreSQL.
+  2. Provenance & checksum verification: Verified that all pinned SHA-256 hashes in `scripts/activate_dlq_watchdog_stage2.sh` match disk files on VPS (`edclipse-dlq-watchdog-stage2.service.template`: `f19be3a8...`, `dlq_watchdog.cjs`: `395ff802...`, `dlq_alert_dispatcher.cjs`: `125c1f70...`). Verified systemd templates clean via `systemd-analyze verify`.
+  3. Destination security: Confirmed alert dispatcher enforces HTTPS-only, rejects embedded credentials, prohibits loopback/private/metadata SSRF, and ignores HTTP redirects.
+  4. Credential-provisioning runbook: Prepared exact instructions for creating `/home/edclipse/Edclipse/config/dlq_watchdog.env` with mode `0600` owned by `edclipse:edclipse`, verified git-ignored.
+  5. Decoupled test-delivery procedure: Specified `--test-delivery --confirm` procedure using `systemd-run` and interactive bash to verify live sink connectivity without mutating audit state.
+  6. Operational state discrimination: Formulated 4-state discrimination matrix distinguishing healthy runs, alert deliveries, delivery failures, and rollbacks.
+  7. Storage & directory integrity: Confirmed `/home/edclipse/Edclipse/logs` (mode `0700`), `/home/edclipse/Edclipse/logs/dlq_watchdog.log` (mode `0640`), `/home/edclipse/Edclipse/state` (mode `0700`), and `/home/edclipse/Edclipse/config` (mode `0775`) owned by `edclipse:edclipse`.
+  8. Master Rule 18 standdown: Maintained Stage 1 observation mode in production. Zero production systemd mutations performed; zero credentials provisioned; zero notifications sent.
+- **Target Surfaces**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_PREACTIVATION_GATE_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_PREACTIVATION_GATE_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >25h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with `--no-alert`)
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_PREACTIVATION_GATE_REPORT.md`
+- **Status**: **STAGE 2 PRE-ACTIVATION GATE FULLY VERIFIED — 286/286 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+

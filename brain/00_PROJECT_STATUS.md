@@ -2127,3 +2127,38 @@ The following verification gates represent outstanding real-world validation req
    - Natural scheduled audit at 09:15 UTC confirmed in-flight container discrimination with zero false positives.
    - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_TIMESTAMP_PROPAGATION_REPORT.md` (root, `brain/`, and artifact).
    - Status: **STAGE 2 TIMESTAMP-ENVIRONMENT PROPAGATION COMPLETE — 286/286 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**.
+
+---
+
+## 70. PHASE 4.2 STAGE 2 PRODUCTION ALERTING PRE-ACTIVATION GATE (DIRECTIVE 53)
+
+1. **Authorization & Governance**:
+   - Authorized under Founder Directive 53 for read-only verification, documentation, and isolated development/testing only.
+   - Master Rule 17 (Living Documentation Synchronized) and Master Rule 18 (Founder Authorization Standdown) strictly enforced.
+   - Zero production mutations; zero credentials created; zero external notifications transmitted; Stage 1 observation monitoring continues undisturbed.
+
+2. **Commit Parity & Production Baseline**:
+   - Verified 100% commit parity across local, GitHub `origin/main`, and Contabo VPS (`169.58.74.10`) at commit `2aa7eac02e53da116aa1f50d70aeaa1bd5d29e70`.
+   - Confirmed active Stage 1 service configuration: `ExecStart=/usr/bin/node /home/edclipse/Edclipse/scripts/dlq_watchdog.cjs --no-alert`.
+   - Confirmed timer states: `edclipse-dlq-watchdog.timer` (active & enabled on `*:05/10`), `edclipse-dlq.timer` (active & enabled on `*:0/15`).
+   - Confirmed web application container health: `edclipse_web` Up >25h (healthy), 0 restarts, HTTPS 200 OK.
+   - Confirmed watchdog health audits: 6/6 PASS, Overall Health: HEALTHY, in-flight container discrimination verified at 09:15 and 09:45 UTC without false positives.
+   - Confirmed live financial integrity: 10/10 PASS on live PostgreSQL.
+
+3. **Artifact Provenance & Safety Verifications**:
+   - Pinned SHA-256 checksums verified against disk files on VPS (`template`: `f19be3a8...`, `watchdog`: `395ff802...`, `dispatcher`: `125c1f70...`).
+   - Systemd templates verified clean via `systemd-analyze verify` (0 errors, 0 warnings).
+   - Mandatory scheduled-execution gate verified (`--confirm --verify-scheduled` required, fail-closed exit 19 on timing issues, discrete single-record correlation, 6/6 PASS).
+   - Rollback backup strategy verified (`.stage1.bak` preserved, conflicting backup refusal).
+
+4. **Operational Runbooks & State Discrimination Matrix**:
+   - Authored secure credential-provisioning runbook for `/home/edclipse/Edclipse/config/dlq_watchdog.env` (mode 0600, edclipse:edclipse, git-ignored).
+   - Designed decoupled test-delivery procedure using `systemd-run` and interactive bash (`--test-delivery --confirm`).
+   - Established 4-state discrimination matrix distinguishing healthy executions, alert deliveries, delivery failures, and rollbacks.
+   - Confirmed storage and directory permissions on VPS: `/home/edclipse/Edclipse/logs` (0700), `dlq_watchdog.log` (0640), `/home/edclipse/Edclipse/state` (0700).
+   - Assembled final 4-phase activation, validation, and rollback checklist.
+
+5. **Test Battery Totals & Deliverable**:
+   - 286 / 286 cumulative assertions passing (100% green) across fault injection (129), alert dispatcher (60), and isolated watchdog (97).
+   - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_PREACTIVATION_GATE_REPORT.md` (root, `brain/`, and artifact).
+   - Status: **STAGE 2 PRE-ACTIVATION GATE FULLY VERIFIED — 286/286 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**.
