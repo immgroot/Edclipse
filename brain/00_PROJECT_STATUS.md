@@ -1998,3 +1998,32 @@ The following verification gates represent outstanding real-world validation req
 6. **Final Operational Verdict**:
    - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_READINESS_REPORT.md` (root, `brain/`, and artifact).
    - Status: **STAGE 2 EXTERNAL ALERTING DESIGN READY FOR FOUNDER REVIEW — OUTBOUND NOTIFICATIONS DISABLED — MASTER RULE 18 STANDDOWN RE-ENGAGED**.
+
+
+## 66. Phase 4.2 Stage 2 Activation Safety & Rollback Hardening (Directive 52A)
+
+1. **Directive 52A Authorization & Scope**:
+   - Authorized Scope: Development, isolated testing, read-only production diagnostics, and documentation only.
+   - Core Invariant: "Keep production watchdog running in Stage 1 observation-only mode (`--no-alert`). Zero production systemd mutations. Zero external notification delivery. Maintain Master Rule 18 standdown."
+   - Objective: Resolve the remaining Stage 2 activation and rollback safety defects without modifying the operational Stage 1 watchdog.
+2. **Key Remediations & Technical Contracts**:
+   - Deterministic rollback: Eliminated silent error suppression (`|| true`), implemented monotonic failure accounting (`rollback_failures`), added verification asserting restored unit explicitly contains `--no-alert`, preserved Stage 1 backup (`.stage1.bak`) on disk until rollback is 100% verified, and enforced standard interrupt exit codes (130 on INT, 143 on TERM).
+   - Activation success verification: Implemented effective installed unit inspection via `systemctl show` (`ExecStart`, `EnvironmentFiles`), verified active/enabled timer state, and defined authentic scheduled-execution acceptance gate (`--verify-scheduled`) separating watchdog health audits from outbound delivery.
+   - Structured destination security & SSRF mitigation: Upgraded `validateDestinationUrl` in `scripts/dlq_alert_dispatcher.cjs` to structured URL parsing: rejects malformed URLs, embedded credentials (`username:password@`), insecure HTTP in production, and internal/private destinations (loopback `127.0.0.1`, RFC1918 `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, cloud metadata `169.254.169.254`, `0.0.0.0`). Validated email recipient format and API key structure. Verified Node HTTP client does not follow redirects.
+   - Controlled delivery test mode: Implemented `--test-delivery --confirm` mode in `scripts/dlq_watchdog.cjs`, requiring explicit Founder authorization to send a single synthetic verification ping, completely decoupled from regular scheduled health audits.
+   - Deployment provenance: Corrected commit SHAs (Stage 1 closure: `6aa0d3709cc8374534f5e27e18b1306d835b350f`; Stage 2 readiness base: `75987afaa9145986fd3c20909be2a32f8f73a489`). Pinned SHA-256 hashes of Stage 2 template, watchdog script, and dispatcher in the activation runner. Refused unexpected pre-existing unit states.
+3. **Automated Verification Suites (218 / 218 Assertions Green on Contabo VPS `169.58.74.10`)**:
+   - `tests/test_dlq_alert_dispatcher_stage2.cjs`: **60 passed, 0 failed (100% green)**.
+   - `tests/test_watchdog_stage2_fault_injection.sh`: **61 passed, 0 failed (100% green)**.
+   - `tests/test_dlq_watchdog_isolated.cjs`: **97 passed, 0 failed (100% green)**.
+   - `systemd-analyze verify`: clean exit 0.
+4. **Decoupled Production Baseline Status**:
+   - Production watchdog unit `/etc/systemd/system/edclipse-dlq-watchdog.service` remains configured with `--no-alert` (Stage 1 observation mode).
+   - `edclipse-dlq-watchdog.timer`: enabled & active on `*:05/10`.
+   - `edclipse-dlq.timer`: enabled & active on `*:0/15`, executing normally with 0 errors.
+   - `edclipse_web`: continuous uptime > 22 hours, 0 restarts, HTTPS 200 OK.
+   - Financial ledger: 10/10 PASS on live PostgreSQL.
+   - Zero real notifications sent; zero production secrets mutated.
+5. **Final Operational Verdict**:
+   - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_SAFETY_REMEDIATION_REPORT.md` (root, `brain/`, and artifact).
+   - Status: **STAGE 2 ACTIVATION TOOLING HARDENED & VERIFIED — MASTER RULE 18 STANDDOWN RE-ENGAGED**.

@@ -82,30 +82,140 @@ function redactSecrets(input) {
 }
 
 /**
- * Validates destination URL security.
- * Rejects insecure HTTP in production; permits http strictly for localhost/127.0.0.1 in test mode.
+ * Checks whether an IP or hostname belongs to a private / internal / link-local / loopback range.
+ */
+function isInternalOrUnsafeHost(hostname) {
+  if (!hostname || typeof hostname !== 'string') return true;
+  const host = hostname.toLowerCase().trim();
+
+  // Loopback
+  if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.startsWith('127.')) {
+    return true;
+  }
+  // Unspecified
+  if (host === '0.0.0.0' || host === '::') {
+    return true;
+  }
+  // Link-local / Cloud metadata (169.254.0.0/16)
+  if (host === '169.254.169.254' || host.startsWith('169.254.') || host.startsWith('fe80:')) {
+    return true;
+  }
+  // RFC 1918 Private IPv4
+  // 10.0.0.0/8
+  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)) {
+    return true;
+  }
+  // 172.16.0.0/12 (172.16.0.0 – 172.31.255.255)
+  const m172 = host.match(/^172\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
+  if (m172) {
+    const octet = parseInt(m172[1], 10);
+    if (octet >= 16 && octet <= 31) return true;
+  }
+  // 192.168.0.0/16
+  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(host)) {
+    return true;
+  }
+  // Common local/internal suffixes
+  if (host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.localhost')) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Validates email recipient address(es).
+ * Supports single email or comma-separated list of valid emails.
+ */
+function validateEmailRecipient(emailStr) {
+  if (!emailStr || typeof emailStr !== 'string') {
+    return { valid: false, error: 'Empty or invalid email recipient string' };
+  }
+
+  const emails = emailStr.split(',').map(e => e.trim()).filter(Boolean);
+  if (emails.length === 0) {
+    return { valid: false, error: 'No email recipients found' };
+  }
+
+  const emailRegex = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+  for (const email of emails) {
+    if (!emailRegex.test(email)) {
+      return { valid: false, error: `Invalid email recipient format: '${email}'` };
+    }
+  }
+
+  return { valid: true, recipients: emails };
+}
+
+/**
+ * Validates email API key format (e.g., Resend API key).
+ */
+function validateEmailApiKey(apiKey) {
+  if (!apiKey || typeof apiKey !== 'string') {
+    return { valid: false, error: 'Empty or invalid API key' };
+  }
+  const trimmed = apiKey.trim();
+  if (trimmed.length < 10) {
+    return { valid: false, error: 'API key is too short (minimum 10 characters)' };
+  }
+  if (/[\r\n\t\s]/.test(trimmed)) {
+    return { valid: false, error: 'API key contains invalid whitespace or control characters' };
+  }
+  return { valid: true, apiKey: trimmed };
+}
+
+/**
+ * Validates destination URL security using structured URL parsing.
+ * Rejects:
+ * - Empty or malformed URLs
+ * - Embedded credentials (username / password)
+ * - Insecure protocols (must use HTTPS; HTTP allowed strictly for localhost in test env)
+ * - Unsafe, internal, loopback, or cloud-metadata destinations in production (SSRF prevention)
  */
 function validateDestinationUrl(urlStr) {
   if (!urlStr || typeof urlStr !== 'string') {
     return { valid: false, error: 'Empty or invalid URL string' };
   }
 
+  let parsed;
   try {
-    const parsed = new URL(urlStr);
-    if (parsed.protocol === 'https:') {
-      return { valid: true, parsed };
-    }
-    if (parsed.protocol === 'http:') {
-      const isLocalhost = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '::1';
-      if (isTestEnv() && isLocalhost) {
-        return { valid: true, parsed };
-      }
-      return { valid: false, error: 'Insecure HTTP destination rejected. All production webhooks must use HTTPS.' };
-    }
-    return { valid: false, error: `Unsupported protocol '${parsed.protocol}'. Must use HTTPS.` };
+    parsed = new URL(urlStr);
   } catch (err) {
     return { valid: false, error: `Malformed URL: ${err.message}` };
   }
+
+  // 1. Embedded credentials check
+  if (parsed.username || parsed.password) {
+    return { valid: false, error: 'Embedded credentials in destination URL are prohibited' };
+  }
+
+  // 2. Protocol check
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return { valid: false, error: `Unsupported protocol '${parsed.protocol}'. Must use HTTPS.` };
+  }
+
+  // 3. HTTP rejection
+  if (parsed.protocol === 'http:') {
+    const isLocalhost = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '::1';
+    if (isTestEnv() && isLocalhost) {
+      return { valid: true, parsed };
+    }
+    return { valid: false, error: 'Insecure HTTP destination rejected. All production webhooks must use HTTPS.' };
+  }
+
+  // 4. Hostname check
+  if (!parsed.hostname) {
+    return { valid: false, error: 'URL is missing a valid hostname' };
+  }
+
+  // 5. SSRF / Unsafe destination check for HTTPS in production
+  if (!isTestEnv()) {
+    if (isInternalOrUnsafeHost(parsed.hostname)) {
+      return { valid: false, error: `Unsafe or internal destination hostname '${parsed.hostname}' rejected` };
+    }
+  }
+
+  return { valid: true, parsed };
 }
 
 /**
@@ -457,30 +567,39 @@ async function dispatchAlert(options) {
   }
 
   // 5. Channel: Email via Resend API
-  if (emailApiKey && emailTo) {
+  if (emailApiKey || emailTo) {
     configuredSinks.push('email');
-    const emailPayload = {
-      from: 'Edclipse DLQ Watchdog <alerts@edclipse.com>',
-      to: [emailTo],
-      subject: `[${severity}] [DLQ Watchdog] ${sanitizedTitle}`,
-      html: `
-        <h2>[${escapeHtml(severity)}] Edclipse DLQ Alert</h2>
-        <p><strong>Category:</strong> ${escapeHtml(category)}</p>
-        <p><strong>Status:</strong> ${escapeHtml(status)}</p>
-        <p><strong>Timestamp:</strong> ${escapeHtml(timestamp)}</p>
-        <p><strong>Message:</strong></p>
-        <pre>${escapeHtml(sanitizedMessage)}</pre>
-        <h3>Diagnostics</h3>
-        <pre>${escapeHtml(JSON.stringify(sanitizedDetails, null, 2))}</pre>
-      `
-    };
-    const resendHeaders = {
-      'Authorization': `Bearer ${emailApiKey}`
-    };
-    const resendUrl = process.env.RESEND_API_URL || 'https://api.resend.com/emails';
-    const res = await postWithRetry(resendUrl, emailPayload, 3, resendHeaders);
-    results.channels.push({ channel: 'email', success: res.success, statusCode: res.statusCode, error: res.error });
-    if (res.success) anySinkSucceeded = true;
+    const keyVal = validateEmailApiKey(emailApiKey);
+    const toVal = validateEmailRecipient(emailTo);
+
+    if (!keyVal.valid) {
+      results.channels.push({ channel: 'email', success: false, error: keyVal.error });
+    } else if (!toVal.valid) {
+      results.channels.push({ channel: 'email', success: false, error: toVal.error });
+    } else {
+      const emailPayload = {
+        from: 'Edclipse DLQ Watchdog <alerts@edclipse.com>',
+        to: toVal.recipients,
+        subject: `[${severity}] [DLQ Watchdog] ${sanitizedTitle}`,
+        html: `
+          <h2>[${escapeHtml(severity)}] Edclipse DLQ Alert</h2>
+          <p><strong>Category:</strong> ${escapeHtml(category)}</p>
+          <p><strong>Status:</strong> ${escapeHtml(status)}</p>
+          <p><strong>Timestamp:</strong> ${escapeHtml(timestamp)}</p>
+          <p><strong>Message:</strong></p>
+          <pre>${escapeHtml(sanitizedMessage)}</pre>
+          <h3>Diagnostics</h3>
+          <pre>${escapeHtml(JSON.stringify(sanitizedDetails, null, 2))}</pre>
+        `
+      };
+      const resendHeaders = {
+        'Authorization': `Bearer ${keyVal.apiKey}`
+      };
+      const resendUrl = process.env.RESEND_API_URL || 'https://api.resend.com/emails';
+      const res = await postWithRetry(resendUrl, emailPayload, 3, resendHeaders);
+      results.channels.push({ channel: 'email', success: res.success, statusCode: res.statusCode, error: res.error });
+      if (res.success) anySinkSucceeded = true;
+    }
   }
 
   // 6. Local Logging Fallback
@@ -558,6 +677,9 @@ module.exports = {
   dispatchAlert,
   redactSecrets,
   validateDestinationUrl,
+  isInternalOrUnsafeHost,
+  validateEmailRecipient,
+  validateEmailApiKey,
   formatWebhookPayload,
   loadAlertState,
   saveAlertState,

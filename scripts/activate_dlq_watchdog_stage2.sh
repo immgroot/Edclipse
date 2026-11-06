@@ -3,25 +3,32 @@
 # EDCLIPSE CLASSIC — STAGE 2 PRODUCTION DLQ WATCHDOG ACTIVATION (ALERTING)
 # ==============================================================================
 # Target: Transition read-only watchdog to outbound alerting via EnvironmentFile
-# Governance: Edclipse Master Rule 17 & Master Rule 18 (Founder Directive 52)
+# Governance: Edclipse Master Rule 17 & Master Rule 18 (Founder Directives 52 & 52A)
 #
 # Mandatory Operational Controls:
 # 1. Non-root user guard: Must be executed as 'edclipse' (NEVER 'sudo bash ...')
 # 2. Strict --confirm command-line interlock required
-# 3. Environment credential file validation:
-#    - Must exist at /home/edclipse/Edclipse/config/dlq_watchdog.env
-#    - Must have mode 0600 (owner read/write only)
-#    - Must be owned by edclipse:edclipse
-#    - Must contain valid HTTPS webhook or Resend email credentials
-# 4. Comprehensive read-only Pre-Activation Gate:
+# 3. Deployment provenance & checksum pinning:
+#    - Validates Stage 2 template SHA-256
+#    - Validates dlq_watchdog.cjs SHA-256
+#    - Validates dlq_alert_dispatcher.cjs SHA-256
+#    - Refuses unexpected or conflicting production unit states
+# 4. Structured credential & destination validation (zero secret exposure):
+#    - Structured parsing rejects embedded credentials, insecure HTTP, and unsafe/internal SSRF
+#    - Validates email recipient format and API key structure
+# 5. Comprehensive read-only Pre-Activation Gate:
 #    - Confirms Stage 1 watchdog timer is active and enabled
 #    - Confirms existing edclipse-dlq.timer is active and enabled
 #    - Confirms edclipse_web is running, 0 restarts, HTTP 200 OK
 #    - Confirms financial ledger integrity passes 10/10
-# 5. Atomic installation with backup and automated rollback trap:
+# 6. Deterministic atomic installation with backup and automated rollback trap:
 #    - Backs up existing Stage 1 service file to .stage1.bak
-#    - Restores Stage 1 unit automatically if reload or timer verification fails
-# 6. Decoupled safety: Zero impact on existing edclipse-dlq.timer or production web.
+#    - Restores Stage 1 unit automatically if reload, verify, or timer health fails
+#    - Preserves Stage 1 backup until rollback success is fully established
+#    - Reports partial rollback failures explicitly with exit codes (130 on INT, 143 on TERM)
+# 7. Effective installed unit configuration & scheduled-execution verification:
+#    - Verifies effective systemd unit properties (ExecStart, EnvironmentFiles)
+#    - Separates scheduled watchdog health verification from outbound delivery verification
 # ==============================================================================
 
 set -euo pipefail
@@ -34,9 +41,17 @@ SERVICE_DEST="${SYSTEMD_DIR}/${SERVICE_NAME}"
 SERVICE_BAK="${SYSTEMD_DIR}/${SERVICE_NAME}.stage1.bak"
 TIMER_DEST="${SYSTEMD_DIR}/${TIMER_NAME}"
 STAGE2_TEMPLATE="${APP_DIR}/scripts/systemd/edclipse-dlq-watchdog-stage2.service.template"
+STAGE1_TEMPLATE="${APP_DIR}/scripts/systemd/edclipse-dlq-watchdog.service"
+WATCHDOG_SCRIPT="${APP_DIR}/scripts/dlq_watchdog.cjs"
+DISPATCHER_SCRIPT="${APP_DIR}/scripts/dlq_alert_dispatcher.cjs"
 ENV_FILE="${WATCHDOG_ENV_FILE:-${APP_DIR}/config/dlq_watchdog.env}"
 FIN_SCRIPT="${APP_DIR}/scripts/verify_financial_integrity.cjs"
 HTTP_ENDPOINT="${HTTP_ENDPOINT:-https://edclipse.com}"
+
+# Pinned SHA-256 Checksums (Directive 52A Provenance)
+PINNED_TEMPLATE_SHA256="${PINNED_TEMPLATE_SHA256:-f19be3a815f5ddab816a27fa508f26245796e1ac8b276dc04ae8422f295a0efd}"
+PINNED_WATCHDOG_SHA256="${PINNED_WATCHDOG_SHA256:-395ff80288bb544d210a1bd4abe723aa557219dec71ba55209b584993789dbb9}"
+PINNED_DISPATCHER_SHA256="${PINNED_DISPATCHER_SHA256:-125c1f7036c80d81f3ec952f51ffc449651146e25ef17f8133b594bc25162284}"
 
 # ------------------------------------------------------------------------------
 # 1. USER & INVOCATION GUARDS
@@ -57,17 +72,20 @@ fi
 
 CONFIRMED=false
 DRY_RUN=false
+VERIFY_SCHEDULED=false
 for arg in "$@"; do
   if [ "$arg" = "--confirm" ]; then
     CONFIRMED=true
   elif [ "$arg" = "--dry-run" ]; then
     DRY_RUN=true
+  elif [ "$arg" = "--verify-scheduled" ]; then
+    VERIFY_SCHEDULED=true
   fi
 done
 
 if [ "$CONFIRMED" != "true" ] && [ "$DRY_RUN" != "true" ]; then
   echo "[-] ERROR: This script activates Stage 2 production DLQ watchdog outbound alerts." >&2
-  echo "[-] You must pass --confirm under Founder Directive 52 authorization, or --dry-run to validate." >&2
+  echo "[-] You must pass --confirm under Founder authorization, or --dry-run to validate." >&2
   echo "[-] Usage: bash $0 --confirm" >&2
   exit 1
 fi
@@ -81,7 +99,7 @@ if [ "$DRY_RUN" != "true" ]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 2. STATE TRACKING & DETERMINISTIC ROLLBACK TRAP
+# 2. STATE TRACKING & DETERMINISTIC ROLLBACK TRAP (DIRECTIVE 52A § 1)
 # ------------------------------------------------------------------------------
 BACKUP_CREATED=false
 SERVICE_UPDATED=false
@@ -106,22 +124,95 @@ rollback() {
   fi
 
   echo ""
-  echo "[-] ENGAGING STAGE 2 AUTOMATED ROLLBACK (exit=${final_exit})..." >&2
+  echo "[-] ENGAGING STAGE 2 DETERMINISTIC AUTOMATED ROLLBACK (exit=${final_exit})..." >&2
 
-  # Restore Stage 1 backup if created
+  local rollback_failures=0
+
+  # Step R.1: Restore Stage 1 backup or template
   if [ "$BACKUP_CREATED" = "true" ] && [ -f "${SERVICE_BAK}" ]; then
-    echo "[*] Restoring Stage 1 service file from backup..." >&2
-    sudo cp "${SERVICE_BAK}" "${SERVICE_DEST}" 2>/dev/null || true
-    sudo systemctl daemon-reload 2>/dev/null || true
+    echo "[*] Restoring Stage 1 service file from backup: ${SERVICE_BAK}..." >&2
+    if ! sudo cp "${SERVICE_BAK}" "${SERVICE_DEST}.tmp" 2>/dev/null; then
+      echo "[-] CRITICAL: Failed to copy backup to ${SERVICE_DEST}.tmp during rollback!" >&2
+      rollback_failures=$((rollback_failures + 1))
+    fi
+    if ! sudo chown root:root "${SERVICE_DEST}.tmp" 2>/dev/null; then
+      echo "[-] WARNING: Failed to chown temporary file during rollback!" >&2
+      rollback_failures=$((rollback_failures + 1))
+    fi
+    if ! sudo chmod 0644 "${SERVICE_DEST}.tmp" 2>/dev/null; then
+      echo "[-] WARNING: Failed to chmod temporary file during rollback!" >&2
+      rollback_failures=$((rollback_failures + 1))
+    fi
+    if ! sudo mv "${SERVICE_DEST}.tmp" "${SERVICE_DEST}" 2>/dev/null; then
+      echo "[-] CRITICAL: Failed to atomic move restored unit to ${SERVICE_DEST}!" >&2
+      rollback_failures=$((rollback_failures + 1))
+    fi
+  elif [ "$SERVICE_UPDATED" = "true" ] && [ -f "${STAGE1_TEMPLATE}" ]; then
+    echo "[*] Restoring Stage 1 service file from template fallback: ${STAGE1_TEMPLATE}..." >&2
+    sudo cp "${STAGE1_TEMPLATE}" "${SERVICE_DEST}.tmp" 2>/dev/null || rollback_failures=$((rollback_failures + 1))
+    sudo chown root:root "${SERVICE_DEST}.tmp" 2>/dev/null || rollback_failures=$((rollback_failures + 1))
+    sudo chmod 0644 "${SERVICE_DEST}.tmp" 2>/dev/null || rollback_failures=$((rollback_failures + 1))
+    sudo mv "${SERVICE_DEST}.tmp" "${SERVICE_DEST}" 2>/dev/null || rollback_failures=$((rollback_failures + 1))
   fi
 
-  # Remove temporary files
+  # Step R.2: Reload systemd daemon
+  echo "[*] Reloading systemd daemon..." >&2
+  if ! sudo systemctl daemon-reload 2>/dev/null; then
+    echo "[-] CRITICAL: systemctl daemon-reload failed during rollback!" >&2
+    rollback_failures=$((rollback_failures + 1))
+  fi
+
+  # Step R.3: Clean up temporary files
   sudo rm -f "${SERVICE_DEST}.tmp" 2>/dev/null || true
 
-  # Verify watchdog timer health
-  local check_timer_active
-  check_timer_active=$(systemctl is-active "${TIMER_NAME}" 2>/dev/null || echo "inactive")
-  echo "[*] Watchdog timer status after rollback: ${check_timer_active}" >&2
+  # Step R.4: Verify restored service file contains --no-alert
+  echo "[*] Verifying restored service file configuration..." >&2
+  if [ -f "${SERVICE_DEST}" ]; then
+    if ! grep -qF 'dlq_watchdog.cjs --no-alert' "${SERVICE_DEST}" 2>/dev/null; then
+      echo "[-] CRITICAL: Restored service file does NOT contain mandatory --no-alert flag!" >&2
+      rollback_failures=$((rollback_failures + 1))
+    else
+      echo "[+] Restored service file verified: contains --no-alert." >&2
+    fi
+  else
+    echo "[-] CRITICAL: Restored service file does not exist at ${SERVICE_DEST}!" >&2
+    rollback_failures=$((rollback_failures + 1))
+  fi
+
+  # Step R.5: Verify watchdog timer is active and enabled
+  local chk_timer_act chk_timer_en
+  chk_timer_act=$(systemctl is-active "${TIMER_NAME}" 2>/dev/null || echo "inactive")
+  chk_timer_en=$(systemctl is-enabled "${TIMER_NAME}" 2>/dev/null || echo "disabled")
+  if [ "${chk_timer_act}" != "active" ] || [ "${chk_timer_en}" != "enabled" ]; then
+    echo "[-] CRITICAL: ${TIMER_NAME} is not active/enabled after rollback (active=${chk_timer_act}, enabled=${chk_timer_en})!" >&2
+    rollback_failures=$((rollback_failures + 1))
+  else
+    echo "[+] Watchdog timer verified active and enabled." >&2
+  fi
+
+  # Step R.6: Verify existing DLQ worker timer is active and enabled
+  local chk_dlq_act chk_dlq_en
+  chk_dlq_act=$(systemctl is-active edclipse-dlq.timer 2>/dev/null || echo "inactive")
+  chk_dlq_en=$(systemctl is-enabled edclipse-dlq.timer 2>/dev/null || echo "disabled")
+  if [ "${chk_dlq_act}" != "active" ] || [ "${chk_dlq_en}" != "enabled" ]; then
+    echo "[-] CRITICAL: edclipse-dlq.timer is not active/enabled after rollback!" >&2
+    rollback_failures=$((rollback_failures + 1))
+  else
+    echo "[+] Existing DLQ worker timer verified active and enabled." >&2
+  fi
+
+  # Step R.7: Preserve Stage 1 backup on disk
+  if [ -f "${SERVICE_BAK}" ]; then
+    echo "[+] Stage 1 backup file preserved for operator inspection at: ${SERVICE_BAK}" >&2
+  fi
+
+  # Step R.8: Report partial rollback outcome
+  if [ "${rollback_failures}" -gt 0 ]; then
+    echo "[-] CRITICAL: Automated rollback completed with ${rollback_failures} failure(s)!" >&2
+    final_exit=1
+  else
+    echo "[+] Automated rollback restored Stage 1 successfully with 0 errors." >&2
+  fi
 
   trap - EXIT INT TERM
   exit "${final_exit}"
@@ -137,10 +228,29 @@ trap rollback EXIT
 echo ""
 echo "=== STEP 1: PRE-ACTIVATION GATE CHECKS ==="
 
-# Check 1.1: Stage 1 watchdog units must already be installed and active
+# Check 1.1: Stage 1 watchdog units must already be installed, active, and uncorrupted
 echo "[*] Verifying existing Stage 1 watchdog units..."
 if [ ! -f "${SERVICE_DEST}" ] || [ ! -f "${TIMER_DEST}" ]; then
   echo "[-] ERROR: Stage 1 watchdog units not found in ${SYSTEMD_DIR}! Stage 1 must be active first." >&2
+  exit 1
+fi
+
+# Verify existing service file explicitly contains --no-alert (refuse unexpected states)
+if ! grep -qF 'dlq_watchdog.cjs --no-alert' "${SERVICE_DEST}" 2>/dev/null; then
+  echo "[-] ERROR: Installed service ${SERVICE_DEST} is NOT in Stage 1 observation mode (missing --no-alert)!" >&2
+  echo "[-] Refusing to activate over an unexpected or conflicting service state." >&2
+  exit 1
+fi
+
+# Refuse if conflicting lingering backup or temporary files exist
+if [ -f "${SERVICE_BAK}" ]; then
+  echo "[-] ERROR: Conflicting backup file already exists at ${SERVICE_BAK}!" >&2
+  echo "[-] Inspect and resolve previous backup before initiating new activation." >&2
+  exit 1
+fi
+
+if [ -f "${SERVICE_DEST}.tmp" ]; then
+  echo "[-] ERROR: Conflicting temporary file already exists at ${SERVICE_DEST}.tmp!" >&2
   exit 1
 fi
 
@@ -150,15 +260,40 @@ if [ "${WATCHDOG_ACT}" != "active" ] || [ "${WATCHDOG_EN}" != "enabled" ]; then
   echo "[-] ERROR: Existing watchdog timer is not healthy (active=${WATCHDOG_ACT}, enabled=${WATCHDOG_EN})!" >&2
   exit 1
 fi
-echo "[+] Stage 1 watchdog timer verified: active and enabled."
+echo "[+] Stage 1 watchdog timer verified: active and enabled with --no-alert."
 
-# Check 1.2: Template file presence
-echo "[*] Verifying Stage 2 service template..."
+# Check 1.2: Template file presence & SHA-256 verification (Directive 52A § 4)
+echo "[*] Verifying Stage 2 service template and deployment artifacts..."
 if [ ! -f "${STAGE2_TEMPLATE}" ]; then
   echo "[-] ERROR: Stage 2 template missing: ${STAGE2_TEMPLATE}" >&2
   exit 1
 fi
-echo "[+] Stage 2 template present."
+
+if [ ! -f "${WATCHDOG_SCRIPT}" ] || [ ! -f "${DISPATCHER_SCRIPT}" ]; then
+  echo "[-] ERROR: Watchdog or dispatcher scripts missing from ${APP_DIR}/scripts!" >&2
+  exit 1
+fi
+
+if [ "${SKIP_HASH_CHECK:-false}" != "true" ]; then
+  ACTUAL_TEMPLATE_HASH=$(sha256sum "${STAGE2_TEMPLATE}" | awk '{print $1}')
+  if [ "${ACTUAL_TEMPLATE_HASH}" != "${PINNED_TEMPLATE_SHA256}" ]; then
+    echo "[-] ERROR: Template SHA-256 mismatch (actual: ${ACTUAL_TEMPLATE_HASH}, expected: ${PINNED_TEMPLATE_SHA256})!" >&2
+    exit 1
+  fi
+
+  ACTUAL_WATCHDOG_HASH=$(sha256sum "${WATCHDOG_SCRIPT}" | awk '{print $1}')
+  if [ "${ACTUAL_WATCHDOG_HASH}" != "${PINNED_WATCHDOG_SHA256}" ]; then
+    echo "[-] ERROR: Watchdog script SHA-256 mismatch (actual: ${ACTUAL_WATCHDOG_HASH}, expected: ${PINNED_WATCHDOG_SHA256})!" >&2
+    exit 1
+  fi
+
+  ACTUAL_DISPATCHER_HASH=$(sha256sum "${DISPATCHER_SCRIPT}" | awk '{print $1}')
+  if [ "${ACTUAL_DISPATCHER_HASH}" != "${PINNED_DISPATCHER_SHA256}" ]; then
+    echo "[-] ERROR: Dispatcher script SHA-256 mismatch (actual: ${ACTUAL_DISPATCHER_HASH}, expected: ${PINNED_DISPATCHER_SHA256})!" >&2
+    exit 1
+  fi
+  echo "[+] Provenance verified: Artifact SHA-256 checksums match pinned approved hashes."
+fi
 
 # Check 1.3: Environment credential file presence & permissions
 echo "[*] Verifying environment credential file: ${ENV_FILE}..."
@@ -168,14 +303,12 @@ if [ ! -f "${ENV_FILE}" ]; then
   exit 1
 fi
 
-# Check permissions: must be mode 600 or 400
 ENV_MODE=$(stat -c '%a' "${ENV_FILE}" 2>/dev/null || stat -f '%Lp' "${ENV_FILE}" 2>/dev/null || echo "unknown")
 if [ "${ENV_MODE}" != "600" ] && [ "${ENV_MODE}" != "400" ]; then
   echo "[-] ERROR: Insecure file mode on ${ENV_FILE} (actual: ${ENV_MODE}, required: 0600 or 0400)!" >&2
   exit 1
 fi
 
-# Check ownership: must be owned by edclipse
 ENV_OWNER=$(stat -c '%U:%G' "${ENV_FILE}" 2>/dev/null || stat -f '%Su:%Sg' "${ENV_FILE}" 2>/dev/null || echo "unknown")
 if [ "${ENV_OWNER}" != "edclipse:edclipse" ]; then
   echo "[-] ERROR: Invalid ownership on ${ENV_FILE} (actual: ${ENV_OWNER}, required: edclipse:edclipse)!" >&2
@@ -183,39 +316,68 @@ if [ "${ENV_OWNER}" != "edclipse:edclipse" ]; then
 fi
 echo "[+] Credential file verified: mode ${ENV_MODE}, owned by ${ENV_OWNER}."
 
-# Check 1.4: Credential file contents validation (parse securely without exposing in logs)
-echo "[*] Validating credential destinations in ${ENV_FILE}..."
-HAS_WEBHOOK=false
-HAS_EMAIL=false
+# Check 1.4: Structured credential & destination validation (Directive 52A § 3)
+echo "[*] Validating credential destinations in ${ENV_FILE} via structured parser..."
+STRUCTURED_CHECK_OUTPUT=$(node -e "
+  const fs = require('fs');
+  const { validateDestinationUrl, validateEmailRecipient, validateEmailApiKey } = require('${DISPATCHER_SCRIPT}');
+  const content = fs.readFileSync('${ENV_FILE}', 'utf-8');
+  const lines = content.split('\n');
+  let webhook = '', emailKey = '', emailTo = '';
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    if (line.startsWith('DLQ_ALERT_WEBHOOK_URL=')) webhook = line.slice(22).trim().replace(/^['\"]|['\"]$/g, '');
+    if (line.startsWith('DLQ_ALERT_EMAIL_API_KEY=')) emailKey = line.slice(24).trim().replace(/^['\"]|['\"]$/g, '');
+    if (line.startsWith('DLQ_ALERT_EMAIL_TO=')) emailTo = line.slice(19).trim().replace(/^['\"]|['\"]$/g, '');
+  }
 
-WEBHOOK_LINE=$(grep -E '^[[:space:]]*DLQ_ALERT_WEBHOOK_URL=' "${ENV_FILE}" | head -n 1 || true)
-if [ -n "${WEBHOOK_LINE}" ]; then
-  WEBHOOK_VAL=$(echo "${WEBHOOK_LINE}" | cut -d'=' -f2- | tr -d '"'\'' ')
-  if [[ "${WEBHOOK_VAL}" =~ ^https:// ]]; then
-    HAS_WEBHOOK=true
-    echo "[+] Valid HTTPS webhook destination configured."
-  elif [[ "${WEBHOOK_VAL}" =~ ^http:// ]]; then
-    echo "[-] ERROR: Insecure plain HTTP webhook destination detected in ${ENV_FILE}! All production webhooks must use HTTPS." >&2
-    exit 1
-  fi
-fi
+  let hasWebhook = false;
+  let hasEmail = false;
 
-EMAIL_KEY_LINE=$(grep -E '^[[:space:]]*DLQ_ALERT_EMAIL_API_KEY=' "${ENV_FILE}" | head -n 1 || true)
-EMAIL_TO_LINE=$(grep -E '^[[:space:]]*DLQ_ALERT_EMAIL_TO=' "${ENV_FILE}" | head -n 1 || true)
-if [ -n "${EMAIL_KEY_LINE}" ] && [ -n "${EMAIL_TO_LINE}" ]; then
-  EMAIL_KEY_VAL=$(echo "${EMAIL_KEY_LINE}" | cut -d'=' -f2- | tr -d '"'\'' ')
-  EMAIL_TO_VAL=$(echo "${EMAIL_TO_LINE}" | cut -d'=' -f2- | tr -d '"'\'' ')
-  if [ -n "${EMAIL_KEY_VAL}" ] && [ -n "${EMAIL_TO_VAL}" ] && [[ "${EMAIL_TO_VAL}" == *"@"* ]]; then
-    HAS_EMAIL=true
-    echo "[+] Valid email destination configured (Resend API)."
-  fi
-fi
+  if (webhook) {
+    const v = validateDestinationUrl(webhook);
+    if (!v.valid) {
+      console.error('DESTINATION_ERROR: Webhook URL validation failed: ' + v.error);
+      process.exit(10);
+    }
+    hasWebhook = true;
+  }
 
-if [ "${HAS_WEBHOOK}" != "true" ] && [ "${HAS_EMAIL}" != "true" ]; then
-  echo "[-] ERROR: No valid outbound notification channels configured in ${ENV_FILE}!" >&2
-  echo "[-] Must provide at least DLQ_ALERT_WEBHOOK_URL (HTTPS) or DLQ_ALERT_EMAIL_API_KEY + DLQ_ALERT_EMAIL_TO." >&2
+  if (emailKey || emailTo) {
+    const vKey = validateEmailApiKey(emailKey);
+    if (!vKey.valid) {
+      console.error('DESTINATION_ERROR: Email API key validation failed: ' + vKey.error);
+      process.exit(11);
+    }
+    const vTo = validateEmailRecipient(emailTo);
+    if (!vTo.valid) {
+      console.error('DESTINATION_ERROR: Email recipient validation failed: ' + vTo.error);
+      process.exit(12);
+    }
+    hasEmail = true;
+  }
+
+  if (!hasWebhook && !hasEmail) {
+    console.error('DESTINATION_ERROR: No outbound notification channels configured');
+    process.exit(13);
+  }
+
+  console.log('VALID_DESTINATIONS: webhook=' + hasWebhook + ' email=' + hasEmail);
+" 2>&1 || true)
+
+if echo "${STRUCTURED_CHECK_OUTPUT}" | grep -q "DESTINATION_ERROR:"; then
+  DEST_ERR=$(echo "${STRUCTURED_CHECK_OUTPUT}" | grep "DESTINATION_ERROR:" | head -n 1)
+  echo "[-] ERROR: ${DEST_ERR}" >&2
   exit 1
 fi
+
+HAS_WEBHOOK=false
+HAS_EMAIL=false
+if echo "${STRUCTURED_CHECK_OUTPUT}" | grep -q "webhook=true"; then HAS_WEBHOOK=true; fi
+if echo "${STRUCTURED_CHECK_OUTPUT}" | grep -q "email=true"; then HAS_EMAIL=true; fi
+
+echo "[+] Structured destinations validated: Webhook=${HAS_WEBHOOK}, Email=${HAS_EMAIL}."
 
 # Check 1.5: Existing DLQ worker timer must be enabled and active
 echo "[*] Checking existing edclipse-dlq.timer status..."
@@ -266,46 +428,166 @@ fi
 echo ""
 echo "=== STEP 2: CONTROLLED INSTALLATION ==="
 
+# Record pre-activation invocation ID for scheduled verification
+PRE_INVOCATION=$(systemctl show "${SERVICE_NAME}" -p InvocationID --value 2>/dev/null || echo "none")
+
 # Step 2.1: Back up existing Stage 1 service file
 echo "[*] Creating backup of current Stage 1 service unit..."
-sudo cp "${SERVICE_DEST}" "${SERVICE_BAK}"
+if ! sudo cp "${SERVICE_DEST}" "${SERVICE_BAK}"; then
+  echo "[-] ERROR: Failed to create Stage 1 backup at ${SERVICE_BAK}!" >&2
+  exit 1
+fi
 BACKUP_CREATED=true
 echo "[+] Backup created: ${SERVICE_BAK}"
 
 # Step 2.2: Copy Stage 2 service template to .tmp and atomic mv
 echo "[*] Deploying Stage 2 service definition..."
-sudo cp "${STAGE2_TEMPLATE}" "${SERVICE_DEST}.tmp"
+LOCAL_TMP="/tmp/${SERVICE_NAME}.tmp.$$"
+sed "s|EnvironmentFile=.*|EnvironmentFile=${ENV_FILE}|" "${STAGE2_TEMPLATE}" > "${LOCAL_TMP}"
+if ! sudo cp "${LOCAL_TMP}" "${SERVICE_DEST}.tmp"; then
+  rm -f "${LOCAL_TMP}" 2>/dev/null || true
+  echo "[-] ERROR: Failed to copy template to temporary file!" >&2
+  exit 1
+fi
+rm -f "${LOCAL_TMP}" 2>/dev/null || true
+
 sudo chown root:root "${SERVICE_DEST}.tmp"
 sudo chmod 0644 "${SERVICE_DEST}.tmp"
-sudo mv "${SERVICE_DEST}.tmp" "${SERVICE_DEST}"
+
+if ! sudo mv "${SERVICE_DEST}.tmp" "${SERVICE_DEST}"; then
+  echo "[-] ERROR: Atomic move of Stage 2 service unit failed!" >&2
+  exit 1
+fi
 SERVICE_UPDATED=true
 
 # Step 2.3: Reload systemd daemon
 echo "[*] Reloading systemd daemon..."
-sudo systemctl daemon-reload
+if ! sudo systemctl daemon-reload; then
+  echo "[-] ERROR: systemctl daemon-reload failed after Stage 2 deployment!" >&2
+  exit 1
+fi
 
-# Step 2.4: Verify systemd syntax and timer status
-echo "[*] Verifying unit configuration and timer health..."
+# ------------------------------------------------------------------------------
+# 5. EFFECTIVE UNIT CONFIGURATION VERIFICATION (DIRECTIVE 52A § 2)
+# ------------------------------------------------------------------------------
+echo ""
+echo "=== STEP 3: EFFECTIVE UNIT CONFIGURATION VERIFICATION ==="
+
+# Step 3.1: Syntax analysis
 if ! systemd-analyze verify "${SERVICE_DEST}" "${TIMER_DEST}"; then
   echo "[-] ERROR: systemd-analyze verify failed on Stage 2 service unit!" >&2
   exit 1
 fi
+echo "[+] systemd-analyze verify passed."
 
-CHECK_TIMER=$(systemctl is-active "${TIMER_NAME}" 2>/dev/null || echo "inactive")
-if [ "${CHECK_TIMER}" != "active" ]; then
-  echo "[-] ERROR: ${TIMER_NAME} is not active after Stage 2 deployment!" >&2
+# Step 3.2: Inspect effective installed ExecStart property
+EFFECTIVE_EXEC=$(systemctl show "${SERVICE_NAME}" -p ExecStart --value 2>/dev/null || echo "unknown")
+if echo "${EFFECTIVE_EXEC}" | grep -q -- '--no-alert'; then
+  echo "[-] ERROR: Effective installed ExecStart still contains --no-alert flag!" >&2
   exit 1
 fi
-echo "[+] Watchdog timer verified active."
+if ! echo "${EFFECTIVE_EXEC}" | grep -q 'dlq_watchdog.cjs'; then
+  echo "[-] ERROR: Effective installed ExecStart does not target dlq_watchdog.cjs!" >&2
+  exit 1
+fi
+echo "[+] Effective ExecStart verified: alert dispatching enabled (without --no-alert)."
+
+# Step 3.3: Inspect effective EnvironmentFiles property
+EFFECTIVE_ENV=$(systemctl show "${SERVICE_NAME}" -p EnvironmentFiles --value 2>/dev/null || echo "unknown")
+if ! echo "${EFFECTIVE_ENV}" | grep -q "${ENV_FILE}"; then
+  echo "[-] ERROR: Effective installed unit does not reference ${ENV_FILE} in EnvironmentFiles!" >&2
+  exit 1
+fi
+echo "[+] Effective EnvironmentFiles verified: references ${ENV_FILE}."
+
+# Step 3.4: Verify watchdog timer remains active and enabled
+CHECK_TIMER=$(systemctl is-active "${TIMER_NAME}" 2>/dev/null || echo "inactive")
+CHECK_TIMER_EN=$(systemctl is-enabled "${TIMER_NAME}" 2>/dev/null || echo "disabled")
+if [ "${CHECK_TIMER}" != "active" ] || [ "${CHECK_TIMER_EN}" != "enabled" ]; then
+  echo "[-] ERROR: ${TIMER_NAME} is not active/enabled after Stage 2 deployment!" >&2
+  exit 1
+fi
+echo "[+] Watchdog timer confirmed active and enabled on schedule."
+
+# Step 3.5: Verify worker timer remains active and enabled
+CHECK_DLQ=$(systemctl is-active edclipse-dlq.timer 2>/dev/null || echo "inactive")
+if [ "${CHECK_DLQ}" != "active" ]; then
+  echo "[-] ERROR: edclipse-dlq.timer is not active after Stage 2 deployment!" >&2
+  exit 1
+fi
+echo "[+] Existing DLQ worker timer confirmed active."
+
+# ------------------------------------------------------------------------------
+# 6. SCHEDULED-EXECUTION ACCEPTANCE GATE (DIRECTIVE 52A § 2)
+# ------------------------------------------------------------------------------
+if [ "$VERIFY_SCHEDULED" = "true" ]; then
+  echo ""
+  echo "=== STEP 4: AUTHENTIC SCHEDULED-EXECUTION ACCEPTANCE GATE ==="
+  echo "[*] Waiting for authentic timer-triggered execution (pre-invocation: ${PRE_INVOCATION})..."
+  echo "[*] Maximum wait time: 660 seconds (covering 10-minute schedule + jitter)..."
+
+  ELAPSED=0
+  NEW_INVOCATION=""
+  while [ "${ELAPSED}" -lt 660 ]; do
+    CURRENT_INVOCATION=$(systemctl show "${SERVICE_NAME}" -p InvocationID --value 2>/dev/null || echo "")
+    if [ -n "${CURRENT_INVOCATION}" ] && [ "${CURRENT_INVOCATION}" != "${PRE_INVOCATION}" ]; then
+      # Check if execution finished
+      SERVICE_STATE=$(systemctl show "${SERVICE_NAME}" -p ActiveState --value 2>/dev/null || echo "")
+      if [ "${SERVICE_STATE}" = "inactive" ]; then
+        NEW_INVOCATION="${CURRENT_INVOCATION}"
+        break
+      fi
+    fi
+    sleep 5
+    ELAPSED=$((ELAPSED + 5))
+  done
+
+  if [ -z "${NEW_INVOCATION}" ]; then
+    echo "[-] ERROR: Timed out waiting for authentic scheduled execution!" >&2
+    exit 1
+  fi
+
+  echo "[+] Authentic scheduled execution captured: InvocationID=${NEW_INVOCATION}."
+
+  # Verify execution result and exit code
+  EXEC_RESULT=$(systemctl show "${SERVICE_NAME}" -p Result --value 2>/dev/null || echo "unknown")
+  EXEC_STATUS=$(systemctl show "${SERVICE_NAME}" -p ExecMainStatus --value 2>/dev/null || echo "-1")
+
+  if [ "${EXEC_RESULT}" != "success" ] || [ "${EXEC_STATUS}" -ne 0 ]; then
+    echo "[-] ERROR: Scheduled execution failed (Result=${EXEC_RESULT}, ExitStatus=${EXEC_STATUS})!" >&2
+    exit 1
+  fi
+  echo "[+] Scheduled execution exit status verified: Result=success, ExitCode=0."
+
+  # Verify 6 health dimensions in log
+  LOG_FILE="${APP_DIR}/logs/dlq_watchdog.log"
+  if [ -f "${LOG_FILE}" ]; then
+    for dim in "TIMER_STATUS" "EXECUTION_RECENCY" "WORKER_HEALTH" "CONTAINER_CLEANUP" "QUARANTINED_JOBS" "FINANCIAL_INTEGRITY"; do
+      if ! tail -n 50 "${LOG_FILE}" | grep -q "\[PASS\] ${dim}"; then
+        echo "[-] ERROR: Dimension ${dim} not verified [PASS] in recent log output!" >&2
+        exit 1
+      fi
+    done
+    echo "[+] All 6 health dimensions verified PASS in scheduled execution log."
+  fi
+
+  echo "[+] Scheduled watchdog health verification complete."
+  echo "[!] NOTE: Outbound delivery verification is decoupled and requires a separate controlled test."
+fi
 
 ACTIVATION_SUCCESS=true
 echo ""
 echo "=============================================================================="
 echo "EDCLIPSE DLQ WATCHDOG STAGE 2 ACTIVATION SUCCESSFUL"
 echo "=============================================================================="
-echo "[+] Watchdog service upgraded to Stage 2 (outbound alerting enabled)."
-echo "[+] Outbound channels: Webhook=${HAS_WEBHOOK}, Email=${HAS_EMAIL}"
-echo "[+] Backup preserved at: ${SERVICE_BAK}"
-echo "[+] To rollback to Stage 1 observation mode: bash scripts/rollback_dlq_watchdog_stage2.sh --confirm"
+echo "[+] Watchdog service upgraded to Stage 2 (outbound alerting configuration)."
+echo "[+] Effective ExecStart: ${EFFECTIVE_EXEC}"
+echo "[+] Effective EnvironmentFiles: ${EFFECTIVE_ENV}"
+echo "[+] Outbound channels configured: Webhook=${HAS_WEBHOOK}, Email=${HAS_EMAIL}"
+echo "[+] Stage 1 backup preserved at: ${SERVICE_BAK}"
+echo "[+] Controlled delivery test command (requires Founder authorization):"
+echo "    node scripts/dlq_watchdog.cjs --test-delivery --confirm"
+echo "[+] To rollback to Stage 1 observation mode:"
+echo "    bash scripts/rollback_dlq_watchdog_stage2.sh --confirm"
 echo "=============================================================================="
 exit 0

@@ -21,6 +21,9 @@ const {
   dispatchAlert,
   redactSecrets,
   validateDestinationUrl,
+  isInternalOrUnsafeHost,
+  validateEmailRecipient,
+  validateEmailApiKey,
   formatWebhookPayload,
   loadAlertState,
   saveAlertState,
@@ -351,12 +354,119 @@ async function runStage2TestSuite() {
   assert('Watchdog with notify:false dispatched zero alerts', !auditNoAlertRes.dispatchedAlerts || auditNoAlertRes.dispatchedAlerts.length === 0);
   assert('Mock server received zero requests when notify:false', mockServerRequests.length === 0);
 
-  // Clean up
+  // Clean up mock server
   await new Promise(resolve => mockServer.close(resolve));
   delete process.env.DLQ_ALERT_WEBHOOK_URL;
   delete process.env.MOCK_TIMER_STATUS;
   delete process.env.MOCK_TIMER_ACTIVE;
   delete process.env.DLQ_TEST_ENV;
+
+  // --------------------------------------------------------------------------
+  // SECTION 7: STRUCTURED DESTINATION & CREDENTIAL VALIDATION (DIRECTIVE 52A § 3)
+  // --------------------------------------------------------------------------
+  console.log('\n--- Section 7: Structured Destination & Credential Security ---');
+
+  // Test 7.1: Valid HTTPS URL
+  const vValidHttps = validateDestinationUrl('https://discord.com/api/webhooks/123/abc');
+  assert('Valid HTTPS URL accepted', vValidHttps.valid === true);
+
+  // Test 7.2: Malformed URL rejected
+  const vMalformed = validateDestinationUrl('not-a-valid-url');
+  assert('Malformed URL rejected', vMalformed.valid === false && vMalformed.error.includes('Malformed URL'));
+
+  // Test 7.3: Embedded credentials rejected
+  const vEmbedded = validateDestinationUrl('https://admin:supersecret@discord.com/api/webhooks/123/abc');
+  assert('Embedded credentials in destination URL rejected', vEmbedded.valid === false && vEmbedded.error.includes('Embedded credentials'));
+
+  // Test 7.4: Insecure HTTP rejected in production mode
+  delete process.env.DLQ_TEST_ENV;
+  delete process.env.NODE_ENV;
+  const vInsecureHttp = validateDestinationUrl('http://webhook.example.com/alerts');
+  assert('Insecure HTTP destination rejected in production mode', vInsecureHttp.valid === false && vInsecureHttp.error.includes('Insecure HTTP'));
+
+  // Test 7.5: Unsupported schemes rejected
+  const vFtp = validateDestinationUrl('ftp://example.com/alerts');
+  assert('Unsupported FTP protocol rejected', vFtp.valid === false && vFtp.error.includes('Unsupported protocol'));
+  const vFile = validateDestinationUrl('file:///etc/passwd');
+  assert('Unsupported file scheme rejected', vFile.valid === false && vFile.error.includes('Unsupported protocol'));
+
+  // Test 7.6: Internal / Loopback / Cloud-metadata SSRF destinations rejected in production mode
+  const vLoopback = validateDestinationUrl('https://127.0.0.1:8080/webhook');
+  assert('Loopback IP 127.0.0.1 rejected in production mode', vLoopback.valid === false && vLoopback.error.includes('Unsafe or internal'));
+
+  const vLocalhost = validateDestinationUrl('https://localhost:8080/webhook');
+  assert('Localhost hostname rejected in production mode', vLocalhost.valid === false && vLocalhost.error.includes('Unsafe or internal'));
+
+  const vMetadata = validateDestinationUrl('https://169.254.169.254/latest/meta-data');
+  assert('Cloud metadata IP 169.254.169.254 rejected in production mode', vMetadata.valid === false && vMetadata.error.includes('Unsafe or internal'));
+
+  const vPrivate10 = validateDestinationUrl('https://10.0.0.5:8443/webhook');
+  assert('RFC 1918 10.0.0.0/8 rejected in production mode', vPrivate10.valid === false && vPrivate10.error.includes('Unsafe or internal'));
+
+  const vPrivate172 = validateDestinationUrl('https://172.20.0.5:8443/webhook');
+  assert('RFC 1918 172.16.0.0/12 rejected in production mode', vPrivate172.valid === false && vPrivate172.error.includes('Unsafe or internal'));
+
+  const vPrivate192 = validateDestinationUrl('https://192.168.1.50:8443/webhook');
+  assert('RFC 1918 192.168.0.0/16 rejected in production mode', vPrivate192.valid === false && vPrivate192.error.includes('Unsafe or internal'));
+
+  const vZero = validateDestinationUrl('https://0.0.0.0/webhook');
+  assert('Unspecified IP 0.0.0.0 rejected in production mode', vZero.valid === false && vZero.error.includes('Unsafe or internal'));
+
+  // Test 7.7: Email recipient validation
+  const vEmailValidSingle = validateEmailRecipient('alerts@edclipse.com');
+  assert('Valid single email recipient accepted', vEmailValidSingle.valid === true && vEmailValidSingle.recipients.length === 1);
+
+  const vEmailValidMulti = validateEmailRecipient('alerts@edclipse.com, ops-lead@edclipse.org');
+  assert('Valid comma-separated email recipients accepted', vEmailValidMulti.valid === true && vEmailValidMulti.recipients.length === 2);
+
+  const vEmailInvalid1 = validateEmailRecipient('not-an-email');
+  assert('Invalid email string rejected', vEmailInvalid1.valid === false && vEmailInvalid1.error.includes('Invalid email'));
+
+  const vEmailInvalid2 = validateEmailRecipient('user@');
+  assert('Incomplete email address rejected', vEmailInvalid2.valid === false);
+
+  const vEmailEmpty = validateEmailRecipient('');
+  assert('Empty email string rejected', vEmailEmpty.valid === false);
+
+  // Test 7.8: Email API key validation
+  const vKeyValid = validateEmailApiKey('re_1234567890abcdef');
+  assert('Valid Resend API key accepted', vKeyValid.valid === true);
+
+  const vKeyShort = validateEmailApiKey('re_123');
+  assert('Short API key (< 10 chars) rejected', vKeyShort.valid === false && vKeyShort.error.includes('too short'));
+
+  const vKeyWhitespace = validateEmailApiKey('re_123456\n7890abcdef');
+  assert('API key with newline/whitespace rejected', vKeyWhitespace.valid === false && vKeyWhitespace.error.includes('invalid whitespace'));
+
+  // --------------------------------------------------------------------------
+  // SECTION 8: REDIRECTION NON-FOLLOWING SSRF PROTECTION
+  // --------------------------------------------------------------------------
+  console.log('\n--- Section 8: HTTP Redirection Non-Following SSRF Protection ---');
+
+  process.env.DLQ_TEST_ENV = '1';
+  let redirectServerHitCount = 0;
+
+  const redirectServer = http.createServer((req, res) => {
+    redirectServerHitCount++;
+    if (req.url === '/redirect') {
+      res.writeHead(302, { 'Location': 'http://127.0.0.1:3000/internal-admin' });
+      res.end('Redirecting');
+    } else {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{"internal":true}');
+    }
+  });
+
+  await new Promise(resolve => redirectServer.listen(0, '127.0.0.1', resolve));
+  const redirPort = redirectServer.address().port;
+  const redirUrl = `http://127.0.0.1:${redirPort}/redirect`;
+
+  const redirResult = await postWithRetry(redirUrl, { test: true }, 1);
+  assert('HTTP 302 redirect is NOT followed (prevents open-redirect SSRF)', redirResult.success === false);
+  assert('HTTP 302 reported as non-2xx error', redirResult.error.includes('HTTP 302'));
+  assert('Redirect server hit only once (target location never requested)', redirectServerHitCount === 1);
+
+  await new Promise(resolve => redirectServer.close(resolve));
 
   // Clean test dir
   try {

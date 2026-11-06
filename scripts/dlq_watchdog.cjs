@@ -1022,17 +1022,54 @@ if (require.main === module) {
   const notify = !args.includes('--no-alert');
   const quiet = args.includes('--quiet');
 
-  runWatchdogAudit({ notify, quiet })
-    .then((res) => {
-      if (res.overallHealth !== 'HEALTHY') {
-        process.exit(2);
-      }
-      process.exit(0);
-    })
-    .catch((err) => {
-      console.error('Fatal watchdog error:', err);
+  // Controlled outbound delivery test mode (Directive 52A § 2)
+  if (args.includes('--test-delivery')) {
+    if (!args.includes('--confirm')) {
+      console.error('[-] ERROR: --test-delivery requires --confirm interlock to prevent accidental alert transmission.');
       process.exit(1);
-    });
+    }
+    console.log('[*] Executing controlled Stage 2 outbound delivery test...');
+    dispatchAlert({
+      category: 'DLQ_DELIVERY_TEST',
+      severity: 'INFO',
+      title: 'Stage 2 Controlled Outbound Delivery Verification',
+      message: 'Authorized synthetic verification ping testing external notification channels.',
+      details: { test: true, timestamp: new Date().toISOString() },
+      entityId: 'CONTROLLED_TEST',
+      status: 'ACTIVE',
+      force: true
+    })
+      .then((outcome) => {
+        console.log(`[+] Delivery outcome: dispatched=${outcome.dispatched}`);
+        if (outcome.channels && outcome.channels.length > 0) {
+          for (const ch of outcome.channels) {
+            console.log(`  - Channel ${ch.channel}: success=${ch.success} ${ch.error ? `(error: ${ch.error})` : ''}`);
+          }
+        }
+        if (!outcome.dispatched && !outcome.suppressed) {
+          console.error('[-] Controlled delivery test failed across all configured sinks.');
+          process.exit(2);
+        }
+        console.log('[+] Controlled delivery test succeeded.');
+        process.exit(0);
+      })
+      .catch((err) => {
+        console.error('[-] Controlled delivery fatal error:', err);
+        process.exit(1);
+      });
+  } else {
+    runWatchdogAudit({ notify, quiet })
+      .then((res) => {
+        if (res.overallHealth !== 'HEALTHY') {
+          process.exit(2);
+        }
+        process.exit(0);
+      })
+      .catch((err) => {
+        console.error('Fatal watchdog error:', err);
+        process.exit(1);
+      });
+  }
 }
 
 module.exports = {

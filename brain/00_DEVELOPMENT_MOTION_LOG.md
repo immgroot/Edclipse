@@ -6351,3 +6351,28 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_READINESS_REPORT.md`
 - **Status**: **STAGE 2 READINESS COMPLETE & VERIFIED — TEST BATTERIES 100% GREEN (163/163 PASS) — ACTIVATION RUNBOOKS PREPARED — MASTER RULE 18 STANDDOWN RE-ENGAGED**
 
+
+
+### Phase 4.2 Motion 76: Stage 2 Activation Safety & Rollback Hardening (Directive 52A)
+- **Scope & Objectives**: Fulfill Founder Directive 52A under development, isolated testing, read-only production diagnostics, and documentation authorization; resolve remaining Stage 2 activation, rollback, and destination security defects while preserving operational Stage 1 watchdog in observation mode (`--no-alert`):
+  1. Deterministic rollback: Remove all silent suppression (`|| true`), track restoration failures monotonically (`rollback_failures`), verify restored unit explicitly contains `--no-alert`, preserve Stage 1 backup (`.stage1.bak`) on disk until rollback is fully verified, report partial failures explicitly, and preserve standard signal interruption exit codes (130 on INT, 143 on TERM).
+  2. Activation success verification: Inspect effective installed systemd properties (`systemctl show -p ExecStart -p EnvironmentFiles`), verify active/enabled timer state, and define authentic scheduled-execution acceptance gate (`--verify-scheduled`) separating watchdog health audits from outbound delivery.
+  3. Credential & destination security: Upgrade destination URL validation to structured RFC-compliant parsing rejecting malformed URLs, embedded credentials (`username:password@`), insecure HTTP in production, and internal/private SSRF destinations (loopback `127.0.0.1`, RFC1918 `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, cloud metadata `169.254.169.254`, `0.0.0.0`). Validate email recipient regex and Resend API key structure. Verify Node HTTP client does not follow redirects.
+  4. Controlled delivery test decoupling: Implement `--test-delivery --confirm` mode in `scripts/dlq_watchdog.cjs`, requiring explicit Founder authorization to send a single synthetic verification ping, completely decoupled from regular scheduled health audits.
+  5. Deployment provenance & checksum pinning: Correct commit SHAs (Stage 1 closure: `6aa0d3709cc8374534f5e27e18b1306d835b350f`; Stage 2 readiness base: `75987afaa9145986fd3c20909be2a32f8f73a489`). Pin SHA-256 hashes of Stage 2 service template, watchdog script, and dispatcher in activation runner. Refuse unexpected pre-existing states (missing `--no-alert`, lingering backups).
+  6. Automated fault-injection testing: Execute full test batteries natively on Contabo VPS (`169.58.74.10`):
+     - `tests/test_dlq_alert_dispatcher_stage2.cjs`: **60 passed, 0 failed (100% green)**.
+     - `tests/test_watchdog_stage2_fault_injection.sh`: **61 passed, 0 failed (100% green)**.
+     - `tests/test_dlq_watchdog_isolated.cjs`: **97 passed, 0 failed (100% green)**.
+     - `systemd-analyze verify`: clean exit 0.
+     Total: **218 / 218 assertions passed (100% GREEN)**.
+  7. Master Rule 18 Standdown: Maintain live production watchdog running with `--no-alert`. Zero production systemd mutations performed.
+- **Target Surfaces**: `scripts/dlq_alert_dispatcher.cjs`, `scripts/dlq_watchdog.cjs`, `scripts/activate_dlq_watchdog_stage2.sh`, `scripts/rollback_dlq_watchdog_stage2.sh`, `tests/test_dlq_alert_dispatcher_stage2.cjs`, `tests/test_watchdog_stage2_fault_injection.sh`, `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_READINESS_REPORT.md`, `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_SAFETY_REMEDIATION_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_SAFETY_REMEDIATION_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >22h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with `--no-alert`)
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_SAFETY_REMEDIATION_REPORT.md`
+- **Status**: **STAGE 2 ACTIVATION TOOLING HARDENED — FAULT INJECTION BATTERY 100% GREEN (218/218 PASS) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
