@@ -5993,3 +5993,52 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Re-engaged strict Master Rule 18 standdown. Zero production systemd units installed.
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_SAFETY_REMEDIATION_REPORT.md`
 - **Status**: **SAFETY REMEDIATION COMPLETE — 54/54 ISOLATED TESTS PASSED (100% GREEN) — FAIL-CLOSED INVARIANTS ENFORCED — TWO-PHASE ALERT CONFIRMATION ACTIVE — RECOVERY ENGINE HARDENED — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 4.2 Motion 67: Final Monitoring & Recovery Safety Gate (Directive 47B)
+- **Scope & Objectives**: Fulfill Founder Directive 47B under development, isolated testing, read-only audit, documentation, and standdown authorization; resolve all five safety findings from commit `5303b0f`:
+  1. Enforce actual operator authentication and authorization in `scripts/recover_quarantined_dlq_job.cjs` via `--auth-password` (bcrypt verified against `User.passwordHash`) or `--auth-token` (verified against `UserSession` with expiration and revocation guards) in addition to active ADMIN/superadmin authorization.
+  2. Implement pessimistic order-row locking (`FOR UPDATE OF o`) and enrollment locking (`FOR SHARE OF e`) aligned with canonical payment fulfillment (`src/lib/payments/fulfillment-service-5-0.ts`).
+  3. Correctly supply Resend API authentication (`Authorization: Bearer ${apiKey}`), safely escape HTML special characters across all email template interpolations, and verify delivery through isolated local HTTP fixtures without external network requests.
+  4. Ensure alert delivery failure produces an observable failure signal, fail closed when no external notification channel is configured, and preserve retry eligibility (cooldown unconsumed).
+  5. Tie completed-run marker, worker exit code, and systemd `InvocationID`/`ExecMainStatus` to the exact same invocation in `scripts/dlq_watchdog.cjs`, detecting stale logs from prior runs, interrupted runs, and service restarts.
+  6. Expand isolated regression test battery to 86/86 assertions (100% green).
+  7. Execute live read-only watchdog audit against production (6/6 dimensions green, 10/10 financial invariants pass).
+  8. Synchronize living documentation under Master Rule 17 and re-engage Master Rule 18 standdown.
+- **Target Surfaces**: `scripts/recover_quarantined_dlq_job.cjs`, `scripts/dlq_alert_dispatcher.cjs`, `scripts/dlq_watchdog.cjs`, `tests/test_dlq_watchdog_isolated.cjs`, `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_FINAL_SAFETY_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_DLQ_MONITORING_FINAL_SAFETY_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >14h, 0 restarts)
+- **Active DLQ Timer**: `edclipse-dlq.timer` (enabled & active, 15-minute schedule `*:0/15`)
+- **Action Summary**:
+  1. **Recovery Identity Authentication Enforced (`scripts/recover_quarantined_dlq_job.cjs`)**:
+     - Operator credentials required: `--auth-password` verified via `bcryptjs` against `User.passwordHash`, or `--auth-token` verified against `UserSession` (`expiresAt > NOW()` and `revokedAt IS NULL`).
+     - Rejects missing credentials, invalid passwords, expired/revoked tokens, non-existent accounts, suspended accounts, and student accounts.
+  2. **Transaction Concurrency & Pessimistic Locking (`scripts/recover_quarantined_dlq_job.cjs`)**:
+     - Replay transaction locks `PaymentDeadLetterJob` `FOR UPDATE`, `Order` `FOR UPDATE OF o`, and `Enrollment` `FOR SHARE OF e`.
+     - Completely serializes DLQ replay against canonical fulfillment in `src/lib/payments/fulfillment-service-5-0.ts`.
+     - Concurrent order fulfillment or active enrollment detection aborts replay cleanly with zero job updates and zero audit log insertions.
+  3. **Outbound Resend Email & Webhook Delivery Reliability (`scripts/dlq_alert_dispatcher.cjs`)**:
+     - Implemented `escapeHtml(str)` escaping `&`, `<`, `>`, `"`, and `'` across all template interpolations.
+     - Added `Authorization: Bearer ${apiKey}` header to Resend API requests via `postWithRetry` extra headers.
+     - Dynamic environment getters implemented replacing static constants.
+     - Tested through isolated local HTTP fixture (`127.0.0.1`) verifying zero external network transmission.
+  4. **Alert Delivery Failure Signal & Unconfigured Channel Fail-Closed (`scripts/dlq_alert_dispatcher.cjs`)**:
+     - Fails closed when no external channels are configured (`dispatched: false`, `configured: false`).
+     - Returns observable failure signal on dead sink; cooldown and rate-limit allocations are strictly preserved.
+  5. **Worker Invocation Correlation (`scripts/dlq_watchdog.cjs`)**:
+     - Queries systemd `ActiveState`, `Result`, `ExecMainStatus`, `ExecMainStartTimestamp`, `ExecMainExitTimestamp`, and `InvocationID`.
+     - Rejects stale completion log markers that predated current service invocation start.
+     - Detects interrupted/aborted worker runs and exit code mismatches between logs and systemd.
+  6. **Automated Isolated Regression Battery (86 / 86 Assertions Green)**:
+     - Executed `tests/test_dlq_watchdog_isolated.cjs`: **86/86 assertions passed (100% green)** across all 13 vectors.
+  7. **Live Production Read-Only Watchdog Audit**:
+     - Audit timestamp `2026-11-06T02:00:43.681Z`. Overall health: `HEALTHY`.
+     - Timer: active and enabled. Execution recency: 41s. Worker: exit 0, service success, correlated invocation `fbea1f62a2344cc3b0a755d70409f5f6`. Containers: 0. Quarantined jobs: 0. Financial integrity: 10/10 PASS.
+  8. **Operational Recommendation & Standdown**:
+     - Authored `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_FINAL_SAFETY_REPORT.md`.
+     - Deployment Recommendation: **NO-GO FOR PRODUCTION SYSTEMD DEPLOYMENT UNTIL FOUNDER APPROVES; GO FOR STAGED RELEASE READINESS**.
+     - Re-engaged strict Master Rule 18 standdown. Zero production systemd units installed.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_FINAL_SAFETY_REPORT.md`
+- **Status**: **SAFETY REMEDIATION COMPLETE — 86/86 ISOLATED TESTS PASSED (100% GREEN) — IDENTITY AUTHENTICATION ACTIVE — CONCURRENCY LOCKS VERIFIED — INVOCATION CORRELATED — MASTER RULE 18 STANDDOWN RE-ENGAGED**

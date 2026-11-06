@@ -34,11 +34,16 @@ function getStateFilePath() {
       : '/tmp/edclipse_dlq_alert_state.json'
   );
 }
-const SINK_FILE_PATH = process.env.DLQ_ALERT_SINK_FILE || '';
-const WEBHOOK_URL = process.env.DLQ_ALERT_WEBHOOK_URL || '';
-const EMAIL_API_KEY = process.env.DLQ_ALERT_EMAIL_API_KEY || '';
-const EMAIL_TO = process.env.DLQ_ALERT_EMAIL_TO || '';
-const IS_TEST_ENV = process.env.NODE_ENV === 'test' || Boolean(process.env.DLQ_ALERT_SINK_FILE);
+function getSinkFilePath() { return process.env.DLQ_ALERT_SINK_FILE || ''; }
+function getWebhookUrl() { return process.env.DLQ_ALERT_WEBHOOK_URL || ''; }
+function getEmailApiKey() { return process.env.DLQ_ALERT_EMAIL_API_KEY || ''; }
+function getEmailTo() { return process.env.DLQ_ALERT_EMAIL_TO || ''; }
+function isTestEnv() {
+  return process.env.NODE_ENV === 'test' ||
+    Boolean(process.env.DLQ_ALERT_SINK_FILE) ||
+    Boolean(process.env.RESEND_API_URL) ||
+    Boolean(process.env.DLQ_TEST_ENV);
+}
 
 /**
  * Masks all known sensitive strings from error messages, payloads, and stacks.
@@ -86,7 +91,7 @@ function validateDestinationUrl(urlStr) {
     }
     if (parsed.protocol === 'http:') {
       const isLocalhost = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '::1';
-      if (IS_TEST_ENV && isLocalhost) {
+      if (isTestEnv() && isLocalhost) {
         return { valid: true, parsed };
       }
       return { valid: false, error: 'Insecure HTTP destination rejected. All production webhooks must use HTTPS.' };
@@ -216,9 +221,22 @@ function commitSuccessfulDelivery(state, alertKey, severity, status) {
 }
 
 /**
+ * Safely escapes HTML special characters to prevent HTML injection in email templates.
+ */
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+/**
  * Performs HTTP POST with retry backoff (3 attempts).
  */
-async function postWithRetry(targetUrl, payloadObj, maxRetries = 3) {
+async function postWithRetry(targetUrl, payloadObj, maxRetries = 3, extraHeaders = {}) {
   const validation = validateDestinationUrl(targetUrl);
   if (!validation.valid) {
     return { success: false, error: validation.error };
@@ -239,7 +257,8 @@ async function postWithRetry(targetUrl, payloadObj, maxRetries = 3) {
           headers: {
             'Content-Type': 'application/json',
             'Content-Length': Buffer.byteLength(payloadStr),
-            'User-Agent': 'Edclipse-DLQ-Watchdog/1.0'
+            'User-Agent': 'Edclipse-DLQ-Watchdog/1.0',
+            ...extraHeaders
           },
           timeout: 10000
         }, (res) => {
@@ -401,14 +420,18 @@ async function dispatchAlert(options) {
 
   let anySinkSucceeded = false;
   const configuredSinks = [];
+  const sinkFilePath = getSinkFilePath();
+  const webhookUrl = getWebhookUrl();
+  const emailApiKey = getEmailApiKey();
+  const emailTo = getEmailTo();
 
   // 3. Channel: File Sink (For Isolated Testing & Zero External Network)
-  if (SINK_FILE_PATH) {
+  if (sinkFilePath) {
     configuredSinks.push('file_sink');
     try {
       const sinkLine = JSON.stringify(rawPayload) + '\n';
-      fs.appendFileSync(SINK_FILE_PATH, sinkLine, 'utf-8');
-      results.channels.push({ channel: 'file_sink', success: true, path: SINK_FILE_PATH });
+      fs.appendFileSync(sinkFilePath, sinkLine, 'utf-8');
+      results.channels.push({ channel: 'file_sink', success: true, path: sinkFilePath });
       anySinkSucceeded = true;
     } catch (err) {
       results.channels.push({ channel: 'file_sink', success: false, error: redactSecrets(err.message) });
@@ -416,33 +439,37 @@ async function dispatchAlert(options) {
   }
 
   // 4. Channel: Webhook
-  if (WEBHOOK_URL) {
+  if (webhookUrl) {
     configuredSinks.push('webhook');
-    const formattedPayload = formatWebhookPayload(WEBHOOK_URL, rawPayload);
-    const res = await postWithRetry(WEBHOOK_URL, formattedPayload);
+    const formattedPayload = formatWebhookPayload(webhookUrl, rawPayload);
+    const res = await postWithRetry(webhookUrl, formattedPayload);
     results.channels.push({ channel: 'webhook', success: res.success, statusCode: res.statusCode, error: res.error });
     if (res.success) anySinkSucceeded = true;
   }
 
   // 5. Channel: Email via Resend API
-  if (EMAIL_API_KEY && EMAIL_TO) {
+  if (emailApiKey && emailTo) {
     configuredSinks.push('email');
     const emailPayload = {
       from: 'Edclipse DLQ Watchdog <alerts@edclipse.com>',
-      to: [EMAIL_TO],
+      to: [emailTo],
       subject: `[${severity}] [DLQ Watchdog] ${sanitizedTitle}`,
       html: `
-        <h2>[${severity}] Edclipse DLQ Alert</h2>
-        <p><strong>Category:</strong> ${category}</p>
-        <p><strong>Status:</strong> ${status}</p>
-        <p><strong>Timestamp:</strong> ${timestamp}</p>
+        <h2>[${escapeHtml(severity)}] Edclipse DLQ Alert</h2>
+        <p><strong>Category:</strong> ${escapeHtml(category)}</p>
+        <p><strong>Status:</strong> ${escapeHtml(status)}</p>
+        <p><strong>Timestamp:</strong> ${escapeHtml(timestamp)}</p>
         <p><strong>Message:</strong></p>
-        <pre>${sanitizedMessage}</pre>
+        <pre>${escapeHtml(sanitizedMessage)}</pre>
         <h3>Diagnostics</h3>
-        <pre>${JSON.stringify(sanitizedDetails, null, 2)}</pre>
+        <pre>${escapeHtml(JSON.stringify(sanitizedDetails, null, 2))}</pre>
       `
     };
-    const res = await postWithRetry('https://api.resend.com/emails', emailPayload);
+    const resendHeaders = {
+      'Authorization': `Bearer ${emailApiKey}`
+    };
+    const resendUrl = process.env.RESEND_API_URL || 'https://api.resend.com/emails';
+    const res = await postWithRetry(resendUrl, emailPayload, 3, resendHeaders);
     results.channels.push({ channel: 'email', success: res.success, statusCode: res.statusCode, error: res.error });
     if (res.success) anySinkSucceeded = true;
   }
@@ -455,16 +482,21 @@ async function dispatchAlert(options) {
     console.log(`${logPrefix} ${sanitizedTitle}: ${sanitizedMessage}`);
   }
 
-  // If no external sinks are configured, local logging counts as valid dispatch
+  // Directive 47B Safety Invariant: Fail closed if no external notification channels are configured
   if (configuredSinks.length === 0) {
-    anySinkSucceeded = true;
-    results.channels.push({ channel: 'local_console', success: true });
+    console.warn(`[Alert Dispatcher] WARNING: No external notification channels configured (DLQ_ALERT_WEBHOOK_URL, DLQ_ALERT_EMAIL_API_KEY/TO, or DLQ_ALERT_SINK_FILE required). Failing closed.`);
+    results.dispatched = false;
+    results.delivered = false;
+    results.configured = false;
+    results.error = 'No external notification channels configured';
+    return results;
   }
 
   // 7. Phase 2: Commit Delivery Confirmation ONLY if a sink succeeded
   if (anySinkSucceeded) {
     commitSuccessfulDelivery(state, alertKey, severity, status);
     results.dispatched = true;
+    results.delivered = true;
   } else {
     // Delivery failed! Record failure in state WITHOUT consuming cooldown
     console.error(`[Alert Dispatcher] CRITICAL: All configured notification sinks failed to deliver alert '${alertKey}'. Delivery cooldown NOT consumed.`);
@@ -479,6 +511,7 @@ async function dispatchAlert(options) {
     if (state.deliveryFailures.length > 50) state.deliveryFailures.shift();
     saveAlertState(state);
     results.dispatched = false;
+    results.delivered = false;
     results.error = 'All notification sinks failed';
   }
 
@@ -521,5 +554,11 @@ module.exports = {
   saveAlertState,
   evaluateAlertAllowance,
   commitSuccessfulDelivery,
-  postWithRetry
+  postWithRetry,
+  escapeHtml,
+  getSinkFilePath,
+  getWebhookUrl,
+  getEmailApiKey,
+  getEmailTo,
+  isTestEnv
 };

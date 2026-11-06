@@ -111,16 +111,34 @@ function executeSqlWithVars(sql, vars = {}) {
 }
 
 /**
- * Verifies that the authorizer is a verified, active administrator or superadmin.
+ * Verifies operator authentication and authorization.
+ * Directive 47B Security Invariant:
+ * An operator identifier alone MUST NOT grant access to mutate DLQ records.
+ * The operator must authenticate via:
+ * 1. Password authentication: --auth-password <pass> (verified against User.passwordHash via bcryptjs)
+ * 2. Session authentication: --auth-token <token> (verified against UserSession where expiresAt > NOW() and revokedAt IS NULL)
+ * In addition to authentication, the account must be ACTIVE and have role ADMIN or superAdminClaimedAt IS NOT NULL.
  */
-function verifyAuthorizer(authorizedBy) {
+function verifyAuthorizer(authorizedBy, authOptions = {}) {
   if (!authorizedBy || typeof authorizedBy !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(authorizedBy)) {
     console.error(`[-] AUTHORIZER REJECTION: Authorizer identifier "${authorizedBy}" is invalid or malformed.`);
     process.exit(1);
   }
 
+  const authPassword = authOptions.password || process.env.OPERATOR_PASSWORD || process.env.AUTH_PASSWORD || null;
+  const authToken = authOptions.token || process.env.OPERATOR_TOKEN || process.env.AUTH_TOKEN || null;
+
+  if (!authPassword && !authToken) {
+    console.error(`[-] AUTHENTICATION REJECTION: Missing operator credentials. Replay, resolve, and discard require explicit authentication via --auth-password or --auth-token.`);
+    process.exit(1);
+  }
+
   // Mock executor bypass for isolated testing if requested
   if (process.env.MOCK_AUTHORIZER_ROLE !== undefined) {
+    if (process.env.MOCK_AUTH_VALID === 'false') {
+      console.error(`[-] AUTHENTICATION REJECTION: Operator authentication failed (invalid password or expired session token).`);
+      process.exit(1);
+    }
     const role = process.env.MOCK_AUTHORIZER_ROLE;
     const status = process.env.MOCK_AUTHORIZER_STATUS || 'ACTIVE';
     const isSuperAdmin = process.env.MOCK_AUTHORIZER_SUPERADMIN === 'true';
@@ -132,21 +150,41 @@ function verifyAuthorizer(authorizedBy) {
       console.error(`[-] AUTHORIZER REJECTION: Authorizer "${authorizedBy}" has role "${role}" (must be "ADMIN" or superadmin).`);
       process.exit(1);
     }
-    return { id: authorizedBy, role, status, isSuperAdmin };
+    return { id: authorizedBy, role, status, isSuperAdmin, authenticatedVia: authPassword ? 'PASSWORD' : 'SESSION_TOKEN' };
   }
 
-  const checkSql = `
-    SELECT coalesce(json_build_object(
-      'id', id,
-      'role', role,
-      'status', status,
-      'isSuperAdmin', CASE WHEN "superAdminClaimedAt" IS NOT NULL THEN true ELSE false END
-    )::text, '{}')
-    FROM "User"
-    WHERE id = :'authorizer_id';
-  `;
+  let checkSql = '';
+  let checkVars = { authorizer_id: authorizedBy };
 
-  const res = executeSqlWithVars(checkSql, { authorizer_id: authorizedBy });
+  if (authToken) {
+    checkSql = `
+      SELECT coalesce(json_build_object(
+        'id', u.id,
+        'role', u.role,
+        'status', u.status,
+        'isSuperAdmin', CASE WHEN u."superAdminClaimedAt" IS NOT NULL THEN true ELSE false END,
+        'sessionValid', CASE WHEN s."expiresAt" > NOW() AND s."revokedAt" IS NULL THEN true ELSE false END
+      )::text, '{}')
+      FROM "User" u
+      LEFT JOIN "UserSession" s ON s."userId" = u.id AND s."sessionToken" = :'session_token'
+      WHERE u.id = :'authorizer_id';
+    `;
+    checkVars.session_token = authToken;
+  } else {
+    checkSql = `
+      SELECT coalesce(json_build_object(
+        'id', u.id,
+        'role', u.role,
+        'status', u.status,
+        'isSuperAdmin', CASE WHEN u."superAdminClaimedAt" IS NOT NULL THEN true ELSE false END,
+        'passwordHash', u."passwordHash"
+      )::text, '{}')
+      FROM "User" u
+      WHERE u.id = :'authorizer_id';
+    `;
+  }
+
+  const res = executeSqlWithVars(checkSql, checkVars);
   if (res.status !== 0) {
     console.error(`[-] Database error checking authorizer permissions: ${res.stderr || 'unknown query error'}`);
     process.exit(1);
@@ -165,6 +203,21 @@ function verifyAuthorizer(authorizedBy) {
     console.error(`[-] AUTHORIZER REJECTION: Authorizer "${authorizedBy}" was not found in the "User" table.`);
     process.exit(1);
   }
+
+  // Verify authentication
+  if (authToken) {
+    if (user.sessionValid !== true) {
+      console.error(`[-] AUTHENTICATION REJECTION: Session token is invalid, expired, revoked, or does not belong to authorizer "${authorizedBy}".`);
+      process.exit(1);
+    }
+  } else if (authPassword) {
+    const bcrypt = require('bcryptjs');
+    if (!user.passwordHash || !bcrypt.compareSync(authPassword, user.passwordHash)) {
+      console.error(`[-] AUTHENTICATION REJECTION: Operator password authentication failed for authorizer "${authorizedBy}".`);
+      process.exit(1);
+    }
+  }
+
   if (user.status !== 'ACTIVE') {
     console.error(`[-] AUTHORIZER REJECTION: Authorizer "${authorizedBy}" account status is "${user.status}" (must be "ACTIVE").`);
     process.exit(1);
@@ -173,6 +226,9 @@ function verifyAuthorizer(authorizedBy) {
     console.error(`[-] AUTHORIZER REJECTION: Authorizer "${authorizedBy}" has role "${user.role}" (must be "ADMIN" or superadmin).`);
     process.exit(1);
   }
+
+  delete user.passwordHash;
+  user.authenticatedVia = authToken ? 'SESSION_TOKEN' : 'PASSWORD';
 
   return user;
 }
@@ -278,7 +334,7 @@ function inspectJob(jobId) {
 /**
  * Replays a quarantined job with transactional row locking, idempotency guards, and conditional audit logging.
  */
-function replayJob(jobId, authorizedBy, reason, confirm) {
+function replayJob(jobId, authorizedBy, reason, confirm, authOptions = {}) {
   if (!confirm) {
     console.error('[-] ERROR: Safety gate violation! Must specify --confirm to authorize replay.');
     process.exit(1);
@@ -296,8 +352,8 @@ function replayJob(jobId, authorizedBy, reason, confirm) {
     process.exit(1);
   }
 
-  // Verify authorizer in database
-  const authorizer = verifyAuthorizer(authorizedBy);
+  // Verify authorizer in database with mandatory operator authentication (Directive 47B)
+  const authorizer = verifyAuthorizer(authorizedBy, authOptions);
 
   // Pre-flight inspection
   const inspection = inspectJob(jobId);
@@ -324,11 +380,12 @@ function replayJob(jobId, authorizedBy, reason, confirm) {
   }
 
   /**
-   * Atomic Transaction with Row Locking:
+   * Atomic Transaction with Row Locking (Directive 47B):
    * 1. Lock job row FOR UPDATE.
-   * 2. Lock associated order row FOR SHARE.
-   * 3. Update job row ONLY if state remains EXHAUSTED_QUARANTINED and no paid order / enrollment exists.
-   * 4. Insert AuditLog entry ONLY if the update succeeded (via CTE).
+   * 2. Lock associated order row FOR UPDATE OF o (aligns with canonical fulfillment pessimistic locking).
+   * 3. Lock active enrollment row FOR SHARE OF e.
+   * 4. Update job row ONLY if state remains EXHAUSTED_QUARANTINED and no paid order / enrollment exists.
+   * 5. Insert AuditLog entry ONLY if the update succeeded (via CTE).
    */
   const replayTransactionSql = `
     BEGIN;
@@ -339,17 +396,23 @@ function replayJob(jobId, authorizedBy, reason, confirm) {
       WHERE id = :'job_id'
       FOR UPDATE
     ),
-    order_check AS (
+    locked_order AS (
       SELECT o.id, o.status, o."userId", o."courseId"
       FROM "Order" o
       JOIN locked_job lj ON lj."orderId" = o.id
-      WHERE o.status IN ('PAID', 'COMPLETED', 'SETTLED', 'FULFILLED')
+      FOR UPDATE OF o
+    ),
+    order_check AS (
+      SELECT id, status
+      FROM locked_order
+      WHERE status IN ('PAID', 'COMPLETED', 'SETTLED', 'FULFILLED')
     ),
     enrollment_check AS (
       SELECT e.id
       FROM "Enrollment" e
-      JOIN "Order" o ON e."userId" = o."userId" AND e."courseId" = o."courseId"
-      JOIN locked_job lj ON lj."orderId" = o.id
+      JOIN locked_order lo ON e."userId" = lo."userId" AND e."courseId" = lo."courseId"
+      WHERE lo."courseId" IS NOT NULL
+      FOR SHARE OF e
     ),
     updated_job AS (
       UPDATE "PaymentDeadLetterJob"
@@ -359,6 +422,7 @@ function replayJob(jobId, authorizedBy, reason, confirm) {
           "diagnosticMetadataJson" = coalesce("diagnosticMetadataJson"::jsonb, '{}'::jsonb) || jsonb_build_object(
             'replayedAt', NOW(),
             'replayedBy', :'authorizer_id',
+            'authenticatedVia', :'auth_method',
             'replayReason', :'replay_reason',
             'previousAttempts', "PaymentDeadLetterJob".attempts
           ),
@@ -379,6 +443,7 @@ function replayJob(jobId, authorizedBy, reason, confirm) {
         json_build_object(
           'jobId', uj.id,
           'reason', :'replay_reason',
+          'authenticatedVia', :'auth_method',
           'previousAttempts', uj.attempts,
           'authorizedAt', NOW()
         )::text,
@@ -401,6 +466,7 @@ function replayJob(jobId, authorizedBy, reason, confirm) {
   const res = executeSqlWithVars(replayTransactionSql, {
     job_id: jobId,
     authorizer_id: authorizer.id,
+    auth_method: authorizer.authenticatedVia || 'PASSWORD',
     replay_reason: reason.trim()
   });
 
@@ -454,7 +520,7 @@ function replayJob(jobId, authorizedBy, reason, confirm) {
 /**
  * Resolves a quarantined job without replaying (transactional, row-locked, terminal transition guards).
  */
-function resolveJob(jobId, authorizedBy, reason, confirm) {
+function resolveJob(jobId, authorizedBy, reason, confirm, authOptions = {}) {
   if (!confirm || !authorizedBy || !reason || reason.trim().length < 10) {
     console.error('[-] ERROR: Must specify --confirm, --authorized-by, and --reason (min 10 chars).');
     process.exit(1);
@@ -464,7 +530,8 @@ function resolveJob(jobId, authorizedBy, reason, confirm) {
     process.exit(1);
   }
 
-  const authorizer = verifyAuthorizer(authorizedBy);
+  // Verify authorizer in database with mandatory operator authentication (Directive 47B)
+  const authorizer = verifyAuthorizer(authorizedBy, authOptions);
   const inspection = inspectJob(jobId);
   const { job } = inspection;
 
@@ -486,6 +553,12 @@ function resolveJob(jobId, authorizedBy, reason, confirm) {
       WHERE id = :'job_id'
       FOR UPDATE
     ),
+    locked_order AS (
+      SELECT o.id
+      FROM "Order" o
+      JOIN locked_job lj ON lj."orderId" = o.id
+      FOR UPDATE OF o
+    ),
     updated_job AS (
       UPDATE "PaymentDeadLetterJob"
       SET state = 'RESOLVED',
@@ -506,7 +579,12 @@ function resolveJob(jobId, authorizedBy, reason, confirm) {
         'DLQ_JOB_MANUAL_RESOLVE_AUTHORIZED',
         :'authorizer_id',
         (SELECT "userId" FROM "Order" WHERE id = uj."orderId"),
-        json_build_object('jobId', uj.id, 'reason', :'resolution_notes', 'resolvedAt', NOW())::text,
+        json_build_object(
+          'jobId', uj.id,
+          'reason', :'resolution_notes',
+          'authenticatedVia', :'auth_method',
+          'resolvedAt', NOW()
+        )::text,
         NOW()
       FROM updated_job uj
       RETURNING id
@@ -524,6 +602,7 @@ function resolveJob(jobId, authorizedBy, reason, confirm) {
   const res = executeSqlWithVars(resolveTransactionSql, {
     job_id: jobId,
     authorizer_id: authorizer.id,
+    auth_method: authorizer.authenticatedVia || 'PASSWORD',
     resolution_notes: reason.trim()
   });
 
@@ -563,7 +642,7 @@ function resolveJob(jobId, authorizedBy, reason, confirm) {
 /**
  * Discards an invalid/fraudulent job (transactional, row-locked, terminal transition guards).
  */
-function discardJob(jobId, authorizedBy, reason, confirm) {
+function discardJob(jobId, authorizedBy, reason, confirm, authOptions = {}) {
   if (!confirm || !authorizedBy || !reason || reason.trim().length < 10) {
     console.error('[-] ERROR: Must specify --confirm, --authorized-by, and --reason (min 10 chars).');
     process.exit(1);
@@ -573,7 +652,8 @@ function discardJob(jobId, authorizedBy, reason, confirm) {
     process.exit(1);
   }
 
-  const authorizer = verifyAuthorizer(authorizedBy);
+  // Verify authorizer in database with mandatory operator authentication (Directive 47B)
+  const authorizer = verifyAuthorizer(authorizedBy, authOptions);
   const inspection = inspectJob(jobId);
   const { job } = inspection;
 
@@ -595,6 +675,12 @@ function discardJob(jobId, authorizedBy, reason, confirm) {
       WHERE id = :'job_id'
       FOR UPDATE
     ),
+    locked_order AS (
+      SELECT o.id
+      FROM "Order" o
+      JOIN locked_job lj ON lj."orderId" = o.id
+      FOR UPDATE OF o
+    ),
     updated_job AS (
       UPDATE "PaymentDeadLetterJob"
       SET state = 'DISCARDED',
@@ -615,7 +701,12 @@ function discardJob(jobId, authorizedBy, reason, confirm) {
         'DLQ_JOB_MANUAL_DISCARD_AUTHORIZED',
         :'authorizer_id',
         (SELECT "userId" FROM "Order" WHERE id = uj."orderId"),
-        json_build_object('jobId', uj.id, 'reason', :'resolution_notes', 'discardedAt', NOW())::text,
+        json_build_object(
+          'jobId', uj.id,
+          'reason', :'resolution_notes',
+          'authenticatedVia', :'auth_method',
+          'discardedAt', NOW()
+        )::text,
         NOW()
       FROM updated_job uj
       RETURNING id
@@ -633,6 +724,7 @@ function discardJob(jobId, authorizedBy, reason, confirm) {
   const res = executeSqlWithVars(discardTransactionSql, {
     job_id: jobId,
     authorizer_id: authorizer.id,
+    auth_method: authorizer.authenticatedVia || 'PASSWORD',
     resolution_notes: reason.trim()
   });
 
@@ -680,6 +772,9 @@ if (require.main === module) {
   const confirm = args.includes('--confirm');
   const authorizedBy = getArg('--authorized-by');
   const reason = getArg('--reason');
+  const authPassword = getArg('--auth-password') || process.env.OPERATOR_PASSWORD || process.env.AUTH_PASSWORD;
+  const authToken = getArg('--auth-token') || process.env.OPERATOR_TOKEN || process.env.AUTH_TOKEN;
+  const authOptions = { password: authPassword, token: authToken };
 
   if (args.includes('--list')) {
     listQuarantinedJobs();
@@ -696,21 +791,21 @@ if (require.main === module) {
       console.error('[-] Missing job ID for --replay');
       process.exit(1);
     }
-    replayJob(jobId, authorizedBy, reason, confirm);
+    replayJob(jobId, authorizedBy, reason, confirm, authOptions);
   } else if (args.includes('--resolve')) {
     const jobId = getArg('--resolve');
     if (!jobId) {
       console.error('[-] Missing job ID for --resolve');
       process.exit(1);
     }
-    resolveJob(jobId, authorizedBy, reason, confirm);
+    resolveJob(jobId, authorizedBy, reason, confirm, authOptions);
   } else if (args.includes('--discard')) {
     const jobId = getArg('--discard');
     if (!jobId) {
       console.error('[-] Missing job ID for --discard');
       process.exit(1);
     }
-    discardJob(jobId, authorizedBy, reason, confirm);
+    discardJob(jobId, authorizedBy, reason, confirm, authOptions);
   } else {
     console.log(`
 Usage: node scripts/recover_quarantined_dlq_job.cjs <command> [options]
@@ -725,6 +820,8 @@ Commands:
 Required Authorization Flags for --replay, --resolve, --discard:
   --confirm                               Explicit confirmation gate
   --authorized-by <user_id>               Identifier of authorizer (must be active admin or superadmin)
+  --auth-password <password>              Operator password (verified against User.passwordHash)
+  --auth-token <session_token>            Operator session token (verified against UserSession)
   --reason "<justification>"              Detailed reason for audit log (min 10 chars)
     `);
   }

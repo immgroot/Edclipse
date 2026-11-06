@@ -231,13 +231,115 @@ function checkExecutionRecency() {
 }
 
 /**
- * Dimension 3: Worker Health Check
- * - Verifies exit codes, cleanup status, and failure alerts.
+ * Queries systemd service properties for invocation correlation.
+ * Properties: ActiveState, Result, ExecMainStatus, ActiveEnterTimestamp, ExecMainStartTimestamp, ExecMainExitTimestamp, InvocationID
+ */
+function getSystemdServiceProperties() {
+  if (process.env.MOCK_SYSTEMD_MALFORMED !== undefined) {
+    return {
+      status: -1,
+      raw: 'malformed_systemd_output_error',
+      activeState: null,
+      serviceStatus: null,
+      serviceResult: null,
+      activeEnterTimestamp: null,
+      startTime: null,
+      exitTime: null,
+      invocationId: null
+    };
+  }
+
+  if (process.env.MOCK_SYSTEMD_STATUS !== undefined || process.env.MOCK_SYSTEMD_INVOCATION_ID !== undefined) {
+    const serviceStatus = process.env.MOCK_SYSTEMD_STATUS !== undefined ? parseInt(process.env.MOCK_SYSTEMD_STATUS, 10) : 0;
+    const serviceResult = process.env.MOCK_SYSTEMD_RESULT || (serviceStatus === 0 ? 'success' : 'failed');
+    const activeState = process.env.MOCK_SYSTEMD_ACTIVE_STATE || 'inactive';
+    const invocationId = process.env.MOCK_SYSTEMD_INVOCATION_ID || 'mock-inv-id-12345';
+    const startTime = process.env.MOCK_SYSTEMD_START_TIME || null;
+    const exitTime = process.env.MOCK_SYSTEMD_EXIT_TIME || null;
+    const activeEnterTimestamp = process.env.MOCK_SYSTEMD_ACTIVE_ENTER || startTime;
+
+    return {
+      status: 0,
+      activeState,
+      serviceStatus,
+      serviceResult,
+      activeEnterTimestamp,
+      startTime: startTime || activeEnterTimestamp,
+      exitTime,
+      invocationId
+    };
+  }
+
+  const sysCmd = IS_VPS ? 'systemctl' : 'ssh';
+  const sysArgs = IS_VPS
+    ? ['show', 'edclipse-dlq.service', '--property=ActiveState,Result,ExecMainStatus,ActiveEnterTimestamp,ExecMainStartTimestamp,ExecMainExitTimestamp,InvocationID']
+    : ['-o', 'StrictHostKeyChecking=no', '-o', 'BatchMode=yes', SSH_TARGET, 'systemctl show edclipse-dlq.service --property=ActiveState,Result,ExecMainStatus,ActiveEnterTimestamp,ExecMainStartTimestamp,ExecMainExitTimestamp,InvocationID'];
+
+  const res = runCmd(sysCmd, sysArgs);
+  if (res.status !== 0 || !res.stdout) {
+    return {
+      status: res.status || 1,
+      error: res.stderr || 'No output from systemctl show',
+      activeState: null,
+      serviceStatus: null,
+      serviceResult: null,
+      activeEnterTimestamp: null,
+      startTime: null,
+      exitTime: null,
+      invocationId: null
+    };
+  }
+
+  let activeState = null;
+  let serviceStatus = null;
+  let serviceResult = null;
+  let activeEnterTimestamp = null;
+  let startTime = null;
+  let exitTime = null;
+  let invocationId = null;
+
+  const matchState = res.stdout.match(/ActiveState=([a-zA-Z0-9_-]+)/);
+  if (matchState) activeState = matchState[1];
+
+  const matchStatus = res.stdout.match(/ExecMainStatus=(\d+)/);
+  if (matchStatus) serviceStatus = parseInt(matchStatus[1], 10);
+
+  const matchResult = res.stdout.match(/Result=([a-zA-Z0-9_-]+)/);
+  if (matchResult) serviceResult = matchResult[1];
+
+  const matchEnter = res.stdout.match(/ActiveEnterTimestamp=(.+)/);
+  if (matchEnter && matchEnter[1].trim() && matchEnter[1].trim() !== 'n/a') activeEnterTimestamp = matchEnter[1].trim();
+
+  const matchStart = res.stdout.match(/ExecMainStartTimestamp=(.+)/);
+  if (matchStart && matchStart[1].trim() && matchStart[1].trim() !== 'n/a') startTime = matchStart[1].trim();
+
+  const matchExit = res.stdout.match(/ExecMainExitTimestamp=(.+)/);
+  if (matchExit && matchExit[1].trim() && matchExit[1].trim() !== 'n/a') exitTime = matchExit[1].trim();
+
+  const matchInv = res.stdout.match(/InvocationID=([a-zA-Z0-9_-]+)/);
+  if (matchInv && matchInv[1].trim() && matchInv[1].trim() !== 'n/a') invocationId = matchInv[1].trim();
+
+  return {
+    status: 0,
+    activeState,
+    serviceStatus,
+    serviceResult,
+    activeEnterTimestamp,
+    startTime: startTime || activeEnterTimestamp,
+    exitTime,
+    invocationId
+  };
+}
+
+/**
+ * Dimension 3: Worker Health Check (Directive 47B Invocation Correlated)
+ * - Ties completed-run marker, worker exit code, and systemd InvocationID / ExecMainStatus to the same invocation.
+ * - Detects stale successful logs from prior runs, interrupted runs, and service restarts.
  * - Handles Type=oneshot activating state safely (in-flight <= 120s = PASS; > 120s = FAIL).
  * - Never defaults to success on inspection failures or malformed outputs.
  */
 function checkWorkerHealth() {
-  if (process.env.MOCK_WORKER_EXIT !== undefined) {
+  if (process.env.MOCK_WORKER_EXIT !== undefined && process.env.MOCK_SYSTEMD_INVOCATION_ID === undefined) {
     const exitCode = parseInt(process.env.MOCK_WORKER_EXIT, 10);
     const passed = exitCode === 0;
     return {
@@ -273,92 +375,25 @@ function checkWorkerHealth() {
     };
   }
 
-  const logFile = getLogFile();
-  let logLines = [];
-  if (fs.existsSync(logFile)) {
-    try {
-      logLines = fs.readFileSync(logFile, 'utf-8').trim().split('\n');
-    } catch {
-      // ignore
-    }
-  } else if (!IS_VPS) {
-    const res = runCmd('ssh', [
-      '-o', 'StrictHostKeyChecking=no', '-o', 'BatchMode=yes',
-      SSH_TARGET,
-      'tail -n 35 /home/edclipse/Edclipse/logs/dlq_worker.log'
-    ]);
-    if (res.status === 0 && res.stdout) {
-      logLines = res.stdout.split('\n');
-    }
-  }
-
-  let lastExitCode = null;
-  let hasFailureAlert = false;
-  let failureSnippet = '';
-
-  const tail = logLines.slice(-35);
-  for (let i = tail.length - 1; i >= 0; i--) {
-    const line = tail[i];
-    if (line.includes('Worker Exit Code:')) {
-      const m = line.match(/Worker Exit Code:\s*(\d+)/);
-      if (m) {
-        lastExitCode = parseInt(m[1], 10);
-        break;
-      }
-    }
-    if (line.includes("DLQ_WORKER_ENABLED is not 'true'")) {
-      lastExitCode = 0;
-      break;
-    }
-  }
-
-  for (const line of tail) {
-    if (line.includes('[ALERT]') || line.includes('[ERROR]') || line.includes('[STRICT_FAILURE]')) {
-      hasFailureAlert = true;
-      failureSnippet = line;
-      break;
-    }
-  }
-
-  // Systemd Inspection: Result, ExecMainStatus, ActiveState, ActiveEnterTimestamp
-  const sysCmd = IS_VPS ? 'systemctl' : 'ssh';
-  const sysArgs = IS_VPS
-    ? ['show', 'edclipse-dlq.service', '--property=ActiveState,Result,ExecMainStatus,ActiveEnterTimestamp']
-    : ['-o', 'StrictHostKeyChecking=no', '-o', 'BatchMode=yes', SSH_TARGET, 'systemctl show edclipse-dlq.service --property=ActiveState,Result,ExecMainStatus,ActiveEnterTimestamp'];
-
-  const res = runCmd(sysCmd, sysArgs);
-  if (res.status !== 0 || !res.stdout) {
+  const sysProps = getSystemdServiceProperties();
+  if (sysProps.status !== 0) {
     return {
       dimension: 'WORKER_HEALTH',
       passed: false,
       systemdStatus: null,
       systemdResult: 'unknown',
-      details: `Failed to inspect systemd service (command status ${res.status}): ${res.stderr || 'no output'}`
+      details: `Failed to inspect systemd service: ${sysProps.error || 'unknown error'}`
     };
   }
 
-  let activeState = null;
-  let serviceStatus = null;
-  let serviceResult = null;
-  let activeEnterTimestamp = null;
-
-  const matchState = res.stdout.match(/ActiveState=([a-zA-Z0-9_-]+)/);
-  if (matchState) activeState = matchState[1];
-
-  const matchStatus = res.stdout.match(/ExecMainStatus=(\d+)/);
-  if (matchStatus) serviceStatus = parseInt(matchStatus[1], 10);
-
-  const matchResult = res.stdout.match(/Result=([a-zA-Z0-9_-]+)/);
-  if (matchResult) serviceResult = matchResult[1];
-
-  const matchEnter = res.stdout.match(/ActiveEnterTimestamp=(.+)/);
-  if (matchEnter) activeEnterTimestamp = matchEnter[1].trim();
+  const { activeState, serviceStatus, serviceResult, activeEnterTimestamp, startTime, invocationId } = sysProps;
 
   // Handle Type=oneshot activating state safely
   if (activeState === 'activating') {
     let elapsedSec = null;
-    if (activeEnterTimestamp) {
-      const enterTime = new Date(activeEnterTimestamp).getTime();
+    const enterTimeStr = startTime || activeEnterTimestamp;
+    if (enterTimeStr) {
+      const enterTime = new Date(enterTimeStr).getTime();
       if (!isNaN(enterTime)) {
         elapsedSec = Math.max(0, Math.floor((Date.now() - enterTime) / 1000));
       }
@@ -396,15 +431,107 @@ function checkWorkerHealth() {
     };
   }
 
-  if (lastExitCode === null) {
-    // If no exit code in recent log tail and not activating, fail closed
+  const logFile = getLogFile();
+  let logLines = [];
+  if (fs.existsSync(logFile)) {
+    try {
+      logLines = fs.readFileSync(logFile, 'utf-8').trim().split('\n');
+    } catch {
+      // ignore
+    }
+  } else if (!IS_VPS) {
+    const res = runCmd('ssh', [
+      '-o', 'StrictHostKeyChecking=no', '-o', 'BatchMode=yes',
+      SSH_TARGET,
+      'tail -n 50 /home/edclipse/Edclipse/logs/dlq_worker.log'
+    ]);
+    if (res.status === 0 && res.stdout) {
+      logLines = res.stdout.split('\n');
+    }
+  }
+
+  let lastExitCode = null;
+  let lastCompletionIso = null;
+  let lastCompletionMarker = null;
+  let hasFailureAlert = false;
+  let failureSnippet = '';
+
+  const tail = logLines.slice(-50);
+  for (let i = tail.length - 1; i >= 0; i--) {
+    const line = tail[i];
+    const isCompleted = COMPLETION_MARKERS.some(marker => line.includes(marker));
+    if (isCompleted && !lastCompletionMarker) {
+      lastCompletionMarker = line.trim();
+      const match = line.match(/\[(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\]/);
+      if (match) {
+        lastCompletionIso = match[1];
+      }
+    }
+
+    if (lastExitCode === null) {
+      if (line.includes('Worker Exit Code:')) {
+        const m = line.match(/Worker Exit Code:\s*(\d+)/);
+        if (m) {
+          lastExitCode = parseInt(m[1], 10);
+        }
+      } else if (line.includes("DLQ_WORKER_ENABLED is not 'true'")) {
+        lastExitCode = 0;
+      }
+    }
+  }
+
+  for (const line of tail) {
+    if (line.includes('[ALERT]') || line.includes('[ERROR]') || line.includes('[STRICT_FAILURE]')) {
+      hasFailureAlert = true;
+      failureSnippet = line;
+      break;
+    }
+  }
+
+  // Invocation Correlation Check 1: Stale Log vs Service Invocation Start
+  if (startTime) {
+    const startEpoch = Math.floor(new Date(startTime).getTime() / 1000);
+    if (!isNaN(startEpoch)) {
+      const logEpoch = lastCompletionIso ? Math.floor(new Date(lastCompletionIso).getTime() / 1000) : 0;
+      // If the completion marker is older than service start (with 10s skew tolerance),
+      // the completion marker belongs to an older invocation, indicating an interrupted or crashed run.
+      if (logEpoch < startEpoch - 10) {
+        return {
+          dimension: 'WORKER_HEALTH',
+          passed: false,
+          invocationId,
+          systemdStatus: serviceStatus,
+          systemdResult: serviceResult,
+          lastCompletionIso,
+          serviceStartTime: startTime,
+          details: `Stale log detected: last log completion (${lastCompletionIso || 'none'}) predates current service invocation start (${startTime}). Interrupted or incomplete execution.`
+        };
+      }
+    }
+  }
+
+  // Invocation Correlation Check 2: Worker Exit Code vs Systemd ExecMainStatus
+  if (lastExitCode !== null && serviceStatus !== null && lastExitCode !== serviceStatus) {
     return {
       dimension: 'WORKER_HEALTH',
       passed: false,
+      invocationId,
+      workerExitCode: lastExitCode,
+      systemdStatus: serviceStatus,
+      systemdResult: serviceResult,
+      details: `Invocation mismatch: log worker exit code (${lastExitCode}) does not match systemd ExecMainStatus (${serviceStatus}). Abnormal process termination.`
+    };
+  }
+
+  if (lastExitCode === null) {
+    return {
+      dimension: 'WORKER_HEALTH',
+      passed: false,
+      invocationId,
       workerExitCode: null,
       systemdStatus: serviceStatus,
       systemdResult: serviceResult,
-      details: 'Could not determine last worker exit code from logs; failing closed'
+      details: 'Could not determine last worker exit code from logs for current invocation; failing closed'
     };
   }
 
@@ -413,11 +540,14 @@ function checkWorkerHealth() {
   return {
     dimension: 'WORKER_HEALTH',
     passed,
+    invocationId,
     workerExitCode: lastExitCode,
     systemdStatus: serviceStatus,
     systemdResult: serviceResult,
     hasFailureAlert,
-    details: passed ? 'Worker healthy (exit 0, service success)' : `Worker anomaly: exit=${lastExitCode}, status=${serviceStatus}, result=${serviceResult}, alert='${failureSnippet}'`
+    details: passed
+      ? `Worker healthy (exit 0, service success, correlated invocation ${invocationId || 'current'})`
+      : `Worker anomaly: exit=${lastExitCode}, status=${serviceStatus}, result=${serviceResult}, alert='${failureSnippet}'`
   };
 }
 
@@ -664,8 +794,9 @@ async function runWatchdogAudit(options = {}) {
 
   // If violations exist and notifications requested, trigger outbound alert dispatcher
   if (notify && auditResults.violations.length > 0) {
+    auditResults.dispatchedAlerts = [];
     for (const v of auditResults.violations) {
-      await dispatchAlert({
+      const alertOutcome = await dispatchAlert({
         category: `DLQ_${v.dimension}`,
         severity: v.severity,
         title: `DLQ ${v.dimension} Alert: ${v.details}`,
@@ -674,6 +805,11 @@ async function runWatchdogAudit(options = {}) {
         entityId: v.dimension,
         status: 'ACTIVE'
       });
+      auditResults.dispatchedAlerts.push(alertOutcome);
+      if (!alertOutcome.dispatched && !alertOutcome.suppressed) {
+        auditResults.alertDeliveryFailure = true;
+        auditResults.alertDeliveryError = alertOutcome.error;
+      }
     }
   }
 
@@ -707,6 +843,7 @@ module.exports = {
   checkContainerCleanup,
   checkQuarantinedJobs,
   checkFinancialIntegrity,
+  getSystemdServiceProperties,
   getProjectDir,
   getLogFile
 };

@@ -73,7 +73,7 @@ function assert(description, condition) {
 
 async function runTestSuite() {
   console.log('\n================================================================');
-  console.log('STARTING ISOLATED DLQ WATCHDOG & RECOVERY FAULT-INJECTION SUITE (47A)');
+  console.log('STARTING ISOLATED DLQ WATCHDOG & RECOVERY FAULT-INJECTION SUITE (47B)');
   console.log('================================================================\n');
 
   const testDir = path.resolve('./temp_test_watchdog_47a');
@@ -363,25 +363,80 @@ async function runTestSuite() {
     'attempt-enrolled': { id: 'attempt-enrolled', status: 'PENDING', amountMinor: 399, currency: 'USD', provider: 'SAFEPAY' }
   };
 
+  const bcrypt = require('bcryptjs');
+  const validFounderPass = 'FounderSecret2026!';
+  const validFounderHash = bcrypt.hashSync(validFounderPass, 8);
+
   const mockUsers = {
-    'founder-admin': { id: 'founder-admin', role: 'ADMIN', status: 'ACTIVE', isSuperAdmin: false },
-    'superadmin-1': { id: 'superadmin-1', role: 'STUDENT', status: 'ACTIVE', isSuperAdmin: true },
-    'suspended-admin': { id: 'suspended-admin', role: 'ADMIN', status: 'SUSPENDED', isSuperAdmin: false },
-    'student-user': { id: 'student-user', role: 'STUDENT', status: 'ACTIVE', isSuperAdmin: false }
+    'founder-admin': { id: 'founder-admin', passwordHash: validFounderHash, role: 'ADMIN', status: 'ACTIVE', isSuperAdmin: false },
+    'superadmin-1': { id: 'superadmin-1', passwordHash: validFounderHash, role: 'STUDENT', status: 'ACTIVE', isSuperAdmin: true },
+    'suspended-admin': { id: 'suspended-admin', passwordHash: validFounderHash, role: 'ADMIN', status: 'SUSPENDED', isSuperAdmin: false },
+    'student-user': { id: 'student-user', passwordHash: validFounderHash, role: 'STUDENT', status: 'ACTIVE', isSuperAdmin: false }
+  };
+
+  const mockSessions = {
+    'valid-token-admin': { sessionToken: 'valid-token-admin', userId: 'founder-admin', expiresAt: new Date(Date.now() + 3600000).toISOString(), revokedAt: null },
+    'valid-token-superadmin': { sessionToken: 'valid-token-superadmin', userId: 'superadmin-1', expiresAt: new Date(Date.now() + 3600000).toISOString(), revokedAt: null },
+    'expired-token-admin': { sessionToken: 'expired-token-admin', userId: 'founder-admin', expiresAt: new Date(Date.now() - 3600000).toISOString(), revokedAt: null },
+    'revoked-token-admin': { sessionToken: 'revoked-token-admin', userId: 'founder-admin', expiresAt: new Date(Date.now() + 3600000).toISOString(), revokedAt: new Date().toISOString() }
   };
 
   // Mock SQL executor implementing transactional row checks & parameterization
   const mockExecutorFile = path.join(testDir, 'mock_executor_47a.cjs');
   fs.writeFileSync(mockExecutorFile, `
+    const bcrypt = require('bcryptjs');
     const mockJobs = ${JSON.stringify(mockJobs)};
     const mockOrders = ${JSON.stringify(mockOrders)};
     const mockAttempts = ${JSON.stringify(mockAttempts)};
     const mockUsers = ${JSON.stringify(mockUsers)};
+    const mockSessions = ${JSON.stringify(mockSessions)};
 
     module.exports = function(sql, vars) {
       const trimmed = sql.trim();
 
-      // Authorizer check
+      // Authorizer check with token authentication
+      if (trimmed.includes('FROM "User"') && trimmed.includes("sessionToken") && trimmed.includes("WHERE u.id = :'authorizer_id'")) {
+        const authId = vars.authorizer_id;
+        const token = vars.session_token;
+        const user = mockUsers[authId] || null;
+        if (!user) return { status: 0, stdout: '{}' };
+        const session = mockSessions[token] || null;
+        const isSessionValid = Boolean(
+          session &&
+          session.userId === authId &&
+          new Date(session.expiresAt) > new Date() &&
+          !session.revokedAt
+        );
+        return {
+          status: 0,
+          stdout: JSON.stringify({
+            id: user.id,
+            role: user.role,
+            status: user.status,
+            isSuperAdmin: user.isSuperAdmin,
+            sessionValid: isSessionValid
+          })
+        };
+      }
+
+      // Authorizer check with password authentication
+      if (trimmed.includes('FROM "User"') && trimmed.includes("passwordHash") && trimmed.includes("WHERE u.id = :'authorizer_id'")) {
+        const authId = vars.authorizer_id;
+        const user = mockUsers[authId] || null;
+        if (!user) return { status: 0, stdout: '{}' };
+        return {
+          status: 0,
+          stdout: JSON.stringify({
+            id: user.id,
+            role: user.role,
+            status: user.status,
+            isSuperAdmin: user.isSuperAdmin,
+            passwordHash: user.passwordHash
+          })
+        };
+      }
+
+      // Legacy authorizer fallback
       if (trimmed.includes('FROM "User"') && trimmed.includes("WHERE id = :'authorizer_id'")) {
         const authId = vars.authorizer_id;
         const user = mockUsers[authId] || null;
@@ -418,8 +473,8 @@ async function runTestSuite() {
         const jobId = vars.job_id;
         const job = mockJobs[jobId];
         const order = job && job.orderId ? mockOrders[job.orderId] : null;
-        const enrollmentConflict = jobId === 'job-enrolled' ? 1 : 0;
-        const paidConflict = order && ['PAID', 'COMPLETED', 'SETTLED', 'FULFILLED'].includes(order.status) ? 1 : 0;
+        const enrollmentConflict = (jobId === 'job-enrolled' || process.env.SIMULATE_CONCURRENT_ENROLLMENT === '1') ? 1 : 0;
+        const paidConflict = (order && ['PAID', 'COMPLETED', 'SETTLED', 'FULFILLED'].includes(order.status) || process.env.SIMULATE_CONCURRENT_FULFILLMENT === '1') ? 1 : 0;
 
         if (!job || job.state !== 'EXHAUSTED_QUARANTINED' || paidConflict || enrollmentConflict) {
           return {
@@ -526,62 +581,308 @@ async function runTestSuite() {
   assert('Recovery CLI blocked when DLQ_WATCHDOG_CONTEXT=1 (exit code 1)', res.status === 1 && res.stderr.includes('strictly forbidden in automated watchdog context'));
 
   // 2. Safety Gate: Missing --confirm
-  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--authorized-by', 'founder-admin', '--reason', 'Valid reason 12345']);
+  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--authorized-by', 'founder-admin', '--auth-password', validFounderPass, '--reason', 'Valid reason 12345']);
   assert('Replay fails closed when --confirm is missing', res.status === 1 && res.stderr.includes('--confirm'));
 
   // 3. Safety Gate: Missing --authorized-by
-  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--reason', 'Valid reason 12345']);
+  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--auth-password', validFounderPass, '--reason', 'Valid reason 12345']);
   assert('Replay fails closed when --authorized-by is missing', res.status === 1 && res.stderr.includes('--authorized-by'));
 
   // 4. Safety Gate: Reason < 10 characters
-  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'founder-admin', '--reason', 'short']);
+  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'founder-admin', '--auth-password', validFounderPass, '--reason', 'short']);
   assert('Replay fails closed when reason is < 10 characters', res.status === 1 && res.stderr.includes('at least 10 characters'));
 
   // 5. Authorizer Validation: Non-existent user
-  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'non-existent-user', '--reason', 'Testing unknown user authorizer']);
+  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'non-existent-user', '--auth-password', validFounderPass, '--reason', 'Testing unknown user authorizer']);
   assert('Replay rejected when authorizer does not exist in User table', res.status === 1 && res.stderr.includes('was not found in the "User" table'));
 
   // 6. Authorizer Validation: Suspended admin
-  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'suspended-admin', '--reason', 'Testing suspended admin authorizer']);
+  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'suspended-admin', '--auth-password', validFounderPass, '--reason', 'Testing suspended admin authorizer']);
   assert('Replay rejected when authorizer status is SUSPENDED', res.status === 1 && res.stderr.includes('must be "ACTIVE"'));
 
   // 7. Authorizer Validation: Regular non-admin student
-  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'student-user', '--reason', 'Testing non-admin student authorizer']);
+  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'student-user', '--auth-password', validFounderPass, '--reason', 'Testing non-admin student authorizer']);
   assert('Replay rejected when authorizer has role STUDENT without superAdmin claim', res.status === 1 && res.stderr.includes('must be "ADMIN" or superadmin'));
 
   // 8. Idempotency Guard: Replay on already PAID / COMPLETED order
-  res = runRecoveryCli(['--replay', 'job-paid-order', '--confirm', '--authorized-by', 'founder-admin', '--reason', 'Testing double fulfillment protection']);
+  res = runRecoveryCli(['--replay', 'job-paid-order', '--confirm', '--authorized-by', 'founder-admin', '--auth-password', validFounderPass, '--reason', 'Testing double fulfillment protection']);
   assert('Replay rejected on PAID order (double-fulfillment guard)', res.status === 1 && res.stderr.includes('IDEMPOTENCY REJECTION'));
 
   // 9. Idempotency Guard: Replay on active course enrollment
-  res = runRecoveryCli(['--replay', 'job-enrolled', '--confirm', '--authorized-by', 'founder-admin', '--reason', 'Testing duplicate enrollment protection']);
+  res = runRecoveryCli(['--replay', 'job-enrolled', '--confirm', '--authorized-by', 'founder-admin', '--auth-password', validFounderPass, '--reason', 'Testing duplicate enrollment protection']);
   assert('Replay rejected when active enrollment already exists', res.status === 1 && res.stderr.includes('IDEMPOTENCY REJECTION'));
 
   // 10. State Machine Guard: Replay on non-quarantined job (e.g. RESOLVED)
-  res = runRecoveryCli(['--replay', 'job-resolved', '--confirm', '--authorized-by', 'founder-admin', '--reason', 'Testing resolved job replay protection']);
+  res = runRecoveryCli(['--replay', 'job-resolved', '--confirm', '--authorized-by', 'founder-admin', '--auth-password', validFounderPass, '--reason', 'Testing resolved job replay protection']);
   assert('Replay rejected when job state is not EXHAUSTED_QUARANTINED', res.status === 1 && res.stderr.includes('SAFETY REJECTION'));
 
   // 11. State Machine Guard: Terminal-to-terminal transition rejection (DISCARDED -> RESOLVED)
-  res = runRecoveryCli(['--resolve', 'job-discarded', '--confirm', '--authorized-by', 'founder-admin', '--reason', 'Testing discarded to resolved rejection']);
+  res = runRecoveryCli(['--resolve', 'job-discarded', '--confirm', '--authorized-by', 'founder-admin', '--auth-password', validFounderPass, '--reason', 'Testing discarded to resolved rejection']);
   assert('Resolve rejected on DISCARDED job (terminal transition prohibited)', res.status === 1 && res.stderr.includes('TERMINAL STATE REJECTION'));
 
   // 12. State Machine Guard: Terminal-to-terminal transition rejection (RESOLVED -> DISCARDED)
-  res = runRecoveryCli(['--discard', 'job-resolved', '--confirm', '--authorized-by', 'founder-admin', '--reason', 'Testing resolved to discarded rejection']);
+  res = runRecoveryCli(['--discard', 'job-resolved', '--confirm', '--authorized-by', 'founder-admin', '--auth-password', validFounderPass, '--reason', 'Testing resolved to discarded rejection']);
   assert('Discard rejected on RESOLVED job (terminal transition prohibited)', res.status === 1 && res.stderr.includes('TERMINAL STATE REJECTION'));
 
   // 13. Successful Authorized Replay by Active ADMIN
-  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'founder-admin', '--reason', 'Verified transient gateway 504 resolved']);
+  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'founder-admin', '--auth-password', validFounderPass, '--reason', 'Verified transient gateway 504 resolved']);
   assert('Authorized replay succeeds with exit code 0', res.status === 0 && res.stdout.includes('SUCCESS'));
   assert('Replay output confirms PENDING state and conditional AuditLog creation', res.stdout.includes('state "PENDING"') && res.stdout.includes('AuditLog entry created'));
 
   // 14. Successful Authorized Discard by SuperAdmin
-  res = runRecoveryCli(['--discard', 'job-quarantined-1', '--confirm', '--authorized-by', 'superadmin-1', '--reason', 'Verified webhook event expired and fraudulent']);
+  res = runRecoveryCli(['--discard', 'job-quarantined-1', '--confirm', '--authorized-by', 'superadmin-1', '--auth-password', validFounderPass, '--reason', 'Verified webhook event expired and fraudulent']);
   assert('Authorized discard succeeds with exit code 0', res.status === 0 && res.stdout.includes('marked as DISCARDED'));
 
   // 15. Successful Authorized Resolve by Active ADMIN
   mockJobs['job-quarantined-1'].state = 'EXHAUSTED_QUARANTINED'; // reset state for resolve test
-  res = runRecoveryCli(['--resolve', 'job-quarantined-1', '--confirm', '--authorized-by', 'founder-admin', '--reason', 'Manual bank settlement verified by accounting']);
+  res = runRecoveryCli(['--resolve', 'job-quarantined-1', '--confirm', '--authorized-by', 'founder-admin', '--auth-password', validFounderPass, '--reason', 'Manual bank settlement verified by accounting']);
   assert('Authorized resolve succeeds with exit code 0', res.status === 0 && res.stdout.includes('marked as RESOLVED'));
+
+  // --------------------------------------------------------------------------
+  // Vector 9: Operator Authentication & Identity Security (Directive 47B)
+  // --------------------------------------------------------------------------
+  console.log('\n--- Vector 9: Operator Authentication & Identity Security ---');
+
+  // Case A: Missing operator credentials entirely
+  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'founder-admin', '--reason', 'Attempt without credentials']);
+  assert('Replay FAILS CLOSED when neither --auth-password nor --auth-token is provided (exit 1)', res.status === 1 && res.stderr.includes('AUTHENTICATION REJECTION'));
+  assert('Error message explicitly flags missing operator credentials', res.stderr.includes('Missing operator credentials'));
+
+  // Case B: Incorrect operator password
+  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'founder-admin', '--auth-password', 'WrongPassword123!', '--reason', 'Attempt with wrong password']);
+  assert('Replay FAILS CLOSED when password verification fails (exit 1)', res.status === 1 && res.stderr.includes('Operator password authentication failed'));
+
+  // Case C: Expired session token
+  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'founder-admin', '--auth-token', 'expired-token-admin', '--reason', 'Attempt with expired token']);
+  assert('Replay FAILS CLOSED when session token is expired (exit 1)', res.status === 1 && res.stderr.includes('Session token is invalid, expired, revoked'));
+
+  // Case D: Revoked session token
+  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'founder-admin', '--auth-token', 'revoked-token-admin', '--reason', 'Attempt with revoked token']);
+  assert('Replay FAILS CLOSED when session token is revoked (exit 1)', res.status === 1 && res.stderr.includes('Session token is invalid, expired, revoked'));
+
+  // Case E: Valid session token for Active SuperAdmin succeeds
+  mockJobs['job-quarantined-1'].state = 'EXHAUSTED_QUARANTINED';
+  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'superadmin-1', '--auth-token', 'valid-token-superadmin', '--reason', 'Authorized session replay']);
+  assert('Authorized replay succeeds via valid session token (exit 0)', res.status === 0 && res.stdout.includes('SUCCESS'));
+
+  // Case F: Valid password via environment variable (OPERATOR_PASSWORD)
+  mockJobs['job-quarantined-1'].state = 'EXHAUSTED_QUARANTINED';
+  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'founder-admin', '--reason', 'Authorized env pass replay'], {
+    OPERATOR_PASSWORD: validFounderPass
+  });
+  assert('Authorized replay succeeds via OPERATOR_PASSWORD environment variable (exit 0)', res.status === 0 && res.stdout.includes('SUCCESS'));
+
+  // --------------------------------------------------------------------------
+  // Vector 10: Concurrency Row Locking & Fulfillment Race Condition (Directive 47B)
+  // --------------------------------------------------------------------------
+  console.log('\n--- Vector 10: Concurrency Row Locking & Fulfillment Race Condition ---');
+
+  // Case A: Concurrent payment fulfillment locks Order and marks PAID during replay attempt
+  mockJobs['job-quarantined-1'].state = 'EXHAUSTED_QUARANTINED';
+  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'founder-admin', '--auth-password', validFounderPass, '--reason', 'Testing concurrent fulfillment race'], {
+    SIMULATE_CONCURRENT_FULFILLMENT: '1'
+  });
+  assert('Replay rejected when Order is marked PAID concurrently under row lock (exit 1)', res.status === 1 && res.stderr.includes('IDEMPOTENCY REJECTION'));
+  assert('Output confirms Order was marked PAID/FULFILLED concurrently', res.stderr.includes('Associated Order was marked PAID/FULFILLED concurrently'));
+
+  // Case B: Concurrent enrollment creation occurs during replay attempt
+  mockJobs['job-quarantined-1'].state = 'EXHAUSTED_QUARANTINED';
+  res = runRecoveryCli(['--replay', 'job-quarantined-1', '--confirm', '--authorized-by', 'founder-admin', '--auth-password', validFounderPass, '--reason', 'Testing concurrent enrollment race'], {
+    SIMULATE_CONCURRENT_ENROLLMENT: '1'
+  });
+  assert('Replay rejected when active enrollment detected concurrently under row lock (exit 1)', res.status === 1 && res.stderr.includes('IDEMPOTENCY REJECTION'));
+  assert('Output confirms active enrollment detected concurrently', res.stderr.includes('Active enrollment detected concurrently'));
+
+  // --------------------------------------------------------------------------
+  // Vector 11: Outbound Resend Email & Webhook Delivery with Isolated HTTP Server Fixture
+  // --------------------------------------------------------------------------
+  console.log('\n--- Vector 11: Outbound Email & Webhook Isolated HTTP Fixtures ---');
+
+  const http = require('http');
+  const capturedRequests = [];
+
+  const mockHttpServer = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', () => {
+      let parsed = null;
+      try { parsed = JSON.parse(body); } catch {}
+      capturedRequests.push({
+        url: req.url,
+        method: req.method,
+        headers: req.headers,
+        body: parsed,
+        rawBody: body
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ id: 'mock_msg_12345', status: 'delivered' }));
+    });
+  });
+
+  await new Promise((resolve) => {
+    mockHttpServer.listen(0, '127.0.0.1', () => {
+      resolve();
+    });
+  });
+
+  const mockPort = mockHttpServer.address().port;
+  const mockWebhookUrl = `http://127.0.0.1:${mockPort}/webhook`;
+  const mockResendUrl = `http://127.0.0.1:${mockPort}/emails`;
+
+  const { escapeHtml, postWithRetry } = require('../scripts/dlq_alert_dispatcher.cjs');
+
+  // Test HTML escaping utility
+  const unescapedStr = '<script>alert("XSS")</script> & \'quotes\'';
+  const escapedStr = escapeHtml(unescapedStr);
+  assert('HTML escaping converts < and > correctly', escapedStr.includes('&lt;script&gt;') && !escapedStr.includes('<script>'));
+  assert('HTML escaping converts & correctly', escapedStr.includes('&amp;') && !escapedStr.includes(' & '));
+  assert('HTML escaping converts quotes correctly', escapedStr.includes('&quot;') && escapedStr.includes('&#039;'));
+
+  // Test Webhook POST delivery to fixture
+  capturedRequests.length = 0;
+  const webhookRes = await postWithRetry(mockWebhookUrl, { test: 'payload_webhook' }, 2);
+  assert('Webhook delivery to isolated HTTP fixture succeeds', webhookRes.success === true && webhookRes.statusCode === 200);
+  assert('HTTP fixture received webhook POST request', capturedRequests.length === 1 && capturedRequests[0].url === '/webhook');
+
+  // Test Resend Email POST delivery with Authorization: Bearer header to fixture
+  capturedRequests.length = 0;
+  process.env.RESEND_API_URL = mockResendUrl;
+  process.env.DLQ_ALERT_EMAIL_API_KEY = 're_test_mock_secret_key_1234567890';
+  process.env.DLQ_ALERT_EMAIL_TO = 'founder@edclipse.com';
+  delete process.env.DLQ_ALERT_WEBHOOK_URL;
+  delete process.env.DLQ_ALERT_SINK_FILE;
+
+  const emailRes = await dispatchAlert({
+    category: 'DLQ_TEST_EMAIL',
+    severity: 'HIGH',
+    title: 'Test Resend Email <Escaped>',
+    message: 'Testing email dispatch with <script>alert(1)</script> & credentials',
+    force: true
+  });
+
+  assert('Email dispatch through Resend channel succeeds', emailRes.dispatched === true);
+  const emailReq = capturedRequests.find(r => r.url === '/emails');
+  assert('Resend HTTP fixture received /emails request', Boolean(emailReq));
+  assert('Resend API request supplies Authorization: Bearer header', emailReq && emailReq.headers.authorization === `Bearer ${process.env.DLQ_ALERT_EMAIL_API_KEY}`);
+  assert('Resend email HTML safely escapes tags in template', emailReq && emailReq.body.html.includes('&lt;script&gt;') && !emailReq.body.html.includes('<script>'));
+
+  mockHttpServer.close();
+
+  // --------------------------------------------------------------------------
+  // Vector 12: Observable Alert Delivery Failure Signal & Unconfigured Channel
+  // --------------------------------------------------------------------------
+  console.log('\n--- Vector 12: Observable Alert Delivery Failure & Unconfigured Channels ---');
+
+  // Case A: Unconfigured external notification channels fail closed
+  delete process.env.DLQ_ALERT_EMAIL_API_KEY;
+  delete process.env.DLQ_ALERT_EMAIL_TO;
+  delete process.env.DLQ_ALERT_WEBHOOK_URL;
+  delete process.env.DLQ_ALERT_SINK_FILE;
+
+  const unconfiguredRes = await dispatchAlert({
+    category: 'DLQ_TEST_UNCONFIGURED',
+    severity: 'CRITICAL',
+    title: 'Unconfigured Sink Test',
+    message: 'Testing unconfigured channel failure',
+    force: true
+  });
+  assert('Alert dispatch FAILS CLOSED when no external channels are configured', unconfiguredRes.dispatched === false && unconfiguredRes.configured === false);
+  assert('Observable error message flags unconfigured channels', unconfiguredRes.error.includes('No external notification channels configured'));
+
+  // Case B: Delivery failure returns observable failure signal and does NOT consume cooldown
+  const failingStateFile = path.join(testDir, 'alert_state_failure_observable.json');
+  process.env.ALERT_STATE_FILE = failingStateFile;
+  process.env.DLQ_ALERT_WEBHOOK_URL = 'http://127.0.0.1:1'; // connection refused (dead port)
+
+  const failedDeliveryRes = await dispatchAlert({
+    category: 'DLQ_TEST_FAILED_DELIVERY',
+    severity: 'CRITICAL',
+    title: 'Dead Sink Test',
+    message: 'Testing failed sink observable signal',
+    force: true
+  });
+  assert('Alert dispatch returns observable failure signal on dead sink (dispatched: false)', failedDeliveryRes.dispatched === false && failedDeliveryRes.delivered === false);
+  assert('Observable error message flags failed sinks', failedDeliveryRes.error.includes('All notification sinks failed'));
+
+  // Cooldown must not be consumed: allowance evaluation remains true
+  const stateAfterFail = require('../scripts/dlq_alert_dispatcher.cjs').loadAlertState();
+  const allowanceAfterFail = evaluateAlertAllowance(stateAfterFail, 'DLQ_TEST_FAILED_DELIVERY:system', 'CRITICAL', 'ACTIVE');
+  assert('Retry eligibility preserved: cooldown NOT consumed after delivery failure', allowanceAfterFail.allowed === true);
+
+  // Restore test sink
+  process.env.DLQ_ALERT_SINK_FILE = sinkFile;
+  delete process.env.DLQ_ALERT_WEBHOOK_URL;
+
+  // --------------------------------------------------------------------------
+  // Vector 13: Worker Invocation Correlation (Directive 47B)
+  // --------------------------------------------------------------------------
+  console.log('\n--- Vector 13: Worker Invocation Correlation ---');
+
+  // Case A: Stale successful log (log completion marker is older than current service start)
+  const serviceStartTimeA = new Date(Date.now() - 120 * 1000).toISOString(); // service started 2 mins ago
+  const staleLogTimeA = new Date(Date.now() - 1800 * 1000).toISOString(); // log line is from 30 mins ago
+  fs.writeFileSync(mockLogFile, [
+    `[${staleLogTimeA}] [DLQ Runner] Worker Exit Code: 0 | Cleanup Status: 0`,
+    `[${staleLogTimeA}] [DLQ Runner] DLQ pass completed successfully (Worker Exit: 0, Cleanup Status: 0).`,
+    `[${serviceStartTimeA}] [DLQ Runner] Launching isolated DLQ worker pass on network 'edclipse_internal_net'...`
+  ].join('\n'), 'utf-8');
+
+  process.env.MOCK_SYSTEMD_START_TIME = serviceStartTimeA;
+  process.env.MOCK_SYSTEMD_STATUS = '0';
+  process.env.MOCK_SYSTEMD_RESULT = 'success';
+  process.env.MOCK_SYSTEMD_INVOCATION_ID = 'inv-stale-test-111';
+
+  let correlatedHealth = checkWorkerHealth();
+  assert('Worker health FAILS CLOSED when log completion marker is older than service start (stale log)', correlatedHealth.passed === false);
+  assert('Details explicitly flag stale log pre-dating service start', correlatedHealth.details.includes('Stale log detected'));
+
+  // Case B: Interrupted or aborted run (service exited with code 143/SIGTERM or 1, no completion marker)
+  const serviceStartTimeB = new Date(Date.now() - 60 * 1000).toISOString();
+  fs.writeFileSync(mockLogFile, [
+    `[${serviceStartTimeB}] [DLQ Runner] Launching isolated DLQ worker pass on network 'edclipse_internal_net'...`,
+    `[${serviceStartTimeB}] [DLQ Runner] Container 'edclipse_dlq_worker_123' started.`
+  ].join('\n'), 'utf-8');
+
+  process.env.MOCK_SYSTEMD_START_TIME = serviceStartTimeB;
+  process.env.MOCK_SYSTEMD_STATUS = '143';
+  process.env.MOCK_SYSTEMD_RESULT = 'exit-code';
+  process.env.MOCK_SYSTEMD_INVOCATION_ID = 'inv-interrupted-test-222';
+
+  correlatedHealth = checkWorkerHealth();
+  assert('Worker health FAILS CLOSED on interrupted run without completion marker', correlatedHealth.passed === false);
+
+  // Case C: Exit code mismatch (log claims exit 0, systemd reports ExecMainStatus=1)
+  const serviceStartTimeC = new Date(Date.now() - 30 * 1000).toISOString();
+  fs.writeFileSync(mockLogFile, [
+    `[${serviceStartTimeC}] [DLQ Runner] Launching isolated DLQ worker pass...`,
+    `[${serviceStartTimeC}] [DLQ Runner] Worker Exit Code: 0 | Cleanup Status: 0`,
+    `[${serviceStartTimeC}] [DLQ Runner] DLQ pass completed successfully (Worker Exit: 0, Cleanup Status: 0).`
+  ].join('\n'), 'utf-8');
+
+  process.env.MOCK_SYSTEMD_START_TIME = serviceStartTimeC;
+  process.env.MOCK_SYSTEMD_STATUS = '1'; // systemd says exit 1
+  process.env.MOCK_SYSTEMD_RESULT = 'exit-code';
+  process.env.MOCK_SYSTEMD_INVOCATION_ID = 'inv-mismatch-test-333';
+
+  correlatedHealth = checkWorkerHealth();
+  assert('Worker health FAILS CLOSED on exit code mismatch between log and systemd', correlatedHealth.passed === false);
+  assert('Details flag exit code mismatch', correlatedHealth.details.includes('Invocation mismatch: log worker exit code (0) does not match systemd ExecMainStatus (1)'));
+
+  // Case D: Correlated Healthy Invocation (timestamps correlate, exit code 0, systemd success)
+  process.env.MOCK_SYSTEMD_STATUS = '0';
+  process.env.MOCK_SYSTEMD_RESULT = 'success';
+  process.env.MOCK_SYSTEMD_INVOCATION_ID = 'inv-healthy-correlated-444';
+
+  correlatedHealth = checkWorkerHealth();
+  assert('Worker health PASSES when invocation timestamps, exit code, and systemd result correlate', correlatedHealth.passed === true);
+  assert('Details confirm correlated invocation ID', correlatedHealth.details.includes('correlated invocation inv-healthy-correlated-444'));
+
+  // Cleanup test environment variables
+  delete process.env.MOCK_SYSTEMD_START_TIME;
+  delete process.env.MOCK_SYSTEMD_STATUS;
+  delete process.env.MOCK_SYSTEMD_RESULT;
+  delete process.env.MOCK_SYSTEMD_INVOCATION_ID;
+  delete process.env.RESEND_API_URL;
 
   // Cleanup test artifacts
   try {
@@ -589,7 +890,7 @@ async function runTestSuite() {
   } catch {}
 
   console.log('\n================================================================');
-  console.log(`TEST SUITE 47A SUMMARY: ${passCount} PASSED, ${failCount} FAILED`);
+  console.log(`TEST SUITE 47B SUMMARY: ${passCount} PASSED, ${failCount} FAILED`);
   console.log('================================================================\n');
 
   if (failCount > 0) {

@@ -1733,3 +1733,38 @@ The following verification gates represent outstanding real-world validation req
    - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_SAFETY_REMEDIATION_REPORT.md`.
    - Deployment Recommendation: **NO-GO FOR PRODUCTION DEPLOYMENT UNTIL FOUNDER APPROVES; GO FOR STAGED WATCHDOG DEPLOYMENT READINESS**.
    - Re-engaged strict Master Rule 18 standdown. All production mutations remain blocked.
+
+## 57. Phase 4.2 Final Monitoring & Recovery Safety Gate (Directive 47B)
+
+1. **Directive 47B Governance & Boundaries**:
+   - Authorized Scope: Development, isolated testing, read-only production audit, and documentation only.
+   - Master Rule 18 Invariant: NO-GO for production deployment until Founder review and approval. Zero production systemd installations, zero production database writes, zero external notifications sent.
+   - Production Baseline: `edclipse-dlq.timer` active on 15-minute schedule (`*:0/15`). Service `edclipse-dlq.service` inactive between passes (`Result=success`, `ExecMainStatus=0`). Web container `77a2b87c1ebe` healthy (>14h uptime, 0 restarts). Financial ledger 10/10 PASS.
+2. **Operator Authentication Enforced (`scripts/recover_quarantined_dlq_job.cjs`)**:
+   - An administrator ID string alone cannot authorize DLQ mutations. Operator credentials must be supplied via `--auth-password <pass>` (verified via `bcryptjs` against `User.passwordHash`) or `--auth-token <token>` (verified against `UserSession` with `expiresAt > NOW()` and `revokedAt IS NULL`).
+   - Requires active status (`status === 'ACTIVE'`) and admin/founder role (`role === 'ADMIN'` or `superAdminClaimedAt IS NOT NULL`). Rejects missing credentials, invalid passwords, expired tokens, student accounts, and suspended admins.
+3. **Pessimistic Concurrency Locking Aligned with Fulfillment (`scripts/recover_quarantined_dlq_job.cjs`)**:
+   - Implemented CTE pessimistic locking: `PaymentDeadLetterJob` `FOR UPDATE`, `Order` `FOR UPDATE OF o`, and `Enrollment` `FOR SHARE OF e`.
+   - Perfectly serializes against `src/lib/payments/fulfillment-service-5-0.ts` (`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`).
+   - Concurrent order fulfillment (`PAID`/`FULFILLED`) or active enrollment detection aborts replay cleanly with 0 row updates and 0 audit log entries.
+4. **Resend Email Authentication & HTML Escaping (`scripts/dlq_alert_dispatcher.cjs`)**:
+   - Implemented `escapeHtml(str)` escaping `&`, `<`, `>`, `"`, and `'` across all template interpolations.
+   - Added `Authorization: Bearer ${apiKey}` header to Resend API requests via `postWithRetry` extra headers.
+   - Configurable `RESEND_API_URL` and dynamic environment getters implemented.
+   - Tested through isolated local HTTP fixture (`127.0.0.1`) verifying zero external network transmission.
+5. **Alert Delivery Failure Signals & Unconfigured Channel Fail-Closed (`scripts/dlq_alert_dispatcher.cjs`)**:
+   - Fails closed when no external channels are configured (`dispatched: false`, `configured: false`).
+   - Returns observable failure signal on dead sink; cooldown and rate-limit allocations are strictly preserved.
+6. **Worker Invocation Correlation (`scripts/dlq_watchdog.cjs`)**:
+   - Queries systemd `ActiveState`, `Result`, `ExecMainStatus`, `ExecMainStartTimestamp`, `ExecMainExitTimestamp`, and `InvocationID`.
+   - Detects and rejects stale log completion markers older than the current service invocation start.
+   - Detects interrupted/aborted worker runs and exit code mismatches between logs and systemd.
+7. **Exhaustive Automated Regression Suite (86 / 86 Assertions Green)**:
+   - Executed `tests/test_dlq_watchdog_isolated.cjs`: **86/86 assertions passed (100% green)** across all 13 vectors.
+8. **Live Production Read-Only Watchdog Audit**:
+   - Audit timestamp `2026-11-06T02:00:43.681Z`. Overall health: `HEALTHY`.
+   - 6/6 Dimensions PASS (Timer, Recency, Worker, Container, Quarantined Jobs, Financial Integrity 10/10 PASS). Correlated invocation `fbea1f62a2344cc3b0a755d70409f5f6`.
+9. **Final Operational Verdict**:
+   - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_FINAL_SAFETY_REPORT.md`.
+   - Deployment Recommendation: **NO-GO FOR PRODUCTION SYSTEMD DEPLOYMENT UNTIL FOUNDER APPROVAL; GO FOR STAGED RELEASE READINESS**.
+   - Re-engaged strict Master Rule 18 standdown.
