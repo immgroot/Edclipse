@@ -6492,3 +6492,22 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_REDESIGN_REPORT.md`
 - **Status**: **STAGE 2 DISCORD ALERT EXPERIENCE REDESIGN COMPLETE — 331/331 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**
 
+---
+
+### Phase 4.2 Motion 82: Stage 2 Discord Alert Accuracy, Operational Safety & Pre-Activation Remediation (Directive 54A)
+- **Scope & Objectives**: Fulfill Founder Directive 54A on dedicated remediation branch `fix/dlq-discord-alert-safety-directive-54a` without modifying production or activating Stage 2; remediate three GitHub review findings regarding delivery status consistency, unsupported downstream operational claims, and disruptive command guidance:
+  1. Status consistency & fail-closed resolution (Remediation A): Resolved contradictory `🔴 ACTIVE` status on successful delivery tests by introducing `🟢 VERIFIED` status. Enforced `🟢 RESOLVED` for confirmed recoveries, `🔴 TEST FAILED` for failed delivery tests, and `ℹ️ INFORMATIONAL` for generic notices. Fixed fail-closed logic so checks with `passed: false` or errors can never be represented as successful or resolved. Prevented generic `INFO` alerts from asserting `"System confirmed healthy"`.
+  2. Elimination of unsupported operational claims (Remediation B): Overhauled `DIMENSION_METADATA` across all 6 dimensions. Separated observed telemetry facts from potential downstream consequences. Replaced speculative statements with conditional language (e.g. explicitly noting that real-time payment availability is not verified by `TIMER_STATUS`, downstream reconciliation state is unverified by `FINANCIAL_INTEGRITY`, and specific student enrollment impact is unknown until quarantined payloads are inspected). Recovery descriptions now reflect only what was actually verified.
+  3. Safe operational guidance & privacy protection (Remediation C): Eliminated disruptive commands (`docker rm -f`, `systemctl enable --now`, ungated DLQ replays). Defaulted all operator recommendations to read-only diagnostics (`systemctl status`, `journalctl -n 50 --no-pager`, `tail -n 100`, read-only inspection). Gated all intervention, replay, container deletion, or mutation behind explicit Founder authorization and approved runbooks under Master Rule 18. Removed data-exposing SQL queries (`SELECT * FROM "Order"`).
+  4. Test suite expansion: Added Section 10 to `tests/test_dlq_alert_dispatcher_stage2.cjs` (53 new assertions), bringing dispatcher test count to 158 passed. Full verification harness: **384 / 384 assertions green (100% PASS)** across dispatcher (158), isolated watchdog (97), and fault injection (129).
+  5. Cryptographic provenance: Recalculated normalized LF SHA-256 for `scripts/dlq_alert_dispatcher.cjs` (`4771f6a37f7b3dfdb02309bcac3c5e992098178ef99d443be74b0e2611e5dafd`) and synchronized `PINNED_DISPATCHER_SHA256` in `scripts/activate_dlq_watchdog_stage2.sh`.
+  6. Master Rule 18 Standdown: Stage 1 watchdog continues in production on `--no-alert`. Zero production mutations; zero credentials created on VPS; zero external notifications transmitted; zero real Discord messages sent.
+- **Target Surfaces**: `scripts/dlq_alert_dispatcher.cjs`, `scripts/activate_dlq_watchdog_stage2.sh`, `tests/test_dlq_alert_dispatcher_stage2.cjs`, `EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_ACCURACY_REMEDIATION_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_ACCURACY_REMEDIATION_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `fix/dlq-discord-alert-safety-directive-54a`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >25h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with `--no-alert`)
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_ACCURACY_REMEDIATION_REPORT.md`
+- **Status**: **STAGE 2 DISCORD ALERT ACCURACY & SAFETY REMEDIATION COMPLETE — 384/384 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+

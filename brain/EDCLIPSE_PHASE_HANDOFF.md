@@ -2918,3 +2918,34 @@ Key Accomplishments:
    - Master Rule 18 standdown strictly re-engaged.
    - Production Baseline: Stage 1 observation mode active on Contabo VPS (`169.58.74.10`); both timers enabled/active; `edclipse_web` healthy with 0 restarts and HTTPS 200 OK; financial ledger 10/10 PASS on live PostgreSQL.
    - Deployment Decision: **STAGE 2 DISCORD ALERT EXPERIENCE REDESIGN COMPLETE — 331/331 TESTS GREEN — HELD PENDING SEPARATE FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.
+
+---
+
+## 80. Phase 4.2 Stage 2 Discord Alert Accuracy & Safety Remediation Handoff (Directive 54A)
+
+1. **Directive 54A Authorization & Mandatory Invariants**:
+   - Authorized Scope: Targeted development and testing on dedicated branch `fix/dlq-discord-alert-safety-directive-54a`.
+   - Core Invariant: "Production authorization NOT GRANTED; Stage 2 activation strictly PROHIBITED; do not merge directly into main; keep production watchdog running in Stage 1 observation-only mode (`--no-alert`). Zero production systemd mutations. Zero external notification delivery. Maintain Master Rule 18 standdown."
+   - Objective: Eliminate delivery test status contradictions, remove speculative operational claims, gate disruptive actions behind Founder approval, and verify full 384-test battery.
+
+2. **Completed Architecture & UX Deliverables**:
+   - Status Consistency: Implemented positive `🟢 VERIFIED` status badge on successful delivery tests; enforced `🟢 RESOLVED` for verified recoveries, `🔴 TEST FAILED` for test errors, and `ℹ️ INFORMATIONAL` for general notices.
+   - Fail-Closed Gate: Errored recovery attempts (`passed: false` or error) fail closed to `🔴 ACTIVE` with Red color; delivery tests cannot masquerade as recovery.
+   - Evidence-Based Metadata: Overhauled all six monitoring dimensions in `DIMENSION_METADATA`. Separated observed telemetry facts from conditional potential consequences. Removed unsupported claims regarding payment gateways, automatic reconciliation halting, and definitive student access delays.
+   - Safe Read-Only Operational Guidance: Removed disruptive commands (`docker rm -f`, `systemctl enable --now`, ungated DLQ replays). Defaulted recommendations to non-invasive diagnostics (`systemctl status`, `journalctl -n 50 --no-pager`, `tail -n 100`, read-only inspection). Gated state changes behind Founder authorization and approved runbooks. Removed customer data queries (`SELECT * FROM "Order"`).
+   - Character Boundary & Privacy Enforcement: Discord limits strictly enforced ($\ll 6000$ chars, title $\le 256$, description $\le 4096$, fields $\le 25$); deep recursive secret redaction covers all elements.
+
+3. **Test Battery Totals & Provenance Synchronization**:
+   - `tests/test_dlq_alert_dispatcher_stage2.cjs`: **158 / 158 PASS** (Section 10 added 53 new assertions).
+   - `tests/test_dlq_watchdog_isolated.cjs`: **97 / 97 PASS**.
+   - `tests/test_watchdog_stage2_fault_injection.sh`: **129 / 129 PASS**.
+   - Cumulative Harness: **384 / 384 tests green (100% PASS)**.
+   - Pinned Checksum Updated: `scripts/activate_dlq_watchdog_stage2.sh` updated with LF hash of `scripts/dlq_alert_dispatcher.cjs`: `4771f6a37f7b3dfdb02309bcac3c5e992098178ef99d443be74b0e2611e5dafd`.
+
+4. **Deliverable Report**:
+   - `EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_ACCURACY_REMEDIATION_REPORT.md` (root, `brain/`, and artifact).
+
+5. **Operational Recommendation & Standdown**:
+   - Master Rule 18 standdown strictly re-engaged.
+   - Dedicated Branch: `fix/dlq-discord-alert-safety-directive-54a` created, tested, committed, pushed to `origin`, and PR opened.
+   - Deployment Decision: **STAGE 2 DISCORD ALERT ACCURACY & SAFETY REMEDIATION COMPLETE — 384/384 TESTS GREEN — HELD IN PR PENDING SEPARATE FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.

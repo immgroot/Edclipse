@@ -429,90 +429,91 @@ const DIMENSION_METADATA = {
     component: 'DLQ Background Timer (edclipse-dlq.timer)',
     service: 'edclipse-dlq.timer',
     problemTitle: 'Scheduled DLQ Queue Timer Inactive or Disabled',
-    incidentTitle: 'DLQ Timer Failure — Automatic Retries Halted',
-    explanation: 'The systemd timer governing scheduled DLQ background worker execution is inactive or disabled. Scheduled webhook retry evaluations will not trigger automatically until the timer is restored.',
-    recoveryExplanation: 'The DLQ systemd timer has returned to the active and enabled state. Scheduled queue evaluations have resumed.',
-    operationalImpact: 'Delayed DLQ execution. Webhook payments requiring background retry remain queued until the timer is restored. Direct real-time payments are unaffected.',
-    recoveryImpact: 'Normal scheduled background retry cadence restored.',
+    incidentTitle: 'DLQ Timer Inactive — Scheduled Triggers Suspended',
+    explanation: 'The systemd timer governing scheduled DLQ background worker execution (edclipse-dlq.timer) is inactive or disabled.',
+    recoveryExplanation: 'The systemd timer unit (edclipse-dlq.timer) is confirmed active and enabled. Scheduled timer triggers are armed in systemd.',
+    operationalImpact: 'Observed: Background DLQ timer is down. Potential impact: If webhook retries are pending, their scheduled execution will not trigger automatically until the timer is restored. Real-time payment processing availability is not verified by this dimension.',
+    recoveryImpact: 'Scheduled background trigger armed. Downstream worker execution recency is evaluated separately.',
     recommendedActions: [
-      'Inspect timer status: systemctl status edclipse-dlq.timer',
-      'Check timer logs: journalctl -u edclipse-dlq.timer -n 50',
-      'Re-enable timer: sudo systemctl enable --now edclipse-dlq.timer'
+      'Inspect timer unit status: systemctl status edclipse-dlq.timer',
+      'Review recent timer journal logs: journalctl -u edclipse-dlq.timer -n 50 --no-pager',
+      'Verify systemd timer schedules: systemctl list-timers edclipse-dlq.timer',
+      'If remediation is required, consult the approved runbook under separate founder authorization.'
     ]
   },
   EXECUTION_RECENCY: {
     component: 'DLQ Execution Schedule & Recency',
     service: 'edclipse-dlq.timer / dlq_worker',
-    problemTitle: 'DLQ Worker Execution Window Missed',
-    incidentTitle: 'DLQ Worker Execution Stalled (>20m Since Completion)',
-    explanation: 'The DLQ worker has not completed a scheduled execution within the required 20-minute threshold. The worker may be hung, skipped, or failing before completion.',
-    recoveryExplanation: 'The DLQ worker completed an execution recently. Processing cadence is back within the normal 20-minute window.',
-    operationalImpact: 'Delayed processing of pending dead-letter webhook jobs. Retries are delayed beyond scheduled intervals.',
-    recoveryImpact: 'Queue execution cadence normalized.',
+    problemTitle: 'DLQ Worker Execution Threshold Exceeded',
+    incidentTitle: 'DLQ Worker Execution Stalled (>20m Since Last Completion)',
+    explanation: 'The DLQ worker has not logged a completed execution marker within the configured 20-minute threshold. The worker may be delayed, aborted, or failing prior to logging completion.',
+    recoveryExplanation: 'A completed execution marker was observed in dlq_worker.log within the 20-minute threshold window.',
+    operationalImpact: 'Observed: DLQ worker run recency threshold exceeded. Potential impact: If pending dead-letter jobs exist, their processing may be delayed. Queue depth and payment state require independent inspection.',
+    recoveryImpact: 'Worker completion observed within 20-minute threshold. Queue clearance is evaluated separately.',
     recommendedActions: [
       'Check DLQ service status: systemctl status edclipse-dlq.service',
-      'Inspect worker logs: tail -n 100 /home/edclipse/Edclipse/logs/dlq_worker.log',
-      'Verify timer activation: systemctl list-timers edclipse-dlq.timer'
+      'Inspect worker execution log: tail -n 100 /home/edclipse/Edclipse/logs/dlq_worker.log',
+      'Verify active timer triggers: systemctl list-timers edclipse-dlq.timer'
     ]
   },
   WORKER_HEALTH: {
     component: 'DLQ Worker Process (edclipse-dlq.service)',
     service: 'edclipse-dlq.service',
-    problemTitle: 'DLQ Worker Process Execution Failure',
-    incidentTitle: 'DLQ Worker Terminated with Error Status',
-    explanation: 'The DLQ worker process exited with a failure status or encountered an unhandled error during queue processing.',
-    recoveryExplanation: 'The DLQ worker executed and terminated cleanly with exit status 0.',
-    operationalImpact: 'Incomplete queue pass. One or more pending webhook retry jobs failed to process in this run.',
-    recoveryImpact: 'Worker process operating normally.',
+    problemTitle: 'DLQ Worker Service Abnormal Termination',
+    incidentTitle: 'DLQ Worker Terminated with Non-Zero Exit Status',
+    explanation: 'The systemd service edclipse-dlq.service exited with a non-zero status code or an abnormal systemd result state during its most recent invocation.',
+    recoveryExplanation: 'The DLQ worker service completed its most recent execution with exit status 0 (Result=success).',
+    operationalImpact: 'Observed: Worker process failure during last invocation. Potential impact: If jobs were being processed, the active queue pass was interrupted. Job retry states and database connectivity require verification.',
+    recoveryImpact: 'Most recent worker invocation completed with exit status 0. Subsequent queue passes will evaluate pending jobs.',
     recommendedActions: [
-      'Inspect failure logs: journalctl -u edclipse-dlq.service -n 100 --no-pager',
-      'Review worker logs: tail -n 100 /home/edclipse/Edclipse/logs/dlq_worker.log',
-      'Verify database connectivity and container dependencies.'
+      'Inspect failure journal logs: journalctl -u edclipse-dlq.service -n 100 --no-pager',
+      'Review worker log output: tail -n 100 /home/edclipse/Edclipse/logs/dlq_worker.log',
+      'Verify container dependencies via read-only inspection: docker ps -a --filter name=edclipse_dlq'
     ]
   },
   CONTAINER_CLEANUP: {
     component: 'Docker Ephemeral Container Lifecycle',
     service: 'docker / edclipse_dlq',
-    problemTitle: 'Residual or Leaked Ephemeral Worker Container',
-    incidentTitle: 'DLQ Worker Container Cleanup Failure / Leak',
-    explanation: 'An ephemeral DLQ container remained stopped, hung, or orphaned after execution finished instead of being removed automatically.',
-    recoveryExplanation: 'Residual container cleanup verified. Zero orphaned or stopped DLQ containers remain on the host.',
-    operationalImpact: 'Host resource leak risk. Lingering containers consume Docker namespaces and disk space if uncollected.',
-    recoveryImpact: 'Host container namespaces clean.',
+    problemTitle: 'Residual Ephemeral DLQ Container Detected',
+    incidentTitle: 'DLQ Ephemeral Container Not Removed Post-Execution',
+    explanation: 'One or more Docker containers matching the DLQ worker naming filter were detected in stopped, exited, or dead state outside of an active execution window.',
+    recoveryExplanation: 'Host Docker inspection confirmed 0 residual or uncollected DLQ worker containers.',
+    operationalImpact: 'Observed: Uncollected container on host. Potential impact: Accumulation of residual containers could consume Docker namespace resources and disk space over time. Core web service is not immediately affected.',
+    recoveryImpact: 'No residual worker containers detected on Docker host.',
     recommendedActions: [
-      'Inspect containers: docker ps -a --filter name=edclipse_dlq',
-      'Check container status: docker inspect <container_id>',
-      'Remove orphaned containers: docker rm -f <container_id>'
+      'Inspect container list (read-only): docker ps -a --filter name=edclipse_dlq',
+      'Inspect container state: docker inspect <container_id> --format "{{.State.Status}} (ExitCode: {{.State.ExitCode}})"',
+      'If container removal is necessary, follow the approved maintenance runbook under separate founder authorization. Do not execute disruptive removals directly.'
     ]
   },
   QUARANTINED_JOBS: {
     component: 'Quarantined DLQ Jobs Ledger',
     service: 'PostgreSQL / DLQJob',
-    problemTitle: 'Exhausted DLQ Jobs Quarantined for Manual Review',
-    incidentTitle: 'Payment Webhook Jobs Quarantined (Max Retries Exceeded)',
-    explanation: 'One or more payment webhook events exceeded maximum automatic retry attempts (3 retries) and were moved to quarantined status (EXHAUSTED_QUARANTINED).',
-    recoveryExplanation: 'All quarantined DLQ jobs have been resolved or replayed. Quarantined queue count is 0.',
-    operationalImpact: 'Payment or enrollment reconciliation requires manual operator investigation. Student course access may be delayed until resolved.',
-    recoveryImpact: 'All dead-letter jobs resolved.',
+    problemTitle: 'DLQ Jobs Quarantined After Exhausting Retries',
+    incidentTitle: 'Dead-Letter Webhook Jobs Quarantined (Max Retries Exceeded)',
+    explanation: 'One or more dead-letter jobs reached status EXHAUSTED_QUARANTINED in the PaymentDeadLetterJob table after exhausting automated retry attempts.',
+    recoveryExplanation: 'Zero jobs currently hold status EXHAUSTED_QUARANTINED in the PaymentDeadLetterJob table.',
+    operationalImpact: 'Observed: Quarantined jobs detected in database. Potential impact: Webhook events that exhausted retries require manual inspection. Specific student enrollment or payment effect is unknown until payloads are audited.',
+    recoveryImpact: 'No jobs currently in EXHAUSTED_QUARANTINED state. Existing resolved or pending jobs remain governed by their respective lifecycles.',
     recommendedActions: [
-      'Inspect quarantined jobs: node scripts/dlq_recovery.cjs --list-quarantined',
-      'Review order and payment attempt details in database.',
-      'Replay authorized jobs using recovery CLI with founder authorization.'
+      'List quarantined jobs (read-only): node scripts/dlq_recovery.cjs --list-quarantined',
+      'Inspect job error details and metadata in read-only audit view.',
+      'Do not replay or mutate jobs without separate founder authorization and an approved runbook under Master Rule 18.'
     ]
   },
   FINANCIAL_INTEGRITY: {
     component: 'Double-Entry Ledger & Enrollment Immutability',
     service: 'PostgreSQL / Orders & Ledger',
-    problemTitle: 'Financial Integrity Assertion Discrepancy Detected',
-    incidentTitle: 'CRITICAL: Financial Ledger / Enrollment Invariant Failure',
-    explanation: 'Programmatic financial verification detected an invariant discrepancy in ledger balances, settled lines, or student enrollments.',
-    recoveryExplanation: 'Financial integrity assertions passed 10/10 green. Ledger, enrollment, and wallet invariants verified.',
-    operationalImpact: 'CRITICAL: Potential ledger drift, duplicate enrollment, or unverified order status. Automatic reconciliation is halted.',
-    recoveryImpact: 'Ledger and enrollment integrity intact.',
+    problemTitle: 'Financial Integrity Assertion Discrepancy',
+    incidentTitle: 'Financial Ledger / Enrollment Invariant Discrepancy',
+    explanation: 'Automated invariant verification in verify_financial_integrity.cjs detected a discrepancy or failed to complete across one or more checks.',
+    recoveryExplanation: 'All 10 financial invariant checks in verify_financial_integrity.cjs completed with passing status on the live database.',
+    operationalImpact: 'Observed: Invariant verification failure. Potential impact: Discrepancy detected in ledger balances, settled lines, or enrollment consistency. Business and payment status require immediate read-only audit. Downstream reconciliation state is unverified.',
+    recoveryImpact: 'All 10 automated financial integrity assertions verified passing. Continuous transaction consistency requires ongoing observation.',
     recommendedActions: [
-      'Run diagnostic verification: node scripts/verify_financial_integrity.cjs',
-      'Inspect recent orders: SELECT * FROM "Order" ORDER BY "createdAt" DESC LIMIT 10;',
-      'Engage Master Rule 18 standdown. Zero mutations without founder review.'
+      'Execute diagnostic check in read-only mode: node scripts/verify_financial_integrity.cjs',
+      'Review invariant check breakdown and discrepancy details from diagnostic output.',
+      'Engage Master Rule 18 standdown immediately. Zero database writes, schema changes, or payment mutations without explicit founder authorization.'
     ]
   },
   DLQ_DELIVERY_TEST: {
@@ -521,9 +522,9 @@ const DIMENSION_METADATA = {
     problemTitle: 'Monitoring Outbound Delivery Test',
     incidentTitle: 'Monitoring Connection Verified',
     explanation: 'Authorized synthetic operational ping testing outbound webhook delivery from the EDCLIPSE DLQ Watchdog to Discord.',
-    recoveryExplanation: 'Monitoring delivery test successful.',
-    operationalImpact: 'None. Synthetic operational test verified successfully.',
-    recoveryImpact: 'None.',
+    recoveryExplanation: 'Monitoring delivery test verified.',
+    operationalImpact: 'None. Synthetic delivery test verified outbound connectivity.',
+    recoveryImpact: 'None. Outbound connectivity established.',
     recommendedActions: [
       'None required. Outbound notification connectivity verified.'
     ]
@@ -616,20 +617,35 @@ function resolveDimensionKey(category, entityId) {
  * and deterministic guidance across all 6 dimensions.
  */
 function formatDiscordPayload(payload) {
-  const isResolved = payload.status === 'RESOLVED';
   const isDeliveryTest = payload.category === 'DLQ_DELIVERY_TEST' || payload.title === 'Stage 2 Controlled Outbound Delivery Verification';
   const severity = (payload.severity || 'WARNING').toUpperCase();
+
+  // Failed or errored checks must never be represented as successful
+  const hasFailedDetails = Boolean(
+    payload.status === 'FAILED' ||
+    (payload.details && typeof payload.details === 'object' && payload.details.passed === false) ||
+    payload.error
+  );
+
+  const isDeliveryTestSuccess = isDeliveryTest && !hasFailedDetails && severity !== 'CRITICAL' && severity !== 'HIGH';
+  const isDeliveryTestFailed = isDeliveryTest && (hasFailedDetails || severity === 'CRITICAL' || severity === 'HIGH');
+
+  // Recovery must be explicitly RESOLVED and NOT have failed details, and cannot be a delivery test
+  const isResolved = payload.status === 'RESOLVED' && !hasFailedDetails && !isDeliveryTest;
 
   // Visual State Determination
   let visualState = 'WARNING';
   let color = 16096779; // Amber (0xF59E0B)
 
-  if (isResolved || isDeliveryTest || severity === 'INFO') {
+  if (isDeliveryTestSuccess || isResolved) {
     visualState = 'SUCCESS';
     color = 3066993; // Green (0x2ECC71)
-  } else if (severity === 'CRITICAL') {
+  } else if (severity === 'CRITICAL' || severity === 'HIGH' || isDeliveryTestFailed) {
     visualState = 'CRITICAL';
     color = 15548997; // Red (0xED4245)
+  } else if (severity === 'INFO') {
+    visualState = 'INFO';
+    color = 3066993; // Green (0x2ECC71)
   }
 
   const dimKey = resolveDimensionKey(payload.category, payload.entityId);
@@ -637,8 +653,10 @@ function formatDiscordPayload(payload) {
 
   // Determine Title
   let embedTitle = '';
-  if (isDeliveryTest) {
+  if (isDeliveryTestSuccess) {
     embedTitle = '🟢 Monitoring Connection Verified';
+  } else if (isDeliveryTestFailed) {
+    embedTitle = '🔴 Incident: Outbound Delivery Test Failed';
   } else if (isResolved) {
     const comp = meta ? meta.component : (payload.entityId || payload.category || 'DLQ Component');
     embedTitle = `🟢 ${comp}: Operational Recovery Confirmed`;
@@ -652,10 +670,12 @@ function formatDiscordPayload(payload) {
 
   // Determine Description (Human explanation)
   let description = '';
-  if (isDeliveryTest) {
+  if (isDeliveryTestSuccess) {
     description = meta ? meta.explanation : 'Authorized synthetic operational ping testing outbound webhook delivery from the EDCLIPSE DLQ Watchdog to Discord.';
+  } else if (isDeliveryTestFailed) {
+    description = 'Synthetic operational delivery test encountered an error or failed to verify outbound connectivity.';
   } else if (isResolved) {
-    description = meta ? meta.recoveryExplanation : (payload.message || 'Operational health restored.');
+    description = meta ? meta.recoveryExplanation : (payload.message || 'Operational check returned to passing threshold.');
   } else if (meta) {
     description = meta.explanation;
   } else {
@@ -665,42 +685,74 @@ function formatDiscordPayload(payload) {
   // Component Name
   const componentName = meta ? meta.component : (payload.entityId || payload.category || 'DLQ Operational Watchdog Subsystem');
 
-  // Operational Impact (Only verified facts, never speculative)
+  // Operational Impact (Separate observed facts from potential consequences)
   let operationalImpact = '';
-  if (isDeliveryTest) {
-    operationalImpact = meta ? meta.operationalImpact : 'None. Synthetic operational test verified successfully.';
+  if (isDeliveryTestSuccess) {
+    operationalImpact = meta ? meta.operationalImpact : 'None. Synthetic operational test verified outbound connectivity.';
+  } else if (isDeliveryTestFailed) {
+    operationalImpact = 'Synthetic test failure. External alerting delivery pipeline requires inspection.';
   } else if (isResolved) {
-    operationalImpact = meta ? meta.recoveryImpact : 'Normal operations restored.';
+    operationalImpact = meta ? meta.recoveryImpact : 'Monitored health check returned to passing threshold.';
   } else if (meta) {
     operationalImpact = meta.operationalImpact;
   } else {
-    operationalImpact = 'Unverified operational state. Review diagnostic output.';
+    operationalImpact = 'Unverified operational state. Review diagnostic output to assess potential impact.';
   }
 
-  // Action Required / Recommended Investigation
+  // Action Required / Recommended Investigation / Immediate Recommended Action
   let actionHeading = 'Action Required';
   let actionValue = 'None required.';
-  if (isDeliveryTest || isResolved || visualState === 'SUCCESS') {
+  if (isDeliveryTestSuccess) {
     actionHeading = 'Action Required';
-    actionValue = 'None required. System confirmed healthy.';
+    actionValue = 'None required. Outbound notification connectivity verified.';
+  } else if (isDeliveryTestFailed) {
+    actionHeading = 'Immediate Recommended Action';
+    actionValue = '1. Inspect outbound alert dispatcher logs: `tail -n 100 /home/edclipse/Edclipse/logs/dlq_watchdog.log`\n2. Verify webhook URL configuration and network egress.';
+  } else if (isResolved) {
+    actionHeading = 'Action Required';
+    actionValue = 'None required. Monitored health check returned to passing threshold.';
   } else if (visualState === 'CRITICAL') {
     actionHeading = 'Immediate Recommended Action';
     actionValue = meta
       ? meta.recommendedActions.map((a, i) => `${i + 1}. ${a}`).join('\n')
-      : '1. Inspect watchdog logs: `tail -n 100 /home/edclipse/Edclipse/logs/dlq_watchdog.log`\n2. Verify systemd and container health.';
-  } else {
+      : '1. Inspect watchdog logs (read-only): `tail -n 100 /home/edclipse/Edclipse/logs/dlq_watchdog.log`\n2. Check systemd unit status: `systemctl status edclipse-dlq-watchdog.service`\n3. Read-only diagnostic investigation only. Any remediation requires separate founder authorization.';
+  } else if (visualState === 'WARNING') {
     actionHeading = 'Recommended Investigation';
     actionValue = meta
       ? meta.recommendedActions.map((a, i) => `${i + 1}. ${a}`).join('\n')
-      : '1. Inspect watchdog logs: `tail -n 100 /home/edclipse/Edclipse/logs/dlq_watchdog.log`';
+      : '1. Inspect watchdog logs (read-only): `tail -n 100 /home/edclipse/Edclipse/logs/dlq_watchdog.log`\n2. Consult approved runbook under founder authorization.';
+  } else {
+    actionHeading = 'Action Required';
+    actionValue = 'None required. Informational notice for operator awareness.';
   }
 
   // Technical Details
   const technicalDetails = formatTechnicalDetails(payload.details || payload.message);
 
   // Status and Severity Badges
+  // Consistency Invariants:
+  // - Successful delivery test: 🟢 VERIFIED
+  // - Failed delivery test: 🔴 TEST FAILED
+  // - Confirmed recovery: 🟢 RESOLVED
+  // - Active critical incident: 🔴 ACTIVE
+  // - Active warning incident: 🟡 ACTIVE
+  // - Generic informational: ℹ️ INFORMATIONAL
+  let statusBadge = '🔴 ACTIVE';
+  if (isDeliveryTestSuccess) {
+    statusBadge = '🟢 VERIFIED';
+  } else if (isDeliveryTestFailed) {
+    statusBadge = '🔴 TEST FAILED';
+  } else if (isResolved) {
+    statusBadge = '🟢 RESOLVED';
+  } else if (visualState === 'CRITICAL') {
+    statusBadge = '🔴 ACTIVE';
+  } else if (visualState === 'WARNING') {
+    statusBadge = '🟡 ACTIVE';
+  } else {
+    statusBadge = 'ℹ️ INFORMATIONAL';
+  }
+
   const severityBadge = visualState === 'CRITICAL' ? '🔴 CRITICAL' : visualState === 'WARNING' ? '🟡 WARNING' : '🟢 INFO';
-  const statusBadge = isResolved ? '🟢 RESOLVED' : '🔴 ACTIVE';
 
   // Construct Fields
   const fields = [

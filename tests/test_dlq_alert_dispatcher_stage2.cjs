@@ -492,6 +492,8 @@ async function runStage2TestSuite() {
   });
   assert('Delivery test produces Green color (3066993)', deliveryTestPayload.embeds[0].color === 3066993);
   assert('Delivery test title is "🟢 Monitoring Connection Verified"', deliveryTestPayload.embeds[0].title === '🟢 Monitoring Connection Verified');
+  assert('Delivery test status field is 🟢 VERIFIED', deliveryTestPayload.embeds[0].fields.some(f => f.name === 'Status' && f.value.includes('VERIFIED')));
+  assert('Delivery test status is NOT 🔴 ACTIVE', !deliveryTestPayload.embeds[0].fields.some(f => f.name === 'Status' && f.value.includes('ACTIVE')));
   assert('Delivery test Action Required is "None required. Outbound notification connectivity verified."', deliveryTestPayload.embeds[0].fields.some(f => f.name === 'Action Required' && f.value.includes('None required')));
   assert('Delivery test content push banner is present', deliveryTestPayload.content.includes('[INFO] Monitoring Connection Verified'));
 
@@ -655,6 +657,117 @@ async function runStage2TestSuite() {
     message: 'Timer inactive'
   });
   assert('Generic webhook formatting backward compatible (raw payload)', genericPayload.category === 'DLQ_TIMER_STATUS');
+
+  // --------------------------------------------------------------------------
+  // SECTION 10: DIRECTIVE 54A OPERATIONAL SAFETY & ACCURACY INVARIANTS
+  // --------------------------------------------------------------------------
+  console.log('\n--- Section 10: Directive 54A Operational Safety & Status Invariants ---');
+
+  // 10.1: Successful Delivery Test Status (🟢 VERIFIED)
+  const dtSuccess = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_DELIVERY_TEST',
+    severity: 'INFO',
+    title: 'Stage 2 Controlled Outbound Delivery Verification',
+    message: 'Authorized synthetic verification ping',
+    status: 'ACTIVE'
+  });
+  assert('Successful delivery test displays 🟢 VERIFIED status', dtSuccess.embeds[0].fields.some(f => f.name === 'Status' && f.value === '🟢 VERIFIED'));
+  assert('Successful delivery test color is Green (3066993)', dtSuccess.embeds[0].color === 3066993);
+
+  // 10.2: Confirmed Recovery Status (🟢 RESOLVED)
+  const recovEvent = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_TIMER_STATUS',
+    severity: 'INFO',
+    title: 'DLQ TIMER_STATUS RESOLVED: Operational health restored',
+    message: 'Watchdog confirmed recovery for TIMER_STATUS',
+    details: { dimension: 'TIMER_STATUS', passed: true },
+    status: 'RESOLVED'
+  });
+  assert('Confirmed recovery displays 🟢 RESOLVED status', recovEvent.embeds[0].fields.some(f => f.name === 'Status' && f.value === '🟢 RESOLVED'));
+  assert('Confirmed recovery Action Required reflects passing threshold without claiming total health', recovEvent.embeds[0].fields.some(f => f.name === 'Action Required' && f.value.includes('passing threshold') && !f.value.includes('System confirmed healthy')));
+
+  // 10.3: Active Incidents Status (🔴 ACTIVE / 🟡 ACTIVE)
+  const activeCrit = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_TIMER_STATUS',
+    severity: 'CRITICAL',
+    title: 'Timer failed',
+    message: 'Timer inactive',
+    status: 'ACTIVE'
+  });
+  assert('Active critical incident displays 🔴 ACTIVE status', activeCrit.embeds[0].fields.some(f => f.name === 'Status' && f.value === '🔴 ACTIVE'));
+
+  const activeWarn = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_EXECUTION_RECENCY',
+    severity: 'WARNING',
+    title: 'Recency warning',
+    message: 'Recency exceeded',
+    status: 'ACTIVE'
+  });
+  assert('Active warning incident displays 🟡 ACTIVE status', activeWarn.embeds[0].fields.some(f => f.name === 'Status' && f.value === '🟡 ACTIVE'));
+
+  // 10.4: Errored Recovery Fails Closed (Never Represented as Successful)
+  const falseRecovery = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_WORKER_HEALTH',
+    severity: 'CRITICAL',
+    title: 'Fake recovery',
+    message: 'Failed worker claiming resolved',
+    details: { dimension: 'WORKER_HEALTH', passed: false, exitCode: 1 },
+    status: 'RESOLVED'
+  });
+  assert('Failed check with RESOLVED status fails closed and is NOT marked 🟢 RESOLVED', !falseRecovery.embeds[0].fields.some(f => f.name === 'Status' && f.value === '🟢 RESOLVED'));
+  assert('Failed check with RESOLVED status has Red color (15548997)', falseRecovery.embeds[0].color === 15548997);
+  assert('Failed check with RESOLVED status is marked 🔴 ACTIVE', falseRecovery.embeds[0].fields.some(f => f.name === 'Status' && f.value === '🔴 ACTIVE'));
+
+  // 10.5: Failed Delivery Test Fails Closed
+  const failedDeliveryTest = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_DELIVERY_TEST',
+    severity: 'CRITICAL',
+    title: 'Stage 2 Controlled Outbound Delivery Verification',
+    message: 'Webhook endpoint returned HTTP 500',
+    details: { passed: false, error: 'HTTP 500' },
+    status: 'FAILED'
+  });
+  assert('Failed delivery test displays 🔴 TEST FAILED status', failedDeliveryTest.embeds[0].fields.some(f => f.name === 'Status' && f.value === '🔴 TEST FAILED'));
+  assert('Failed delivery test color is Red (15548997)', failedDeliveryTest.embeds[0].color === 15548997);
+  assert('Failed delivery test title is 🔴 Incident: Outbound Delivery Test Failed', failedDeliveryTest.embeds[0].title.includes('Delivery Test Failed'));
+
+  // 10.6: Generic INFO Does NOT Claim Total System Health
+  const genericInfo = formatWebhookPayload(testDiscordWebhook, {
+    category: 'SYSTEM_MAINTENANCE_NOTICE',
+    severity: 'INFO',
+    title: 'Scheduled Maintenance Notice',
+    message: 'Routine informational notice',
+    status: 'ACTIVE'
+  });
+  assert('Generic INFO displays ℹ️ INFORMATIONAL status', genericInfo.embeds[0].fields.some(f => f.name === 'Status' && f.value === 'ℹ️ INFORMATIONAL'));
+  assert('Generic INFO does NOT assert "System confirmed healthy"', !genericInfo.embeds[0].fields.some(f => f.value && f.value.includes('System confirmed healthy')));
+  assert('Generic INFO Action Required is operator awareness', genericInfo.embeds[0].fields.some(f => f.name === 'Action Required' && f.value.includes('Informational notice for operator awareness')));
+
+  // 10.7: Audit Metadata - Elimination of Unsupported Operational Claims
+  const tsMeta = DIMENSION_METADATA.TIMER_STATUS;
+  assert('TIMER_STATUS does NOT claim direct real-time payments are unaffected', !tsMeta.operationalImpact.includes('Direct real-time payments are unaffected'));
+  assert('TIMER_STATUS does NOT claim automatic retries halted in title', !tsMeta.incidentTitle.includes('Automatic Retries Halted'));
+  assert('TIMER_STATUS notes real-time payment availability is not verified by this dimension', tsMeta.operationalImpact.includes('Real-time payment processing availability is not verified by this dimension'));
+
+  const fiMeta = DIMENSION_METADATA.FINANCIAL_INTEGRITY;
+  assert('FINANCIAL_INTEGRITY does NOT claim automatic reconciliation is halted', !fiMeta.operationalImpact.includes('Automatic reconciliation is halted'));
+  assert('FINANCIAL_INTEGRITY states downstream reconciliation state is unverified', fiMeta.operationalImpact.includes('Downstream reconciliation state is unverified'));
+
+  const qjMeta = DIMENSION_METADATA.QUARANTINED_JOBS;
+  assert('QUARANTINED_JOBS does NOT claim student course access is definitely delayed', !qjMeta.operationalImpact.includes('Student course access may be delayed until resolved'));
+  assert('QUARANTINED_JOBS does NOT claim all dead-letter jobs resolved in recovery impact', !qjMeta.recoveryImpact.includes('All dead-letter jobs resolved'));
+
+  const erMeta = DIMENSION_METADATA.EXECUTION_RECENCY;
+  assert('EXECUTION_RECENCY uses conditional language ("may be delayed")', erMeta.operationalImpact.includes('may be delayed'));
+
+  // 10.8: Audit Metadata - Safe Operational Guidance (No Disruptive Commands)
+  for (const [key, meta] of Object.entries(DIMENSION_METADATA)) {
+    const actionsJoined = (meta.recommendedActions || []).join(' ');
+    assert(`Dimension ${key} does NOT recommend docker rm -f`, !actionsJoined.includes('docker rm -f'));
+    assert(`Dimension ${key} does NOT recommend systemctl enable --now`, !actionsJoined.includes('systemctl enable --now'));
+    assert(`Dimension ${key} does NOT recommend ungated DLQ replay`, !actionsJoined.includes('Replay authorized jobs using recovery CLI with founder authorization'));
+    assert(`Dimension ${key} does NOT contain SQL queries exposing customer data`, !actionsJoined.includes('SELECT * FROM "Order"'));
+  }
 
   // Clean test dir
   try {

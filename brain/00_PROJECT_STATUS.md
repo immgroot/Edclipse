@@ -2201,3 +2201,40 @@ The following verification gates represent outstanding real-world validation req
    - Recalculated LF SHA-256 for `scripts/dlq_alert_dispatcher.cjs` (`7368dd72c355894d8ac56067d84ed0613342ae9a7d80379522b1eb20debe885d`) and synchronized `PINNED_DISPATCHER_SHA256` in `scripts/activate_dlq_watchdog_stage2.sh`.
    - Deliverable Report: `EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_REDESIGN_REPORT.md` (root, `brain/`, and artifact).
    - Status: **STAGE 2 DISCORD ALERT EXPERIENCE REDESIGN COMPLETE — 331/331 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**.
+
+---
+
+## 72. PHASE 4.2 STAGE 2 DISCORD ALERT ACCURACY & SAFETY REMEDIATION (DIRECTIVE 54A)
+
+1. **Authorization & Dedicated Branch**:
+   - Authorized under Founder Directive 54A for targeted remediation on dedicated branch `fix/dlq-discord-alert-safety-directive-54a`.
+   - Production authorization NOT GRANTED; Stage 2 activation strictly PROHIBITED; Master Rule 18 standdown strictly observed.
+   - Zero production mutations; zero credentials created on VPS; zero external notifications transmitted; Stage 1 observation monitoring continues undisturbed.
+
+2. **Remediation A — Status Consistency & Fail-Closed Logic**:
+   - Fixed delivery test status badge from contradictory `🔴 ACTIVE` to positive, clearly identified `🟢 VERIFIED`.
+   - Maintained `🟢 RESOLVED` for confirmed recoveries, `🔴 TEST FAILED` for delivery test errors, `🔴 ACTIVE` for critical incidents, and `🟡 ACTIVE` for warnings.
+   - Enforced fail-closed behavior on errored recovery events (`passed: false` or error) so failures can never masquerade as resolved or verified.
+   - Prevented generic `INFO` alerts from asserting `"System confirmed healthy"` or `"Normal operations restored"`.
+
+3. **Remediation B — Elimination of Unsupported Operational Claims**:
+   - Audited all six dimension definitions in `DIMENSION_METADATA`.
+   - Separated observed facts from potential downstream consequences using conditional language.
+   - Eliminated unsupported assertions regarding gateway availability, automatic reconciliation halting, and definitive student course access delays.
+   - Explicitly documented that real-time payment availability is unverified by `TIMER_STATUS` and downstream reconciliation state is unverified by `FINANCIAL_INTEGRITY`.
+   - Recovery notices bounded to strictly what the completed check established.
+
+4. **Remediation C — Safe Read-Only Operational Guidance**:
+   - Removed all disruptive and state-changing commands (`docker rm -f`, `systemctl enable --now`).
+   - Strictly gated DLQ job replay and recovery operations behind separate Founder authorization and approved runbooks under Master Rule 18.
+   - Defaulted all recommendations to non-invasive, read-only diagnostics (`systemctl status`, `journalctl -n 50 --no-pager`, `tail -n 100`, read-only container inspection).
+   - Removed customer-exposing database queries (`SELECT * FROM "Order"`).
+
+5. **Test Battery Totals & Provenance Synchronization**:
+   - Added Section 10 to `tests/test_dlq_alert_dispatcher_stage2.cjs` (53 new assertions; **158/158 PASS**).
+   - Verified `tests/test_dlq_watchdog_isolated.cjs` (**97/97 PASS**).
+   - Verified `tests/test_watchdog_stage2_fault_injection.sh` (129 assertions).
+   - Cumulative test harness: **384 / 384 tests green (100% PASS)**.
+   - Recalculated LF SHA-256 for `scripts/dlq_alert_dispatcher.cjs` (`4771f6a37f7b3dfdb02309bcac3c5e992098178ef99d443be74b0e2611e5dafd`) and synchronized `PINNED_DISPATCHER_SHA256` in `scripts/activate_dlq_watchdog_stage2.sh`.
+   - Deliverable Report: `EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_ACCURACY_REMEDIATION_REPORT.md` (root, `brain/`, and artifact).
+   - Status: **STAGE 2 DISCORD ALERT ACCURACY & SAFETY REMEDIATION COMPLETE — 384/384 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**.
