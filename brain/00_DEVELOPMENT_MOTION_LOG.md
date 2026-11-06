@@ -6107,3 +6107,38 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   6. **Standdown Re-Engaged**: Zero units installed on production; all changes held awaiting explicit Founder authorization.
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_DEPLOYMENT_PACKAGE_REPORT.md`
 - **Status**: **DEPLOYMENT ARTIFACTS FINALIZED — 100% CRYPTOGRAPHIC PARITY — SYSTEMD-ANALYZE GREEN (CODE 0) — NON-MUTATION & ISOLATION VERIFIED — INSTALLATION & ROLLBACK RUNBOOKS DOCUMENTED — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 4.2 Motion 70: Stage 1 Production Watchdog Activation Preflight (Directive 50)
+- **Scope & Objectives**: Fulfill Founder Directive 50 under conditional GO authorization for controlled installation and scheduled observation of read-only DLQ watchdog:
+  1. Execute comprehensive read-only Pre-Activation Gate on Contabo VPS (`169.58.74.10`): verify Git source parity, SHA-256 checksums, `edclipse-dlq.timer` active/enabled, latest DLQ worker run success (`Result=success`, `ExecMainStatus=0`), 10/10 financial integrity pass, production web health (Up 18+ hours, 0 restarts, HTTPS 200 OK), destination clean (`/etc/systemd/system/edclipse-dlq-watchdog*` clean), and `--no-alert` enforcement.
+  2. Implement interactive activation script `scripts/activate_dlq_watchdog.sh` with strict `--confirm` interlock, non-root check, sudo elevation check, preflight assertions, atomic installation, two-pass observation engine (10-minute cadence), and deterministic decoupled rollback trap (`EXIT INT TERM`).
+  3. Author isolated fault injection test suite `tests/test_watchdog_activation_fault_injection.sh` (17/17 assertions green, 100% pass).
+  4. Formulate interactive activation command for Founder execution in accordance with Directive 50 invariant ("Execution must be initiated through the Founder's explicitly approved interactive production session. No unattended autonomous activation").
+  5. Re-engage Master Rule 18 standdown.
+- **Target Surfaces**: `scripts/activate_dlq_watchdog.sh`, `tests/test_watchdog_activation_fault_injection.sh`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >18h, 0 restarts)
+- **Active DLQ Timer**: `edclipse-dlq.timer` (enabled & active, 15-minute schedule `*:0/15`, next trigger registered)
+- **Action Summary**:
+  1. **Pre-Activation Gate 100% Verified**:
+     - Checksums: `edclipse-dlq-watchdog.service` (`3aa39c...`), `edclipse-dlq-watchdog.timer` (`c5164c...`), `dlq_watchdog.cjs` (`4ba393...`), `verify_financial_integrity.cjs` (`7d39a6...`) all match with 100% cryptographic parity.
+     - DLQ Timer: `edclipse-dlq.timer` is enabled and active.
+     - Latest Worker Run: Completed successfully (`InvocationID=9f3d90d98b6d40ae854292442af361ff`, `Result=success`, `ExecMainStatus=0`).
+     - Financial Integrity: Programmatic verification passed **10/10 PASS (100% green)** on live PostgreSQL.
+     - Web Container: Healthy, 0 restarts, HTTPS 200 OK.
+     - Destination State: Zero pre-existing watchdog units in `/etc/systemd/system/`.
+     - Alert Flag: Service unit explicitly verified with `--no-alert`.
+  2. **Automated Interactive Activation Script Authored**:
+     - `scripts/activate_dlq_watchdog.sh` authored and synced to VPS (mode `0755`).
+     - Includes user verification, `--confirm` guard, `sudo -v` validation, preflight gates, systemd installation, multi-stage polling for two consecutive scheduled passes, and automatic rollback on failure.
+  3. **Automated Fault-Injection Verification (17 / 17 Assertions Green)**:
+     - Executed `tests/test_watchdog_activation_fault_injection.sh` on Contabo VPS: **17/17 passed (100% green)**.
+  4. **Strict Interactive Boundary Preserved**:
+     - In strict obedience to Directive 50 ("Execution must be initiated through the Founder's explicitly approved interactive production session. No unattended autonomous activation"), autonomous background sudo execution was blocked.
+     - Interactive execution runbook delivered to Founder for interactive terminal execution.
+  5. **Master Rule 18 Standdown**: All production units remain uninstalled; standing down awaiting Founder interactive execution.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_DEPLOYMENT_PACKAGE_REPORT.md`
+- **Status**: **PRE-ACTIVATION GATE 100% GREEN (8/8 CHECKS PASS) — INTERACTIVE ACTIVATION ENGINE VERIFIED (17/17 TESTS GREEN) — STANDDOWN RE-ENGAGED AWAITING FOUNDER INTERACTIVE EXECUTION**

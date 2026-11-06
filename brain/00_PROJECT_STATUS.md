@@ -1834,3 +1834,30 @@ The following verification gates represent outstanding real-world validation req
 7. **Final Operational Verdict**:
    - Recommendation: **GO FOR SCHEDULED READ-ONLY WATCHDOG TIMER DEPLOYMENT UNDER SEPARATE FOUNDER APPROVAL**.
    - Master Rule 18 standdown re-engaged.
+
+## 60. Phase 4.2 Stage 1 Production Watchdog Activation Preflight (Directive 50)
+
+1. **Directive 50 Scope & Governance**:
+   - Authorized Scope: Controlled installation of the read-only DLQ watchdog only.
+   - Core Invariant: "Execution must be initiated through the Founder's explicitly approved interactive production session. No unattended autonomous activation."
+   - Master Rule 18 Invariant: Zero unattended production mutations, zero modifications to `edclipse-dlq.timer` or `.env.production`, zero database writes, zero external notifications.
+2. **Pre-Activation Gate Verification (8/8 Checks Pass)**:
+   - Checksums verified: `scripts/systemd/edclipse-dlq-watchdog.service` (`3aa39c...`), `scripts/systemd/edclipse-dlq-watchdog.timer` (`c5164c...`), `scripts/dlq_watchdog.cjs` (`4ba393...`), `scripts/verify_financial_integrity.cjs` (`7d39a6...`).
+   - Existing DLQ Timer: `edclipse-dlq.timer` confirmed enabled and active.
+   - Latest Worker Execution: Success (`Result=success`, `ExecMainStatus=0`, `InvocationID=9f3d90d98b6d40ae854292442af361ff`).
+   - Financial Integrity: 10/10 PASS on live PostgreSQL database.
+   - Web Health: `edclipse_web` healthy, 0 restarts, HTTPS `https://edclipse.com` returns 200 OK.
+   - Clean Destination: Zero conflicting watchdog units in `/etc/systemd/system/`.
+   - Observation Flag: Service unit explicitly contains `--no-alert`.
+   - Alert Channels: No outbound alert credentials required.
+3. **Automated Interactive Activation Script (`scripts/activate_dlq_watchdog.sh`)**:
+   - Enforces user `edclipse` and `--confirm` interlock.
+   - Validates `sudo -v` interactively.
+   - Executes preflight assertions, installs units to `/etc/systemd/system/`, verifies with `systemd-analyze verify`, enables and starts `edclipse-dlq-watchdog.timer`.
+   - Observes two consecutive scheduled passes (10-minute cadence) without manual intervention.
+   - Traps failures deterministically on `EXIT INT TERM` to perform decoupled rollback cleanly.
+4. **Automated Fault-Injection Suite (17/17 Green)**:
+   - Authored and verified `tests/test_watchdog_activation_fault_injection.sh` on Contabo VPS: **17 passed, 0 failed (100% green)**.
+5. **Interactive Execution Runbook Delivered**:
+   - Command: `cd /home/edclipse/Edclipse && bash scripts/activate_dlq_watchdog.sh --confirm`.
+   - Master Rule 18 standdown re-engaged awaiting Founder terminal execution.
