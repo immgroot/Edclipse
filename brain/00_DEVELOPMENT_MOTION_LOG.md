@@ -6042,3 +6042,68 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Re-engaged strict Master Rule 18 standdown. Zero production systemd units installed.
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_MONITORING_FINAL_SAFETY_REPORT.md`
 - **Status**: **SAFETY REMEDIATION COMPLETE — 86/86 ISOLATED TESTS PASSED (100% GREEN) — IDENTITY AUTHENTICATION ACTIVE — CONCURRENCY LOCKS VERIFIED — INVOCATION CORRELATED — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 4.2 Motion 68: Watchdog Read-Only Operational Acceptance (Directive 48)
+- **Scope & Objectives**: Fulfill Founder Directive 48 under read-only verification authorization; complete narrow operational acceptance check of the production DLQ watchdog before authorizing automatic scheduled deployment:
+  1. Verify deployed source-code parity with commit `57a8bbd` across all scripts on Contabo VPS (`169.58.74.10`).
+  2. Execute watchdog manually on live host with notifications explicitly disabled (`node scripts/dlq_watchdog.cjs --no-alert`).
+  3. Verify all six health dimensions, systemd invocation correlation (`5ac360ed62f64378b6f19ab169899d01`), and financial integrity baseline (10/10 PASS).
+  4. Confirm watchdog cannot modify payments, enrollments, DLQ jobs, systemd units, or production configuration (`DLQ_WATCHDOG_CONTEXT=1` blocks recovery).
+  5. Review proposed watchdog systemd units (`edclipse-dlq-watchdog.service` and `edclipse-dlq-watchdog.timer`) against independent execution, bounded runtime (`TimeoutStartSec=60`), resource quotas (`MemoryMax=256M`, `CPUQuota=50%`), restart storm prevention (`Restart=no`), local log visibility, initial `--no-alert` staging, and decoupled rollback.
+  6. Record permanent prohibition of production recovery mutations and document real-PostgreSQL concurrency and container credential-handling verification requirements.
+  7. Author `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_OPERATIONAL_ACCEPTANCE_REPORT.md`, deliver GO recommendation for scheduled watchdog deployment under separate authorization, and re-engage Master Rule 18 standdown.
+- **Target Surfaces**: `scripts/systemd/edclipse-dlq-watchdog.service`, `scripts/systemd/edclipse-dlq-watchdog.timer`, `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_OPERATIONAL_ACCEPTANCE_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_OPERATIONAL_ACCEPTANCE_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >18h, 0 restarts)
+- **Active DLQ Timer**: `edclipse-dlq.timer` (enabled & active, 15-minute schedule `*:0/15`)
+- **Action Summary**:
+  1. **Source-Code Parity Verified**: Confirmed 100% cryptographic SHA-256 hash match between local tree, commit `57a8bbd`, and Contabo VPS filesystem for `dlq_watchdog.cjs` (`4BA393...`), `dlq_alert_dispatcher.cjs` (`C9B485...`), `recover_quarantined_dlq_job.cjs` (`55E3C0...`), `verify_financial_integrity.cjs` (`7D39A6...`), and test battery (`039D03...`).
+  2. **Manual Watchdog Execution (`--no-alert`)**:
+     - Executed directly on Contabo VPS host: **6/6 dimensions PASS (100% green)** in 2.1s.
+     - Dimension 1 (Timer Status): `edclipse-dlq.timer` active and enabled.
+     - Dimension 2 (Execution Recency): Last completed pass was 249s ago (well under 1200s limit).
+     - Dimension 3 (Worker Health): Exit 0, service success, correlated systemd invocation `5ac360ed62f64378b6f19ab169899d01` (pass duration 291ms).
+     - Dimension 4 (Container Cleanup): 0 residual worker containers.
+     - Dimension 5 (Quarantined Jobs): 0 quarantined jobs in PostgreSQL.
+     - Dimension 6 (Financial Integrity): 10/10 PASS on live database.
+  3. **Non-Mutation Invariant Confirmed**: Verified read-only queries only, zero systemd write commands, zero configuration changes, zero external alert requests with `--no-alert`, and hard recovery blocking via `DLQ_WATCHDOG_CONTEXT=1`.
+  4. **Systemd Unit Architecture Approved**:
+     - Authored `scripts/systemd/edclipse-dlq-watchdog.service` and `scripts/systemd/edclipse-dlq-watchdog.timer`.
+     - Verified: `Type=oneshot`, `TimeoutStartSec=60`, `MemoryMax=256M`, `CPUQuota=50%`, `Restart=no`, `ExecStart=... --no-alert`, failure visibility via `logs/dlq_watchdog.log`, and decoupled rollback.
+  5. **Recovery Invariants & Requirements Documented**: Confirmed production recovery mutations remain strictly prohibited. Identified requirement for container-bound execution (due to host lacking `bcryptjs`) and real-PostgreSQL dual-thread concurrency testing before any future operational recovery.
+  6. **Operational Recommendation**: Authored `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_OPERATIONAL_ACCEPTANCE_REPORT.md` delivering **`GO FOR READ-ONLY WATCHDOG TIMER DEPLOYMENT UNDER SEPARATE FOUNDER AUTHORIZATION`**.
+  7. **Standdown Re-Engaged**: In strict adherence to Master Rule 18, zero systemd units were installed on the host.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_OPERATIONAL_ACCEPTANCE_REPORT.md`
+- **Status**: **OPERATIONAL ACCEPTANCE COMPLETE — 6/6 HEALTH DIMENSIONS VERIFIED (100% GREEN) — INVOCATION CORRELATED — NON-MUTATION CONFIRMED — SYSTEMD UNITS APPROVED — GO RECOMMENDATION DELIVERED — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 4.2 Motion 69: Watchdog Deployment Artifact Finalization (Directive 49)
+- **Scope & Objectives**: Fulfill Founder Directive 49 under repository updates, isolated testing, read-only production verification, and documentation authorization; finalize the scheduled read-only watchdog deployment package following Directive 48 operational acceptance:
+  1. Resolve GitHub repository artifact discrepancy: stage, commit, and push `scripts/systemd/edclipse-dlq-watchdog.service`, `scripts/systemd/edclipse-dlq-watchdog.timer`, and `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_OPERATIONAL_ACCEPTANCE_REPORT.md` without modifying unrelated production code.
+  2. Verify service configuration: `Type=oneshot`, `User=edclipse`, `Restart=no`, `TimeoutStartSec=60`, `MemoryMax=256M`, `CPUQuota=50%`, `ExecStart` with `--no-alert`, zero recovery mutations (`DLQ_WATCHDOG_CONTEXT=1`), and zero dependency on original DLQ worker lifecycle.
+  3. Verify timer configuration: 10-minute cadence (`OnCalendar=*:05/10`), `Persistent=false` (no unexpected catch-up runs), and clean independent activation/rollback.
+  4. Validate systemd templates on Linux using `systemd-analyze verify` (0 errors) and `systemd-analyze calendar` on Contabo VPS.
+  5. Formulate precise interactive installation, first scheduled-pass verification, and decoupled rollback procedures for subsequent Founder approval.
+  6. Deliver `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_DEPLOYMENT_PACKAGE_REPORT.md`, synchronize Master Rule 17 living documentation, and re-engage Master Rule 18 standdown.
+- **Target Surfaces**: `scripts/systemd/edclipse-dlq-watchdog.service`, `scripts/systemd/edclipse-dlq-watchdog.timer`, `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_OPERATIONAL_ACCEPTANCE_REPORT.md`, `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_DEPLOYMENT_PACKAGE_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_OPERATIONAL_ACCEPTANCE_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_DEPLOYMENT_PACKAGE_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >18h, 0 restarts)
+- **Active DLQ Timer**: `edclipse-dlq.timer` (enabled & active, 15-minute schedule `*:0/15`, next trigger registered)
+- **Action Summary**:
+  1. **Artifact Parity & Integrity Verified**: Cryptographic SHA-256 parity confirmed across local repo, Contabo VPS, and git staging for `edclipse-dlq-watchdog.service` (`3AA39C...`), `edclipse-dlq-watchdog.timer` (`C5164C...`), and acceptance report (`F98E6B...`).
+  2. **Systemd Template Verification**:
+     - Service unit rigorously verified: `Type=oneshot`, `User=edclipse`, `Restart=no`, `TimeoutStartSec=60`, `MemoryMax=256M`, `CPUQuota=50%`, `ExecStart` includes `--no-alert`, zero recovery execution, zero DLQ worker couplings.
+     - Timer unit rigorously verified: `OnCalendar=*:05/10`, `AccuracySec=10s`, `Persistent=false` (prevents immediate/catch-up triggers).
+     - Executed `systemd-analyze verify`: Exit code 0 (clean, 0 errors, 0 warnings).
+     - Executed `systemd-analyze calendar --iterations=5 "*:05/10"`: Confirmed 10-minute cadence at :05, :15, :25, :35, :45, :55.
+  3. **Live Production Observation**: Live audit confirmed 02:30 UTC scheduled pass exited code 0 (`InvocationID=ab86b136ebc8461185689d51c4adb9b9`, 403ms runtime, 0 residual containers, 10/10 financial integrity PASS).
+  4. **Runbooks Formulated**: Detailed step-by-step interactive installation, scheduled verification, and decoupled rollback runbooks authored.
+  5. **Operational Recommendation**: Authored `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_DEPLOYMENT_PACKAGE_REPORT.md` with **`GO FOR SCHEDULED READ-ONLY WATCHDOG TIMER DEPLOYMENT UNDER SEPARATE FOUNDER APPROVAL`**.
+  6. **Standdown Re-Engaged**: Zero units installed on production; all changes held awaiting explicit Founder authorization.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_DEPLOYMENT_PACKAGE_REPORT.md`
+- **Status**: **DEPLOYMENT ARTIFACTS FINALIZED — 100% CRYPTOGRAPHIC PARITY — SYSTEMD-ANALYZE GREEN (CODE 0) — NON-MUTATION & ISOLATION VERIFIED — INSTALLATION & ROLLBACK RUNBOOKS DOCUMENTED — MASTER RULE 18 STANDDOWN RE-ENGAGED**

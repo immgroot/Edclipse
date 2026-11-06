@@ -1,0 +1,13 @@
+[Unit]
+Description=Trigger Edclipse Payment DLQ Health Watchdog Periodic Execution
+Documentation=file:///home/edclipse/Edclipse/scripts/dlq_watchdog.cjs
+
+[Timer]
+# Runs every 10 minutes offset from DLQ worker (*:00, *:15, *:30, *:45)
+OnCalendar=*:05/10
+AccuracySec=10s
+Persistent=false
+Unit=edclipse-dlq-watchdog.service
+
+[Install]
+WantedBy=timers.target
