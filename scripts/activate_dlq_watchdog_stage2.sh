@@ -612,7 +612,7 @@ if [ "${EXEC_START_EPOCH}" -gt 0 ] && [ "${EXEC_START_EPOCH}" -lt "$((ACTIVATION
 fi
 echo "[+] Scheduled execution exit status verified: Result=success, ExitCode=0."
 
-# Step 4.2: Exact Log Slice Correlation (Directive 52B § 2)
+# Step 4.2: Exact Log Slice Correlation & Single-Invocation Parsing (Directive 52C)
 POST_LOG_LINES=0
 if [ -f "${WATCHDOG_LOG}" ]; then
   POST_LOG_LINES=$(wc -l < "${WATCHDOG_LOG}" | tr -d ' ')
@@ -628,35 +628,190 @@ fi
 
 LOG_SLICE=$(tail -n +"$((PRE_LOG_LINES + 1))" "${WATCHDOG_LOG}" | head -n "${SLICE_LINES}")
 
-AUDIT_TS=$(echo "${LOG_SLICE}" | grep -oE '=== EDCLIPSE DLQ WATCHDOG AUDIT \[[^]]+\] ===' | sed -E 's/.*\[([^]]+)\].*/\1/' | tail -n 1 || true)
-AUDIT_EPOCH=$(parse_epoch "${AUDIT_TS}")
+echo "[*] Parsing discrete audit records and validating single-invocation correlation..."
+set +e
+PARSE_RESULT=$(EXEC_START_EPOCH="${EXEC_START_EPOCH}" ACTIVATION_START_EPOCH="${ACTIVATION_START_EPOCH}" printf '%s\n' "${LOG_SLICE}" | node -e '
+  const fs = require("fs");
+  const execStartEpoch = parseInt(process.env.EXEC_START_EPOCH || "0", 10);
+  const activationStartEpoch = parseInt(process.env.ACTIVATION_START_EPOCH || "0", 10);
+  const input = fs.readFileSync(0, "utf-8");
 
-if [ -z "${AUDIT_TS}" ] || [ "${AUDIT_EPOCH}" -eq 0 ]; then
-  echo "[-] ERROR: Scheduled execution log slice does not contain valid audit header timestamp!" >&2
+  const lines = input.split("\n");
+  const records = [];
+  let currentRecord = null;
+  const leadingLines = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const headerMatch = trimmed.match(/^===\s*EDCLIPSE DLQ WATCHDOG AUDIT\s*\[([^\]]+)\]\s*===$/);
+    if (headerMatch) {
+      if (currentRecord) {
+        records.push(currentRecord);
+      }
+      const tsStr = headerMatch[1].trim();
+      let epoch = 0;
+      try {
+        epoch = Math.floor(Date.parse(tsStr) / 1000);
+      } catch (e) {
+        epoch = 0;
+      }
+      currentRecord = {
+        timestampStr: tsStr,
+        epoch: isNaN(epoch) ? 0 : epoch,
+        overallHealth: null,
+        overallHealthCount: 0,
+        dimensions: {},
+        dimensionStatuses: {},
+        rawLines: [line]
+      };
+    } else if (currentRecord) {
+      currentRecord.rawLines.push(line);
+      const healthMatch = trimmed.match(/^Overall Health:\s*([A-Za-z_-]+)/);
+      if (healthMatch) {
+        currentRecord.overallHealthCount++;
+        currentRecord.overallHealth = healthMatch[1];
+      }
+      const dimMatch = trimmed.match(/^(\[PASS\]|\[-\]\s*FAIL|\[FAIL\])\s+([A-Z_]+)\s*:\s*(.*)$/);
+      if (dimMatch) {
+        const status = dimMatch[1].includes("PASS") ? "PASS" : "FAIL";
+        const dimName = dimMatch[2];
+        const details = dimMatch[3];
+        if (!currentRecord.dimensions[dimName]) {
+          currentRecord.dimensions[dimName] = [];
+        }
+        currentRecord.dimensions[dimName].push({ status, details, raw: trimmed });
+        if (!currentRecord.dimensionStatuses[dimName]) {
+          currentRecord.dimensionStatuses[dimName] = new Set();
+        }
+        currentRecord.dimensionStatuses[dimName].add(status);
+      }
+    } else {
+      if (trimmed) {
+        leadingLines.push(trimmed);
+      }
+    }
+  }
+
+  if (currentRecord) {
+    records.push(currentRecord);
+  }
+
+  // 1. Check for orphaned / severed leading lines before first header
+  for (const l of leadingLines) {
+    if (l.startsWith("Overall Health:") || l.includes("[PASS]") || l.includes("FAIL")) {
+      console.error("[-] ERROR: Incomplete or orphaned audit lines detected before audit header in log slice!");
+      process.exit(20);
+    }
+  }
+
+  // 2. Check for zero records
+  if (records.length === 0) {
+    console.error("[-] ERROR: Scheduled execution log slice contains zero complete audit records!");
+    process.exit(21);
+  }
+
+  // 3. Check for invalid or unparseable timestamps
+  for (const rec of records) {
+    if (!rec.epoch || rec.epoch <= 0) {
+      console.error(`[-] ERROR: Scheduled execution log slice does not contain valid audit header timestamp (${rec.timestampStr})!`);
+      process.exit(22);
+    }
+  }
+
+  // 4. Check for duplicate timestamps across records in slice
+  const seenTimestamps = new Set();
+  for (const rec of records) {
+    if (seenTimestamps.has(rec.timestampStr)) {
+      console.error(`[-] ERROR: Duplicate audit timestamp detected in log slice: ${rec.timestampStr}!`);
+      process.exit(23);
+    }
+    seenTimestamps.add(rec.timestampStr);
+  }
+
+  function hasAnyFails(r) {
+    for (const statuses of Object.values(r.dimensionStatuses)) {
+      if (statuses.has("FAIL")) return true;
+    }
+    return false;
+  }
+
+  // 5. Check multiple records & mixed health results
+  if (records.length > 1) {
+    const hasHealthy = records.some(r => r.overallHealth === "HEALTHY" && !hasAnyFails(r));
+    const hasUnhealthy = records.some(r => r.overallHealth !== "HEALTHY" || hasAnyFails(r));
+    if (hasHealthy && hasUnhealthy) {
+      console.error(`[-] ERROR: Multiple audit records (${records.length}) detected with mixed health results in log slice!`);
+      process.exit(24);
+    }
+    console.error(`[-] ERROR: Ambiguous audit records: multiple discrete records (${records.length}) detected in scheduled execution log slice!`);
+    process.exit(25);
+  }
+
+  // Exactly one record
+  const record = records[0];
+
+  // 6. Verify skew against systemd ExecMainStartTimestamp
+  if (execStartEpoch > 0) {
+    const skew = record.epoch - execStartEpoch;
+    if (skew < -30 || skew > 30) {
+      console.error(`[-] ERROR: Scheduled execution log timestamp skew too large (${skew}s between audit and service start)!`);
+      process.exit(26);
+    }
+  }
+  if (activationStartEpoch > 0 && record.epoch < activationStartEpoch - 5) {
+    console.error(`[-] ERROR: Scheduled execution audit record timestamp (${record.epoch}) predates activation start (${activationStartEpoch})!`);
+    process.exit(27);
+  }
+
+  // 7. Verify all 6 required dimensions in this single record (BEFORE Overall Health check)
+  const REQUIRED_DIMS = ["TIMER_STATUS", "EXECUTION_RECENCY", "WORKER_HEALTH", "CONTAINER_CLEANUP", "QUARANTINED_JOBS", "FINANCIAL_INTEGRITY"];
+  for (const dim of REQUIRED_DIMS) {
+    if (!record.dimensions[dim] || record.dimensions[dim].length === 0) {
+      console.error(`[-] ERROR: Scheduled execution log slice missing [PASS] for dimension ${dim}!`);
+      process.exit(31);
+    }
+    const statuses = record.dimensionStatuses[dim];
+    if (statuses.has("PASS") && statuses.has("FAIL")) {
+      console.error(`[-] ERROR: Contradictory dimensions: dimension ${dim} reported both [PASS] and [FAIL] in same audit record!`);
+      process.exit(32);
+    }
+    if (statuses.has("FAIL") || !statuses.has("PASS")) {
+      console.error(`[-] ERROR: Scheduled execution log slice missing [PASS] for dimension ${dim}!`);
+      process.exit(33);
+    }
+  }
+
+  // 8. Check Overall Health completeness and consistency
+  if (record.overallHealthCount === 0) {
+    console.error("[-] ERROR: Scheduled execution audit record missing Overall Health line!");
+    process.exit(28);
+  }
+  if (record.overallHealthCount > 1) {
+    console.error("[-] ERROR: Contradictory audit record: multiple conflicting Overall Health lines detected!");
+    process.exit(29);
+  }
+  if (record.overallHealth !== "HEALTHY") {
+    console.error(`[-] ERROR: Scheduled execution audit record does not report '\''Overall Health: HEALTHY'\'' (actual: ${record.overallHealth})!`);
+    process.exit(30);
+  }
+
+  // 9. Contradiction check: HEALTHY overall but has failed dimensions
+  if (record.overallHealth === "HEALTHY" && hasAnyFails(record)) {
+    console.error("[-] ERROR: Contradictory audit record: Overall Health is HEALTHY but contains failing dimension!");
+    process.exit(34);
+  }
+
+  console.log(`[+] Single-invocation audit record accepted: ts=${record.timestampStr}, epoch=${record.epoch}, dimensions=6/6 [PASS], health=HEALTHY`);
+' 2>&1)
+PARSE_EXIT=$?
+set -e
+
+if [ "${PARSE_EXIT}" -ne 0 ]; then
+  echo "${PARSE_RESULT}" >&2
   exit 1
 fi
 
-if [ "${EXEC_START_EPOCH}" -gt 0 ]; then
-  SKEW=$((AUDIT_EPOCH - EXEC_START_EPOCH))
-  if [ "${SKEW}" -lt -30 ] || [ "${SKEW}" -gt 30 ]; then
-    echo "[-] ERROR: Scheduled execution log timestamp skew too large (${SKEW}s between audit and service start)!" >&2
-    exit 1
-  fi
-fi
-
-# Step 4.3: Verify all 6 health dimensions in the EXACT newly observed log slice
-echo "[*] Verifying all 6 health dimensions in scheduled execution log slice..."
-for dim in "TIMER_STATUS" "EXECUTION_RECENCY" "WORKER_HEALTH" "CONTAINER_CLEANUP" "QUARANTINED_JOBS" "FINANCIAL_INTEGRITY"; do
-  if ! echo "${LOG_SLICE}" | grep -q "\[PASS\] ${dim}"; then
-    echo "[-] ERROR: Scheduled execution log slice missing [PASS] for dimension ${dim}!" >&2
-    exit 1
-  fi
-done
-
-if ! echo "${LOG_SLICE}" | grep -q "Overall Health: HEALTHY"; then
-  echo "[-] ERROR: Scheduled execution log slice does not report 'Overall Health: HEALTHY'!" >&2
-  exit 1
-fi
+echo "${PARSE_RESULT}"
 echo "[+] All 6 health dimensions verified PASS in scheduled execution log slice."
 
 # Step 4.4: Independent verification of financial integrity on live database (Directive 52B § 3)

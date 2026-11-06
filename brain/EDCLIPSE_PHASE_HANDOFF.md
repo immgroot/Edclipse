@@ -2767,3 +2767,46 @@ Key Accomplishments:
 6. **Operational Recommendation & Standdown**:
    - Master Rule 18 standdown strictly re-engaged.
    - Deployment Decision: **STAGE 2 ACCEPTANCE GAPS RESOLVED — FULL HARNESS 100% GREEN (242/242 PASS) — READY FOR SEPARATE FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.
+
+---
+
+## 76. Phase 4.2 Stage 2 Single-Invocation Acceptance Correlation Handoff (Directive 52C)
+
+1. **Directive 52C Authorization & Mandatory Invariants**:
+   - Authorized Scope: Development, isolated testing, read-only production verification, and documentation only.
+   - Core Invariant: "Keep production watchdog running in Stage 1 observation-only mode (`--no-alert`). Zero production systemd mutations. Zero external notification delivery. Maintain Master Rule 18 standdown."
+   - Objective: Eliminate final audit-record correlation gap in `scripts/activate_dlq_watchdog_stage2.sh` by enforcing discrete record parsing, exact single-invocation selection, and strict anomaly rejection.
+
+2. **Core Acceptance Remediations (Directive 52C § 1-5)**:
+   - **Discrete Audit Record Parser**: Replaced flat regex scanning across `LOG_SLICE` with a structured parser that segments newly generated log lines into discrete audit records delimited by canonical audit headers (`=== EDCLIPSE DLQ WATCHDOG AUDIT [timestamp] ===`).
+   - **Single-Invocation Correlation**: Selected exactly one complete audit record strictly correlated with the authentic systemd invocation's start timestamp (`ExecMainStartTimestamp`) within allowable skew ($\le 30\text{s}$) and non-retroactivity gate ($t_{\text{audit}} \ge t_{\text{activation}} - 5\text{s}$).
+   - **Self-Contained 6-Dimension Invariant**: Enforced that all six core DLQ health dimensions (`TIMER_STATUS`, `EXECUTION_RECENCY`, `WORKER_HEALTH`, `CONTAINER_CLEANUP`, `QUARANTINED_JOBS`, `FINANCIAL_INTEGRITY`) and `Overall Health: HEALTHY` belong to that *exact same* single audit record. Split passing dimensions across separate executions are unconditionally rejected.
+   - **Strict Anomaly Rejection**:
+     * Rejects ambiguous records (multiple records detected within the single scheduled slice).
+     * Rejects mixed health results (slices containing both healthy and degraded records fail closed).
+     * Rejects duplicate audit timestamps across records.
+     * Rejects incomplete audit records (missing dimensions or missing `Overall Health:` line).
+     * Rejects contradictory dimensions (dimensions reporting both `[PASS]` and `[-] FAIL` in the same record, or `Overall Health: HEALTHY` alongside a failing dimension).
+   - **Operational Safety Preserved**: Retained mandatory `--confirm --verify-scheduled` interlocks, deterministic rollback (`rollback_failures`), Stage 1 backup preservation (`.stage1.bak`), signal handlers (130 on INT, 143 on TERM), and live database financial integrity gates (10/10 PASS).
+
+3. **Isolated Test Execution (259 / 259 Assertions Green on Contabo VPS `169.58.74.10`)**:
+   - `tests/test_watchdog_stage2_fault_injection.sh`: **102 passed, 0 failed (100% green)** across all 8 sections.
+   - `tests/test_dlq_alert_dispatcher_stage2.cjs`: **60 passed, 0 failed (100% green)** across secret redaction, recovery transitions, retry backoff, sliding-window rate limit, and SSRF.
+   - `tests/test_dlq_watchdog_isolated.cjs`: **97 passed, 0 failed (100% green)** across all 13 regression vectors.
+   - `systemd-analyze verify`: clean exit 0.
+   - Cumulative: **259 / 259 assertions passed (100% GREEN)**.
+
+4. **Decoupled Production Baseline Status**:
+   - Production watchdog unit `/etc/systemd/system/edclipse-dlq-watchdog.service` remains on `--no-alert`.
+   - `edclipse-dlq-watchdog.timer` remains active and enabled on `*:05/10`.
+   - `edclipse-dlq.timer` remains active and enabled on `*:0/15`.
+   - `edclipse_web` running with 0 restarts, HTTPS 200 OK.
+   - Financial ledger: 10/10 PASS on live PostgreSQL.
+   - Zero real notifications sent; zero production secrets mutated.
+
+5. **Deliverable Report**:
+   - `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_SINGLE_INVOCATION_REPORT.md` (root, `brain/`, and artifact).
+
+6. **Operational Recommendation & Standdown**:
+   - Master Rule 18 standdown strictly re-engaged.
+   - Deployment Decision: **STAGE 2 SINGLE-INVOCATION CORRELATION COMPLETE — FULL HARNESS 100% GREEN (259/259 PASS) — READY FOR SEPARATE FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.

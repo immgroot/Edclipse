@@ -2058,3 +2058,40 @@ The following verification gates represent outstanding real-world validation req
    - Financial ledger: 10/10 PASS on live PostgreSQL.
    - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_ACCEPTANCE_HARDENING_REPORT.md` (root, `brain/`, and artifact).
    - Status: **STAGE 2 ACCEPTANCE GAPS RESOLVED — 242/242 ISOLATED TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**.
+
+---
+
+## 68. PHASE 4.2 STAGE 2 SINGLE-INVOCATION CORRELATION & STRICT ANOMALY REJECTION (DIRECTIVE 52C)
+
+1. **Authorization & Governance**:
+   - Authorized under Founder Directive 52C for development, isolated testing, read-only production verification, and documentation only.
+   - Master Rule 17 (Living Documentation Synchronized) and Master Rule 18 (Founder Authorization Standdown) strictly enforced.
+   - Zero production mutations; zero notifications sent; Stage 1 observation monitoring continues undisturbed.
+
+2. **Core Acceptance Remediations (Directive 52C § 1-5)**:
+   - **Discrete Audit Record Parser**: Replaced flat regex scanning across `LOG_SLICE` with a structured parser that segments newly generated log lines into discrete audit records delimited by canonical audit headers (`=== EDCLIPSE DLQ WATCHDOG AUDIT [timestamp] ===`).
+   - **Single-Invocation Correlation**: Selected exactly one complete audit record strictly correlated with the authentic systemd invocation's start timestamp (`ExecMainStartTimestamp`) within allowable skew ($\le 30\text{s}$) and non-retroactivity gate ($t_{\text{audit}} \ge t_{\text{activation}} - 5\text{s}$).
+   - **Self-Contained 6-Dimension Invariant**: Enforced that all six core DLQ health dimensions (`TIMER_STATUS`, `EXECUTION_RECENCY`, `WORKER_HEALTH`, `CONTAINER_CLEANUP`, `QUARANTINED_JOBS`, `FINANCIAL_INTEGRITY`) and `Overall Health: HEALTHY` belong to that *exact same* single audit record. Split passing dimensions across separate executions are unconditionally rejected.
+   - **Strict Anomaly Rejection**:
+     * Rejects ambiguous records (multiple records detected within the single scheduled slice).
+     * Rejects mixed health results (slices containing both healthy and degraded records fail closed).
+     * Rejects duplicate audit timestamps across records.
+     * Rejects incomplete audit records (missing dimensions or missing `Overall Health:` line).
+     * Rejects contradictory dimensions (dimensions reporting both `[PASS]` and `[-] FAIL` in the same record, or `Overall Health: HEALTHY` alongside a failing dimension).
+   - **Operational Safety Preserved**: Retained mandatory `--confirm --verify-scheduled` interlocks, deterministic rollback (`rollback_failures`), Stage 1 backup preservation (`.stage1.bak`), signal handlers (130 on INT, 143 on TERM), and live database financial integrity gates (10/10 PASS).
+
+3. **Isolated Test Execution (259 / 259 Assertions Green on Contabo VPS `169.58.74.10`)**:
+   - `tests/test_watchdog_stage2_fault_injection.sh`: **102 passed, 0 failed (100% green)** across all 8 sections.
+   - `tests/test_dlq_alert_dispatcher_stage2.cjs`: **60 passed, 0 failed (100% green)** across secret redaction, recovery transitions, retry backoff, sliding-window rate limit, and SSRF.
+   - `tests/test_dlq_watchdog_isolated.cjs`: **97 passed, 0 failed (100% green)** across all 13 regression vectors.
+   - `systemd-analyze verify`: clean exit 0.
+   - Cumulative: **259 / 259 assertions passed (100% GREEN)**.
+
+4. **Production Baseline & Master Rule 18 Standdown**:
+   - Live watchdog unit `/etc/systemd/system/edclipse-dlq-watchdog.service` remains on `--no-alert`.
+   - `edclipse-dlq-watchdog.timer` remains active and enabled on `*:05/10`.
+   - `edclipse-dlq.timer` remains active and enabled on `*:0/15`.
+   - `edclipse_web` running with 0 restarts, HTTPS 200 OK.
+   - Financial ledger: 10/10 PASS on live PostgreSQL.
+   - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_SINGLE_INVOCATION_REPORT.md` (root, `brain/`, and artifact).
+   - Status: **STAGE 2 SINGLE-INVOCATION CORRELATION COMPLETE — 259/259 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**.

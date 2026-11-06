@@ -6400,3 +6400,29 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_ACCEPTANCE_HARDENING_REPORT.md`
 - **Status**: **STAGE 2 ACCEPTANCE GAPS RESOLVED — 242/242 ISOLATED TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**
 
+---
+
+### Phase 4.2 Motion 78: Stage 2 Single-Invocation Acceptance Correlation (Directive 52C)
+- **Scope & Objectives**: Fulfill Founder Directive 52C under development, isolated testing, read-only production verification, and documentation authorization; eliminate the final audit-record correlation gap in `scripts/activate_dlq_watchdog_stage2.sh` by introducing discrete record parsing, exact single-invocation selection, and strict anomaly rejection while preserving operational Stage 1 watchdog in observation mode (`--no-alert`):
+  1. Discrete audit record parsing: Segmented newly generated watchdog log section into structured records bounded by canonical headers (`=== EDCLIPSE DLQ WATCHDOG AUDIT [timestamp] ===`).
+  2. Single-invocation selection: Correlated and selected exactly one complete audit record strictly matching the authentic systemd invocation start timestamp (`ExecMainStartTimestamp`) within allowable skew ($\le 30\text{s}$) and non-retroactivity gate ($t_{\text{audit}} \ge t_{\text{activation}} - 5\text{s}$).
+  3. Self-contained 6-dimension invariant: Enforced that all six core DLQ health dimensions (`TIMER_STATUS`, `EXECUTION_RECENCY`, `WORKER_HEALTH`, `CONTAINER_CLEANUP`, `QUARANTINED_JOBS`, `FINANCIAL_INTEGRITY`) and `Overall Health: HEALTHY` belong to that *exact same* single audit record. Split passing dimensions across separate executions are unconditionally rejected.
+  4. Strict anomaly rejection: Rejects ambiguous multiple records in slice, mixed health results (degraded + healthy in same slice), duplicate audit timestamps, incomplete audit records (missing dimensions or missing `Overall Health:`), and contradictory dimension statuses (both `[PASS]` and `[-] FAIL`, or `Overall Health: HEALTHY` with failing dimensions).
+  5. Operational safety preserved: Retained mandatory `--confirm --verify-scheduled` interlocks, deterministic rollback (`rollback_failures`), Stage 1 backup preservation (`.stage1.bak`), signal handlers (130 on INT, 143 on TERM), and live database financial integrity gates (10/10 PASS).
+  6. Automated fault-injection test expansion: Expanded test harness in `tests/test_watchdog_stage2_fault_injection.sh` from 85 to 102 assertions covering: mixed health records, duplicate timestamps, incomplete records, contradictory dimension statuses, single-invocation acceptance, and failure-triggered Stage 1 rollback.
+  7. VPS verification: Executed full test batteries natively on Contabo VPS (`169.58.74.10`):
+     - `tests/test_watchdog_stage2_fault_injection.sh`: **102 passed, 0 failed (100% green)**.
+     - `tests/test_dlq_alert_dispatcher_stage2.cjs`: **60 passed, 0 failed (100% green)**.
+     - `tests/test_dlq_watchdog_isolated.cjs`: **97 passed, 0 failed (100% green)**.
+     - `systemd-analyze verify`: clean exit 0.
+     Total: **259 / 259 assertions passed (100% GREEN)**.
+  8. Master Rule 18 Standdown: Confirmed Stage 1 watchdog continues running in production with `--no-alert`. Zero production mutations performed; zero external notifications transmitted.
+- **Target Surfaces**: `scripts/activate_dlq_watchdog_stage2.sh`, `tests/test_watchdog_stage2_fault_injection.sh`, `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_SINGLE_INVOCATION_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_SINGLE_INVOCATION_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >23h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with `--no-alert`)
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_SINGLE_INVOCATION_REPORT.md`
+- **Status**: **STAGE 2 SINGLE-INVOCATION CORRELATION COMPLETE — 259/259 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
