@@ -6303,3 +6303,51 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Status**: **STAGE 1 ACTIVATION COMPLETE & CLOSED — OPERATIONAL HANDOFF DELIVERED — OVERLAPPING WINDOW VERIFIED IN PRODUCTION — MASTER RULE 18 STANDDOWN RE-ENGAGED**
 
 
+
+
+### Phase 4.2 Motion 75: Stage 2 External Alerting Readiness & Activation Design (Directive 52)
+- **Scope & Objectives**: Fulfill Founder Directive 52 under development, isolated testing, read-only production verification, and documentation authorization; prepare DLQ watchdog outbound alert dispatcher subsystem for Stage 2 external alerting while keeping production observation-only mode (`--no-alert`) strictly active:
+  1. Review and validate alert dispatcher architecture, delivery contracts, webhook (Discord/Slack/Generic) and email (Resend) formats, destination validation (HTTPS enforcement), retry backoff (3 attempts on 429/5xx), deduplication (60m), sliding-window rate limiting (10 alerts/sliding 60m), and alert recovery transitions.
+  2. Implement alert recovery transitions: when a previously failing dimension returns to healthy (`[PASS]`), dispatch immediate `status: RESOLVED` notification, bypassing deduplication cooldown (`isTransition: true`) while preventing subsequent recovery spam.
+  3. Harden deep secret redaction across payloads, query parameters (`?token=...`, `&api_key=...`), webhook URL tokens (Discord & Slack), PostgreSQL credentials, PANs, Resend keys, and error traces.
+  4. Design secure production credential provisioning standard via `/home/edclipse/Edclipse/config/dlq_watchdog.env` (mode `0600`, owned by `edclipse:edclipse`), loaded via systemd `EnvironmentFile=`. Provide template `config/dlq_watchdog.env.example` and update `.gitignore`.
+  5. Formulate delivery success/failure criteria, fail-closed safety guarantees, error classification, and unconfigured sinks handling.
+  6. Author and execute isolated behavioral and fault-injection test batteries covering mock HTTP endpoints, simulated errors, rate limits, recovery transitions, credential permissions, and rollback without transmitting real external notifications (163/163 assertions green on Contabo VPS).
+  7. Prepare separately executable activation runner (`scripts/activate_dlq_watchdog_stage2.sh`) with preflight health gates, `--dry-run` safety mode, atomic upgrade, and backup preservation, and rollback runner (`scripts/rollback_dlq_watchdog_stage2.sh`). Neither script executed in production.
+  8. Synchronize all Master Rule 17 living documents, push artifacts to GitHub, and re-engage Master Rule 18 standdown.
+- **Target Surfaces**: `scripts/dlq_alert_dispatcher.cjs`, `scripts/dlq_watchdog.cjs`, `scripts/systemd/edclipse-dlq-watchdog-stage2.service.template`, `config/dlq_watchdog.env.example`, `.gitignore`, `scripts/activate_dlq_watchdog_stage2.sh`, `scripts/rollback_dlq_watchdog_stage2.sh`, `tests/test_dlq_alert_dispatcher_stage2.cjs`, `tests/test_watchdog_stage2_fault_injection.sh`, `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_READINESS_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_READINESS_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >22h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with `--no-alert`)
+- **Action Summary**:
+  1. **Recovery Alert Transition Logic**:
+     - `scripts/dlq_watchdog.cjs` updated: In `runWatchdogAudit()` when `notify: true`, iterates passing dimensions; if `state.alerts[alertKey].status === 'ACTIVE'`, triggers immediate `status: RESOLVED` notification.
+     - `scripts/dlq_alert_dispatcher.cjs` recognizes `isTransition: true` when status changes from `ACTIVE` to `RESOLVED`, bypassing standard 3600s deduplication cooldown. Once marked `RESOLVED`, further passing evaluations are suppressed, preventing notification loops.
+  2. **Deep Secret Redaction Hardened**:
+     - Discord webhook URL tokens masked: `https://discord.com/api/webhooks/<id>/<token>` -> `[REDACTED_WEBHOOK_TOKEN]`.
+     - Slack webhook URL tokens masked: `https://hooks.slack.com/services/<T>/<B>/<X>` -> `[REDACTED_WEBHOOK_TOKEN]`.
+     - URL query string secrets masked: `([?&](?:token|key|api_key|secret|password|access_token|auth)=)[^&\s"'`]+` -> `[REDACTED]`. Preserves subsequent query parameters across `&`.
+  3. **Credential Security Standard Designed**:
+     - Defined `/home/edclipse/Edclipse/config/dlq_watchdog.env` standard (mode `0600`, `edclipse:edclipse`).
+     - Added `EnvironmentFile=/home/edclipse/Edclipse/config/dlq_watchdog.env` to Stage 2 service unit template.
+     - Created `config/dlq_watchdog.env.example` template with full configuration documentation.
+     - Excluded `config/dlq_watchdog.env` and `*.watchdog.env` in `.gitignore`.
+  4. **Activation & Rollback Runbooks Created**:
+     - Authored `scripts/activate_dlq_watchdog_stage2.sh` with `--confirm` and `--dry-run` interlocks, preflight health gates, atomic upgrade, backup creation (`.stage1.bak`), and automated rollback trap.
+     - Authored `scripts/rollback_dlq_watchdog_stage2.sh` restoring Stage 1 service file with `--no-alert`.
+  5. **Automated Verification Suites (163 / 163 Assertions Green on Contabo VPS `169.58.74.10`)**:
+     - `tests/test_dlq_alert_dispatcher_stage2.cjs`: **36 passed, 0 failed (100% green)** across secret redaction, recovery transitions, HTTP 200, 500 retry backoff, 429 retry, 401 fail-fast, sliding rate limit (10/hr), and atomic 0600 state persistence.
+     - `tests/test_watchdog_stage2_fault_injection.sh`: **30 passed, 0 failed (100% green)** across interlocks, credential permissions, health gates, dry run safety, atomic upgrade, and rollback.
+     - `tests/test_dlq_watchdog_isolated.cjs`: **97 passed, 0 failed (100% green)** across all 13 regression vectors.
+     - `systemd-analyze verify`: clean exit 0.
+  6. **Production Integrity Confirmed**:
+     - Live production watchdog unit `/etc/systemd/system/edclipse-dlq-watchdog.service` remains in Stage 1 observation-only mode (`ExecStart=... --no-alert`).
+     - Zero real external notifications transmitted.
+     - Zero production credentials or databases mutated.
+  7. **Deliverable Authored**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_READINESS_REPORT.md` (root, `brain/`, and artifact).
+  8. **Master Rule 18 Standdown**: Zero production mutations executed; Stage 2 readiness design held awaiting Founder review and authorization.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_READINESS_REPORT.md`
+- **Status**: **STAGE 2 READINESS COMPLETE & VERIFIED — TEST BATTERIES 100% GREEN (163/163 PASS) — ACTIVATION RUNBOOKS PREPARED — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+

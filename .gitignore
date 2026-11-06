@@ -7,6 +7,8 @@
 .env.production
 .env.staging
 .env.staging*
+config/dlq_watchdog.env
+*.watchdog.env
 
 # Local SQLite databases and temp database files
 dev.db

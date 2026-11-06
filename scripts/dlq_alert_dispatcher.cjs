@@ -63,8 +63,14 @@ function redactSecrets(input) {
     .replace(/(postgres(?:ql)?:\/\/[^:]+:)([^@]+)(@)/gi, '$1[REDACTED]$3')
     // Bearer tokens: Bearer abc123...
     .replace(/(Bearer\s+)[A-Za-z0-9._~+/-]+=*/gi, '$1[REDACTED]')
-    // Generic API keys and Secrets
-    .replace(/(?:api[_-]?key|secret|password|token)["']?\s*[:=]\s*["']?([^"'\s,;]+)/gi, (m, secret) => {
+    // Discord webhook URL tokens: https://discord.com/api/webhooks/<id>/<token>
+    .replace(/(https?:\/\/discord(?:app)?\.com\/api\/webhooks\/\d+\/)[A-Za-z0-9_-]+/gi, '$1[REDACTED_WEBHOOK_TOKEN]')
+    // Slack webhook URL tokens: https://hooks.slack.com/services/<T>/<B>/<X>
+    .replace(/(https?:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9_]+\/[A-Za-z0-9_]+\/)[A-Za-z0-9_]+/gi, '$1[REDACTED_WEBHOOK_TOKEN]')
+    // URL query string secrets: ?token=..., &api_key=...
+    .replace(/([?&](?:token|key|api_key|secret|password|access_token|auth)=)[^&\s"'`]+/gi, '$1[REDACTED]')
+    // Generic API keys and Secrets in key-value format
+    .replace(/(?:api[_-]?key|secret|password|token)["']?\s*[:=]\s*["']?([^"'\s,;&]+)/gi, (m, secret) => {
       return m.replace(secret, '[REDACTED]');
     })
     // Resend / Stripe / Safepay style keys: re_123..., sec_123...
@@ -415,6 +421,9 @@ async function dispatchAlert(options) {
 
   const results = {
     dispatched: false,
+    alertKey,
+    status,
+    severity,
     channels: []
   };
 

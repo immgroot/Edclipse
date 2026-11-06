@@ -1,0 +1,25 @@
+[Unit]
+Description=Edclipse Payment DLQ Operational Health Watchdog (Stage 2 Alerting)
+Documentation=file:///home/edclipse/Edclipse/scripts/dlq_watchdog.cjs
+After=network.target docker.service
+
+[Service]
+Type=oneshot
+User=edclipse
+Group=edclipse
+WorkingDirectory=/home/edclipse/Edclipse
+# Stage 2: External alerts enabled with environment-loaded credentials
+EnvironmentFile=/home/edclipse/Edclipse/config/dlq_watchdog.env
+ExecStart=/usr/bin/node /home/edclipse/Edclipse/scripts/dlq_watchdog.cjs
+StandardOutput=append:/home/edclipse/Edclipse/logs/dlq_watchdog.log
+StandardError=append:/home/edclipse/Edclipse/logs/dlq_watchdog.log
+TimeoutStartSec=60
+MemoryMax=256M
+CPUQuota=50%
+Restart=no
+
+# Failure logging marker (routed to StandardOutput/StandardError by systemd)
+ExecStopPost=/bin/bash -c 'if [ "$$EXIT_STATUS" != "0" ] && [ "$$EXIT_STATUS" != "" ]; then echo "[$(date -u +"%%Y-%%m-%%dT%%H:%%M:%%SZ")] [ALERT] Watchdog failure: exit_status=$$EXIT_STATUS"; fi'
+
+[Install]
+WantedBy=multi-user.target

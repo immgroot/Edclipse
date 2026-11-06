@@ -30,7 +30,7 @@ process.env.DLQ_WATCHDOG_CONTEXT = '1';
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { dispatchAlert } = require('./dlq_alert_dispatcher.cjs');
+const { dispatchAlert, loadAlertState } = require('./dlq_alert_dispatcher.cjs');
 
 // 1. Dynamic Paths & Environment
 function getProjectDir() {
@@ -966,23 +966,49 @@ async function runWatchdogAudit(options = {}) {
     }
   }
 
-  // If violations exist and notifications requested, trigger outbound alert dispatcher
-  if (notify && auditResults.violations.length > 0) {
+  // If notifications requested, trigger outbound alert dispatcher for active violations and resolved recoveries
+  if (notify) {
     auditResults.dispatchedAlerts = [];
-    for (const v of auditResults.violations) {
-      const alertOutcome = await dispatchAlert({
-        category: `DLQ_${v.dimension}`,
-        severity: v.severity,
-        title: `DLQ ${v.dimension} Alert: ${v.details}`,
-        message: `Watchdog detected operational failure in ${v.dimension}: ${v.details}`,
-        details: auditResults.dimensions[v.dimension],
-        entityId: v.dimension,
-        status: 'ACTIVE'
-      });
-      auditResults.dispatchedAlerts.push(alertOutcome);
-      if (!alertOutcome.dispatched && !alertOutcome.suppressed) {
-        auditResults.alertDeliveryFailure = true;
-        auditResults.alertDeliveryError = alertOutcome.error;
+    const state = typeof loadAlertState === 'function' ? loadAlertState() : { alerts: {} };
+
+    // 1. Dispatch active violations
+    if (auditResults.violations.length > 0) {
+      for (const v of auditResults.violations) {
+        const alertOutcome = await dispatchAlert({
+          category: `DLQ_${v.dimension}`,
+          severity: v.severity,
+          title: `DLQ ${v.dimension} Alert: ${v.details}`,
+          message: `Watchdog detected operational failure in ${v.dimension}: ${v.details}`,
+          details: auditResults.dimensions[v.dimension],
+          entityId: v.dimension,
+          status: 'ACTIVE'
+        });
+        auditResults.dispatchedAlerts.push(alertOutcome);
+        if (!alertOutcome.dispatched && !alertOutcome.suppressed) {
+          auditResults.alertDeliveryFailure = true;
+          auditResults.alertDeliveryError = alertOutcome.error;
+        }
+      }
+    }
+
+    // 2. Dispatch recovery transitions for dimensions that were previously ACTIVE but are now healthy
+    if (state && state.alerts) {
+      for (const [dimKey, dimResult] of Object.entries(auditResults.dimensions)) {
+        if (!dimResult.passed) continue;
+        const alertKey = `DLQ_${dimKey}:${dimKey}`;
+        const existing = state.alerts[alertKey];
+        if (existing && existing.status === 'ACTIVE') {
+          const recoveryOutcome = await dispatchAlert({
+            category: `DLQ_${dimKey}`,
+            severity: 'INFO',
+            title: `DLQ ${dimKey} RESOLVED: Operational health restored`,
+            message: `Watchdog confirmed recovery for ${dimKey}: ${dimResult.details || 'Healthy'}`,
+            details: dimResult,
+            entityId: dimKey,
+            status: 'RESOLVED'
+          });
+          auditResults.dispatchedAlerts.push(recoveryOutcome);
+        }
       }
     }
   }
