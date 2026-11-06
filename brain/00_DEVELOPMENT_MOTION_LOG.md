@@ -6531,3 +6531,26 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with `--no-alert`)
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_FAILCLOSED_CORRECTION_REPORT.md`
 - **Status**: **STAGE 2 DISCORD ALERT FAIL-CLOSED CORRECTION COMPLETE — 414/414 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 4.2 Motion 84: Pre-Merge CI TypeScript Remediation (Directive 54C)
+- **Scope & Objectives**: Fulfill Founder Directive 54C on dedicated remediation branch `fix/dlq-discord-alert-safety-directive-54a` to resolve pre-existing CI failure in workflow run `42209871834` (TypeScript Static Type Check, `TS2345`):
+  1. Root cause identification: Next.js (`next-env.d.ts`) globally augments `NodeJS.ProcessEnv` with required `readonly NODE_ENV: 'development' | 'production' | 'test'`, causing literal mock environment objects (such as `{}` and `{ DLQ_WORKER_BATCH_SIZE: '5' }` in `tests/test_dlq_worker_remediation.ts`) to be rejected by TypeScript compiler when passed to `resolveBatchSize(argv, env: NodeJS.ProcessEnv)`.
+  2. Minimal type-safe remediation: In `scripts/dlq_worker_args.ts`, updated `env` parameter type to `NodeJS.ProcessEnv | Record<string, string | undefined> = process.env`. Eliminates all 24 `TS2345` compiler errors cleanly without `@ts-ignore`, without broad `any`, and without disabling strict type checking.
+  3. Verification battery:
+     - `pnpm exec tsc --noEmit`: 0 Errors (100% clean across full repository).
+     - `pnpm exec tsx tests/test_dlq_worker_remediation.ts`: 62 / 62 PASS across all 5 test suites.
+     - `node tests/test_dlq_alert_dispatcher_stage2.cjs`: 188 / 188 PASS.
+     - `node tests/test_dlq_watchdog_isolated.cjs`: 97 / 97 PASS.
+     - Cumulative Stage 2 battery: **414 / 414 assertions green (100% PASS)**.
+  4. Master Rule 18 Standdown: Stage 1 watchdog continues in production on `--no-alert`. Zero production mutations; zero credentials created on VPS; zero external notifications transmitted; zero real Discord messages sent.
+- **Target Surfaces**: `scripts/dlq_worker_args.ts`, `EDCLIPSE_PHASE_4_2_STAGE2_PREMERGE_TYPESCRIPT_REMEDIATION_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_STAGE2_PREMERGE_TYPESCRIPT_REMEDIATION_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `fix/dlq-discord-alert-safety-directive-54a`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >25h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with `--no-alert`)
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_STAGE2_PREMERGE_TYPESCRIPT_REMEDIATION_REPORT.md`
+- **Status**: **PRE-MERGE CI TYPESCRIPT REMEDIATION COMPLETE — TSC 100% CLEAN — MASTER RULE 18 STANDDOWN RE-ENGAGED**

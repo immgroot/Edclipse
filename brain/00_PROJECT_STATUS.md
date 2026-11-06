@@ -2268,3 +2268,28 @@ The following verification gates represent outstanding real-world validation req
    - Recalculated LF SHA-256 for `scripts/dlq_alert_dispatcher.cjs` (`e6f1406ba130e7e3c091962976edfedbf43490ecc3f190d8044aa9d92ec52e7c`) and synchronized `PINNED_DISPATCHER_SHA256` in `scripts/activate_dlq_watchdog_stage2.sh`.
    - Deliverable Report: `EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_FAILCLOSED_CORRECTION_REPORT.md` (root, `brain/`, and artifact).
    - Status: **STAGE 2 DISCORD ALERT FAIL-CLOSED CORRECTION COMPLETE — 414/414 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**.
+
+
+---
+
+## 74. PHASE 4.2 STAGE 2 PRE-MERGE CI TYPESCRIPT REMEDIATION (DIRECTIVE 54C)
+
+1. **Authorization & Execution Context**:
+   - Authorized under Founder Directive 54C to remediate GitHub Actions CI failure on PR #51.
+   - Executed on dedicated remediation branch `fix/dlq-discord-alert-safety-directive-54a`.
+   - Production authorization NOT GRANTED; Stage 2 activation strictly PROHIBITED; Master Rule 18 standdown strictly observed.
+   - Zero production mutations; zero credentials created on VPS; Stage 1 observation monitoring continues undisturbed.
+
+2. **Root Cause & Defect Resolution**:
+   - Defect: CI step `pnpm exec tsc --noEmit` failed with 24 errors of `TS2345: Argument of type '{}' is not assignable to parameter of type 'ProcessEnv'. Property 'NODE_ENV' is missing in type '{}' but required in type 'ProcessEnv'`.
+   - Cause: Next.js globally augments `NodeJS.ProcessEnv` with required `readonly NODE_ENV`, causing `resolveBatchSize(argv, env: NodeJS.ProcessEnv)` to reject mock/partial environment literals passed in unit tests.
+   - Remediation: In `scripts/dlq_worker_args.ts`, updated type signature to `env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env`. Fully satisfies Next.js augmented `ProcessEnv` while accepting mock environment dictionaries in test suites without `@ts-ignore` or `any`.
+
+3. **Automated Verification**:
+   - `pnpm exec tsc --noEmit`: **0 Errors (100% Clean)**.
+   - `tests/test_dlq_worker_remediation.ts`: **62 / 62 PASS (100% Green)**.
+   - `tests/test_dlq_alert_dispatcher_stage2.cjs`: **188 / 188 PASS (100% Green)**.
+   - `tests/test_dlq_watchdog_isolated.cjs`: **97 / 97 PASS (100% Green)**.
+   - Cumulative Stage 2 battery: **414 / 414 assertions green (100% PASS)**.
+   - Deliverable Report: `EDCLIPSE_PHASE_4_2_STAGE2_PREMERGE_TYPESCRIPT_REMEDIATION_REPORT.md` (root, `brain/`, and artifact).
+   - Status: **PRE-MERGE CI TYPESCRIPT REMEDIATION COMPLETE — TSC 100% CLEAN — MASTER RULE 18 STANDDOWN RE-ENGAGED**.

@@ -16,7 +16,7 @@
 
 export function resolveBatchSize(
   argv: string[] = process.argv.slice(2),
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env
 ): number {
   let explicitValue: string | null = null;
 
