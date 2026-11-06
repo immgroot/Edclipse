@@ -6473,3 +6473,22 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_PREACTIVATION_GATE_REPORT.md`
 - **Status**: **STAGE 2 PRE-ACTIVATION GATE FULLY VERIFIED — 286/286 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**
 
+---
+
+### Phase 4.2 Motion 81: Stage 2 Discord Alert Experience Redesign (Directive 54)
+- **Scope & Objectives**: Fulfill Founder Directive 54 under local development, isolated test harness, and read-only diagnostics authorization; redesign DLQ watchdog Discord notifications into native rich embeds with deterministic guidance, visual color coding, non-speculative operational impact, and complete test coverage:
+  1. Native Discord rich embed architecture: Replaced minimal 3-field layout with Discord embeds featuring structured sections: Title, Description, Component, Severity, Status, Operational Impact, Technical Diagnostic Details, and Immediate Recommended Actions. Preserved EDCLIPSE brand identity and webhook avatar. Added mobile push banner in root `content` with clean severity tags and stripped emojis.
+  2. Three primary visual states: Implemented Green (`#2ECC71` / `3066993` for `DLQ_DELIVERY_TEST`, recovery, and INFO), Amber (`#F59E0B` / `16096779` for warnings and impending limits), and Red (`#ED4245` / `15548997` for critical operational stoppages, timer inactivations, container leaks, and ledger discrepancies).
+  3. Deterministic dimension mapping: Built `DIMENSION_METADATA` covering all 6 core monitoring dimensions (`TIMER_STATUS`, `EXECUTION_RECENCY`, `WORKER_HEALTH`, `CONTAINER_CLEANUP`, `QUARANTINED_JOBS`, `FINANCIAL_INTEGRITY`) plus `DLQ_DELIVERY_TEST` and unknown/fallback. Non-speculative operational impact reporting; direct real-time payments explicitly noted as unaffected where appropriate. Concrete actionable commands provided for every dimension.
+  4. Deep secret redaction & boundary enforcement: Verified recursive redaction across all embed elements (tokens, passwords, API keys, PANs). Enforced Discord limits (title <= 256, description <= 4096, fields <= 25, field name <= 256, field value <= 1024, footer <= 2048, total chars < 6000) with safe truncation.
+  5. Test expansion & provenance: Expanded `tests/test_dlq_alert_dispatcher_stage2.cjs` from 60 to 105 tests (Section 9: 45 new assertions covering colors, dimensions, limits, redaction, malformed data, backward compatibility). Recalculated LF SHA-256 for `scripts/dlq_alert_dispatcher.cjs` (`7368dd72c355894d8ac56067d84ed0613342ae9a7d80379522b1eb20debe885d`) and updated `PINNED_DISPATCHER_SHA256` in `scripts/activate_dlq_watchdog_stage2.sh`. Total cumulative test suite: 331 / 331 PASS (100% Green).
+  6. Master Rule 18 Standdown: Stage 1 watchdog continues in production on `--no-alert`. Zero production mutations; zero credentials created on VPS; zero external notifications transmitted; zero real Discord messages sent.
+- **Target Surfaces**: `scripts/dlq_alert_dispatcher.cjs`, `scripts/activate_dlq_watchdog_stage2.sh`, `tests/test_dlq_alert_dispatcher_stage2.cjs`, `EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_REDESIGN_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_REDESIGN_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >25h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with `--no-alert`)
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_REDESIGN_REPORT.md`
+- **Status**: **STAGE 2 DISCORD ALERT EXPERIENCE REDESIGN COMPLETE — 331/331 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+

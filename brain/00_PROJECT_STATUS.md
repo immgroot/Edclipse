@@ -2162,3 +2162,42 @@ The following verification gates represent outstanding real-world validation req
    - 286 / 286 cumulative assertions passing (100% green) across fault injection (129), alert dispatcher (60), and isolated watchdog (97).
    - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE2_PREACTIVATION_GATE_REPORT.md` (root, `brain/`, and artifact).
    - Status: **STAGE 2 PRE-ACTIVATION GATE FULLY VERIFIED — 286/286 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**.
+
+---
+
+## 71. PHASE 4.2 STAGE 2 DISCORD ALERT EXPERIENCE REDESIGN (DIRECTIVE 54)
+
+1. **Authorization & Governance**:
+   - Authorized under Founder Directive 54 for local development, isolated testing, and read-only diagnostics.
+   - Stage 2 activation strictly PROHIBITED; production authorization NOT GRANTED; Master Rule 18 standdown strictly observed.
+   - Zero production mutations; zero credentials created on VPS; zero external notifications transmitted; Stage 1 observation monitoring continues undisturbed.
+
+2. **Native Discord Rich Embed Overhaul**:
+   - Replaced generic JSON text payloads with rich native Discord embeds containing structured sections: Title, Description, Component, Severity, Status, Operational Impact, Technical Diagnostic Details, and Immediate Recommended Actions.
+   - Preserved EDCLIPSE brand identity and webhook avatar via `author` metadata (`EDCLIPSE Production Operations`).
+   - Integrated mobile push notification banner in root `content` with clean severity tags and stripped emojis (`/^[🟢🟡🔴]\s*/u`) to ensure pristine lock-screen rendering.
+
+3. **Three Visual Color States**:
+   - **SUCCESS / INFO (`#2ECC71` / `3066993` — Green)**: Outbound connectivity test (`DLQ_DELIVERY_TEST`), routine info pings, and automatic recovery transitions (`RESOLVED`). Action Required: *"None required. System confirmed healthy."*
+   - **WARNING (`#F59E0B` / `16096779` — Amber)**: Non-blocking anomalies, impending threshold limits. Heading: *"Recommended Investigation"*.
+   - **CRITICAL (`#ED4245` / `15548997` — Red)**: Operational failures, timer inactivations, container leaks, quarantined payment jobs, and ledger discrepancies. Prominent incident titles, non-speculative verified business impact, and numbered *"Immediate Recommended Action"* steps.
+
+4. **Deterministic Dimension Metadata (Zero AI/LLM Inference)**:
+   - Built strict, rule-based mapping dictionary `DIMENSION_METADATA` covering all six core monitoring dimensions (`TIMER_STATUS`, `EXECUTION_RECENCY`, `WORKER_HEALTH`, `CONTAINER_CLEANUP`, `QUARANTINED_JOBS`, `FINANCIAL_INTEGRITY`) plus `DLQ_DELIVERY_TEST` and unknown/fallback.
+   - Enforced non-speculative operational impact reporting (e.g. explicitly confirming direct real-time payments remain unaffected during timer downtime).
+   - Provided concrete copy-pasteable operator action commands (`systemctl`, `journalctl`, `docker`, `node scripts/dlq_recovery.cjs`).
+
+5. **Discord API Constraints & Deep Secret Redaction**:
+   - Strict character limit enforcement: title $\le 256$, description $\le 4096$, fields $\le 25$, field name $\le 256$, field value $\le 1024$, footer $\le 2048$, and total embed characters $< 6000$ (with `truncateField` helper).
+   - Deep recursive secret redaction across all embed fields, push banner, and footer metadata (redacting Discord tokens, database URIs, Resend keys, PAN card numbers).
+   - Clean fallback handling for `null` details and unknown categories (fail-closed).
+   - Backward compatibility preserved for Slack attachments and generic webhooks.
+
+6. **Test Suite Verification & Provenance Synchronization**:
+   - Expanded `tests/test_dlq_alert_dispatcher_stage2.cjs` from 60 to 105 tests (**105/105 PASS**).
+   - Verified `tests/test_dlq_watchdog_isolated.cjs` (**97/97 PASS**).
+   - Verified `tests/test_watchdog_stage2_fault_injection.sh` (129 assertions).
+   - Cumulative test battery: **331 / 331 tests green (100% PASS)**.
+   - Recalculated LF SHA-256 for `scripts/dlq_alert_dispatcher.cjs` (`7368dd72c355894d8ac56067d84ed0613342ae9a7d80379522b1eb20debe885d`) and synchronized `PINNED_DISPATCHER_SHA256` in `scripts/activate_dlq_watchdog_stage2.sh`.
+   - Deliverable Report: `EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_REDESIGN_REPORT.md` (root, `brain/`, and artifact).
+   - Status: **STAGE 2 DISCORD ALERT EXPERIENCE REDESIGN COMPLETE — 331/331 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**.

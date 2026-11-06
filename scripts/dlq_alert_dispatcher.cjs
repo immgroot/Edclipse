@@ -421,6 +421,361 @@ async function postWithRetry(targetUrl, payloadObj, maxRetries = 3, extraHeaders
 }
 
 /**
+ * Deterministic metadata and operational guidance for DLQ watchdog dimensions.
+ * Strictly rule-based (no external LLMs or dynamic inference).
+ */
+const DIMENSION_METADATA = {
+  TIMER_STATUS: {
+    component: 'DLQ Background Timer (edclipse-dlq.timer)',
+    service: 'edclipse-dlq.timer',
+    problemTitle: 'Scheduled DLQ Queue Timer Inactive or Disabled',
+    incidentTitle: 'DLQ Timer Failure — Automatic Retries Halted',
+    explanation: 'The systemd timer governing scheduled DLQ background worker execution is inactive or disabled. Scheduled webhook retry evaluations will not trigger automatically until the timer is restored.',
+    recoveryExplanation: 'The DLQ systemd timer has returned to the active and enabled state. Scheduled queue evaluations have resumed.',
+    operationalImpact: 'Delayed DLQ execution. Webhook payments requiring background retry remain queued until the timer is restored. Direct real-time payments are unaffected.',
+    recoveryImpact: 'Normal scheduled background retry cadence restored.',
+    recommendedActions: [
+      'Inspect timer status: systemctl status edclipse-dlq.timer',
+      'Check timer logs: journalctl -u edclipse-dlq.timer -n 50',
+      'Re-enable timer: sudo systemctl enable --now edclipse-dlq.timer'
+    ]
+  },
+  EXECUTION_RECENCY: {
+    component: 'DLQ Execution Schedule & Recency',
+    service: 'edclipse-dlq.timer / dlq_worker',
+    problemTitle: 'DLQ Worker Execution Window Missed',
+    incidentTitle: 'DLQ Worker Execution Stalled (>20m Since Completion)',
+    explanation: 'The DLQ worker has not completed a scheduled execution within the required 20-minute threshold. The worker may be hung, skipped, or failing before completion.',
+    recoveryExplanation: 'The DLQ worker completed an execution recently. Processing cadence is back within the normal 20-minute window.',
+    operationalImpact: 'Delayed processing of pending dead-letter webhook jobs. Retries are delayed beyond scheduled intervals.',
+    recoveryImpact: 'Queue execution cadence normalized.',
+    recommendedActions: [
+      'Check DLQ service status: systemctl status edclipse-dlq.service',
+      'Inspect worker logs: tail -n 100 /home/edclipse/Edclipse/logs/dlq_worker.log',
+      'Verify timer activation: systemctl list-timers edclipse-dlq.timer'
+    ]
+  },
+  WORKER_HEALTH: {
+    component: 'DLQ Worker Process (edclipse-dlq.service)',
+    service: 'edclipse-dlq.service',
+    problemTitle: 'DLQ Worker Process Execution Failure',
+    incidentTitle: 'DLQ Worker Terminated with Error Status',
+    explanation: 'The DLQ worker process exited with a failure status or encountered an unhandled error during queue processing.',
+    recoveryExplanation: 'The DLQ worker executed and terminated cleanly with exit status 0.',
+    operationalImpact: 'Incomplete queue pass. One or more pending webhook retry jobs failed to process in this run.',
+    recoveryImpact: 'Worker process operating normally.',
+    recommendedActions: [
+      'Inspect failure logs: journalctl -u edclipse-dlq.service -n 100 --no-pager',
+      'Review worker logs: tail -n 100 /home/edclipse/Edclipse/logs/dlq_worker.log',
+      'Verify database connectivity and container dependencies.'
+    ]
+  },
+  CONTAINER_CLEANUP: {
+    component: 'Docker Ephemeral Container Lifecycle',
+    service: 'docker / edclipse_dlq',
+    problemTitle: 'Residual or Leaked Ephemeral Worker Container',
+    incidentTitle: 'DLQ Worker Container Cleanup Failure / Leak',
+    explanation: 'An ephemeral DLQ container remained stopped, hung, or orphaned after execution finished instead of being removed automatically.',
+    recoveryExplanation: 'Residual container cleanup verified. Zero orphaned or stopped DLQ containers remain on the host.',
+    operationalImpact: 'Host resource leak risk. Lingering containers consume Docker namespaces and disk space if uncollected.',
+    recoveryImpact: 'Host container namespaces clean.',
+    recommendedActions: [
+      'Inspect containers: docker ps -a --filter name=edclipse_dlq',
+      'Check container status: docker inspect <container_id>',
+      'Remove orphaned containers: docker rm -f <container_id>'
+    ]
+  },
+  QUARANTINED_JOBS: {
+    component: 'Quarantined DLQ Jobs Ledger',
+    service: 'PostgreSQL / DLQJob',
+    problemTitle: 'Exhausted DLQ Jobs Quarantined for Manual Review',
+    incidentTitle: 'Payment Webhook Jobs Quarantined (Max Retries Exceeded)',
+    explanation: 'One or more payment webhook events exceeded maximum automatic retry attempts (3 retries) and were moved to quarantined status (EXHAUSTED_QUARANTINED).',
+    recoveryExplanation: 'All quarantined DLQ jobs have been resolved or replayed. Quarantined queue count is 0.',
+    operationalImpact: 'Payment or enrollment reconciliation requires manual operator investigation. Student course access may be delayed until resolved.',
+    recoveryImpact: 'All dead-letter jobs resolved.',
+    recommendedActions: [
+      'Inspect quarantined jobs: node scripts/dlq_recovery.cjs --list-quarantined',
+      'Review order and payment attempt details in database.',
+      'Replay authorized jobs using recovery CLI with founder authorization.'
+    ]
+  },
+  FINANCIAL_INTEGRITY: {
+    component: 'Double-Entry Ledger & Enrollment Immutability',
+    service: 'PostgreSQL / Orders & Ledger',
+    problemTitle: 'Financial Integrity Assertion Discrepancy Detected',
+    incidentTitle: 'CRITICAL: Financial Ledger / Enrollment Invariant Failure',
+    explanation: 'Programmatic financial verification detected an invariant discrepancy in ledger balances, settled lines, or student enrollments.',
+    recoveryExplanation: 'Financial integrity assertions passed 10/10 green. Ledger, enrollment, and wallet invariants verified.',
+    operationalImpact: 'CRITICAL: Potential ledger drift, duplicate enrollment, or unverified order status. Automatic reconciliation is halted.',
+    recoveryImpact: 'Ledger and enrollment integrity intact.',
+    recommendedActions: [
+      'Run diagnostic verification: node scripts/verify_financial_integrity.cjs',
+      'Inspect recent orders: SELECT * FROM "Order" ORDER BY "createdAt" DESC LIMIT 10;',
+      'Engage Master Rule 18 standdown. Zero mutations without founder review.'
+    ]
+  },
+  DLQ_DELIVERY_TEST: {
+    component: 'Watchdog Outbound Alert Subsystem',
+    service: 'dlq_alert_dispatcher',
+    problemTitle: 'Monitoring Outbound Delivery Test',
+    incidentTitle: 'Monitoring Connection Verified',
+    explanation: 'Authorized synthetic operational ping testing outbound webhook delivery from the EDCLIPSE DLQ Watchdog to Discord.',
+    recoveryExplanation: 'Monitoring delivery test successful.',
+    operationalImpact: 'None. Synthetic operational test verified successfully.',
+    recoveryImpact: 'None.',
+    recommendedActions: [
+      'None required. Outbound notification connectivity verified.'
+    ]
+  }
+};
+
+/**
+ * Truncates string to maxLen and appends truncation indicator if exceeded.
+ */
+function truncateField(str, maxLen = 1024) {
+  if (str === null || str === undefined) return '';
+  const s = String(str).trim();
+  if (s.length <= maxLen) return s;
+  return s.slice(0, maxLen - 16) + '... [truncated]';
+}
+
+/**
+ * Formats technical diagnostic details into a clean markdown block.
+ */
+function formatTechnicalDetails(details) {
+  if (!details) return '';
+  let str = '';
+  if (typeof details === 'string') {
+    str = details.trim();
+  } else if (typeof details === 'object') {
+    const lines = [];
+    if (details.dimension) lines.push(`Dimension: ${details.dimension}`);
+    if (details.passed !== undefined) lines.push(`Check Passed: ${details.passed}`);
+    if (details.details && typeof details.details === 'string') lines.push(`Details: ${details.details}`);
+    if (details.error) lines.push(`Error: ${details.error}`);
+    if (details.exitCode !== undefined) lines.push(`Exit Code: ${details.exitCode}`);
+    if (details.serviceResult) lines.push(`Service Result: ${details.serviceResult}`);
+    if (details.invocationId) lines.push(`Invocation ID: ${details.invocationId}`);
+    if (details.active !== undefined && details.enabled !== undefined) {
+      lines.push(`State: active=${details.active}, enabled=${details.enabled}`);
+    }
+    if (details.quarantinedCount !== undefined) lines.push(`Quarantined Count: ${details.quarantinedCount}`);
+    if (details.residualContainers !== undefined) lines.push(`Residual Containers: ${details.residualContainers}`);
+    if (details.inFlight) lines.push(`In-Flight: true`);
+    if (lines.length > 0) {
+      str = lines.join('\n');
+    } else {
+      try {
+        str = JSON.stringify(details, null, 2);
+      } catch {
+        str = String(details);
+      }
+    }
+  } else {
+    str = String(details).trim();
+  }
+
+  str = redactSecrets(str.trim());
+  if (!str || str === '{}') return '';
+
+  const maxContentLen = 950;
+  if (str.length > maxContentLen) {
+    str = str.slice(0, maxContentLen - 16) + '\n... [truncated]';
+  }
+  return '```yaml\n' + str + '\n```';
+}
+
+/**
+ * Resolves dimension key from category or entityId.
+ */
+function resolveDimensionKey(category, entityId) {
+  const cat = (category || '').toUpperCase().trim();
+  const ent = (entityId || '').toUpperCase().trim();
+
+  const keys = [
+    'TIMER_STATUS',
+    'EXECUTION_RECENCY',
+    'WORKER_HEALTH',
+    'CONTAINER_CLEANUP',
+    'QUARANTINED_JOBS',
+    'FINANCIAL_INTEGRITY',
+    'DLQ_DELIVERY_TEST'
+  ];
+
+  for (const k of keys) {
+    if (cat === k || cat === `DLQ_${k}` || ent === k || ent === `DLQ_${k}`) {
+      return k;
+    }
+  }
+  return null;
+}
+
+/**
+ * Formats rich native Discord embed with high visual polish, clear operational hierarchy,
+ * and deterministic guidance across all 6 dimensions.
+ */
+function formatDiscordPayload(payload) {
+  const isResolved = payload.status === 'RESOLVED';
+  const isDeliveryTest = payload.category === 'DLQ_DELIVERY_TEST' || payload.title === 'Stage 2 Controlled Outbound Delivery Verification';
+  const severity = (payload.severity || 'WARNING').toUpperCase();
+
+  // Visual State Determination
+  let visualState = 'WARNING';
+  let color = 16096779; // Amber (0xF59E0B)
+
+  if (isResolved || isDeliveryTest || severity === 'INFO') {
+    visualState = 'SUCCESS';
+    color = 3066993; // Green (0x2ECC71)
+  } else if (severity === 'CRITICAL') {
+    visualState = 'CRITICAL';
+    color = 15548997; // Red (0xED4245)
+  }
+
+  const dimKey = resolveDimensionKey(payload.category, payload.entityId);
+  const meta = dimKey ? DIMENSION_METADATA[dimKey] : null;
+
+  // Determine Title
+  let embedTitle = '';
+  if (isDeliveryTest) {
+    embedTitle = '🟢 Monitoring Connection Verified';
+  } else if (isResolved) {
+    const comp = meta ? meta.component : (payload.entityId || payload.category || 'DLQ Component');
+    embedTitle = `🟢 ${comp}: Operational Recovery Confirmed`;
+  } else if (visualState === 'CRITICAL') {
+    embedTitle = meta ? `🔴 Incident: ${meta.incidentTitle}` : `🔴 Incident: ${payload.title || 'Operational Watchdog Failure'}`;
+  } else if (visualState === 'WARNING') {
+    embedTitle = meta ? `🟡 Warning: ${meta.problemTitle}` : `🟡 Warning: ${payload.title || 'Operational Watchdog Anomaly'}`;
+  } else {
+    embedTitle = `🟢 Info: ${payload.title || 'Operational Notification'}`;
+  }
+
+  // Determine Description (Human explanation)
+  let description = '';
+  if (isDeliveryTest) {
+    description = meta ? meta.explanation : 'Authorized synthetic operational ping testing outbound webhook delivery from the EDCLIPSE DLQ Watchdog to Discord.';
+  } else if (isResolved) {
+    description = meta ? meta.recoveryExplanation : (payload.message || 'Operational health restored.');
+  } else if (meta) {
+    description = meta.explanation;
+  } else {
+    description = payload.message || 'Watchdog detected an operational anomaly.';
+  }
+
+  // Component Name
+  const componentName = meta ? meta.component : (payload.entityId || payload.category || 'DLQ Operational Watchdog Subsystem');
+
+  // Operational Impact (Only verified facts, never speculative)
+  let operationalImpact = '';
+  if (isDeliveryTest) {
+    operationalImpact = meta ? meta.operationalImpact : 'None. Synthetic operational test verified successfully.';
+  } else if (isResolved) {
+    operationalImpact = meta ? meta.recoveryImpact : 'Normal operations restored.';
+  } else if (meta) {
+    operationalImpact = meta.operationalImpact;
+  } else {
+    operationalImpact = 'Unverified operational state. Review diagnostic output.';
+  }
+
+  // Action Required / Recommended Investigation
+  let actionHeading = 'Action Required';
+  let actionValue = 'None required.';
+  if (isDeliveryTest || isResolved || visualState === 'SUCCESS') {
+    actionHeading = 'Action Required';
+    actionValue = 'None required. System confirmed healthy.';
+  } else if (visualState === 'CRITICAL') {
+    actionHeading = 'Immediate Recommended Action';
+    actionValue = meta
+      ? meta.recommendedActions.map((a, i) => `${i + 1}. ${a}`).join('\n')
+      : '1. Inspect watchdog logs: `tail -n 100 /home/edclipse/Edclipse/logs/dlq_watchdog.log`\n2. Verify systemd and container health.';
+  } else {
+    actionHeading = 'Recommended Investigation';
+    actionValue = meta
+      ? meta.recommendedActions.map((a, i) => `${i + 1}. ${a}`).join('\n')
+      : '1. Inspect watchdog logs: `tail -n 100 /home/edclipse/Edclipse/logs/dlq_watchdog.log`';
+  }
+
+  // Technical Details
+  const technicalDetails = formatTechnicalDetails(payload.details || payload.message);
+
+  // Status and Severity Badges
+  const severityBadge = visualState === 'CRITICAL' ? '🔴 CRITICAL' : visualState === 'WARNING' ? '🟡 WARNING' : '🟢 INFO';
+  const statusBadge = isResolved ? '🟢 RESOLVED' : '🔴 ACTIVE';
+
+  // Construct Fields
+  const fields = [
+    {
+      name: 'Affected Component',
+      value: truncateField(componentName, 256),
+      inline: true
+    },
+    {
+      name: 'Severity',
+      value: truncateField(severityBadge, 256),
+      inline: true
+    },
+    {
+      name: 'Status',
+      value: truncateField(statusBadge, 256),
+      inline: true
+    }
+  ];
+
+  if (operationalImpact) {
+    fields.push({
+      name: 'Operational Impact',
+      value: truncateField(operationalImpact, 1024),
+      inline: false
+    });
+  }
+
+  if (technicalDetails) {
+    fields.push({
+      name: 'Technical Details',
+      value: truncateField(technicalDetails, 1024),
+      inline: false
+    });
+  }
+
+  fields.push({
+    name: truncateField(actionHeading, 256),
+    value: truncateField(actionValue, 1024),
+    inline: false
+  });
+
+  const environment = payload.environment || process.env.NODE_ENV || 'production';
+  const serviceName = meta ? meta.service : 'dlq_watchdog';
+  const incidentId = payload.entityId || payload.category || 'GEN_01';
+
+  // Secret redaction across every field and element
+  const embed = {
+    title: redactSecrets(truncateField(embedTitle, 256)),
+    description: redactSecrets(truncateField(description, 4096)),
+    color,
+    author: {
+      name: 'EDCLIPSE Production Operations',
+      icon_url: 'https://edclipse.com/favicon.ico'
+    },
+    fields: fields.map(f => ({
+      name: redactSecrets(f.name),
+      value: redactSecrets(f.value),
+      inline: Boolean(f.inline)
+    })),
+    footer: {
+      text: redactSecrets(truncateField(`Environment: ${environment} • Service: ${serviceName} • Incident ID: ${incidentId}`, 2048))
+    },
+    timestamp: payload.timestamp || new Date().toISOString()
+  };
+
+  const pushBanner = redactSecrets(truncateField(`**[${severity}] ${embedTitle.replace(/^[🟢🟡🔴]\s*/u, '')}**`, 2000));
+
+  return {
+    content: pushBanner,
+    embeds: [embed]
+  };
+}
+
+/**
  * Formats payload according to destination provider.
  */
 function formatWebhookPayload(targetUrl, payload) {
@@ -446,23 +801,9 @@ function formatWebhookPayload(targetUrl, payload) {
     };
   }
 
-  // Discord Webhook format
-  if (urlLower.includes('discord.com/api/webhooks')) {
-    const color = payload.severity === 'CRITICAL' ? 14369871 : payload.severity === 'HIGH' ? 15772494 : 6013150;
-    return {
-      content: `**[${payload.severity}] ${payload.title}**`,
-      embeds: [{
-        title: payload.title,
-        description: payload.message,
-        color,
-        fields: [
-          { name: 'Category', value: payload.category, inline: true },
-          { name: 'Status', value: payload.status, inline: true },
-          { name: 'Timestamp', value: payload.timestamp, inline: true }
-        ],
-        footer: { text: `Environment: ${payload.environment}` }
-      }]
-    };
+  // Discord Webhook format (Redesigned native rich embeds)
+  if (urlLower.includes('discord.com/api/webhooks') || urlLower.includes('discordapp.com/api/webhooks')) {
+    return formatDiscordPayload(payload);
   }
 
   // Generic JSON format
@@ -681,6 +1022,11 @@ module.exports = {
   validateEmailRecipient,
   validateEmailApiKey,
   formatWebhookPayload,
+  formatDiscordPayload,
+  DIMENSION_METADATA,
+  resolveDimensionKey,
+  formatTechnicalDetails,
+  truncateField,
   loadAlertState,
   saveAlertState,
   evaluateAlertAllowance,

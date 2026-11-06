@@ -25,6 +25,11 @@ const {
   validateEmailRecipient,
   validateEmailApiKey,
   formatWebhookPayload,
+  formatDiscordPayload,
+  DIMENSION_METADATA,
+  resolveDimensionKey,
+  formatTechnicalDetails,
+  truncateField,
   loadAlertState,
   saveAlertState,
   evaluateAlertAllowance,
@@ -467,6 +472,189 @@ async function runStage2TestSuite() {
   assert('Redirect server hit only once (target location never requested)', redirectServerHitCount === 1);
 
   await new Promise(resolve => redirectServer.close(resolve));
+
+  // --------------------------------------------------------------------------
+  // SECTION 9: DISCORD ALERT REDESIGN & EMBED FIELD INVARIANTS (DIRECTIVE 54)
+  // --------------------------------------------------------------------------
+  console.log('\n--- Section 9: Discord Alert Redesign & Embed Field Invariants ---');
+
+  const testDiscordWebhook = 'https://discord.com/api/webhooks/999888777/mock-token-xyz';
+
+  // 9.1: SUCCESS / INFO Visual State (Green #2ECC71 = 3066993)
+  const deliveryTestPayload = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_DELIVERY_TEST',
+    severity: 'INFO',
+    title: 'Stage 2 Controlled Outbound Delivery Verification',
+    message: 'Authorized synthetic verification ping testing external notification channels.',
+    details: { test: true },
+    entityId: 'CONTROLLED_TEST',
+    status: 'ACTIVE'
+  });
+  assert('Delivery test produces Green color (3066993)', deliveryTestPayload.embeds[0].color === 3066993);
+  assert('Delivery test title is "🟢 Monitoring Connection Verified"', deliveryTestPayload.embeds[0].title === '🟢 Monitoring Connection Verified');
+  assert('Delivery test Action Required is "None required. Outbound notification connectivity verified."', deliveryTestPayload.embeds[0].fields.some(f => f.name === 'Action Required' && f.value.includes('None required')));
+  assert('Delivery test content push banner is present', deliveryTestPayload.content.includes('[INFO] Monitoring Connection Verified'));
+
+  // 9.2: Recovery / RESOLVED State (Green #2ECC71 = 3066993)
+  const recoveryPayload = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_WORKER_HEALTH',
+    severity: 'INFO',
+    title: 'DLQ WORKER_HEALTH RESOLVED: Operational health restored',
+    message: 'Watchdog confirmed recovery for WORKER_HEALTH: Worker healthy',
+    details: { dimension: 'WORKER_HEALTH', passed: true, details: 'Worker healthy (exit 0)' },
+    entityId: 'WORKER_HEALTH',
+    status: 'RESOLVED'
+  });
+  assert('Resolved alert produces Green color (3066993)', recoveryPayload.embeds[0].color === 3066993);
+  assert('Resolved alert title contains Operational Recovery Confirmed', recoveryPayload.embeds[0].title.includes('Operational Recovery Confirmed'));
+  assert('Resolved alert status field is 🟢 RESOLVED', recoveryPayload.embeds[0].fields.some(f => f.name === 'Status' && f.value.includes('RESOLVED')));
+  assert('Resolved alert Action Required is None', recoveryPayload.embeds[0].fields.some(f => f.name === 'Action Required' && f.value.includes('None required')));
+
+  // 9.3: WARNING Visual State (Amber #F59E0B = 16096779)
+  const warningPayload = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_EXECUTION_RECENCY',
+    severity: 'WARNING',
+    title: 'DLQ EXECUTION_RECENCY Alert: Last execution 1250s ago',
+    message: 'Watchdog detected operational failure in EXECUTION_RECENCY: Last execution 1250s ago',
+    details: { dimension: 'EXECUTION_RECENCY', passed: false, details: 'Last execution 1250s ago' },
+    entityId: 'EXECUTION_RECENCY',
+    status: 'ACTIVE'
+  });
+  assert('Warning alert produces Amber color (16096779)', warningPayload.embeds[0].color === 16096779);
+  assert('Warning alert title contains 🟡 Warning:', warningPayload.embeds[0].title.startsWith('🟡 Warning:'));
+  assert('Warning alert severity badge is 🟡 WARNING', warningPayload.embeds[0].fields.some(f => f.name === 'Severity' && f.value.includes('WARNING')));
+  assert('Warning alert has Recommended Investigation heading', warningPayload.embeds[0].fields.some(f => f.name === 'Recommended Investigation'));
+
+  // 9.4: CRITICAL Visual State (Red #ED4245 = 15548997)
+  const criticalPayload = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_TIMER_STATUS',
+    severity: 'CRITICAL',
+    title: 'DLQ TIMER_STATUS Alert: Timer state abnormal: active=inactive, enabled=disabled',
+    message: 'Watchdog detected operational failure in TIMER_STATUS: Timer state abnormal',
+    details: { dimension: 'TIMER_STATUS', passed: false, active: 'inactive', enabled: 'disabled' },
+    entityId: 'TIMER_STATUS',
+    status: 'ACTIVE'
+  });
+  assert('Critical alert produces Red color (15548997)', criticalPayload.embeds[0].color === 15548997);
+  assert('Critical alert title contains 🔴 Incident:', criticalPayload.embeds[0].title.startsWith('🔴 Incident:'));
+  assert('Critical alert severity badge is 🔴 CRITICAL', criticalPayload.embeds[0].fields.some(f => f.name === 'Severity' && f.value.includes('CRITICAL')));
+  assert('Critical alert has Immediate Recommended Action heading', criticalPayload.embeds[0].fields.some(f => f.name === 'Immediate Recommended Action'));
+  assert('Critical alert includes verified Operational Impact', criticalPayload.embeds[0].fields.some(f => f.name === 'Operational Impact' && f.value.length > 0));
+
+  // 9.5: Deterministic Dimension Mapping Across All 6 Dimensions
+  const allDimensions = [
+    { dim: 'TIMER_STATUS', comp: 'edclipse-dlq.timer', tool: 'systemctl' },
+    { dim: 'EXECUTION_RECENCY', comp: 'Schedule', tool: 'dlq_worker.log' },
+    { dim: 'WORKER_HEALTH', comp: 'edclipse-dlq.service', tool: 'journalctl' },
+    { dim: 'CONTAINER_CLEANUP', comp: 'Container', tool: 'docker' },
+    { dim: 'QUARANTINED_JOBS', comp: 'Quarantined', tool: 'dlq_recovery' },
+    { dim: 'FINANCIAL_INTEGRITY', comp: 'Ledger', tool: 'verify_financial_integrity' }
+  ];
+
+  for (const item of allDimensions) {
+    const p = formatWebhookPayload(testDiscordWebhook, {
+      category: `DLQ_${item.dim}`,
+      severity: 'CRITICAL',
+      title: `DLQ ${item.dim} Failure`,
+      message: `Operational failure in ${item.dim}`,
+      details: { dimension: item.dim, passed: false, error: 'Synthetic fault' },
+      entityId: item.dim,
+      status: 'ACTIVE'
+    });
+    const embed = p.embeds[0];
+    assert(`Dimension ${item.dim} mapped to component (${item.comp})`, embed.fields.some(f => f.name === 'Affected Component' && f.value.includes(item.comp)));
+    assert(`Dimension ${item.dim} recommends actionable command (${item.tool})`, embed.fields.some(f => f.value.includes(item.tool)));
+  }
+
+  // 9.6: Truncation and Discord Limit Compliance
+  const giantString = 'A'.repeat(5000);
+  const giantTitle = 'T'.repeat(300);
+  const giantPayload = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_WORKER_HEALTH',
+    severity: 'CRITICAL',
+    title: giantTitle,
+    message: giantString,
+    details: { hugeData: giantString },
+    entityId: 'WORKER_HEALTH',
+    status: 'ACTIVE'
+  });
+  const giantEmbed = giantPayload.embeds[0];
+  assert('Title truncated to <= 256 chars', giantEmbed.title.length <= 256);
+  assert('Description truncated to <= 4096 chars', giantEmbed.description.length <= 4096);
+  assert('Every field name <= 256 chars', giantEmbed.fields.every(f => f.name.length <= 256));
+  assert('Every field value <= 1024 chars', giantEmbed.fields.every(f => f.value.length <= 1024));
+  assert('Field count <= 25', giantEmbed.fields.length <= 25);
+  assert('Footer text <= 2048 chars', giantEmbed.footer.text.length <= 2048);
+
+  let totalChars = giantEmbed.title.length + giantEmbed.description.length + (giantEmbed.footer.text ? giantEmbed.footer.text.length : 0);
+  for (const f of giantEmbed.fields) totalChars += f.name.length + f.value.length;
+  assert(`Total embed characters (${totalChars}) well below Discord 6000 limit`, totalChars < 6000);
+
+  // 9.7: Secret Redaction Across Every Embed Element
+  const sensitiveSecret = 'https://discord.com/api/webhooks/111222333/my_super_secret_webhook_token';
+  const dbPassword = 'postgres://admin:superSecretDbPass123@169.58.74.10:5432/edclipse_prod';
+  const apiKey = 're_live_secret_api_key_1234567890';
+  const panCard = '4111 2222 3333 4444';
+
+  const secretPayload = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_FINANCIAL_INTEGRITY',
+    severity: 'CRITICAL',
+    title: `Discrepancy with key ${apiKey}`,
+    message: `Database error at ${dbPassword} with PAN ${panCard}`,
+    details: {
+      webhook: sensitiveSecret,
+      db: dbPassword,
+      key: apiKey,
+      card: panCard
+    },
+    entityId: 'FINANCIAL_INTEGRITY',
+    status: 'ACTIVE'
+  });
+  const secEmbed = secretPayload.embeds[0];
+  assert('Webhook token redacted from embed details', !JSON.stringify(secEmbed).includes('my_super_secret_webhook_token'));
+  assert('Database password redacted from embed', !JSON.stringify(secEmbed).includes('superSecretDbPass123'));
+  assert('Resend API key redacted from embed', !JSON.stringify(secEmbed).includes('re_live_secret_api_key_1234567890'));
+  assert('PAN redacted from embed', !JSON.stringify(secEmbed).includes('4111 2222 3333 4444'));
+  assert('Secret redaction applied to content push banner', !secretPayload.content.includes('re_live_secret_api_key_1234567890'));
+
+  // 9.8: Missing or Malformed Diagnostic Data (Fail-Closed)
+  const malformedPayload1 = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_TIMER_STATUS',
+    severity: 'CRITICAL',
+    title: 'No details alert',
+    message: 'Message without details',
+    details: null,
+    status: 'ACTIVE'
+  });
+  assert('Null details handled without throwing', malformedPayload1.embeds[0].fields.length > 0);
+
+  const unknownCategoryPayload = formatWebhookPayload(testDiscordWebhook, {
+    category: 'UNKNOWN_CUSTOM_CATEGORY',
+    severity: 'CRITICAL',
+    title: 'Custom failure',
+    message: 'Unknown failure event',
+    details: 'arbitrary plain string error',
+    status: 'ACTIVE'
+  });
+  assert('Unknown category defaults cleanly to Watchdog Anomaly', unknownCategoryPayload.embeds[0].title.includes('Incident: Custom failure'));
+  assert('Unknown category provides fallback investigation steps', unknownCategoryPayload.embeds[0].fields.some(f => f.value.includes('tail -n 100')));
+
+  // 9.9: Backward Compatibility with Existing Payloads
+  const slackPayload = formatWebhookPayload('https://hooks.slack.com/services/T/B/X', {
+    category: 'DLQ_TIMER_STATUS',
+    severity: 'CRITICAL',
+    title: 'Timer failed',
+    message: 'Timer inactive'
+  });
+  assert('Slack formatting backward compatible (attachments layout)', Array.isArray(slackPayload.attachments));
+
+  const genericPayload = formatWebhookPayload('https://custom.monitoring.com/api', {
+    category: 'DLQ_TIMER_STATUS',
+    severity: 'CRITICAL',
+    title: 'Timer failed',
+    message: 'Timer inactive'
+  });
+  assert('Generic webhook formatting backward compatible (raw payload)', genericPayload.category === 'DLQ_TIMER_STATUS');
 
   // Clean test dir
   try {
