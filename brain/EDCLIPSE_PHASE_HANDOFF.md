@@ -2638,3 +2638,29 @@ Key Accomplishments:
    - Master Rule 18 standdown strictly re-engaged.
    - Deployment Decision: **GO FOR SECOND INTERACTIVE STAGE 1 ACTIVATION UNDER FOUNDER EXECUTION**.
 
+
+## 72. Phase 4.2 Stage 1 Watchdog Activation Closure Handoff (Directive 51)
+
+1. **Directive 51 Authorization & Scope**:
+   - Authorized Scope: Read-only verification, operational closure, and documentation only.
+   - Core Invariant: "Maintain Master Rule 18 standdown."
+   - Target: Formal operational acceptance of Stage 1 read-only DLQ watchdog deployment on Contabo VPS (`169.58.74.10`).
+2. **Key Technical Verifications**:
+   - Installed watchdog timer: `edclipse-dlq-watchdog.timer` verified enabled & active on `*:05/10`.
+   - Pass 1 captured: `e5e097ef2c8a4717a2e17882dbb7ca1a` (`05:25:02 UTC`) — Result=success, ExecMainStatus=0, 6/6 dimensions PASS, financial integrity 10/10 PASS.
+   - Pass 2 captured: `62b5cc2f2a47461dba03bda3466c574a` (`05:35:02 UTC`) — Result=success, ExecMainStatus=0, 6/6 dimensions PASS, financial integrity 10/10 PASS.
+   - Natural overlapping window verified at `05:45:02 UTC` (Invocation `2b34250157064df7b30d773cf992275a`): DLQ worker in-flight detected within 120s timeout under active service; evaluated as `[PASS] CONTAINER_CLEANUP` with zero false positives.
+   - Natural idle window verified at `05:55:01 UTC` (Invocation `7855f3ddaeae4cafb351be3fdef281da`): evaluated as `[PASS] CONTAINER_CLEANUP: Zero residual worker containers`.
+3. **Decoupled Production Baseline Status**:
+   - `edclipse-dlq.timer`: enabled & active on `*:0/15`, executing normally with 0 errors.
+   - `edclipse-dlq-watchdog.timer`: enabled & active on `*:05/10`.
+   - Web container: `77a2b87c1ebe` running, 0 restarts, HTTPS 200 OK.
+   - Financial ledger: 10/10 PASS on live PostgreSQL.
+   - Watchdog log: mode `640`, ownership `edclipse:edclipse`, zero permission errors.
+4. **Deliverable Report**:
+   - `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE1_ACTIVATION_REPORT.md` (root, `brain/`, and artifact).
+5. **Operational Recommendation & Standdown**:
+   - Master Rule 18 standdown strictly re-engaged.
+   - Deployment Decision: **STAGE 1 ACTIVATION COMPLETE & CLOSED — OPERATIONAL HANDOFF DELIVERED**.
+
+

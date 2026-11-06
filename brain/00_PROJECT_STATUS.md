@@ -1940,3 +1940,28 @@ The following verification gates represent outstanding real-world validation req
    - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE1_REMEDIATION_REPORT.md` (root, `brain/`, and artifact).
    - Status: **READY FOR SECOND INTERACTIVE ACTIVATION — AWAITING FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.
 
+
+## 64. Phase 4.2 Stage 1 Watchdog Activation Closure & Operational Handoff (Directive 51)
+
+1. **Directive 51 Authorization & Scope**:
+   - Authorized Scope: Read-only verification, operational closure, and documentation only.
+   - Core Invariant: "Maintain Master Rule 18 standdown."
+   - Target: Formal operational acceptance of Stage 1 read-only DLQ watchdog deployment on Contabo VPS (`169.58.74.10`).
+2. **Scheduled Pass Invocations Captured**:
+   - Pass 1: `e5e097ef2c8a4717a2e17882dbb7ca1a` (`05:25:02 UTC`) — Result=success, ExecMainStatus=0, 6/6 dimensions PASS, financial integrity 10/10 PASS.
+   - Pass 2: `62b5cc2f2a47461dba03bda3466c574a` (`05:35:02 UTC`) — Result=success, ExecMainStatus=0, 6/6 dimensions PASS, financial integrity 10/10 PASS.
+   - Monotonic start timestamps and distinct invocation IDs confirmed.
+3. **Natural Scheduled Overlapping-Window Verification (05:45 UTC & 05:55 UTC)**:
+   - Audit 3 at `05:45:02 UTC` (Invocation `2b34250157064df7b30d773cf992275a`): DLQ worker and watchdog triggered concurrently at `:45`. Watchdog detected worker container running for 1s under active `edclipse-dlq.service` and evaluated `[PASS] CONTAINER_CLEANUP: DLQ worker currently in-flight (container running for 1s under active edclipse-dlq.service, within 120s timeout)`. Zero false positives.
+   - Audit 4 at `05:55:01 UTC` (Invocation `7855f3ddaeae4cafb351be3fdef281da`): Clean transition back to `[PASS] CONTAINER_CLEANUP: Zero residual worker containers`.
+4. **Decoupled Production Baseline Status**:
+   - `edclipse-dlq.timer`: enabled & active on `*:0/15`; runs at `05:00Z`, `05:15Z`, `05:30Z`, `05:45Z` exited code 0, cleanup 0.
+   - `edclipse-dlq-watchdog.timer`: enabled & active on `*:05/10`.
+   - `edclipse_web`: continuous uptime > 21 hours, 0 restarts, HTTPS 200 OK.
+   - Financial ledger: 10/10 programmatic assertions pass on live PostgreSQL.
+   - Watchdog log: mode `640`, ownership `edclipse:edclipse`, zero permission errors.
+5. **Final Operational Verdict**:
+   - Deliverable Report: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE1_ACTIVATION_REPORT.md` (root, `brain/`, and artifact).
+   - Status: **STAGE 1 WATCHDOG ACTIVATION OFFICIALLY CLOSED & ACCEPTED — MASTER RULE 18 STANDDOWN RE-ENGAGED**.
+
+

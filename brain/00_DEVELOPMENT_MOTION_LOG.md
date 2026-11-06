@@ -6265,3 +6265,41 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE1_REMEDIATION_REPORT.md`
 - **Status**: **CONTAINER DETECTION RACE RESOLVED — LOGGING HARDENED — SUITES 100% GREEN (97/97 & 85/85 PASS) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
 
+---
+
+### Phase 4.2 Motion 74: Stage 1 Watchdog Activation Closure & Operational Handoff (Directive 51)
+- **Scope & Objectives**: Fulfill Founder Directive 51 under read-only verification and documentation authorization; complete formal operational acceptance and closure of Stage 1 read-only DLQ watchdog deployment on Contabo VPS (`169.58.74.10`):
+  1. Verify the installed watchdog timer (`edclipse-dlq-watchdog.timer`) remains enabled and active on `*:05/10`.
+  2. Capture the two successful scheduled invocations from interactive activation:
+     - Pass 1: `e5e097ef2c8a4717a2e17882dbb7ca1a` (`05:25:02 UTC`)
+     - Pass 2: `62b5cc2f2a47461dba03bda3466c574a` (`05:35:02 UTC`)
+  3. Confirm both passes satisfied all 6 health dimensions and 10/10 financial integrity.
+  4. Observe at least one additional natural scheduled execution at an overlapping `:15` or `:45` worker window and verify in-flight container logic operates without false positives.
+  5. Verify health and decoupling of DLQ worker timer (`edclipse-dlq.timer`), production web container (`edclipse_web`), and live PostgreSQL database.
+  6. Author `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE1_ACTIVATION_REPORT.md` and synchronize living docs under Master Rule 17.
+  7. Commit closure evidence to GitHub and maintain Master Rule 18 standdown.
+- **Target Surfaces**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE1_ACTIVATION_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE1_ACTIVATION_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >21h, 0 restarts, HTTP 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, executing normally)
+- **Action Summary**:
+  1. **Activation Passes Captured & Verified**:
+     - Pass 1 (`e5e097ef2c8a4717a2e17882dbb7ca1a`, `05:25:02 UTC`): Result=success, Exit=0, 6/6 dimensions PASS, financial integrity 10/10 PASS.
+     - Pass 2 (`62b5cc2f2a47461dba03bda3466c574a`, `05:35:02 UTC`): Result=success, Exit=0, 6/6 dimensions PASS, financial integrity 10/10 PASS.
+     - Strict invocation ID distinctness and monotonic progression verified.
+  2. **Natural Scheduled Overlapping-Window Verification (05:45 UTC & 05:55 UTC)**:
+     - Audit 3 at `05:45:02 UTC` (Invocation `2b34250157064df7b30d773cf992275a`): Both worker and watchdog triggered at `:45`. Watchdog detected worker container running for 1s under active `edclipse-dlq.service` and correctly evaluated `[PASS] CONTAINER_CLEANUP: DLQ worker currently in-flight (container running for 1s under active edclipse-dlq.service, within 120s timeout)`. Zero false alarms.
+     - Audit 4 at `05:55:01 UTC` (Invocation `7855f3ddaeae4cafb351be3fdef281da`): Non-overlapping idle window evaluated `[PASS] CONTAINER_CLEANUP: Zero residual worker containers`.
+  3. **Decoupled Subsystem Health Confirmed**:
+     - `edclipse-dlq.timer`: Healthy, worker passes completed at `05:00Z`, `05:15Z`, `05:30Z`, `05:45Z` with exit 0, cleanup 0.
+     - `edclipse_web`: Continuous uptime > 21 hours, 0 restarts, HTTPS 200 OK.
+     - Financial ledger: 10/10 assertions pass on live PostgreSQL.
+     - Log permissions: Mode `0640`, ownership `edclipse:edclipse`, zero permission errors.
+  4. **Deliverable Authored**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE1_ACTIVATION_REPORT.md` (root, `brain/`, and artifact).
+  5. **Master Rule 18 Standdown**: Zero production mutations performed; Stage 1 activation formally closed under Master Rule 18 standdown.
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_DLQ_WATCHDOG_STAGE1_ACTIVATION_REPORT.md`
+- **Status**: **STAGE 1 ACTIVATION COMPLETE & CLOSED — OPERATIONAL HANDOFF DELIVERED — OVERLAPPING WINDOW VERIFIED IN PRODUCTION — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
