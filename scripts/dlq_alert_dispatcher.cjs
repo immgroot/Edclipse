@@ -28,7 +28,7 @@ const DEDUPLICATION_COOLDOWN_MS = parseInt(process.env.ALERT_DEDUPE_COOLDOWN_MS 
 const RATE_LIMIT_MAX_ALERTS = parseInt(process.env.ALERT_RATE_LIMIT_MAX || '10', 10); // max 10/hour
 const RATE_LIMIT_WINDOW_MS = parseInt(process.env.ALERT_RATE_LIMIT_WINDOW_MS || '3600000', 10); // 1 hour
 function getStateFilePath() {
-  return process.env.ALERT_STATE_FILE || (
+  return process.env.ALERT_STATE_FILE || process.env.DLQ_ALERT_STATE_FILE || (
     process.platform === 'win32'
       ? `${process.env.TEMP || 'C:\\Windows\\Temp'}\\edclipse_dlq_alert_state.json`
       : '/tmp/edclipse_dlq_alert_state.json'
@@ -79,6 +79,27 @@ function redactSecrets(input) {
     .replace(/-----BEGIN[ A-Z0-9_-]+PRIVATE KEY-----[^-]+-----END[ A-Z0-9_-]+PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]')
     // Credit card / PAN patterns (13-19 digits)
     .replace(/\b(?:\d{4}[ -]?){3,4}\d{1,4}\b/g, '[REDACTED_PAN]');
+}
+
+/**
+ * Sanitizes untrusted user/system text to prevent accidental or malicious Discord mentions.
+ * Defangs @everyone, @here, user mentions (<@123>, <@!123>), and role mentions (<@&123>)
+ * by inserting a zero-width space (\u200b).
+ */
+function sanitizeMentions(input) {
+  if (input === null || input === undefined) return '';
+  if (typeof input !== 'string') {
+    try {
+      input = JSON.stringify(input);
+    } catch {
+      input = String(input);
+    }
+  }
+  return input
+    .replace(/@everyone/gi, '@\u200beveryone')
+    .replace(/@here/gi, '@\u200bhere')
+    .replace(/<@!?(\d+)>/g, '<@\u200b$1>')
+    .replace(/<@&(\d+)>/g, '<@\u200b&$1>');
 }
 
 /**
@@ -577,7 +598,7 @@ function formatTechnicalDetails(details) {
     str = String(details).trim();
   }
 
-  str = redactSecrets(str.trim());
+  str = redactSecrets(sanitizeMentions(str.trim()));
   if (!str || str === '{}') return '';
 
   const maxContentLen = 950;
@@ -613,37 +634,84 @@ function resolveDimensionKey(category, entityId) {
 }
 
 /**
- * Formats rich native Discord embed with high visual polish, clear operational hierarchy,
- * and deterministic guidance across all 6 dimensions.
+ * Resolves the canonical, validated effective alert state.
+ * Enforces fail-closed invariants across severity, status, visual presentation,
+ * deduplication, and persistence.
+ *
+ * Invariants:
+ * 1. Any explicitly failed check (passed: false, status: FAILED/ERROR, error present)
+ *    is promoted to an active failure (CRITICAL if INFO/CRITICAL/HIGH; WARNING if WARNING).
+ * 2. Contradictory recoveries (status: RESOLVED with CRITICAL/HIGH severity or failed details)
+ *    fail closed to ACTIVE failure (never RESOLVED).
+ * 3. Successful delivery tests render as VERIFIED; failed delivery tests as TEST FAILED.
+ * 4. Legitimate recoveries (RESOLVED + passing details + no errors + non-critical)
+ *    render as RESOLVED with INFO severity.
  */
-function formatDiscordPayload(payload) {
-  const isDeliveryTest = payload.category === 'DLQ_DELIVERY_TEST' || payload.title === 'Stage 2 Controlled Outbound Delivery Verification';
-  const rawSeverity = (payload.severity || 'WARNING').toUpperCase();
+function resolveEffectiveAlertState(payload) {
+  if (!payload || typeof payload !== 'object') {
+    return {
+      isDeliveryTest: false,
+      isDeliveryTestSuccess: false,
+      isDeliveryTestFailed: false,
+      isResolved: false,
+      hasFailedDetails: true,
+      isContradictoryRecovery: false,
+      visualState: 'CRITICAL',
+      color: 15548997,
+      effectiveSeverity: 'CRITICAL',
+      effectiveStatus: 'ACTIVE'
+    };
+  }
+
+  const isDeliveryTest = Boolean(
+    payload.category === 'DLQ_DELIVERY_TEST' ||
+    payload.title === 'Stage 2 Controlled Outbound Delivery Verification'
+  );
+
+  const rawSeverity = (typeof payload.severity === 'string' ? payload.severity.trim().toUpperCase() : 'WARNING');
+  const validSeverities = ['INFO', 'WARNING', 'HIGH', 'CRITICAL'];
+  const normalizedSeverity = validSeverities.includes(rawSeverity) ? rawSeverity : 'WARNING';
+
+  const rawStatus = (typeof payload.status === 'string' ? payload.status.trim().toUpperCase() : 'ACTIVE');
+  const normalizedStatus = (rawStatus === 'RESOLVED') ? 'RESOLVED' : (rawStatus === 'FAILED' || rawStatus === 'ERROR') ? 'FAILED' : 'ACTIVE';
 
   // Explicitly failed health checks or error states must never be represented as successful or informational
   const hasFailedDetails = Boolean(
-    payload.status === 'FAILED' ||
-    payload.status === 'ERROR' ||
-    (payload.details && typeof payload.details === 'object' && (payload.details.passed === false || payload.details.status === 'FAILED' || payload.details.status === 'ERROR')) ||
+    normalizedStatus === 'FAILED' ||
+    (payload.details && typeof payload.details === 'object' && (
+      payload.details.passed === false ||
+      payload.details.status === 'FAILED' ||
+      payload.details.status === 'ERROR'
+    )) ||
     (payload.details && typeof payload.details === 'object' && Boolean(payload.details.error)) ||
     (typeof payload.error === 'string' && payload.error.trim().length > 0) ||
     (payload.error && typeof payload.error !== 'string')
   );
 
-  const isDeliveryTestSuccess = isDeliveryTest && !hasFailedDetails && rawSeverity !== 'CRITICAL' && rawSeverity !== 'HIGH';
-  const isDeliveryTestFailed = isDeliveryTest && (hasFailedDetails || rawSeverity === 'CRITICAL' || rawSeverity === 'HIGH');
+  // Contradictory recovery: claim of RESOLVED accompanied by CRITICAL/HIGH severity or failed evidence
+  const isContradictoryRecovery = Boolean(
+    normalizedStatus === 'RESOLVED' && (
+      normalizedSeverity === 'CRITICAL' ||
+      normalizedSeverity === 'HIGH' ||
+      hasFailedDetails
+    )
+  );
 
-  // Recovery must be explicitly RESOLVED and NOT have failed details, and cannot be a delivery test
-  const isResolved = payload.status === 'RESOLVED' && !hasFailedDetails && !isDeliveryTest;
+  const isDeliveryTestSuccess = isDeliveryTest && !hasFailedDetails && normalizedSeverity !== 'CRITICAL' && normalizedSeverity !== 'HIGH';
+  const isDeliveryTestFailed = isDeliveryTest && (hasFailedDetails || normalizedSeverity === 'CRITICAL' || normalizedSeverity === 'HIGH');
 
-  // Visual State & Effective Severity Determination
-  // Fail-closed invariant: Any explicitly failed check is rendered as an unmistakable failure regardless of original severity
+  // Recovery must be explicitly RESOLVED, free of failed details, free of contradictions, and not a delivery test
+  const isResolved = normalizedStatus === 'RESOLVED' && !hasFailedDetails && !isContradictoryRecovery && !isDeliveryTest;
+
+  // Visual State & Effective Severity & Effective Status Determination
   let visualState = 'WARNING';
   let color = 16096779; // Amber (0xF59E0B)
-  let effectiveSeverity = rawSeverity;
+  let effectiveSeverity = normalizedSeverity;
+  let effectiveStatus = normalizedStatus;
 
-  if (hasFailedDetails) {
-    if (rawSeverity === 'WARNING') {
+  if (hasFailedDetails || isContradictoryRecovery) {
+    effectiveStatus = isDeliveryTest ? 'FAILED' : 'ACTIVE';
+    if (normalizedSeverity === 'WARNING' && !isContradictoryRecovery) {
       visualState = 'WARNING';
       color = 16096779; // Amber (0xF59E0B)
       effectiveSeverity = 'WARNING';
@@ -652,19 +720,58 @@ function formatDiscordPayload(payload) {
       color = 15548997; // Red (0xED4245)
       effectiveSeverity = 'CRITICAL';
     }
-  } else if (isDeliveryTestSuccess || isResolved) {
+  } else if (isDeliveryTestSuccess) {
     visualState = 'SUCCESS';
     color = 3066993; // Green (0x2ECC71)
     effectiveSeverity = 'INFO';
-  } else if (rawSeverity === 'CRITICAL' || rawSeverity === 'HIGH' || isDeliveryTestFailed) {
+    effectiveStatus = 'VERIFIED';
+  } else if (isResolved) {
+    visualState = 'SUCCESS';
+    color = 3066993; // Green (0x2ECC71)
+    effectiveSeverity = 'INFO';
+    effectiveStatus = 'RESOLVED';
+  } else if (normalizedSeverity === 'CRITICAL' || normalizedSeverity === 'HIGH' || isDeliveryTestFailed) {
     visualState = 'CRITICAL';
     color = 15548997; // Red (0xED4245)
     effectiveSeverity = 'CRITICAL';
-  } else if (rawSeverity === 'INFO') {
+    effectiveStatus = isDeliveryTest ? 'FAILED' : 'ACTIVE';
+  } else if (normalizedSeverity === 'INFO') {
     visualState = 'INFO';
     color = 3066993; // Green (0x2ECC71)
     effectiveSeverity = 'INFO';
+    effectiveStatus = 'ACTIVE';
   }
+
+  return {
+    isDeliveryTest,
+    isDeliveryTestSuccess,
+    isDeliveryTestFailed,
+    isResolved,
+    hasFailedDetails,
+    isContradictoryRecovery,
+    visualState,
+    color,
+    effectiveSeverity,
+    effectiveStatus
+  };
+}
+
+/**
+ * Formats rich native Discord embed with high visual polish, clear operational hierarchy,
+ * and deterministic guidance across all 6 dimensions.
+ */
+function formatDiscordPayload(payload) {
+  const canonical = (payload && payload.canonical) ? payload.canonical : resolveEffectiveAlertState(payload);
+  const {
+    isDeliveryTest,
+    isDeliveryTestSuccess,
+    isDeliveryTestFailed,
+    isResolved,
+    visualState,
+    color,
+    effectiveSeverity,
+    effectiveStatus
+  } = canonical;
 
   const dimKey = resolveDimensionKey(payload.category, payload.entityId);
   const meta = dimKey ? DIMENSION_METADATA[dimKey] : null;
@@ -817,31 +924,34 @@ function formatDiscordPayload(payload) {
   const serviceName = meta ? meta.service : 'dlq_watchdog';
   const incidentId = payload.entityId || payload.category || 'GEN_01';
 
-  // Secret redaction across every field and element
+  // Secret redaction and mention sanitization across every field and element
   const embed = {
-    title: redactSecrets(truncateField(embedTitle, 256)),
-    description: redactSecrets(truncateField(description, 4096)),
+    title: redactSecrets(sanitizeMentions(truncateField(embedTitle, 256))),
+    description: redactSecrets(sanitizeMentions(truncateField(description, 4096))),
     color,
     author: {
       name: 'EDCLIPSE Production Operations',
       icon_url: 'https://edclipse.com/favicon.ico'
     },
     fields: fields.map(f => ({
-      name: redactSecrets(f.name),
-      value: redactSecrets(f.value),
+      name: redactSecrets(sanitizeMentions(f.name)),
+      value: redactSecrets(sanitizeMentions(f.value)),
       inline: Boolean(f.inline)
     })),
     footer: {
-      text: redactSecrets(truncateField(`Environment: ${environment} • Service: ${serviceName} • Incident ID: ${incidentId}`, 2048))
+      text: redactSecrets(sanitizeMentions(truncateField(`Environment: ${environment} • Service: ${serviceName} • Incident ID: ${incidentId}`, 2048)))
     },
     timestamp: payload.timestamp || new Date().toISOString()
   };
 
-  const pushBanner = redactSecrets(truncateField(`**[${effectiveSeverity}] ${embedTitle.replace(/^[🟢🟡🔴]\s*/u, '')}**`, 2000));
+  const pushBanner = redactSecrets(sanitizeMentions(truncateField(`**[${effectiveSeverity}] ${embedTitle.replace(/^[🟢🟡🔴]\s*/u, '')}**`, 2000)));
 
   return {
     content: pushBanner,
-    embeds: [embed]
+    embeds: [embed],
+    allowed_mentions: {
+      parse: []
+    }
   };
 }
 
@@ -912,10 +1022,23 @@ async function dispatchAlert(options) {
   const alertKey = `${category}:${entityId}`;
   const timestamp = new Date().toISOString();
 
+  // Directive 54D: Canonical Alert State Resolution
+  const canonicalState = resolveEffectiveAlertState({
+    category,
+    severity,
+    title: sanitizedTitle,
+    message: sanitizedMessage,
+    details: sanitizedDetails,
+    entityId,
+    status
+  });
+  const effectiveSeverity = canonicalState.effectiveSeverity;
+  const effectiveStatus = canonicalState.effectiveStatus;
+
   // 2. Phase 1: Deduplication & Rate Limiting Check
   const state = loadAlertState();
   if (!force) {
-    const check = evaluateAlertAllowance(state, alertKey, severity, status);
+    const check = evaluateAlertAllowance(state, alertKey, effectiveSeverity, effectiveStatus);
     if (!check.allowed) {
       console.log(`[Alert Dispatcher] Alert suppressed: ${check.reason}`);
       saveAlertState(state);
@@ -931,20 +1054,21 @@ async function dispatchAlert(options) {
   const rawPayload = {
     alertKey,
     category,
-    severity,
-    status,
+    severity: effectiveSeverity,
+    status: effectiveStatus,
     title: sanitizedTitle,
     message: sanitizedMessage,
     details: sanitizedDetails,
     timestamp,
-    environment: process.env.NODE_ENV || 'production'
+    environment: process.env.NODE_ENV || 'production',
+    canonical: canonicalState
   };
 
   const results = {
     dispatched: false,
     alertKey,
-    status,
-    severity,
+    status: effectiveStatus,
+    severity: effectiveSeverity,
     channels: []
   };
 
@@ -991,11 +1115,11 @@ async function dispatchAlert(options) {
       const emailPayload = {
         from: 'Edclipse DLQ Watchdog <alerts@edclipse.com>',
         to: toVal.recipients,
-        subject: `[${severity}] [DLQ Watchdog] ${sanitizedTitle}`,
+        subject: `[${effectiveSeverity}] [DLQ Watchdog] ${sanitizedTitle}`,
         html: `
-          <h2>[${escapeHtml(severity)}] Edclipse DLQ Alert</h2>
+          <h2>[${escapeHtml(effectiveSeverity)}] Edclipse DLQ Alert</h2>
           <p><strong>Category:</strong> ${escapeHtml(category)}</p>
-          <p><strong>Status:</strong> ${escapeHtml(status)}</p>
+          <p><strong>Status:</strong> ${escapeHtml(effectiveStatus)}</p>
           <p><strong>Timestamp:</strong> ${escapeHtml(timestamp)}</p>
           <p><strong>Message:</strong></p>
           <pre>${escapeHtml(sanitizedMessage)}</pre>
@@ -1014,8 +1138,8 @@ async function dispatchAlert(options) {
   }
 
   // 6. Local Logging Fallback
-  const logPrefix = `[DLQ Watchdog Alert] [${severity}] [${category}]`;
-  if (severity === 'CRITICAL' || severity === 'HIGH') {
+  const logPrefix = `[DLQ Watchdog Alert] [${effectiveSeverity}] [${category}]`;
+  if (effectiveSeverity === 'CRITICAL' || effectiveSeverity === 'HIGH') {
     console.error(`${logPrefix} ${sanitizedTitle}: ${sanitizedMessage}`);
   } else {
     console.log(`${logPrefix} ${sanitizedTitle}: ${sanitizedMessage}`);
@@ -1033,7 +1157,7 @@ async function dispatchAlert(options) {
 
   // 7. Phase 2: Commit Delivery Confirmation ONLY if a sink succeeded
   if (anySinkSucceeded) {
-    commitSuccessfulDelivery(state, alertKey, severity, status);
+    commitSuccessfulDelivery(state, alertKey, effectiveSeverity, effectiveStatus);
     results.dispatched = true;
     results.delivered = true;
   } else {
@@ -1042,7 +1166,8 @@ async function dispatchAlert(options) {
     if (!state.deliveryFailures) state.deliveryFailures = [];
     state.deliveryFailures.push({
       alertKey,
-      severity,
+      severity: effectiveSeverity,
+      status: effectiveStatus,
       attemptedAt: timestamp,
       channels: results.channels
     });
@@ -1087,6 +1212,8 @@ if (require.main === module) {
 module.exports = {
   dispatchAlert,
   redactSecrets,
+  sanitizeMentions,
+  resolveEffectiveAlertState,
   validateDestinationUrl,
   isInternalOrUnsafeHost,
   validateEmailRecipient,

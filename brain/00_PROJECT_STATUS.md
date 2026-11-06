@@ -2293,3 +2293,31 @@ The following verification gates represent outstanding real-world validation req
    - Cumulative Stage 2 battery: **414 / 414 assertions green (100% PASS)**.
    - Deliverable Report: `EDCLIPSE_PHASE_4_2_STAGE2_PREMERGE_TYPESCRIPT_REMEDIATION_REPORT.md` (root, `brain/`, and artifact).
    - Status: **PRE-MERGE CI TYPESCRIPT REMEDIATION COMPLETE — TSC 100% CLEAN — MASTER RULE 18 STANDDOWN RE-ENGAGED**.
+
+
+---
+
+## 75. PHASE 4.2 STAGE 2 FINAL DISCORD ALERT STATE CONSISTENCY & SECURITY HARDENING (DIRECTIVE 54D)
+
+1. **Authorization & Execution Context**:
+   - Authorized under Founder Directive 54D following independent review of PR #51.
+   - Executed on dedicated remediation branch `fix/dlq-discord-alert-safety-directive-54a` targeting Pull Request #51.
+   - Production authorization NOT GRANTED; Stage 2 activation strictly PROHIBITED; Master Rule 18 standdown strictly observed.
+   - Zero production mutations; zero credentials created on VPS; zero external notifications transmitted; Stage 1 observation monitoring continues undisturbed.
+
+2. **Core Invariant & Defect Remediation**:
+   - **Canonical Alert State**: Established `resolveEffectiveAlertState()` in `scripts/dlq_alert_dispatcher.cjs`. Unifies effective severity and status across Discord visual formatting, sliding window deduplication, cooldown calculations, persistence in `state.alerts`, and delivery results. Eliminates state drift where visually promoted alerts could be recorded as raw INFO or RESOLVED.
+   - **Discord Mention Security (Defense-in-Depth)**:
+     * API Level: Added top-level `allowed_mentions: { parse: [] }` to Discord webhook payloads, disabling mention parsing and pings on Discord's servers.
+     * Presentation Level: Implemented `sanitizeMentions()` to defang `@everyone`, `@here`, `<@...>`, and `<@&...>` by inserting a zero-width space (`\u200b`). Applied across titles, descriptions, technical details, fields, footers, and push banners.
+   - **Contradictory Recovery Handling**: Any alert payload with `status: 'RESOLVED'` accompanied by `CRITICAL`/`HIGH` severity or failing diagnostic telemetry (`passed: false`, `status: 'FAILED'`, or errors) fails closed to `effectiveStatus: 'ACTIVE'` and `effectiveSeverity: 'CRITICAL'`. Renders in Red (`15548997`), cannot overwrite state as `RESOLVED`, and cannot bypass deduplication cooldown. Clean legitimate recoveries (`status: 'RESOLVED'` with passing details and no errors) transition cleanly.
+
+3. **Automated Verification Battery**:
+   - `pnpm exec tsc --noEmit`: **0 Errors (100% Clean)**.
+   - `tests/test_dlq_alert_dispatcher_stage2.cjs`: **252 / 252 PASS (100% Green, +64 new assertions in Section 12)**.
+   - `tests/test_dlq_watchdog_isolated.cjs`: **97 / 97 PASS (100% Green)**.
+   - `tests/test_dlq_worker_remediation.ts`: **62 / 62 PASS (100% Green)**.
+   - Cumulative Stage 2 battery: **411 / 411 assertions green (100% PASS)**.
+   - Pinned Checksum: Synchronized `PINNED_DISPATCHER_SHA256` in `scripts/activate_dlq_watchdog_stage2.sh` to `2255ed8a2761cfe913ce7f8a0ec25e260fe6f52525449d127021853680c3744d` matching normalized LF SHA-256 of `scripts/dlq_alert_dispatcher.cjs`.
+   - Deliverable Report: `EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_STATE_CONSISTENCY_AND_SECURITY_REPORT.md` (root, `brain/`, and artifact).
+   - Status: **STAGE 2 DISCORD ALERT STATE CONSISTENCY & SECURITY HARDENING COMPLETE — 411/411 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**.

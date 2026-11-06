@@ -6554,3 +6554,23 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with `--no-alert`)
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_STAGE2_PREMERGE_TYPESCRIPT_REMEDIATION_REPORT.md`
 - **Status**: **PRE-MERGE CI TYPESCRIPT REMEDIATION COMPLETE — TSC 100% CLEAN — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 4.2 Motion 85: Stage 2 Final Discord Alert State Consistency & Security Hardening (Directive 54D)
+- **Scope & Objectives**: Fulfill Founder Directive 54D on dedicated remediation branch `fix/dlq-discord-alert-safety-directive-54a` to resolve three security and state consistency findings identified during independent review of PR #51:
+  1. Alert State Consistency: Introduced canonical state evaluator `resolveEffectiveAlertState()` in `scripts/dlq_alert_dispatcher.cjs`. Unifies effective severity and status across visual formatting, sliding window deduplication, cooldown calculations, persistence in `state.alerts`, and delivery result tracking. Eliminates drift where visually promoted alerts were persisted as raw INFO or RESOLVED.
+  2. Discord Mention Injection Security: Added top-level `allowed_mentions: { parse: [] }` to all Discord payloads (API layer) and added `sanitizeMentions()` inserting zero-width spaces (`\u200b`) into `@everyone`, `@here`, `<@...>`, and `<@&...>` across all embed elements and push notification banners (presentation layer).
+  3. Contradictory Recovery Handling: Enforced explicit detection for contradictory recoveries (`status: 'RESOLVED'` accompanied by `CRITICAL`/`HIGH` severity or failing diagnostic telemetry). Fails closed immediately to `effectiveStatus: 'ACTIVE'` and `effectiveSeverity: 'CRITICAL'`, renders in Red (`15548997`), cannot overwrite persistent state as `RESOLVED`, cannot bypass deduplication cooldown, and preserves legitimate clean recoveries.
+  4. Test battery expansion: Added Section 12 to `tests/test_dlq_alert_dispatcher_stage2.cjs` (64 new assertions covering mention security, defanging, canonical resolution, deduplication suppression, and fail-closed persistence). Dispatcher test total: 252 assertions (up from 188). Full verification harness: **411 / 411 assertions green (100% PASS)** across dispatcher (252), isolated watchdog (97), and DLQ worker remediation (62).
+  5. Cryptographic provenance: Synchronized `PINNED_DISPATCHER_SHA256` in `scripts/activate_dlq_watchdog_stage2.sh` to `2255ed8a2761cfe913ce7f8a0ec25e260fe6f52525449d127021853680c3744d` matching normalized LF SHA-256 of `scripts/dlq_alert_dispatcher.cjs`.
+  6. Master Rule 18 Standdown: Stage 1 watchdog continues in production on `--no-alert`. Zero production mutations; zero credentials created on VPS; zero external notifications transmitted; zero real Discord messages sent.
+- **Target Surfaces**: `scripts/dlq_alert_dispatcher.cjs`, `scripts/activate_dlq_watchdog_stage2.sh`, `tests/test_dlq_alert_dispatcher_stage2.cjs`, `EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_STATE_CONSISTENCY_AND_SECURITY_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_STATE_CONSISTENCY_AND_SECURITY_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `fix/dlq-discord-alert-safety-directive-54a`
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >26h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with `--no-alert`)
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_STATE_CONSISTENCY_AND_SECURITY_REPORT.md`
+- **Status**: **STAGE 2 DISCORD ALERT STATE CONSISTENCY & SECURITY HARDENING COMPLETE — 411/411 TESTS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**

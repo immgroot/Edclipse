@@ -3009,3 +3009,34 @@ Key Accomplishments:
    - Master Rule 18 standdown strictly re-engaged.
    - Dedicated Branch: `fix/dlq-discord-alert-safety-directive-54a` pushed to `origin`, updating PR #51.
    - Deployment Decision: **PRE-MERGE CI TYPESCRIPT REMEDIATION COMPLETE — TSC 100% CLEAN — HELD IN PR #51 PENDING SEPARATE FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.
+
+
+---
+
+## 83. Phase 4.2 Stage 2 Final Discord Alert State Consistency & Security Hardening Handoff (Directive 54D)
+
+1. **Directive 54D Authorization & Mandatory Invariants**:
+   - Authorized Scope: Targeted security and state consistency hardening on dedicated branch `fix/dlq-discord-alert-safety-directive-54a` updating open Pull Request #51.
+   - Core Invariant: "Production authorization NOT GRANTED; Stage 2 activation strictly PROHIBITED; do not merge directly into main; keep production watchdog running in Stage 1 observation-only mode (`--no-alert`). Zero production systemd mutations. Zero external notification delivery. Maintain Master Rule 18 standdown."
+   - Objective: Resolve alert state drift between visual formatting and persistence, implement defense-in-depth against Discord mention injection, fail closed on contradictory recoveries, run full test batteries, push to PR #51, verify CI completion, and stand down.
+
+2. **Completed Architecture & Security Deliverables**:
+   - Canonical Alert State: Implemented `resolveEffectiveAlertState()` in `scripts/dlq_alert_dispatcher.cjs`. Unifies effective severity and status across visual formatting, sliding window deduplication, cooldown calculations, persistence in `state.alerts`, and delivery result tracking.
+   - Discord Mention Injection Security: Added top-level `allowed_mentions: { parse: [] }` to all Discord payloads (API layer) and added `sanitizeMentions()` inserting zero-width spaces (`\u200b`) into `@everyone`, `@here`, `<@...>`, and `<@&...>` across all embed elements and push notification banners (presentation layer).
+   - Contradictory Recovery Handling: Enforced explicit detection for contradictory recoveries (`status: 'RESOLVED'` accompanied by `CRITICAL`/`HIGH` severity or failing diagnostic telemetry). Fails closed immediately to `effectiveStatus: 'ACTIVE'` and `effectiveSeverity: 'CRITICAL'`, renders in Red (`15548997`), cannot overwrite persistent state as `RESOLVED`, cannot bypass deduplication cooldown, and preserves legitimate clean recoveries.
+
+3. **Test Battery Totals & Provenance Synchronization**:
+   - `pnpm exec tsc --noEmit`: **0 Errors (PASS)**.
+   - `tests/test_dlq_alert_dispatcher_stage2.cjs`: **252 / 252 PASS (+64 new assertions in Section 12)**.
+   - `tests/test_dlq_watchdog_isolated.cjs`: **97 / 97 PASS**.
+   - `tests/test_dlq_worker_remediation.ts`: **62 / 62 PASS**.
+   - Cumulative Stage 2 Harness: **411 / 411 assertions green (100% PASS)**.
+   - Pinned Checksum Updated: `scripts/activate_dlq_watchdog_stage2.sh` updated with normalized LF hash of `scripts/dlq_alert_dispatcher.cjs`: `2255ed8a2761cfe913ce7f8a0ec25e260fe6f52525449d127021853680c3744d`.
+
+4. **Deliverable Report**:
+   - `EDCLIPSE_PHASE_4_2_STAGE2_DISCORD_STATE_CONSISTENCY_AND_SECURITY_REPORT.md` (root, `brain/`, and artifact).
+
+5. **Operational Recommendation & Standdown**:
+   - Master Rule 18 standdown strictly re-engaged.
+   - Dedicated Branch: `fix/dlq-discord-alert-safety-directive-54a` pushed to `origin`, updating PR #51.
+   - Deployment Decision: **STAGE 2 DISCORD ALERT STATE CONSISTENCY & SECURITY HARDENING COMPLETE — 411/411 TESTS GREEN — HELD IN PR #51 PENDING SEPARATE FOUNDER AUTHORIZATION UNDER MASTER RULE 18**.

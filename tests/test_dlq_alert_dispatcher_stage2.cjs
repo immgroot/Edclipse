@@ -20,6 +20,8 @@ const http = require('http');
 const {
   dispatchAlert,
   redactSecrets,
+  sanitizeMentions,
+  resolveEffectiveAlertState,
   validateDestinationUrl,
   isInternalOrUnsafeHost,
   validateEmailRecipient,
@@ -870,6 +872,248 @@ async function runStage2TestSuite() {
   assert('Failed delivery test with INFO severity renders Red color (15548997)', failedDeliveryTestInfo.embeds[0].color === 15548997);
   assert('Failed delivery test with INFO severity renders 🔴 TEST FAILED status', failedDeliveryTestInfo.embeds[0].fields.some(f => f.name === 'Status' && f.value === '🔴 TEST FAILED'));
   assert('Failed delivery test with INFO severity renders [CRITICAL] in notification banner', failedDeliveryTestInfo.content.includes('[CRITICAL]'));
+
+  // --- Section 12: Directive 54D Alert State Consistency & Discord Security Hardening ---
+  console.log('\n--- Section 12: Directive 54D Alert State Consistency & Discord Security Hardening ---');
+
+  // 12.1: Discord allowed_mentions security contract
+  const discordPayload = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_WORKER_HEALTH',
+    severity: 'CRITICAL',
+    title: 'Worker crash alert',
+    message: 'Worker died unexpectedly',
+    status: 'ACTIVE'
+  });
+  assert('Discord webhook payload contains allowed_mentions object', Boolean(discordPayload.allowed_mentions));
+  assert('Discord webhook allowed_mentions.parse is an empty array', Array.isArray(discordPayload.allowed_mentions.parse) && discordPayload.allowed_mentions.parse.length === 0);
+
+  // 12.2: Mention defanging unit tests (zero-width space insertion)
+  assert('@everyone is defanged', sanitizeMentions('Hello @everyone test') === 'Hello @\u200beveryone test');
+  assert('@EVERYONE (case-insensitive) is defanged', sanitizeMentions('Alert @EVERYONE!') === 'Alert @\u200beveryone!');
+  assert('@here is defanged', sanitizeMentions('Notice @here check') === 'Notice @\u200bhere check');
+  assert('@HERE (case-insensitive) is defanged', sanitizeMentions('Attention @HERE') === 'Attention @\u200bhere');
+  assert('User mention <@123456789> is defanged', sanitizeMentions('Ping <@123456789>') === 'Ping <@\u200b123456789>');
+  assert('Nickname user mention <@!123456789> is defanged', sanitizeMentions('Ping <@!123456789>') === 'Ping <@\u200b123456789>');
+  assert('Role mention <@&987654321> is defanged', sanitizeMentions('Notify <@&987654321>') === 'Notify <@\u200b&987654321>');
+
+  // 12.3: Mention defanging across Discord payload elements
+  const mentionInjectedPayload = formatWebhookPayload(testDiscordWebhook, {
+    category: 'DLQ_CUSTOM_MONITOR',
+    severity: 'CRITICAL',
+    title: 'Timer failed @everyone',
+    message: 'Check service <@123456789> immediately @here',
+    details: { note: 'Role ping <@&987654321>' },
+    status: 'ACTIVE'
+  });
+  assert('Discord push banner defangs @everyone', mentionInjectedPayload.content.includes('@\u200beveryone') && !mentionInjectedPayload.content.includes('@everyone'));
+  assert('Discord embed title defangs @everyone', mentionInjectedPayload.embeds[0].title.includes('@\u200beveryone') && !mentionInjectedPayload.embeds[0].title.includes('@everyone'));
+  assert('Discord embed description defangs @here and user mentions',
+    mentionInjectedPayload.embeds[0].description.includes('@\u200bhere') &&
+    mentionInjectedPayload.embeds[0].description.includes('<@\u200b123456789>') &&
+    !mentionInjectedPayload.embeds[0].description.includes('@here') &&
+    !mentionInjectedPayload.embeds[0].description.includes('<@123456789>')
+  );
+  const technicalField = mentionInjectedPayload.embeds[0].fields.find(f => f.name === 'Technical Details');
+  assert('Discord embed technical details defangs role mentions',
+    technicalField && technicalField.value.includes('<@\u200b&987654321>') && !technicalField.value.includes('<@&987654321>')
+  );
+
+  // 12.4: sanitizeMentions edge case safety
+  assert('sanitizeMentions handles null safely', sanitizeMentions(null) === '');
+  assert('sanitizeMentions handles undefined safely', sanitizeMentions(undefined) === '');
+  assert('sanitizeMentions handles numbers safely', sanitizeMentions(12345) === '12345');
+  assert('sanitizeMentions handles objects safely', sanitizeMentions({ text: '@everyone' }).includes('@\u200beveryone'));
+
+  // 12.5: Canonical Alert State Resolution unit tests
+  const failClosedStateNull = resolveEffectiveAlertState(null);
+  assert('Null payload fails closed to CRITICAL severity', failClosedStateNull.effectiveSeverity === 'CRITICAL');
+  assert('Null payload fails closed to ACTIVE status', failClosedStateNull.effectiveStatus === 'ACTIVE');
+
+  // Promoted INFO with failed details
+  const statePromotedFailed = resolveEffectiveAlertState({
+    severity: 'INFO',
+    status: 'ACTIVE',
+    details: { passed: false }
+  });
+  assert('INFO with passed:false promotes to CRITICAL', statePromotedFailed.effectiveSeverity === 'CRITICAL');
+  assert('INFO with passed:false has ACTIVE status', statePromotedFailed.effectiveStatus === 'ACTIVE');
+
+  // Contradictory recovery: RESOLVED with CRITICAL
+  const stateContradictoryCritical = resolveEffectiveAlertState({
+    severity: 'CRITICAL',
+    status: 'RESOLVED',
+    details: { passed: true }
+  });
+  assert('Contradictory recovery (RESOLVED + CRITICAL) sets isContradictoryRecovery: true', stateContradictoryCritical.isContradictoryRecovery === true);
+  assert('Contradictory recovery (RESOLVED + CRITICAL) fails closed to CRITICAL', stateContradictoryCritical.effectiveSeverity === 'CRITICAL');
+  assert('Contradictory recovery (RESOLVED + CRITICAL) fails closed to ACTIVE', stateContradictoryCritical.effectiveStatus === 'ACTIVE');
+  assert('Contradictory recovery (RESOLVED + CRITICAL) is NOT resolved', stateContradictoryCritical.isResolved === false);
+
+  // Contradictory recovery: RESOLVED with HIGH
+  const stateContradictoryHigh = resolveEffectiveAlertState({
+    severity: 'HIGH',
+    status: 'RESOLVED'
+  });
+  assert('Contradictory recovery (RESOLVED + HIGH) sets isContradictoryRecovery: true', stateContradictoryHigh.isContradictoryRecovery === true);
+  assert('Contradictory recovery (RESOLVED + HIGH) fails closed to CRITICAL', stateContradictoryHigh.effectiveSeverity === 'CRITICAL');
+  assert('Contradictory recovery (RESOLVED + HIGH) fails closed to ACTIVE', stateContradictoryHigh.effectiveStatus === 'ACTIVE');
+
+  // Contradictory recovery: RESOLVED with failing details
+  const stateContradictoryFailedDetails = resolveEffectiveAlertState({
+    severity: 'INFO',
+    status: 'RESOLVED',
+    details: { passed: false, error: 'Database locked' }
+  });
+  assert('Contradictory recovery (RESOLVED + error) sets isContradictoryRecovery: true', stateContradictoryFailedDetails.isContradictoryRecovery === true);
+  assert('Contradictory recovery (RESOLVED + error) fails closed to CRITICAL', stateContradictoryFailedDetails.effectiveSeverity === 'CRITICAL');
+  assert('Contradictory recovery (RESOLVED + error) fails closed to ACTIVE', stateContradictoryFailedDetails.effectiveStatus === 'ACTIVE');
+
+  // Legitimate recovery: clean RESOLVED with INFO
+  const stateLegitRecovery = resolveEffectiveAlertState({
+    severity: 'INFO',
+    status: 'RESOLVED',
+    details: { passed: true }
+  });
+  assert('Legitimate recovery sets isResolved: true', stateLegitRecovery.isResolved === true);
+  assert('Legitimate recovery sets isContradictoryRecovery: false', stateLegitRecovery.isContradictoryRecovery === false);
+  assert('Legitimate recovery has INFO severity', stateLegitRecovery.effectiveSeverity === 'INFO');
+  assert('Legitimate recovery has RESOLVED status', stateLegitRecovery.effectiveStatus === 'RESOLVED');
+
+  // Delivery test states
+  const stateDeliverySuccess = resolveEffectiveAlertState({
+    category: 'DLQ_DELIVERY_TEST',
+    severity: 'INFO',
+    status: 'ACTIVE',
+    details: { passed: true }
+  });
+  assert('Delivery test success has VERIFIED status', stateDeliverySuccess.effectiveStatus === 'VERIFIED');
+  assert('Delivery test success has INFO severity', stateDeliverySuccess.effectiveSeverity === 'INFO');
+
+  const stateDeliveryFailed = resolveEffectiveAlertState({
+    category: 'DLQ_DELIVERY_TEST',
+    severity: 'INFO',
+    status: 'FAILED',
+    details: { passed: false }
+  });
+  assert('Delivery test failure has FAILED status', stateDeliveryFailed.effectiveStatus === 'FAILED');
+  assert('Delivery test failure has CRITICAL severity', stateDeliveryFailed.effectiveSeverity === 'CRITICAL');
+
+  // 12.6: End-to-end dispatchAlert canonical consistency and persistence
+  const s12Dir = path.resolve(testDir, 's12_consistency');
+  fs.mkdirSync(s12Dir, { recursive: true });
+  const s12StateFile = path.resolve(s12Dir, 'alert_state.json');
+  const s12SinkFile = path.resolve(s12Dir, 'alert_sink.jsonl');
+
+  process.env.ALERT_STATE_FILE = s12StateFile;
+  process.env.DLQ_ALERT_STATE_FILE = s12StateFile;
+  process.env.DLQ_ALERT_SINK_FILE = s12SinkFile;
+  delete process.env.DLQ_ALERT_WEBHOOK_URL;
+  delete process.env.DLQ_ALERT_EMAIL_API_KEY;
+  delete process.env.DLQ_ALERT_EMAIL_TO;
+
+  // 12.6.1: Initial ACTIVE alert
+  const initialActive = await dispatchAlert({
+    category: 'DLQ_CONTRADICTORY_TEST',
+    severity: 'CRITICAL',
+    title: 'Initial failure',
+    message: 'System is broken',
+    entityId: 'test_node_1',
+    status: 'ACTIVE'
+  });
+  assert('Initial active alert dispatched successfully', initialActive.dispatched === true);
+  assert('Initial active alert result status is ACTIVE', initialActive.status === 'ACTIVE');
+  assert('Initial active alert result severity is CRITICAL', initialActive.severity === 'CRITICAL');
+
+  let s12State = JSON.parse(fs.readFileSync(s12StateFile, 'utf-8'));
+  const testAlertKey = 'DLQ_CONTRADICTORY_TEST:test_node_1';
+  assert('State file records initial alert as ACTIVE', s12State.alerts[testAlertKey].status === 'ACTIVE');
+
+  // 12.6.2: Contradictory recovery dispatch attempt (status: RESOLVED + severity: CRITICAL)
+  // Because effectiveStatus is ACTIVE (not RESOLVED), it matches existing state and is suppressed by cooldown
+  const suppressedContradictory = await dispatchAlert({
+    category: 'DLQ_CONTRADICTORY_TEST',
+    severity: 'CRITICAL',
+    title: 'Fake recovery @everyone',
+    message: 'Claiming resolved but severity is CRITICAL',
+    entityId: 'test_node_1',
+    status: 'RESOLVED'
+  });
+  assert('Contradictory recovery does NOT bypass cooldown as a transition', suppressedContradictory.suppressed === true);
+  assert('Contradictory recovery was suppressed due to deduplication cooldown', suppressedContradictory.reason.includes('Deduplicated'));
+
+  // Verify state file was NOT corrupted to RESOLVED
+  s12State = JSON.parse(fs.readFileSync(s12StateFile, 'utf-8'));
+  assert('State file remains ACTIVE after contradictory recovery attempt', s12State.alerts[testAlertKey].status === 'ACTIVE');
+
+  // 12.6.3: Forced contradictory recovery dispatch
+  const forcedContradictory = await dispatchAlert({
+    category: 'DLQ_CONTRADICTORY_TEST',
+    severity: 'CRITICAL',
+    title: 'Forced contradictory recovery @everyone',
+    message: 'Claiming resolved under force but severity is CRITICAL',
+    entityId: 'test_node_1',
+    status: 'RESOLVED',
+    force: true
+  });
+  assert('Forced contradictory recovery dispatched', forcedContradictory.dispatched === true);
+  assert('Forced contradictory recovery result severity is canonical CRITICAL', forcedContradictory.severity === 'CRITICAL');
+  assert('Forced contradictory recovery result status is canonical ACTIVE (NOT RESOLVED)', forcedContradictory.status === 'ACTIVE');
+
+  // Verify state file persisted canonical status
+  s12State = JSON.parse(fs.readFileSync(s12StateFile, 'utf-8'));
+  assert('State file records ACTIVE status after forced contradictory recovery (never RESOLVED)', s12State.alerts[testAlertKey].status === 'ACTIVE');
+  assert('State file records CRITICAL severity after forced contradictory recovery', s12State.alerts[testAlertKey].severity === 'CRITICAL');
+
+  // Verify sink file payload content
+  const sinkLines = fs.readFileSync(s12SinkFile, 'utf-8').trim().split('\n').map(l => JSON.parse(l));
+  const lastSinkPayload = sinkLines[sinkLines.length - 1];
+  assert('Sink file payload records canonical status ACTIVE', lastSinkPayload.status === 'ACTIVE');
+  assert('Sink file payload records canonical severity CRITICAL', lastSinkPayload.severity === 'CRITICAL');
+  assert('Sink file payload canonical object is present', Boolean(lastSinkPayload.canonical));
+  assert('Sink file payload canonical.isContradictoryRecovery is true', lastSinkPayload.canonical.isContradictoryRecovery === true);
+
+  // 12.6.4: Legitimate recovery transitions cleanly
+  const legitRecovery = await dispatchAlert({
+    category: 'DLQ_CONTRADICTORY_TEST',
+    severity: 'INFO',
+    title: 'Clean recovery verified',
+    message: 'System fully recovered and all tests pass',
+    entityId: 'test_node_1',
+    status: 'RESOLVED'
+  });
+  assert('Legitimate clean recovery dispatched successfully (transition bypass)', legitRecovery.dispatched === true);
+  assert('Legitimate clean recovery result status is RESOLVED', legitRecovery.status === 'RESOLVED');
+  assert('Legitimate clean recovery result severity is INFO', legitRecovery.severity === 'INFO');
+
+  s12State = JSON.parse(fs.readFileSync(s12StateFile, 'utf-8'));
+  assert('State file cleanly transitions to RESOLVED on legitimate recovery', s12State.alerts[testAlertKey].status === 'RESOLVED');
+  assert('State file records INFO severity on legitimate recovery', s12State.alerts[testAlertKey].severity === 'INFO');
+
+  // 12.6.5: Delivery failure tracking records canonical state
+  // Temporarily configure invalid sink to simulate delivery failure
+  delete process.env.DLQ_ALERT_SINK_FILE;
+  process.env.DLQ_ALERT_WEBHOOK_URL = 'ftp://invalid-protocol.edclipse.test/webhook'; // Immediate validation rejection
+  const deliveryFailureResult = await dispatchAlert({
+    category: 'DLQ_FAIL_SINK_TEST',
+    severity: 'CRITICAL',
+    title: 'Fail sink test',
+    message: 'Delivery should fail',
+    entityId: 'sink_fail_node',
+    status: 'RESOLVED', // Contradictory recovery!
+    force: true
+  });
+  assert('Alert with failing sink returns dispatched: false', deliveryFailureResult.dispatched === false);
+  s12State = JSON.parse(fs.readFileSync(s12StateFile, 'utf-8'));
+  assert('Delivery failure recorded in state.deliveryFailures', Array.isArray(s12State.deliveryFailures) && s12State.deliveryFailures.length > 0);
+  const recordedFailure = s12State.deliveryFailures[s12State.deliveryFailures.length - 1];
+  assert('Recorded delivery failure status is canonical ACTIVE (NOT RESOLVED)', recordedFailure.status === 'ACTIVE');
+  assert('Recorded delivery failure severity is canonical CRITICAL', recordedFailure.severity === 'CRITICAL');
+
+  // Restore env
+  delete process.env.ALERT_STATE_FILE;
+  delete process.env.DLQ_ALERT_STATE_FILE;
+  delete process.env.DLQ_ALERT_SINK_FILE;
+  delete process.env.DLQ_ALERT_WEBHOOK_URL;
 
   // Clean test dir
   try {
