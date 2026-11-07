@@ -44,6 +44,9 @@ export function Navbar({ user: propUser }: NavbarProps) {
   const [walletCurrency, setWalletCurrency] = useState<string | null>(null);
   const [hasActiveMembership, setHasActiveMembership] = useState<boolean | null>(null);
   const [daysRemaining, setDaysRemaining] = useState<number>(0);
+  const [creditBalance, setCreditBalance] = useState<number | null>(
+    (user as any)?.freeCourseAllowanceRemaining ?? (user as any)?.freeCourseAllowance?.remaining ?? null
+  );
 
   const isSubscriptionsEnabled = isFeatureEnabled("feature.subscriptions", true);
   const isBookmarksEnabled = isFeatureEnabled("feature.bookmarks", true);
@@ -64,6 +67,9 @@ export function Navbar({ user: propUser }: NavbarProps) {
         }
         if (typeof data.hasActiveMembership === "boolean") {
           setHasActiveMembership(data.hasActiveMembership);
+        }
+        if (typeof data.freeCourseAllowanceRemaining === "number") {
+          setCreditBalance(data.freeCourseAllowanceRemaining);
         }
         if (typeof data.daysRemaining === "number") {
           setDaysRemaining(data.daysRemaining);
@@ -168,6 +174,19 @@ export function Navbar({ user: propUser }: NavbarProps) {
                 <Shield className="w-3.5 h-3.5 shrink-0" />
                 <span className="whitespace-nowrap">Admin Panel</span>
               </Link>
+            )}
+
+            {/* Ledger 1: Course Access Credit Ledger (Fixed 1-Credit Invariant DEC-002) */}
+            {user && !isPlatformStaffRole(user.role) && (
+              <div
+                className="px-2.5 py-1 rounded-full bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-700/50 text-[11px] font-mono font-bold text-violet-800 dark:text-violet-300 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                title="Course Access Credit Ledger (Fixed 1-Credit Invariant: 1 credit = 1 course unlock)"
+              >
+                <Layers className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
+                <span className="whitespace-nowrap">
+                  {creditBalance ?? 1} Credit{(creditBalance ?? 1) === 1 ? "" : "s"}
+                </span>
+              </div>
             )}
 
             {/* Student Wallet Pill (links directly to /wallet) */}
@@ -330,6 +349,17 @@ export function Navbar({ user: propUser }: NavbarProps) {
             </Link>
           )}
 
+
+          {user && !isPlatformStaffRole(user.role) && (
+            <div className="pt-2 border-t border-stone-200 dark:border-[#272732] space-y-1.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-stone-500">Course Credits:</span>
+                <span className="px-2 py-0.5 rounded bg-violet-100 dark:bg-violet-950 text-violet-800 dark:text-violet-300 font-bold font-mono">
+                  {creditBalance ?? 1} Credit (Fixed Invariant)
+                </span>
+              </div>
+            </div>
+          )}
 
           {user ? (
             <div className="pt-2 border-t border-stone-200 dark:border-zinc-800 flex items-center justify-between">

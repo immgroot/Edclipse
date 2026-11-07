@@ -119,6 +119,8 @@ export async function GET() {
     isUnlimited: membership.isUnlimited,
     daysRemaining: membership.daysRemaining,
     planName,
+    freeCourseAllowanceRemaining: subData?.allowance?.remaining ?? null,
+    freeCourseAllowanceTotal: subData?.allowance?.total ?? null,
     currentEra: activeEra || null,
     eras,
     transactions,

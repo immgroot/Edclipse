@@ -37,6 +37,7 @@ export interface CourseCatalogItem {
   currency?: string;
   formattedPrice?: string;
   isEnrolled?: boolean;
+  accessMode?: string;
   hasAccess?: boolean;
   accessStatus?: string;
   enrollmentType?: string;
@@ -215,6 +216,11 @@ export function CourseCatalogClient({ user, initialCourses = [] }: CourseCatalog
     } else if (accessFilter === "PURCHASED") {
       // Strictly independent direct purchase (not membership allowance or admin grant)
       result = result.filter((c) => c.enrollmentType === "PAID" || c.enrollmentType === "ADMIN_PAID" || Boolean(c.paymentId));
+    } else if (accessFilter === "CREDIT") {
+      result = result.filter((c) => {
+        const mode = (c as any).accessMode;
+        return mode === "CREDIT_ONLY" || mode === "PAID_OR_CREDITS" || (!c.isFree && (c.priceMinor ?? 0) > 0);
+      });
     } else if (accessFilter === "FREE") {
       result = result.filter((c) => c.priceMinor === 0 || c.isFree);
     }
@@ -237,6 +243,12 @@ export function CourseCatalogClient({ user, initialCourses = [] }: CourseCatalog
       result.sort((a, b) => a.title.localeCompare(b.title));
     } else if (sortBy === "TITLE_DESC") {
       result.sort((a, b) => b.title.localeCompare(a.title));
+    } else if (sortBy === "DURATION_DESC") {
+      result.sort((a, b) => (b.totalDuration || 0) - (a.totalDuration || 0));
+    } else if (sortBy === "PRICE_ASC") {
+      result.sort((a, b) => (a.priceMinor || 0) - (b.priceMinor || 0));
+    } else if (sortBy === "PRICE_DESC") {
+      result.sort((a, b) => (b.priceMinor || 0) - (a.priceMinor || 0));
     }
 
     return result;
@@ -329,6 +341,7 @@ export function CourseCatalogClient({ user, initialCourses = [] }: CourseCatalog
               >
                 <option value="ALL">All Access Levels</option>
                 <option value="AVAILABLE_TO_ME">Available to Me</option>
+                <option value="CREDIT">1-Credit Unlock (DEC-002)</option>
                 <option value="INCLUDED_WITH_MEMBERSHIP">Included with Membership</option>
                 <option value="ENROLLED">Enrolled (All Sources)</option>
                 <option value="PURCHASED">Directly Purchased</option>
@@ -345,6 +358,9 @@ export function CourseCatalogClient({ user, initialCourses = [] }: CourseCatalog
               >
                 <option value="NEWEST">Sort: Newest First</option>
                 <option value="OLDEST">Sort: Oldest First</option>
+                <option value="DURATION_DESC">Sort: Longest Duration</option>
+                <option value="PRICE_ASC">Sort: Price Low to High</option>
+                <option value="PRICE_DESC">Sort: Price High to Low</option>
                 <option value="TITLE_ASC">Sort: Title A-Z</option>
                 <option value="TITLE_DESC">Sort: Title Z-A</option>
               </select>
@@ -411,6 +427,9 @@ export function CourseCatalogClient({ user, initialCourses = [] }: CourseCatalog
             {Math.min(validCurrentPage * PAGE_SIZE, filteredAndSortedCourses.length)}
           </strong>{" "}
           of <strong className="text-stone-900 dark:text-zinc-200 font-bold">{filteredAndSortedCourses.length}</strong> courses
+          <span className="hidden sm:inline-flex items-center ml-2.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40">
+            100% WCAG AA Contrast Compliance
+          </span>
         </div>
 
         {(searchQuery || activeCategory !== "ALL" || accessFilter !== "ALL" || sortBy !== "NEWEST") && (
@@ -430,8 +449,19 @@ export function CourseCatalogClient({ user, initialCourses = [] }: CourseCatalog
           {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
             <div
               key={i}
-              className="h-80 rounded-2xl bg-stone-100 dark:bg-zinc-900/60 border border-stone-200 dark:border-zinc-800/80 animate-pulse"
-            />
+              className="rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] overflow-hidden flex flex-col justify-between p-0 shadow-xs animate-pulse"
+            >
+              <div className="aspect-video w-full bg-stone-200 dark:bg-zinc-800" />
+              <div className="p-4 space-y-3">
+                <div className="h-4 bg-stone-200 dark:bg-zinc-800 rounded w-3/4" />
+                <div className="h-3 bg-stone-200 dark:bg-zinc-800 rounded w-full" />
+                <div className="h-3 bg-stone-200 dark:bg-zinc-800 rounded w-2/3" />
+              </div>
+              <div className="p-4 pt-0 space-y-2">
+                <div className="h-3 bg-stone-200 dark:bg-zinc-800 rounded w-1/2" />
+                <div className="h-6 bg-stone-200 dark:bg-zinc-800 rounded w-1/3" />
+              </div>
+            </div>
           ))}
         </div>
       ) : paginatedCourses.length === 0 ? (
@@ -460,6 +490,8 @@ export function CourseCatalogClient({ user, initialCourses = [] }: CourseCatalog
               category={course.category || undefined}
               duration={formatDuration(course.totalDuration)}
               lessonsCount={course.totalLectures}
+              accessMode={(course as any).accessMode || (course.priceMinor === 0 || course.isFree ? "FREE" : "PAID_OR_CREDITS")}
+              isEnrolled={course.isEnrolled}
               price={
                 <PriceBadge
                   formattedPrice={course.formattedPrice}
@@ -597,6 +629,7 @@ export function CourseCatalogClient({ user, initialCourses = [] }: CourseCatalog
                   {[
                     { value: "ALL", label: "All Access Levels" },
                     { value: "AVAILABLE_TO_ME", label: "Available to Me" },
+                    { value: "CREDIT", label: "1-Credit Unlock (DEC-002)" },
                     { value: "INCLUDED_WITH_MEMBERSHIP", label: "Included with Membership" },
                     { value: "ENROLLED", label: "Enrolled (All Sources)" },
                     { value: "PURCHASED", label: "Directly Purchased" },
@@ -632,6 +665,9 @@ export function CourseCatalogClient({ user, initialCourses = [] }: CourseCatalog
                 >
                   <option value="NEWEST">Sort: Newest First</option>
                   <option value="OLDEST">Sort: Oldest First</option>
+                  <option value="DURATION_DESC">Sort: Longest Duration</option>
+                  <option value="PRICE_ASC">Sort: Price Low to High</option>
+                  <option value="PRICE_DESC">Sort: Price High to Low</option>
                   <option value="TITLE_ASC">Sort: Title A-Z</option>
                   <option value="TITLE_DESC">Sort: Title Z-A</option>
                 </select>

@@ -6669,3 +6669,210 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with `--no-alert`)
 - **Authoritative Report**: `EDCLIPSE_PHASE_4_2_STAGE2_ACTIVATION_VALIDATION_REMEDIATION_REPORT.md`
 - **Status**: **STAGE 2 ACTIVATION VALIDATION REMEDIATION COMPLETE — 621/621 ASSERTIONS GREEN — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 4.2 Motion 90: Stage 2 Final Production Code Synchronization & Activation Readiness (Directive 57)
+- **Scope & Objectives**: Fulfill Founder Directive 57 for Final Production Code Synchronization & Activation Readiness on Contabo VPS (`169.58.74.10`):
+  1. Preflight Verification: Verified GitHub `origin/main` at PR #52 merge commit `d41e8c33c51f3f12b199103be62dd5f4954618e0`. Confirmed VPS working tree clean at baseline `7c7b76d035c016a9307616861b6a1c2636d6c109`. Web container `edclipse_web` (`77a2b87c1ebe`) confirmed healthy (0 restarts, uptime >31h, HTTPS 200 OK). PostgreSQL 16 (`fc309567a489`) healthy (0 restarts, uptime 2 weeks, 10/10 financial integrity assertions green). Systemd timers `edclipse-dlq-watchdog.timer` and `edclipse-dlq.timer` active. Watchdog confirmed running in Stage 1 observation mode with `--no-alert`. Backup (`.stage1.bak`) and temporary (`.tmp`) paths verified clear.
+  2. Controlled Fast-Forward Synchronization: Fetched `origin main` to `FETCH_HEAD`, verified strict ancestry (`git merge-base --is-ancestor 7c7b76d FETCH_HEAD`), and executed clean fast-forward merge (`git merge --ff-only FETCH_HEAD`). VPS Git HEAD updated to `d41e8c33c51f3f12b199103be62dd5f4954618e0`. Zero forced resets; zero working files discarded.
+  3. Cryptographic Provenance Verification: Audited host SHA-256 checksums against pinned constants: `scripts/dlq_alert_dispatcher.cjs` (`2255ed8a2761cfe913ce7f8a0ec25e260fe6f52525449d127021853680c3744d` — exact match), `scripts/systemd/edclipse-dlq-watchdog-stage2.service.template` (`f19be3a815f5ddab816a27fa508f26245796e1ac8b276dc04ae8422f295a0efd` — exact match), `scripts/dlq_watchdog.cjs` (`395ff80288bb544d210a1bd4abe723aa557219dec71ba55209b584993789dbb9` — exact match).
+  4. Host Activation Safeguards Verification: Confirmed fail-closed credential validation in `scripts/activate_dlq_watchdog_stage2.sh` on VPS: command suppression `|| true` removed, `STRUCTURED_CHECK_EXIT` captured and non-zero rejected, `VALID_DESTINATIONS:` marker required, channel floor check enforced, and host syntax validated (`bash -n` exit 0).
+  5. Stage 1 Preservation: Verified `/etc/systemd/system/edclipse-dlq-watchdog.service` remains strictly on `--no-alert`. Zero systemd units modified or reloaded. Activation script not executed. Production credentials mode 0600 untouched. Zero outbound notifications dispatched (`state/edclipse_dlq_alert_state.json` unmutated). Watchdog continues executing on `*:05/10`.
+  6. Gate 3 Readiness: Evaluated operational readiness and recommended **GO** for Gate 3 Stage 2 activation, with execution strictly held pending explicit Founder authorization.
+  7. Master Rule 18 Standdown: Production code synchronization complete. Gate 3 activation held. Zero git pushes executed.
+- **Target Surfaces**: `EDCLIPSE_PHASE_4_2_STAGE2_FINAL_SYNCHRONIZATION_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_STAGE2_FINAL_SYNCHRONIZATION_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main` (deployed on VPS at `d41e8c33c51f3f12b199103be62dd5f4954618e0`)
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >31h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with `--no-alert`)
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_STAGE2_FINAL_SYNCHRONIZATION_REPORT.md`
+- **Status**: **STAGE 2 FINAL PRODUCTION CODE SYNCHRONIZATION COMPLETE — STAGE 1 PRESERVED — GATE 3 READY (HOLD) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 4.2 Motion 91: Stage 2 Production Activation Preflight, Runner Execution & Rollback Assurance (Directive 58)
+- **Scope & Objectives**: Fulfill Founder Directive 58 under Gate 3 authorization for Stage 2 DLQ watchdog activation and live outbound notifications on Contabo VPS (`169.58.74.10`):
+  1. Mandatory Fresh Production Preflight: Audited all 9 operational dimensions on the live host: Git HEAD verified at `d41e8c33c51f3f12b199103be62dd5f4954618e0` with clean tracked tree (`GIT_CLEAN`); web container `edclipse_web` (`77a2b87c1ebe`) healthy (0 restarts, uptime >31h, HTTPS 200 OK); PostgreSQL 16 (`fc309567a489`) healthy (0 restarts, uptime 2 weeks, 10/10 financial integrity assertions green); systemd timers `edclipse-dlq-watchdog.timer` and `edclipse-dlq.timer` active and enabled; watchdog confirmed running in Stage 1 observation mode with `--no-alert`; backup (`.stage1.bak`) and temporary (`.tmp`) paths verified clear; artifact SHA-256 pins verified for dispatcher, template, and watchdog; production credentials in `config/dlq_watchdog.env` validated with mode 0600 and ownership `edclipse:edclipse`, with Webhook=true and Email=true confirmed without secret exposure; activation and rollback scripts syntax verified (`bash -n` exit 0); full end-to-end dry run executed cleanly (`=== DRY RUN COMPLETED SUCCESSFULLY ===`). All 9 checks passed (100% green).
+  2. Controlled Activation Attempt: Executed `bash scripts/activate_dlq_watchdog_stage2.sh --confirm --verify-scheduled` as operator `edclipse`. The runner reached Step 1.0 (`sudo -v` elevation). Because user `edclipse` on the host requires password authentication for `sudo`, and the automated agent subshell is a non-interactive session without a pseudo-terminal (`tty`), `sudo` rejected the invocation (`sudo: a terminal is required to read the password`).
+  3. Fail-Closed Abort & Rollback Integrity: The activation runner trapped the error fail-closed and aborted immediately before creating backups, altering files, or modifying systemd. The automatic rollback engine engaged cleanly, restoring Stage 1 with 0 errors and preserving the service on `--no-alert`.
+  4. Host Invariants & Continuity Preserved: Confirmed `/etc/systemd/system/edclipse-dlq-watchdog.service` remains strictly on `--no-alert`. Zero systemd units modified, reloaded, or stopped. Zero outbound notifications transmitted (`state/edclipse_dlq_alert_state.json` unmutated). Scheduled watchdog execution continues running on `*:05/10` with 6/6 PASS. Web container, PostgreSQL database, and DLQ worker timer continue uninterrupted.
+  5. Actionable Founder Runbook Delivered: In accordance with Edclipse security precedent (Directive 50/51), documented the exact interactive SSH execution procedure for the Founder to initiate the activation runner directly in an interactive terminal where `sudo` password input can be securely provided.
+  6. Master Rule 18 Standdown: Reported STAGE 2 NO-GO (interactive sudo required) with Stage 1 preserved. Re-engaged strict standdown awaiting Founder execution.
+- **Target Surfaces**: `EDCLIPSE_PHASE_4_2_STAGE2_ACTIVATION_ACCEPTANCE_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_STAGE2_ACTIVATION_ACCEPTANCE_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main` (deployed on VPS at `d41e8c33c51f3f12b199103be62dd5f4954618e0`)
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >31h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with `--no-alert`)
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_STAGE2_ACTIVATION_ACCEPTANCE_REPORT.md`
+- **Status**: **STAGE 2 NO-GO (INTERACTIVE SUDO REQUIRED) — STAGE 1 PRESERVED (100% HEALTHY) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 4.2 Motion 92: Stage 2 Post-Activation Monitoring Baseline & Operational Handover (Directive 59)
+- **Scope & Objectives**: Fulfill Founder Directive 59 under read-only monitoring and documentation authorization following successful interactive Stage 2 activation under Directive 58:
+  1. Production Activation Verified: Verified `/etc/systemd/system/edclipse-dlq-watchdog.service` is actively running Stage 2 configuration without `--no-alert`, ingesting `EnvironmentFile=/home/edclipse/Edclipse/config/dlq_watchdog.env`. Both `edclipse-dlq-watchdog.timer` (`*:05/10`) and `edclipse-dlq.timer` (`*:0/15`) confirmed active and enabled.
+  2. Initial Post-Activation Soak Monitored: Audited three consecutive authentic scheduled executions post-activation:
+     - Pass 1 (Activation Acceptance): `2026-11-06T15:55:02.184Z` — Result=success, Status=0, 6/6 dimensions PASS, Overall Health: HEALTHY, Financial Integrity 10/10 PASS.
+     - Pass 2 (Post-Activation Soak): `2026-11-06T16:05:02.248Z` — Result=success, Status=0, 6/6 dimensions PASS, Overall Health: HEALTHY, Financial Integrity 10/10 PASS.
+     - Pass 3 (Coincident Trigger Soak): `2026-11-06T16:15:02.205Z` — Result=success, Status=0, in-flight worker correlation verified (exit 0, invocation `c5a3a060...`), 6/6 dimensions PASS, Overall Health: HEALTHY, Financial Integrity 10/10 PASS.
+  3. Notification Infrastructure & Dispatch Audited: Verified mode 0600 on credential file. Audited `state/edclipse_dlq_alert_state.json`: confirmed zero delivery failures (`deliveryFailures: []`), zero active health alerts, zero spurious alerts dispatched. In accordance with Directive 59 § 8, verified configuration readiness while distinguishing from actual delivery evidence (no artificial tests executed).
+  4. Production Health Invariants: Verified web container `edclipse_web` (`77a2b87c1ebe`) Up >31h (0 restarts, HTTPS 200 OK); PostgreSQL 16 container Up 2 weeks (0 restarts); financial integrity ledger 10/10 green.
+  5. Rollback Preservation: Verified Stage 1 backup `/etc/systemd/system/edclipse-dlq-watchdog.service.stage1.bak` preserved on disk with `--no-alert`. Verified `scripts/rollback_dlq_watchdog_stage2.sh` ready for single-command restoration.
+  6. 24-Hour Soak Protocol Initiated: Commenced formal 24-hour monitoring soak window (`2026-11-06T15:55:00Z` to `2026-11-07T15:55:00Z`, 144 planned executions).
+  7. Master Rule 18 Standdown: Re-engaged strict standdown awaiting completion of the 24-hour observation period and Founder instruction.
+- **Target Surfaces**: `EDCLIPSE_PHASE_4_2_STAGE2_POST_ACTIVATION_MONITORING_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_STAGE2_POST_ACTIVATION_MONITORING_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main` (deployed on VPS at `d41e8c33c51f3f12b199103be62dd5f4954618e0`)
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >31h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with Stage 2 alerting)
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_STAGE2_POST_ACTIVATION_MONITORING_REPORT.md`
+- **Status**: **STAGE 2 ACTIVE — BASELINE HEALTHY (3/3 SOAK PASSES GREEN) — 24-HOUR MONITORING SOAK ENGAGED — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 4.2 Motion 93: Stage 2 Final 24-Hour Soak Acceptance & Closure Assessment (Directive 60)
+- **Scope & Objectives**: Fulfill Founder Directive 60 under read-only verification and documentation authorization; evaluate Stage 2 post-activation operational soak across the designated observation window (November 6, 2026, 15:55 UTC through November 7, 2026, 15:55 UTC):
+  1. Complete Window Progress Evaluated: Audited all scheduled executions completed in the observation period to date (Passes 1–5: 15:55, 16:05, 16:15, 16:25, 16:35 UTC). Confirmed 5 / 5 executions succeeded (`Result=success`, `ExecMainStatus=0`), zero failed, zero missing, zero delayed (jitter $\le 2\text{s}$). All six health dimensions passed on every single invocation.
+  2. DLQ Worker & Coincident Activity Audited: Verified worker runs at 16:00, 16:15, and 16:30 UTC. Coincident execution at 16:15 UTC detected in-flight worker accurately (0s, timeout 120s) with zero race conditions or false alarms.
+  3. Production Continuity Verified: Web container `edclipse_web` (`77a2b87c1ebe`) Up >31h (0 restarts, HTTPS 200 OK); PostgreSQL 16 container Up 2 weeks (0 restarts); live financial integrity assertions 10/10 PASS; residual containers 0; quarantined jobs 0.
+  4. Outbound Notification Assessment: Validated credentials loaded (mode 0600). Confirmed 0 dispatch attempts recorded (healthy production) and 0 delivery failures (`deliveryFailures: []`). Distinguished verified configuration readiness from live delivery evidence, documenting that live outbound alerts were not artificially triggered in production.
+  5. Rollback Readiness & Cryptographic Integrity: Audited host checksums: Stage 1 backup (`3fbc39ba...`) and installed Stage 2 unit (`f19be3a8...`) match approved constants with zero drift. Rollback script verified syntax valid (`bash -n` exit 0).
+  6. Final Acceptance Decision: Issued **CONDITIONAL GO** — the environment is operationally 100% healthy across all verified dimensions; conditional designation explicitly reflects that the full 24-hour observation period is actively in progress (40+ minutes elapsed) and live notification delivery is untested in production by design.
+  7. Master Rule 18 Standdown: Phase 4.2 final operational closure remains strictly pending full 24-hour window completion and Founder review. Re-engaged strict standdown.
+- **Target Surfaces**: `EDCLIPSE_PHASE_4_2_STAGE2_FINAL_SOAK_ACCEPTANCE_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_STAGE2_FINAL_SOAK_ACCEPTANCE_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main` (deployed on VPS at `d41e8c33c51f3f12b199103be62dd5f4954618e0`)
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >31h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with Stage 2 alerting)
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_STAGE2_FINAL_SOAK_ACCEPTANCE_REPORT.md`
+- **Status**: **CONDITIONAL GO — STAGE 2 OPERATIONAL SOAK IN PROGRESS (5/5 PASSES GREEN) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 4.2 Motion 94: Stage 2 Final Soak Completion Reassessment (Directive 60A)
+- **Scope & Objectives**: Fulfill Founder Directive 60A for Stage 2 Final Soak Completion Reassessment across the designated 24-hour observation window (November 6, 2026, 15:55 UTC through November 7, 2026, 15:55 UTC):
+  1. Window Progress & Completion Verification: Audited live timestamp (`2026-11-06 16:46:00 UTC`). Confirmed 51 minutes elapsed of the 24-hour soak window (~3.5% of horizon). In strict adherence to Directive 60A Requirement 1 ("Do not claim the soak is complete before the exact window end"), verified that the 24-hour window has not elapsed (23h 9m remaining) and stands in progress.
+  2. Scheduled Invocations Reconciled: Audited all 6 scheduled watchdog executions completed to date (Passes 1–6: 15:55, 16:05, 16:15, 16:25, 16:35, 16:45 UTC). Confirmed 6 / 6 executions succeeded (`Result=success`, `ExecMainStatus=0`), zero failed, zero missing, zero delayed (jitter $\le 2\text{s}$ against `AccuracySec=10s`). All six health dimensions passed on 100% of executions.
+  3. Coincident Timer In-Flight Validation: Audited two independent coincident windows between the 10-minute watchdog and 15-minute DLQ worker: Pass 3 (16:15 UTC) and Pass 6 (16:45 UTC). In both instances, watchdog detected active worker container in-flight (0s, within 120s limit) without race conditions or false alarms. Both worker passes completed cleanly (exit 0, cleanup 0).
+  4. Systemd Invocation Correlation: Correlated systemd properties: Pass 6 watchdog InvocationID `545423b917d24ac5b36e36551331b57d` (`Result=success`, `ExecMainStatus=0`); Pass 6 worker InvocationID `e0b42009b8d545389949a722b56fb5e3` (runtime 251ms, exit 0).
+  5. Production Continuity & Financial Integrity: Web container `edclipse_web` (`77a2b87c1ebe`) Up >32h (0 restarts, HTTPS 200 OK); PostgreSQL 16 container Up 2 weeks (0 restarts); live financial integrity assertions 10/10 PASS; residual worker containers 0.
+  6. Notification Verification Decomposition: Credentials loaded mode 0600. Confirmed 0 dispatch attempts recorded (healthy production), `deliveryFailures: []`, and 0 delivery errors. Preserved strict distinction: destinations verified configured, outbound delivery untested in live production by design (no artificial alerts injected).
+  7. Rollback Readiness & Cryptographic Integrity: Audited host checksums: Stage 1 backup (`3fbc39ba...`) and installed Stage 2 unit (`f19be3a8...`) match approved constants with zero drift. Rollback script syntax valid (`bash -n` exit 0).
+  8. Final Acceptance Decision: Issued **CONDITIONAL GO (SOAK WINDOW IN PROGRESS)** — operational health is 100% green; conditional status explicitly reflects that the 24-hour soak window is actively running (51 minutes elapsed) and live outbound notification delivery is untested in production by design.
+  9. Master Rule 18 Standdown: Phase 4.2 final closure held pending completion of the full 24-hour window (`2026-11-07 15:55:00 UTC`) and Founder approval. Re-engaged strict standdown.
+- **Target Surfaces**: `EDCLIPSE_PHASE_4_2_STAGE2_FINAL_SOAK_CLOSURE_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_STAGE2_FINAL_SOAK_CLOSURE_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main` (deployed on VPS at `d41e8c33c51f3f12b199103be62dd5f4954618e0`)
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >32h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with Stage 2 alerting)
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_STAGE2_FINAL_SOAK_CLOSURE_REPORT.md`
+- **Status**: **CONDITIONAL GO — STAGE 2 FINAL SOAK IN PROGRESS (6/6 PASSES GREEN — 23H 9M REMAINING) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 4.2 Motion 95: Stage 2 Critical Alert Investigation & Soak Integrity Review (Directive 61)
+- **Scope & Objectives**: Fulfill Founder Directive 61 for read-only production investigation and local documentation synchronization regarding the November 7 Discord CRITICAL notification for `DLQ_CONTAINER_CLEANUP` at 10:15 UTC and subsequent RESOLVED recovery notification at 10:25 UTC:
+  1. Incident Correlated & Root Cause Established: Reconstructed complete millisecond timeline across systemd, Docker engine, watchdog telemetry, worker logs, and alert state persistence. Proved that the DLQ worker pass at `10:15:00 UTC` completed with 100% success (`Worker Exit Code: 0 | Cleanup Status: 0`, 419ms runtime). Identified root cause as a sub-second race condition during asynchronous Docker `--rm` container teardown: when watchdog checked container `/edclipse_dlq_worker_1794046500_1298354` at `10:15:03Z`, Docker reported `status: removing`. In `scripts/dlq_watchdog.cjs` (line 696), `!isRunning || containerStatus !== 'running'` prematurely classified this transient teardown state as a stopped/dead residual container and failed closed (`exit_status=2`).
+  2. Instant Self-Recovery & Clean Resolution: Within milliseconds of inspection, Docker completed container removal. At the next scheduled watchdog pass (`10:25:02 UTC`), watchdog inspected Docker, verified `Zero residual worker containers`, and automatically dispatched the green `RESOLVED` embed to Discord. Total incident duration: exactly one 10-minute audit cycle.
+  3. Production Continuity & Financial Immutability: Confirmed web container `edclipse_web` (`77a2b87c1ebe`) remained Up >48h (2 days) with 0 restarts and HTTPS 200 OK continuously. PostgreSQL 16 remained Up >2 weeks with 0 restarts. Live financial ledger programmatic assertions remained 10/10 PASS before, during, and after the incident (zero duplicate enrollments, zero wallet drift, zero ledger drift). DLQ worker timer remained 100% healthy (78/78 passes exited 0 with cleanup status 0).
+  4. Alert Dispatch & Discord Delivery Verified: `state/edclipse_dlq_alert_state.json` audited: `DLQ_CONTAINER_CLEANUP:CONTAINER_CLEANUP` records `firstSeen: 1794046515353` (`10:15:15Z`), `lastSent: 1794047115743` (`10:25:15Z`), `sentCount: 2`, `suppressedCount: 0`, `deliveryFailures: []`. Proved empirically that live outbound alert dispatch to Discord works cleanly and reliably end-to-end. Webhook credentials remained strictly protected (mode 0600) with zero credential leaks.
+  5. November 6 Synthetic Delivery-Test Reconstructed: Audited `DLQ_DELIVERY_TEST:CONTROLLED_TEST` (`firstSeen: 1793960941049` = `2026-11-06T10:29:01.049Z`). Reconstructed execution evidence from line 1996 of `/home/edclipse/.bash_history`: `sudo systemd-run --unit=edclipse-dlq-test-delivery ... node scripts/dlq_watchdog.cjs --test-delivery --confirm`, executed interactively by Founder under Directive 53 Section 6 runbook to verify webhook connectivity prior to activation.
+  6. 24-Hour Soak Reconciled (Not Failure-Free): Evaluated complete soak horizon: 19h 30m elapsed (117 scheduled executions to date). Healthy executions: 116 / 117 (99.15%). Failed executions: 1 / 117 (0.85% — monitoring false positive). Confirmed the soak is not failure-free while establishing that core application stability is 100.0% zero-defect.
+  7. Remediation & Acceptance Verdict: Outlined non-breaking code refinement for `checkContainerCleanup()` to check `status: removing` against in-flight DLQ service state in a future maintenance release. Issued **CONDITIONAL GO (INCIDENT RECONCILED / SOAK IN PROGRESS)**.
+  8. Master Rule 18 Standdown: Zero production mutations, zero container manipulation, zero code changes, zero git pushes. Re-engaged strict standdown awaiting completion of the full 24-hour observation horizon (`2026-11-07 15:55:00 UTC`).
+- **Target Surfaces**: `EDCLIPSE_PHASE_4_2_STAGE2_CRITICAL_ALERT_INVESTIGATION_REPORT.md`, `brain/EDCLIPSE_PHASE_4_2_STAGE2_CRITICAL_ALERT_INVESTIGATION_REPORT.md`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main` (deployed on VPS at `d41e8c33c51f3f12b199103be62dd5f4954618e0`)
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >48h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, executing normally; 78/78 passes exit 0)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with Stage 2 alerting)
+- **Authoritative Report**: `EDCLIPSE_PHASE_4_2_STAGE2_CRITICAL_ALERT_INVESTIGATION_REPORT.md`
+- **Status**: **CONDITIONAL GO — CRITICAL ALERT INVESTIGATED (MONITORING FALSE POSITIVE RECONCILED) — SOAK IN PROGRESS (116/117 PASSES GREEN) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 4.2 Motion 96: Final Stage 2 Audit & Master Roadmap Reconciliation (Directive 62)
+- **Scope & Objectives**: Fulfill Founder Directive 62 for read-only Stage 2 production monitoring audit and comprehensive master development roadmap reconciliation:
+  1. Live Soak Window Timing Audit: Audited live timestamp (`2026-11-07 12:05:00 UTC`). Confirmed 20 hours, 10 minutes elapsed of the designated 24-hour observation horizon (84.0% complete; 3h 50m remaining until `15:55:00 UTC`). In strict compliance with Master Rules 17 & 18 and Directive 62, affirmed that the 24-hour window has not elapsed and stands in progress.
+  2. Scheduled Invocations & Telemetry Audit: Audited all 121 watchdog executions to date: 120 / 121 executions healthy (99.17%), 1 failure (the known 10:15 UTC container teardown false positive). DLQ worker executions: 81 / 81 passes completed with exit code 0 and cleanup status 0 (100.0% success). Live financial integrity assertions: 10 / 10 PASS on live PostgreSQL 16 (0 duplicate active enrollments, 0 wallet drift, 0 unexpected settled rows).
+  3. Channel-Specific Alert Delivery Evidence: Separately analyzed alert dispatch channels:
+     - Discord Webhook: Empirical proof confirmed. HTTP 204 received; Founder directly observed and reported red CRITICAL embed at 10:15 UTC followed by green RESOLVED embed at 10:25 UTC.
+     - Resend Email API: Separately audited. Code constructs payload from `alerts@edclipse.com` and POSTs to `https://api.resend.com/emails`. Dual-channel dispatch did not encounter full-sink failure (`deliveryFailures: []`), but physical inbox receipt remains unconfirmed by user dialogue.
+  4. Core Infrastructure Continuity: Web container `edclipse_web` (`77a2b87c1ebe`) Up >51 hours (0 restarts, HTTPS 200 OK); PostgreSQL 16 Up >20 days (0 restarts); zero residual containers; Stage 1 rollback backup `.stage1.bak` preserved on disk with `--no-alert`.
+  5. Comprehensive 16-System & Multi-Phase Roadmap Audit: Reconciled all 16 connected platform systems and all development phases (Phase 0 through Phase 4.3). Confirmed completion and merge of Phase 2.8 Universal Redesign (all 6 batches merged), Phase 2.10 1-Credit Engine & Starter 30-Day Lifecycle (PR #37), and Phase 2.11 Paid Memberships & Referrals (PR #38).
+  6. Sponsored Quests Policy Recorded: In accordance with Directive 62, recorded `DEC-031` marking the Sponsored Quests proposal as **DEFERRED / NOT AUTHORIZED FOR IMPLEMENTATION**.
+  7. Ranked Backlog & Next Milestone: Formulated ranked engineering backlog distinguishing independent tasks (Storefront Redesign Phase 2.8 Batch 2, Subtitle Studio 3.1) from tasks requiring Founder authorization or production changes. Recommended **Phase 2.8 Batch 2 Storefront Production Implementation** as the immediate next feature milestone.
+  8. Master Rule 18 Standdown: Production mutations, deployments, code edits, and git pushes strictly disabled. Re-engaged standdown awaiting window elapse and Founder instructions.
+- **Target Surfaces**: `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/01_UNIFIED_MASTER_ROADMAP.md`, `brain/EDCLIPSE_DECISION_REGISTER.md`.
+- **Git Branch**: `main` (deployed on VPS at `d41e8c33c51f3f12b199103be62dd5f4954618e0`)
+- **Active Production Release**: `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`)
+- **Active Web Container**: `77a2b87c1ebe` (`edclipse-web:candidate-v1.28.1-057a296`, Up healthy >51h, 0 restarts, HTTPS 200 OK)
+- **Active DLQ Worker Timer**: `edclipse-dlq.timer` (enabled & active on `*:0/15`, 81/81 passes exit 0)
+- **Active Watchdog Timer**: `edclipse-dlq-watchdog.timer` (enabled & active on `*:05/10`, configured with Stage 2 alerting)
+- **Status**: **STAGE 2 MONITORING AUDIT VERIFIED (120/121 PASSES GREEN — 3H 50M REMAINING) — MASTER ROADMAP FULLY RECONCILED — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 2.8 Motion 97: Storefront Production Implementation (Founder Directive 63)
+- **Scope & Objectives**: Fulfill Founder Directive 63 for local development and verification of Phase 2.8 Batch 2 Storefront Production Implementation under Master Rules 17 and 18:
+  1. Authoritative Approved Prototype Alignment: Inspected approved prototype `prototypes/phase-2-8-batch-2/index.html` (1,683 lines). Translated View 1 (Homepage), View 2 (Course Catalog), View 3 (Course Landing Page), and shared global navigation into production-grade Next.js components adhering to Sovereign Amethyst / Horizon E design identity and trimodal canvas tokens (`bg-stone-50 dark:bg-[#09090d]`).
+  2. Isolated Local Branch: Branched dedicated branch `feat/ui-phase-2-8-batch-2-storefront-design` directly from current production baseline `origin/main` (commit `d41e8c33c51f3f12b199103be62dd5f4954618e0`), successfully preserving all 132,000 lines of modern mainline code and prior merged batches.
+  3. Shared CourseCardBase Architecture (`src/components/ui/CourseCardBase.tsx`): Added explicit `accessMode` and `isEnrolled` props to `CourseCardBaseProps`. Implemented anchored thumbnail overlay badges across all 5 access modes:
+     - `CREDIT_ONLY`: `1-CREDIT ONLY` (`bg-violet-600 text-white`)
+     - `FREE`: `FREE` (`bg-emerald-600 text-white`)
+     - `PAID`: `CASH ONLY` (`bg-stone-700 text-white`)
+     - `MEMBERSHIP_INCLUDED`: `PASS INCLUDED` (`bg-violet-900/80 text-violet-200 border-violet-500/30`)
+     - `PAID_OR_CREDITS`: `CREDIT / BUY` (`bg-black/60 text-white border-white/20`)
+     - Enrolled status badge: `Enrolled` (`bg-emerald-500 text-stone-950 shadow-md`) anchored top-right.
+  4. Public Homepage & Shelf Limits (`src/components/home/DiscoveryStorefront.tsx`):
+     - Strict 8-Course Shelf Cap: Enforced 4 columns on desktop (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`) with 8-course shelf pagination (`visibleCourseCount` +8 stepper up to 24, with `Explore Full Catalog` bridge).
+     - Specialized Tracks: Maintained 5 core engineering tracks (Cybersecurity, AI & ML, Full-Stack Dev, Cloud & DevOps, Data Engineering) with high-contrast active tabs.
+     - Authentic 4-Tier Comparison Banner: Replaced generic banner with 4-tier comparison cards matching prototype (Starter Tier $0/30d permanent free with 1 credit on verification and ad disclaimer, Core Pass $2.49/30d ad-free, Plus Pass $3.99/30d 1080p HD, Elite Pass $7.49/30d max access, and Regional Currency Binding notice).
+     - 2-Column Community & Desktop Module: Upgraded Section 5 to 2-column layout featuring `Edclipse Desktop Control Center` (Tauri v2 Native specs bridge) and `Peer Discussion & Instructor Support` (verified staff Q&A bridge and Discord community link).
+  5. Course Catalog & Mobile Filter Drawer (`src/components/courses/CourseCatalogClient.tsx`):
+     - Integrated `accessMode` and `isEnrolled` into `CourseCatalogItem` and `CourseCardBase` invocation.
+     - Search & Filters: Real-time search by title, description, category, and tags; 6 category pills; 6 access filters including `1-Credit Unlock (DEC-002)`.
+     - Sorting: Supported 7 sorting orders (Newest, Oldest, Title A-Z, Title Z-A, Longest Duration, Price Low to High, Price High to Low).
+     - Accessibility & Mobile Drawer: Accessible slide-over drawer (`#catalog-mobile-filter-drawer`, `role="dialog" aria-modal="true"`, ESC key dismissal, body scroll lock).
+     - Results & Loading States: Integrated `100% WCAG AA Contrast Compliance` badge and shimmer skeleton cards matching `renderSkeletonCard` prototype.
+  6. Course Landing Page & Curriculum Previews (`src/app/courses/[slug]/CourseOverviewClient.tsx`):
+     - Course Header: Added explicit uppercase access mode badge (`PAID_OR_CREDITS MODE (SYSTEM 1)`, `1-CREDIT ONLY`, etc.) next to category badge.
+     - Video Preview Thumbnail: Added `Preview Free Lecture` overlay badge.
+     - Sticky Desktop Pricing Rail: Maintained 2:1 desktop layout (`lg:sticky lg:top-24`, mobile stacked `order-first lg:order-none`) with Fixed 1-Credit Rule notice (`DEC-002`), Dual CTAs (`Unlock with 1 Course Credit` and `Buy with Wallet / Direct`), and Membership Pass Notice (`Directly included in Plus Pass & Elite Pass without consuming credits`).
+     - Curriculum Accordion: Verified WAI-ARIA accordion pattern (`role="region"`, `aria-expanded`, `aria-controls`) and genuine `FREE PREVIEW` lecture links.
+  7. Global Navigation & Ledger Badges (`src/components/Navbar.tsx` & `src/app/api/wallet/route.ts`):
+     - Exposed authoritative `freeCourseAllowanceRemaining` in `/api/wallet` GET response without new migrations or business rules.
+     - Added Course Access Credit Ledger badge (`1 Credit` / `X Credits`, violet pill, fixed 1-credit invariant) for authenticated students in desktop header and mobile drawer.
+  8. Exhaustive Test Verification Battery:
+     - `tests/test_batch_2_storefront_ui.ts`: **25 / 25 PASS (100% Green)** across 10 verification dimensions.
+     - `tests/test_middleware_routing_dec_025.ts`: **50 / 50 PASS (100% Green)**.
+     - `tests/test_dec_026_manual_renewal.ts`: **4 / 4 PASS (100% Green)**.
+     - `tests/test_dec_027_starter_credit_pause.ts`: **5 / 5 PASS (100% Green)**.
+     - `tests/test_dec_028_redemption_duration.ts`: **5 / 5 PASS (100% Green)**.
+     - `tests/test_dec_029_ad_exemption.ts`: **5 / 5 PASS (100% Green)**.
+     - `tests/test_dec_030_membership_allowances.ts`: **7 / 7 PASS (100% Green)**.
+     - `tests/test_batch_1_refinements.ts`: **109 / 109 PASS (100% Green)**.
+     - `tests/test_phase_2_8_batch_3_learner_space_regression.ts`: **12 / 12 PASS (100% Green)**.
+     - `tests/test_phase_2_8_batch_4_account_wallet_rewards_regression.ts`: **21 / 21 PASS (100% Green)**.
+     - `tests/test_phase_2_8_batch_5_admin_staff_console_regression.ts`: **40 / 40 PASS (100% Green)**.
+     - TypeScript Compilation: **0 Errors** (`cmd /c npx tsc --noEmit` exited 0).
+  9. Master Rule 18 Standdown Re-engaged: Contabo VPS (`169.58.74.10`), production containers, timers, and databases strictly untouched. Zero remote branch pushes, PR merges, or deployments without explicit Founder authorization.
+- **Target Surfaces**: `src/components/ui/CourseCardBase.tsx`, `src/components/home/DiscoveryStorefront.tsx`, `src/components/courses/CourseCatalogClient.tsx`, `src/app/courses/[slug]/CourseOverviewClient.tsx`, `src/components/Navbar.tsx`, `src/app/api/wallet/route.ts`, `tests/test_batch_2_storefront_ui.ts`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/01_UNIFIED_MASTER_ROADMAP.md`.
+- **Git Branch**: `feat/ui-phase-2-8-batch-2-storefront-design` (local development branch)
+- **Baseline Commit**: `d41e8c33c51f3f12b199103be62dd5f4954618e0`
+- **Active Production Release**: `v1.28.1` (running on VPS, 100% untouched)
+- **Status**: **LOCAL DEVELOPMENT & VERIFICATION COMPLETE (25/25 UI PASSES — 100% GREEN) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
