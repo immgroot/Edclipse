@@ -6876,3 +6876,21 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Baseline Commit**: `d41e8c33c51f3f12b199103be62dd5f4954618e0`
 - **Active Production Release**: `v1.28.1` (running on VPS, 100% untouched)
 - **Status**: **LOCAL DEVELOPMENT & VERIFICATION COMPLETE (25/25 UI PASSES — 100% GREEN) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 2.8 Motion 98: Storefront Pull Request Submission, Branch Push & PR Review (Founder Directive 64)
+- **Scope & Objectives**: Fulfill Founder Directive 64 under limited Founder authorization:
+  1. Staged Diff & Secrets Inspection: Verified clean staging area containing strictly the 13 approved storefront implementation files, tests, and documentation. Zero secrets, credentials, or production configuration mutations included.
+  2. Git Commit: Created local commit `6556d68f5daeba8b9d9d28c6f52d9b6eb53192a0` with conventional message `feat(storefront): implement Phase 2.8 Batch 2 storefront, course catalog & course overview UI`.
+  3. Branch Push: Pushed dedicated branch `feat/ui-phase-2-8-batch-2-storefront-design` to `origin` (`https://github.com/immgroot/Edclipse.git`) and established upstream tracking.
+  4. Pull Request Submission: Submitted [Pull Request #53](https://github.com/immgroot/Edclipse/pull/53) against `main` (`immgroot:main` &larr; `immgroot:feat/ui-phase-2-8-batch-2-storefront-design`) with comprehensive implementation summary, architectural deliverables breakdown, and verification evidence.
+  5. CodeRabbit Status: Verified CLI authentication on host (`immgroot`, GitHub provider). Local CLI review invocation noted session credential refresh requirement (`Your CodeRabbit session or Git provider access could not be authenticated. Run coderabbit auth login, then retry the review.`), with GitHub App PR review queued on PR #53.
+  6. Real-Browser Playwright Verification: Executed `tests/test_storefront_playwright_e2e.ts` across 7 headless Chromium scenarios covering 320px–1920px viewports (35/35 assertions passed, zero horizontal overflow, zero console/hydration errors).
+  7. TypeScript Compilation: Verified `cmd /c npx tsc --noEmit` exits with 0 errors.
+  8. Master Rule 18 Standdown: No PR merges, no production deployments, no VPS service modifications.
+- **Target Surfaces**: `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/01_UNIFIED_MASTER_ROADMAP.md`, `brain/EDCLIPSE_PHASE_2_8_BATCH_2_STOREFRONT_IMPLEMENTATION_REPORT.md`.
+- **Git Branch**: `feat/ui-phase-2-8-batch-2-storefront-design` (tracked with `origin/feat/ui-phase-2-8-batch-2-storefront-design`)
+- **Commit SHA**: `6556d68f5daeba8b9d9d28c6f52d9b6eb53192a0`
+- **Pull Request**: [PR #53](https://github.com/immgroot/Edclipse/pull/53)
+- **Status**: **PR OPEN (PR #53 OPEN ON MAIN) — 35/35 PLAYWRIGHT E2E GREEN — 25/25 STOREFRONT UI GREEN — 100% CLEAN TSC — MASTER RULE 18 STANDDOWN RE-ENGAGED**

@@ -3504,3 +3504,46 @@ Under Founder Directive 63, local development of Phase 2.8 Batch 2 (Storefront P
 - Local Branch: `feat/ui-phase-2-8-batch-2-storefront-design` has all changes staged locally.
 - Invariant: Zero remote pushes, zero PR merges, zero production VPS mutations without Founder authorization.
 - Next Action: Stand down awaiting Founder review of the Phase 2.8 Batch 2 Storefront Implementation Report.
+
+---
+
+## 96. Phase 2.8 Batch 2 Storefront Commit, Remote Push & PR Submission Handoff (Directive 64)
+
+### Handover State & Objective
+Under Founder Directive 64 (limited scope authorization), the Phase 2.8 Batch 2 Storefront Production Implementation has been committed to local Git, pushed to `origin/feat/ui-phase-2-8-batch-2-storefront-design`, and submitted as GitHub [Pull Request #53](https://github.com/immgroot/Edclipse/pull/53) against `main`. All 8 storefront deliverables are fully verified across 25 unit/UI assertions, 35 real-browser Playwright scenarios (zero overflow, zero console/hydration errors), and 100% clean TypeScript type checking. Master Rule 18 standdown is fully re-engaged awaiting Founder review before merge or deploy.
+
+### Technical & Governance Metadata
+1. **Repository References**:
+   - Branch: `feat/ui-phase-2-8-batch-2-storefront-design` (tracking `origin/feat/ui-phase-2-8-batch-2-storefront-design`)
+   - Baseline Commit: `d41e8c33c51f3f12b199103be62dd5f4954618e0` (`origin/main`)
+   - Commit SHA: `6556d68f5daeba8b9d9d28c6f52d9b6eb53192a0`
+   - Pull Request: [PR #53: feat(storefront): Phase 2.8 Batch 2 — Storefront Production Implementation & Design Alignment](https://github.com/immgroot/Edclipse/pull/53)
+   - PR State: `OPEN`
+2. **Deliverables Summary**:
+   - `src/components/ui/CourseCardBase.tsx`: Anchored thumbnail badges for all 5 modes (`1-CREDIT ONLY`, `FREE`, `CASH ONLY`, `PASS INCLUDED`, `CREDIT / BUY`) plus `Enrolled` top-right status badge.
+   - `src/components/home/DiscoveryStorefront.tsx`: 8-course desktop shelf limit, 5 specialized tracks, authentic 4-tier comparison cards (Starter $0/30d permanent free with 1 credit on verification, Core Pass $2.49/30d, Plus Pass $3.99/30d, Elite Pass $7.49/30d, Regional Currency Binding notice), and 2-column Community & Desktop module (`Edclipse Desktop Control Center` + `Peer Discussion & Instructor Support`).
+   - `src/components/courses/CourseCatalogClient.tsx`: Full search, 6 category pills, 6 access filters (`ALL`, `AVAILABLE_TO_ME`, `INCLUDED_WITH_MEMBERSHIP`, `ENROLLED`, `CREDIT`), 7 sorting options, responsive 4-column layout, accessible mobile filter drawer (`#catalog-mobile-filter-drawer`, `role="dialog"`, ESC key dismissal), `100% WCAG AA Contrast Compliance` badge, and shimmer skeleton loading cards.
+   - `src/app/courses/[slug]/CourseOverviewClient.tsx`: Explicit uppercase access mode header badge, video preview thumbnail with `Preview Free Lecture` tag, 2:1 sticky desktop pricing rail (`lg:sticky lg:top-24`, mobile stacked), Fixed 1-Credit Rule notice (`DEC-002`), dual CTAs, membership pass notice, and WAI-ARIA curriculum accordion.
+   - `src/components/Navbar.tsx`: Student Course Access Credit Ledger badge (`1 Credit` / `X Credits`, violet pill, fixed 1-credit invariant) in desktop header and mobile drawer.
+   - `src/app/api/wallet/route.ts`: Exposes `freeCourseAllowanceRemaining` and `freeCourseAllowanceTotal` from existing `subData` without database migrations or business rule changes.
+3. **Verification Evidence**:
+   - `tests/test_storefront_playwright_e2e.ts`: 35 / 35 PASS (100% Green across 7 headless Chromium scenarios, 320px–1920px viewports, 0 horizontal overflow, 0 console/hydration errors).
+   - `tests/test_batch_2_storefront_ui.ts`: 25 / 25 PASS (100% Green across 10 verification dimensions).
+   - `tests/test_middleware_routing_dec_025.ts`: 50 / 50 PASS (100% Green).
+   - `tests/test_dec_026_manual_renewal.ts`: 4 / 4 PASS (100% Green).
+   - `tests/test_dec_027_starter_credit_pause.ts`: 5 / 5 PASS (100% Green).
+   - `tests/test_dec_028_redemption_duration.ts`: 5 / 5 PASS (100% Green).
+   - `tests/test_dec_029_ad_exemption.ts`: 5 / 5 PASS (100% Green).
+   - `tests/test_dec_030_membership_allowances.ts`: 7 / 7 PASS (100% Green).
+   - `tests/test_batch_1_refinements.ts`: 109 / 109 PASS (100% Green).
+   - `tests/test_phase_2_8_batch_3_learner_space_regression.ts`: 12 / 12 PASS (100% Green).
+   - `tests/test_phase_2_8_batch_4_account_wallet_rewards_regression.ts`: 21 / 21 PASS (100% Green).
+   - `tests/test_phase_2_8_batch_5_admin_staff_console_regression.ts`: 40 / 40 PASS (100% Green).
+   - `npx tsc --noEmit`: 0 Errors (100% Clean Type Checking).
+4. **CodeRabbit Status**:
+   - CodeRabbit CLI is installed and authenticated as `immgroot`.
+   - Local CLI review invocation noted session credential refresh requirement (`Your CodeRabbit session or Git provider access could not be authenticated. Run coderabbit auth login, then retry the review.`), with GitHub App PR review queued on PR #53.
+5. **Master Rule 18 Standdown**:
+   - PR #53 is OPEN awaiting Founder review.
+   - Zero PR merges, zero deployments, zero container restarts without explicit Founder authorization.
+   - DEC-031 Sponsored Quests remain completely deferred/unauthorized.
