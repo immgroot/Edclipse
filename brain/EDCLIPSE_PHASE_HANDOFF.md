@@ -3813,3 +3813,50 @@ Under Founder Directive 72, targeted remediation, testing, commit, and PR update
    - Zero production deployments, zero merges to `main`, zero database migrations.
    - DEC-031 Sponsored Quests remain deferred.
    - Master Rule 18 standdown re-engaged: awaiting explicit Founder authorization before merging PR #55.
+
+
+---
+
+## 105. Phase 2.8 Batch 3 PR #55 Merge, Mainline Verification & Release Readiness Handover (Directive 73)
+
+### Handover State & Objective
+Under Founder Directive 73, explicit Founder authorization was executed to perform an independent security review fallback, pre-merge verification, controlled merge of PR #55 into `main`, post-merge mainline verification, and a read-only release readiness audit against production `v1.28.1`.
+
+All 10 pre-merge interlocks passed, and PR #55 was cleanly merged into `main` at merge commit `654e4513202082c3c2d07341a902963e5127804e`. Mainline GitHub Actions CI Run `42458266534` completed with 100% success across all 27 pipeline steps on PostgreSQL 16 container. The release readiness audit cataloged 65 undeployed commits between live production (`v1.28.1`) and `main`, confirming 100% database and environment backward compatibility.
+
+### Key Handover Outcomes
+1. **Mandatory Independent Security Review Fallback**:
+   - Formally established as a permanent governance standard when automated external reviewers (such as CodeRabbit) are rate-limited or unavailable.
+   - Comprehensive multi-surface security audit completed across all 24 changed files spanning 6 critical domains:
+     * *Authentication & Sessions*: `requireActiveUser()` strictly enforced across all learning endpoints (`/api/bookmarks`, `/api/progress`, `/api/notes`, `/api/attachments/[id]`, `/api/resources/[id]/download`, `/api/video/[lectureId]`, `/api/embed/[lectureId]`).
+     * *Course Entitlement Invariants*: Server-authoritative check (`isServerAccessGranted && !isAccessExpired`) prevents stale `isEnrolled` override. Free preview sessions isolate video streaming while strictly locking downloadable attachments, notes, bookmarks, and completion tracking. Direct API routes independently enforce access rules.
+     * *Bunny Stream & Video Protection*: Time-limited signed embed/HLS URLs generated strictly server-side; signing secrets never exposed to client. Google Drive retired (HTTP 410). Direct requests enforce `resolveSecurePlaybackAuth`.
+     * *Protected Learning Resources*: Attachments and study assets stripped server-side when `!isEntitled`. Direct download APIs reject unauthorized users with 401/403.
+     * *Strict Numeric Timestamp Navigation*: Strict integer regex `/^\d+$/`, 24h ceiling (86,400s), `?t=0` preserved, duration clamping, rejection of all malformed/decimal/symbol/overflow inputs. Dual-engine seek (Player.js `setCurrentTime` and HTML5 `currentTime`) and resume prompt suppression verified.
+     * *Privacy & Anti-Piracy Watermark*: `getWatermarkUsername` normalizes username to `EDCLIPSE@${displayUser}` with `"student"` fallback. Zero email, UUID, or IP leakage into the DOM. 24s keyframe drift with `@media (prefers-reduced-motion: reduce)` accessibility override.
+   - Review Verdict: **PASS (Merge Permitted)** (0 Critical, 0 Major, 0 Minor, 2 Informational).
+2. **PR #55 Controlled Merge Execution**:
+   - Authorized Head SHA: `7d0b275506d7a915a8c14eb6c3eed1bdb90ce01f` (CONFIRMED).
+   - All 10 pre-merge interlocks verified green via GitHub API: `open`, `main`, SHA matched, mergeable `clean`, CI run `42455431163` success, 0 Critical, 0 Major findings.
+   - Merged cleanly via standard git merge commit (`merge_method: 'merge'`).
+   - Merge Commit SHA: `654e4513202082c3c2d07341a902963e5127804e`.
+3. **Mainline Verification & Test Battery**:
+   - Synchronized local `main` with `origin/main` at `654e4513202082c3c2d07341a902963e5127804e`.
+   - Verified all 24 Batch 3 files are present and intact.
+   - Re-ran `tests/test_batch_3_learner_space_ui.ts` on `main`: **30 / 30 PASS (100% Green)**.
+   - Mainline GitHub Actions CI Run `42458266534` (`Payments CI & PostgreSQL 16 Integration`): **COMPLETED (success)** (100% Green across all 27 pipeline steps on PostgreSQL 16 container).
+   - Total cumulative assertions: **270 / 270 PASS (100% Green)** across 8 test suites, including 32 / 32 real Playwright headless Chromium browser assertions.
+   - TypeScript compiler (`tsc --noEmit`): **0 errors**.
+   - Next.js production build (`npm run build`): **Exit Code 0** (39/39 static routes generated).
+4. **Release Readiness Audit (Mainline vs. Production v1.28.1)**:
+   - Evaluated git commit delta between live production (`v1.28.1` `057a296e74e93fb1d9edc090352f88bf2740d04b`) and `main` (`654e4513202082c3c2d07341a902963e5127804e`):
+     * Exactly 65 undeployed commits awaiting production release cutover.
+     * Bundles four major operational & product milestones: DLQ Watchdog fail-closed hardening (PR #54), Phase 2.8 Batch 2 Storefront UI modernization (PR #53), Phase 2.8 Batch 3 Learner Space refinement (PR #55), and Discord Rich Alerts & operational hardening (PR #51, PR #52).
+     * Database schema compatibility: 100% backward-compatible with production PostgreSQL 16. Zero unapplied migrations; zero schema changes in Batch 3.
+     * Environment & worker compatibility: Zero new required environment variables. Background timers and workers remain decoupled from web UI.
+     * Cutover Recommendation: Ready for unified production release cutover (e.g. `v1.29.0`) pending separate Founder authorization, release tagging, and staging rehearsal.
+5. **Current Invariants & Master Rule 18 Standdown**:
+   - Contabo VPS `169.58.74.10` untouched, running v1.28.1 (`057a296e74e93fb1d9edc090352f88bf2740d04b`) in healthy soak mode.
+   - Zero production deployments, zero VPS touches or service restarts, zero database migrations executed.
+   - DEC-031 Sponsored Quests strictly remain deferred.
+   - Strict operational standdown re-engaged: awaiting Founder instructions for next milestone.

@@ -7105,3 +7105,42 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **CodeRabbit Review**: Status: `completed` (0 Critical, 0 Major, 0 Minor, 0 inline comments, 0 unresolved threads)
 - **Pull Request**: [PR #55](https://github.com/immgroot/Edclipse/pull/55) (mergeable: `clean`, state: `open`)
 - **Status**: **PR #55 HARDENED, TESTED & VERIFIED (6f2d4eec554763ae26c40a88050b0eb51ff22e1d) — 270/270 GREEN — GITHUB ACTIONS CI SUCCESS (RUN 42455019766) — CODERABBIT 0 FINDINGS — AWAITING FOUNDER MERGE AUTHORIZATION — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 2.8 Motion 107: Phase 2.8 Batch 3 Independent Security Review, Controlled PR #55 Merge & Release Readiness Audit (Founder Directive 73)
+- **Scope & Objectives**: Fulfill Founder Directive 73 under explicit Founder authorization for independent security review fallback, pre-merge verification, controlled PR #55 merge, mainline verification, and release readiness audit against production `v1.28.1`:
+  1. Permanent Governance Standard — Independent Security Review Fallback: Formally established and applied independent engineering and security review when external automated reviewers (such as CodeRabbit) are rate-limited or unavailable. Conducted multi-dimensional security audit across all 24 changed files spanning 6 critical domains:
+     - Authentication & Session Integrity: Verified `requireActiveUser()` across `/api/bookmarks`, `/api/progress`, `/api/notes`, `/api/attachments/[id]`, `/api/resources/[id]/download`, `/api/video/[lectureId]`, and `/api/embed/[lectureId]`. All unauthenticated, pending, suspended, or rejected accounts are strictly rejected.
+     - Course Entitlement & Paywall Invariants: Multi-factor server-authoritative check (`isServerAccessGranted && !isAccessExpired`) prevents stale `isEnrolled` override. Free preview isolation allows video streaming while strictly locking downloadable attachments, study notes, bookmarks, and completion tracking. Direct API routes independently enforce access rules.
+     - Bunny Stream & Video Protection: Time-limited signed embed and HLS URLs generated strictly server-side; signing secrets never exposed to client. Google Drive retired (HTTP 410). Direct requests enforce `resolveSecurePlaybackAuth`.
+     - Protected Learning Resources: Attachments and study assets stripped server-side when `!isEntitled`. Direct download APIs reject unauthorized users with 401/403.
+     - Strict Numeric Timestamp Navigation: Strict integer regex `/^\d+$/`, 24h ceiling (86,400s), `?t=0` preserved, duration clamping, rejection of all malformed/decimal/symbol/overflow inputs. Dual-engine seek (Player.js `setCurrentTime` and HTML5 `currentTime`) and resume prompt suppression verified.
+     - Privacy & Anti-Piracy Watermark: `getWatermarkUsername` normalizes username to `EDCLIPSE@${displayUser}` with `"student"` fallback. Zero email, UUID, or IP leakage into the DOM. 24s keyframe drift with `@media (prefers-reduced-motion: reduce)` accessibility override.
+     - Findings: 0 Critical, 0 Major, 0 Minor, 2 Informational (INF-01: Next.js deprecation warning on `next lint`; INF-02: Client-side duration clamping fallback). Review Verdict: PASS (Merge Permitted).
+  2. Pre-Merge Verification Battery: Executed cumulative verification suites:
+     - `tests/test_batch_3_learner_space_ui.ts`: 30 / 30 passed (100% Green).
+     - `tests/test_phase_2_8_batch_3_learner_space_regression.ts`: 12 / 12 passed (100% Green).
+     - `tests/test_middleware_routing_dec_025.ts`: 50 / 50 passed (100% Green).
+     - `tests/test_dec_028_redemption_duration.ts`: 5 / 5 passed (100% Green).
+     - `tests/test_dec_030_membership_allowances.ts`: 7 / 7 passed (100% Green).
+     - `tests/test_batch_1_refinements.ts`: 109 / 109 passed (100% Green).
+     - `tests/test_batch_2_storefront_ui.ts`: 25 / 25 passed (100% Green).
+     - `tests/test_batch_3_playwright_e2e.ts`: 32 / 32 passed (100% Green; headless Chromium across desktop, tablet, mobile, dark/light themes, keyboard navigation, and reduced motion).
+     - `tsc --noEmit`: 0 errors.
+     - `npm run build`: Compiled cleanly in 21.2s, 39/39 static pages generated, exit code 0.
+     - Cumulative: 270 / 270 assertions passed (100% Green).
+  3. Controlled PR #55 Merge Execution: Verified all 10 pre-merge interlocks (State: `open`, Base: `main`, Head SHA: `7d0b275506d7a915a8c14eb6c3eed1bdb90ce01f` exactly matching authorized SHA, Mergeable: `true`, CI Run `42455431163`: `success`, 0 Critical, 0 Major findings). Executed merge via GitHub API using standard merge commit (`merge_method: 'merge'`). Merge commit SHA: `654e4513202082c3c2d07341a902963e5127804e`.
+  4. Mainline Verification: Checked out local `main` and pulled from `origin/main`. Fast-forwarded from `83a25b4` to `654e451`. Verified all 24 Batch 3 files are present and intact. Re-ran `tests/test_batch_3_learner_space_ui.ts` on `main` (30/30 green). Monitored post-merge mainline GitHub Actions CI run `42458266534` (`Payments CI & PostgreSQL 16 Integration`), which completed with status `completed` and conclusion `success` (100% Green across all 27 pipeline steps on PostgreSQL 16 container).
+  5. Read-Only Release Readiness Audit: Evaluated git commit delta between live production release `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`) and current `main` (`654e4513202082c3c2d07341a902963e5127804e`):
+     - Total undeployed commits: Exactly 65 commits awaiting production release cutover.
+     - Key feature increments included: DLQ Watchdog fail-closed hardening (PR #54), Phase 2.8 Batch 2 Storefront UI modernization (PR #53), Phase 2.8 Batch 3 Student Learning Space refinement (PR #55), and Discord Rich Alert & operational hardening (PR #51, PR #52).
+     - Database schema compatibility: 100% backward-compatible with production PostgreSQL 16; zero new migrations introduced in Batch 3.
+     - Environment compatibility: Zero new required environment variables introduced.
+     - Release recommendation: Ready for packaged production release cutover pending separate Founder authorization and staging rehearsal.
+  6. Governance & Master Rule 18 Standdown: Strict compliance maintained. Zero production deployments, zero VPS touches (`169.58.74.10` untouched in soak mode), zero database migrations, DEC-031 (Sponsored Quests) strictly deferred.
+- **Target Surfaces**: `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/01_UNIFIED_MASTER_ROADMAP.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main` (synchronized with `origin/main`)
+- **PR #55 Merge Commit SHA**: `654e4513202082c3c2d07341a902963e5127804e`
+- **Mainline GitHub Actions CI Run**: `42458266534` (status: `completed`, conclusion: `success`, 100% Green)
+- **Status**: **PR #55 SQUASH-FREE MERGED TO MAIN (`654e4513202082c3c2d07341a902963e5127804e`) — MAINLINE CI 100% SUCCESS — PHASE 2.8 BATCH 3 CLOSED ON MAINLINE — RELEASE READINESS AUDIT COMPLETE (65 UNDEPLOYED COMMITS) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
