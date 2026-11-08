@@ -7144,3 +7144,70 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **PR #55 Merge Commit SHA**: `654e4513202082c3c2d07341a902963e5127804e`
 - **Mainline GitHub Actions CI Run**: `42458266534` (status: `completed`, conclusion: `success`, 100% Green)
 - **Status**: **PR #55 SQUASH-FREE MERGED TO MAIN (`654e4513202082c3c2d07341a902963e5127804e`) — MAINLINE CI 100% SUCCESS — PHASE 2.8 BATCH 3 CLOSED ON MAINLINE — RELEASE READINESS AUDIT COMPLETE (65 UNDEPLOYED COMMITS) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 2.8 Motion 108: v1.29.0 Release Candidate Preparation, Staging Rehearsal Plan & Production Safety Gates (Founder Directive 74)
+- **Scope & Objectives**: Fulfill Founder Directive 74 under explicit Founder authorization for read-only audit, local verification, release candidate preparation, staging rehearsal planning, and production safety gate definition:
+  1. Mainline & Release Baseline Reconciliation:
+     - Confirmed PR #55 merged directly from GitHub API (`merge_commit_sha: 654e4513202082c3c2d07341a902963e5127804e`, `state: closed`, `merged: true`).
+     - Reconciled documentation commit SHA discrepancy: Actual `origin/main` HEAD is `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` (correcting previous truncated short-hash extrapolation `803c49514e...`).
+     - Confirmed post-merge mainline CI status: GitHub Actions Run `42458762127` (on `803c495`) and Run `42458266534` (on `654e451`) both completed with conclusion `success` (100% Green across all 27 pipeline steps on PostgreSQL 16 container).
+     - Verified live production VPS baseline via non-destructive SSH audit: Contabo host `169.58.74.10` container `77a2b87c1ebe` is running `edclipse-web:candidate-v1.28.1-057a296` built from commit `057a296e74e93fb1d9edc090352f88bf2740d04b` (Up 2 days, healthy, zero restarts; PostgreSQL 16 container `fc309567a489` Up 2 weeks, healthy; Caddy `07ba1d11c44e` Up 2 weeks).
+     - Mathematical Commit Delta Reconciliation: Verified exactly 68 commits exist between production baseline `057a296e74e93fb1d9edc090352f88bf2740d04b` and `origin/main` HEAD `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` (67 commits to PR #55 merge `654e4513202082c3c2d07341a902963e5127804e`, and exactly 65 commits from v1.28.1 cutover documentation commit `adb36eb11783eaa9b260e2acf82c9c4e632028ad`, resolving the previous 65-commit delta reference).
+  2. Release Candidate Scope & Inventory (`v1.29.0-rc.1`):
+     - Candidate Commit SHA: `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` (incorporating all code from `654e4513202082c3c2d07341a902963e5127804e` and verified living docs).
+     - Scope Breakdown: Phase 2.8 Batch 2 Storefront UI Modernization (PR #53), Phase 2.8 Batch 3 Student Learning Space Refinement (PR #55), Phase 4.2 DLQ Watchdog Remediation & Fail-Closed Safety (PR #54), and Phase 4.2 Stage 2 Discord Rich Alerts (PR #51, PR #52).
+     - File Inventory: Exactly 18 application files in `src/`.
+     - Dependency Inventory: Exactly 0 dependency additions, removals, or version changes (`package.json` and `pnpm-lock.yaml` 100% identical).
+     - Migration Inventory: Exactly 0 schema alterations (`prisma/schema.prisma` identical) and 0 new migrations (`prisma/migrations/` identical).
+     - Tagging Boundary: Release tag creation deferred pending staging rehearsal; zero tags created or pushed.
+  3. Comprehensive Independent Security Verification:
+     - Formally applied permanent Independent Review Fallback standard across the 68-commit release delta across 10 security surfaces:
+       * Authentication & Session Revocation: `requireActiveUser()` across all learning and wallet routes; rejected/suspended users blocked.
+       * Student & Staff Permissions: Route guards and RBAC registry isolation maintained.
+       * Course Entitlement Expiration: Server-authoritative `isServerAccessGranted && !isAccessExpired` prevents stale access overrides.
+       * Free Preview Isolation: Preview video streams permitted while locking downloadable attachments, notes, bookmarks, and progress.
+       * Bunny Stream Protection: Time-limited signed URLs generated server-side; signing keys never leaked; Google Drive permanently retired (HTTP 410).
+       * Protected File Downloads: Attachments stripped server-side when unentitled; download endpoints enforce authorization.
+       * Payments & Wallet Invariants: Transactional proof HMAC verification, zero-drift balance calculations, double-fulfillment locks.
+       * Membership Credits & Allowances: DEC-028 30-day redemption duration, DEC-030 baseline allowances (1/1, 2/1, 5/3, 8/5), and anti-exploit guards.
+       * DLQ Worker Fail-Closed Behavior: Monotonic timeout tracking, safe wait mechanisms, fail-closed inspect re-probing, single-worker limit.
+       * Sensitive Information Exposure: Safe username normalization (`getWatermarkUsername`), zero DOM leakage of UUIDs/IPs/emails.
+     - Verdict: PASS (0 Critical, 0 Major, 0 Minor findings).
+  4. Release Candidate Verification Battery:
+     - `tests/test_dlq_watchdog_isolated.cjs`: 124 / 124 passed (100% Green).
+     - `tests/test_batch_3_learner_space_ui.ts`: 30 / 30 passed (100% Green).
+     - `tests/test_phase_2_8_batch_3_learner_space_regression.ts`: 12 / 12 passed (100% Green).
+     - `tests/test_middleware_routing_dec_025.ts`: 50 / 50 passed (100% Green).
+     - `tests/test_dec_028_redemption_duration.ts`: 5 / 5 passed (100% Green).
+     - `tests/test_dec_030_membership_allowances.ts`: 7 / 7 passed (100% Green).
+     - `tests/test_batch_1_refinements.ts`: 109 / 109 passed (100% Green).
+     - `tests/test_batch_2_storefront_ui.ts`: 25 / 25 passed (100% Green).
+     - `tests/test_dlq_worker_remediation.ts`: 62 / 62 passed (100% Green).
+     - `tests/test_batch_3_playwright_e2e.ts`: 32 / 32 passed (100% Green across desktop, tablet, mobile, themes, and reduced motion).
+     - TypeScript Static Typecheck (`tsc --noEmit`): 0 errors (clean compile).
+     - Next.js Production Build (`npm run build`): Compiled in 6.6s, generated 39/39 static routes, collected build traces, exit code 0.
+     - Cumulative local assertions: 456 / 456 passed (100% Green).
+     - PostgreSQL 16 CI Integration: Verified through GitHub Actions Runs `42458762127` and `42458266534` (27/27 steps green on live PostgreSQL 16 container).
+  5. Staging Rehearsal Plan & Architecture:
+     - Formulated 10-point staging rehearsal specification using isolated non-production infrastructure and test-mode credentials.
+     - Evaluated three staging architecture options (Dedicated Staging VPS, Local Container Staging, and Isolated Port Staging) with resource requirements and cost estimates for Founder approval.
+  6. Production Safety Gates & Rollback Runbook:
+     - Formulated comprehensive 10-point cutover checklist and rollback triggers.
+     - Verified that because zero database migrations are introduced in v1.29.0, database rollback is completely non-destructive (reverting container image requires zero schema rollbacks).
+  7. Release Readiness Verdict:
+     - Core Storefront (Batch 2): PASS
+     - Student Learning Space (Batch 3): PASS
+     - DLQ Worker & Watchdog (Phase 4.2): PASS
+     - Discord Rich Alerts: PASS
+     - Database & Environment: PASS
+     - Build & Compilation: PASS
+     - Overall Production Deployment Verdict: CONDITIONAL (Code 100% PASS; production deployment locked pending staging rehearsal and explicit Founder GO authorization).
+  8. Governance & Invariants:
+     - Master Rules 17 and 18 strictly enforced. Zero production deployments, zero VPS touches (`169.58.74.10` untouched in soak mode), zero database migrations, DEC-031 Sponsored Quests deferred.
+- **Target Surfaces**: `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/01_UNIFIED_MASTER_ROADMAP.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `main` (synchronized with `origin/main`)
+- **Mainline HEAD Commit SHA**: `803c4956e30efb86e0d0246a6d72c27d6a28a1a8`
+- **Candidate Release Version**: `v1.29.0-rc.1`
+- **Status**: **v1.29.0 RELEASE CANDIDATE AUDITED & VERIFIED (456/456 GREEN) — STAGING REHEARSAL PLAN PREPARED — PRODUCTION SAFETY GATES DEFINED — RELEASE VERDICT: CONDITIONAL (AWAITING STAGING REHEARSAL & FOUNDER GO) — MASTER RULE 18 STANDDOWN RE-ENGAGED**

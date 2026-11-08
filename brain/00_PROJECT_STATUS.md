@@ -3232,3 +3232,112 @@ All 10 pre-merge interlocks passed, and PR #55 was cleanly merged into `main` at
 - Zero production deployments, zero VPS touches or service restarts, zero database migrations executed.
 - DEC-031 Sponsored Quests strictly remain deferred.
 - Strict operational standdown re-engaged.
+
+
+---
+
+## 98. v1.29.0 Release Candidate Preparation, Staging Rehearsal Plan & Safety Gates (Directive 74)
+
+### Executive Summary
+Under Founder Directive 74, read-only audit, local verification, release candidate preparation, staging rehearsal planning, and production safety gate definition were executed under strict Master Rules 17 and 18 governance.
+
+Direct GitHub API verification confirmed PR #55 was cleanly merged into `main` at merge commit `654e4513202082c3c2d07341a902963e5127804e`. The reported documentation commit was reconciled from the short hash to its exact 40-character SHA `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` (the current `origin/main` HEAD). GitHub Actions CI Runs `42458762127` and `42458266534` both completed with 100% success across all 27 pipeline steps on PostgreSQL 16 container. Non-destructive SSH audit of Contabo VPS `169.58.74.10` confirmed the host is running `edclipse-web:candidate-v1.28.1-057a296` (built from commit `057a296e74e93fb1d9edc090352f88bf2740d04b`, Up 2 days, healthy, 0 restarts).
+
+The mathematical commit delta was reconciled: exactly 68 commits exist between production `057a296e74e93fb1d9edc090352f88bf2740d04b` and `origin/main` HEAD `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` (67 commits to PR #55 merge `654e4513202082c3c2d07341a902963e5127804e`, and exactly 65 commits from v1.28.1 cutover documentation commit `adb36eb11783eaa9b260e2acf82c9c4e632028ad`).
+
+The candidate release `v1.29.0-rc.1` contains approved work across Phase 2.8 Batch 2 (Storefront), Phase 2.8 Batch 3 (Learner Space), Phase 4.2 (DLQ Watchdog Remediation), and Stage 2 (Discord Rich Alerts), touching exactly 18 application files in `src/`, with **zero** schema changes, **zero** new migrations, and **zero** dependency changes. All 456 local assertions passed (100% Green), TypeScript compiled cleanly (0 errors), and the Next.js production build succeeded (39/39 static routes generated).
+
+### 1. Mainline & Release Baseline Verification
+- **PR #55 Status on GitHub**: Closed & Merged (`merged: true`, `merged_at: 2026-11-08T07:18:42Z`).
+- **PR #55 Merge Commit SHA**: `654e4513202082c3c2d07341a902963e5127804e`.
+- **Current `origin/main` HEAD SHA**: `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` (Reconciled from previous truncated string `803c49514e...`).
+- **Mainline GitHub Actions CI**:
+  * Run `42458762127` on commit `803c4956e30efb86e0d0246a6d72c27d6a28a1a8`: **PASS (success)** across all 27 steps.
+  * Run `42458266534` on commit `654e4513202082c3c2d07341a902963e5127804e`: **PASS (success)** across all 27 steps.
+- **Production Host State (`169.58.74.10`)**:
+  * Web Container: `77a2b87c1ebe` `edclipse-web:candidate-v1.28.1-057a296` Up 2 days (healthy), 0 restarts.
+  * PostgreSQL 16 Container: `fc309567a489` `postgres:16-alpine` Up 2 weeks (healthy), 0 restarts.
+  * Caddy Container: `07ba1d11c44e` `caddy:2.8-alpine` Up 2 weeks.
+  * Running Source Revision: `057a296e74e93fb1d9edc090352f88bf2740d04b` (CONFIRMED).
+- **Exact Commit Delta Reconciliation**:
+  * `057a296` -> `803c495`: **68 commits**.
+  * `057a296` -> `654e451`: **67 commits**.
+  * `adb36eb` (v1.28.1 cutover documentation) -> `654e451`: **65 commits**.
+
+### 2. Proposed v1.29.0-rc.1 Release Scope & Delta Inventory
+- **Candidate Commit SHA**: `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` (or `654e4513202082c3c2d07341a902963e5127804e` for pure code).
+- **Application Files Modified (18 files in `src/`)**:
+  * Student Learning Space (Batch 3): `StudentDashboardClient.tsx`, `PersonalLibraryClient.tsx`, `LearnPlayerClient.tsx`, `page.tsx` (learn), `bookmarks/page.tsx`, `api/bookmarks/route.ts`, `api/courses/[slug]/route.ts`, `VideoPlayer.tsx`, `VideoWatermark.tsx`, `globals.css`, `types.ts`.
+  * Storefront Modernization (Batch 2): `DiscoveryStorefront.tsx`, `CourseCatalogClient.tsx`, `CourseOverviewClient.tsx`, `CourseCardBase.tsx`, `Navbar.tsx`.
+  * Financial & Proof Alignment: `api/wallet/route.ts`, `verification-proof.ts`.
+- **Dependency Inventory**: Exactly 0 additions, removals, or version bumps (`package.json` and `pnpm-lock.yaml` unchanged).
+- **Database & Migration Inventory**: Exactly 0 schema modifications (`prisma/schema.prisma` unchanged) and 0 new migrations (`prisma/migrations/` unchanged).
+- **Tagging Boundary**: Release tag creation strictly deferred; zero git tags created or pushed.
+
+### 3. Release Candidate Comprehensive Test Battery (456 / 456 Green)
+| Test Suite / Verification Tool | Scope & Covered Invariants | Assertions | Result |
+| :--- | :--- | :---: | :---: |
+| `tests/test_dlq_watchdog_isolated.cjs` | 13 vectors: fail-closed docker inspect, removing race, alert sinks, operator auth, CTE row locks | 124 / 124 | **PASS (100%)** |
+| `tests/test_batch_3_learner_space_ui.ts` | Watermark, Server-Authoritative Entitlement, Paywall Overlay, Dashboard Unification, Library Badges, Strict Timestamp Parsing | 30 / 30 | **PASS (100%)** |
+| `tests/test_phase_2_8_batch_3_learner_space_regression.ts` | Consent Gating, Watermark format, Residency, DEC-028/030 Allowances | 12 / 12 | **PASS (100%)** |
+| `tests/test_middleware_routing_dec_025.ts` | Middleware route guards, anonymous vs. student access, redirects | 50 / 50 | **PASS (100%)** |
+| `tests/test_dec_028_redemption_duration.ts` | 30-day course redemption duration independent of membership cycle | 5 / 5 | **PASS (100%)** |
+| `tests/test_dec_030_membership_allowances.ts` | Baseline tier quotas (1/1, 2/1, 5/3, 8/5) & anti-exploit rules | 7 / 7 | **PASS (100%)** |
+| `tests/test_batch_1_refinements.ts` | Batch 1 Shared UI primitives, tokens & WAI-ARIA standards | 109 / 109 | **PASS (100%)** |
+| `tests/test_batch_2_storefront_ui.ts` | Batch 2 Storefront, Catalog, Pricing rails & Accordions | 25 / 25 | **PASS (100%)** |
+| `tests/test_dlq_worker_remediation.ts` | CLI args parsing, single-instance lock, mock fixtures, retry/quarantine transitions | 62 / 62 | **PASS (100%)** |
+| `tests/test_batch_3_playwright_e2e.ts` | Chromium Headless E2E (Desktop, Tablet, Mobile, Themes, Motion) | 32 / 32 | **PASS (100%)** |
+| `cmd /c npx.cmd tsc --noEmit` | Strict TypeScript compiler check across entire repository | 0 Errors | **PASS (Clean)** |
+| `npm.cmd run build` | Next.js production build (`39/39` static pages generated, 6.6s compile time) | Exit 0 | **PASS (Clean)** |
+| **Total Cumulative Assertions** | **Comprehensive Regression & Safety Battery** | **456 / 456** | **100% GREEN** |
+
+### 4. Staging Architecture & Rehearsal Plan
+- **Staging Test Scope (10 Workstreams)**:
+  1. Image build and immutable container deployment of `v1.29.0-rc.1`.
+  2. Isolated staging environment configuration (zero production secrets or tokens).
+  3. Database compatibility and non-production schema initialization.
+  4. Student authentication, registration consent gating, and onboarding.
+  5. Entitlement evaluation, free preview streaming, and paywall overlay verification.
+  6. Bunny Stream playback and bookmark timestamp seeking (`?t=`).
+  7. Payment checkout execution using test-mode sandbox credentials.
+  8. DLQ worker and watchdog scheduled execution in staging context.
+  9. Log inspection and notification sink verification (test Discord channel).
+  10. Rollback to previous container image verifying sub-10-second recovery.
+- **Staging Infrastructure Options for Founder Decision**:
+  * **Option A (Dedicated Staging VPS - Recommended)**: Contabo Cloud VPS (4 vCPU / 8 GB RAM / 50 GB NVMe, ~$6.50/mo) or Hetzner CX22 (2 vCPU / 4 GB RAM, ~$4.50/mo). Provides 100% parity with production architecture, isolated IP, independent OS, and zero risk to live production containers.
+  * **Option B (Local Workstation Docker Staging)**: Local Docker Compose stack running on operator's workstation (`docker-compose.staging.yml`). Zero external financial cost; permits comprehensive testing without network provisioning; lacks public HTTPS and remote webhook callback testing.
+  * **Option C (Isolated Port / Network Staging on Contabo VPS)**: Secondary Docker Compose stack on Contabo host bound to localhost:3001 with private bridge network. Cost: $0; carries slight memory contention risk against production soak.
+- **Boundary**: Preparing plan only. Zero infrastructure provisioning executed under Directive 74.
+
+### 5. Production Safety Gates & Rollback Runbook
+- **Pre-Cutover Checklist**:
+  1. Pre-deployment encrypted database snapshot (`pg_dump` of `edclipse_prod`).
+  2. Backup integrity validation (`pg_restore --list`).
+  3. Candidate Docker image digest assertion (`sha256:...`).
+  4. Mainline git tree clean and CI run conclusion `success`.
+  5. Caddyfile and compose file validation.
+- **Rollback Triggers**:
+  * Internal container probe fails to return HTTP 200 within 60s.
+  * Public HTTPS returns any 5xx error.
+  * `verify_financial_integrity.cjs` flags ledger violation.
+  * Watchdog status reports CRITICAL or anomalous state.
+- **Rollback Invariant**: Because `v1.29.0` introduces **zero** database migrations, rolling back consists entirely of container recreation using the cached `v1.28.1` image (~8 seconds switchover time) with zero data loss and zero schema rollback risks.
+
+### 6. Release Readiness Verdict
+| Surface / Component | Evaluated Scope | Verdict | Evidence |
+| :--- | :--- | :---: | :--- |
+| Storefront Modernization (Batch 2) | Homepage, Catalog, Responsive Drawer, Pricing Rail | **PASS** | 25/25 UI assertions green |
+| Learner Space (Batch 3) | Watermark, Server Entitlements, Paywall, Bookmarks | **PASS** | 30/30 UI green; 32/32 Playwright green |
+| DLQ Watchdog (Phase 4.2) | Fail-closed inspection, race remediation, monotonic timer | **PASS** | 124/124 isolated fault assertions green |
+| DLQ Worker (Phase 4.2) | Batch size CLI, single lock, retry/quarantine states | **PASS** | 62/62 worker assertions green |
+| Discord Rich Alerts (Stage 2) | Notification layout, embed formatting, fail-closed sinks | **PASS** | Vector 7 & 11 assertions green |
+| Database & Migrations | Schema parity, migration idempotency | **PASS** | 0 schema changes; 27/27 CI steps green |
+| Compilations & Builds | TypeScript compiler & Next.js production build | **PASS** | 0 TS errors; 39/39 static pages clean |
+| **Overall Production Cutover** | **Production VPS Deployment & Activation** | **CONDITIONAL** | **Awaiting staging rehearsal & Founder GO** |
+
+### 7. Master Rule 18 Standdown Re-engaged
+- Contabo VPS `169.58.74.10` untouched, running `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`) in healthy soak mode.
+- Zero production deployments, zero VPS touches, zero database migrations executed.
+- Zero release tags pushed.
+- DEC-031 Sponsored Quests strictly remain deferred.
+- Strict operational standdown re-engaged awaiting Founder authorization for Staging Rehearsal.
