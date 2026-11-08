@@ -8,6 +8,8 @@ on:
       - "feat/directive-78g1-staging-remediation-and-build"
     paths:
       - ".github/workflows/build-and-test-staging.yml"
+      - ".dockerignore"
+      - ".env.staging.template"
       - "Dockerfile.staging-tools"
       - "docker-compose.staging.yml"
       - "Caddyfile.staging"
