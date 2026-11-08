@@ -472,7 +472,7 @@ flowchart TD
 | **Phase 2.5: Real-Time Session Telemetry (SSE)** | Sprint 2 (Historical) | Med | Phase 2.1, 2.3 | `MERGED` | No | Yes |
 | **Phase 2.6: Staff Access Matrix & Devices** | Sprint 2 (Historical) | Med–Large | Phase 2.3, 2.5 | `MERGED` | No | Yes |
 | **Phase 2.7: Security Audit Log Explorer** | Active Sprint | Med–Large | Phase 2.6 | `MERGED` | No | Yes |
-| **Phase 2.8: Universal Platform UI/UX Refinement & Brand Modernization** | Active Phase | Large | Phase 2.7 | `BATCHES 1-6, STOREFRONT & LEARNER SPACE SQUASH-FREE MERGED TO MAIN; v1.29.0-rc.1 CANDIDATE AUDITED & VERIFIED (456/456 GREEN; MAINLINE CI SUCCESS; STAGING PLAN READY)` | No | Yes |
+| **Phase 2.8: Universal Platform UI/UX Refinement & Brand Modernization** | Active Phase | Large | Phase 2.7 | `BATCHES 1-6, STOREFRONT & LEARNER SPACE SQUASH-FREE MERGED TO MAIN; v1.29.0-rc.1 CANDIDATE FROZEN (803c495); STAGING ARCHITECTURE & RUNBOOK READY (DIRECTIVE 75)` | No | Yes |
 | **Milestone: Roadmap & Docs Reconciliation** | Current Turn | Med | All Phases | `COMPLETED (DIRECTIVE 62)` | No | No |
 | **System 1: Course Access & 1-Credit Engine (Phase 2.10)** | Sprint 2.10 | Med | DEC-002, DEC-028 | `MERGED (PR #37)` | No | Yes |
 | **System 2: Starter 30-Day Free Tier (Phase 2.10)** | Sprint 2.10 | Med | DEC-004, DEC-027 | `MERGED (PR #37)` | No | Yes |

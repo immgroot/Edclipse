@@ -3933,3 +3933,39 @@ The candidate release `v1.29.0-rc.1` contains approved work across Phase 2.8 Bat
    - Overall Production Deployment Verdict: CONDITIONAL (Code 100% PASS; production deployment locked pending staging rehearsal and explicit Founder GO authorization).
 8. **Governance & Invariants**:
    - Master Rules 17 and 18 strictly enforced. Zero production deployments, zero VPS touches (`169.58.74.10` untouched in soak mode), zero database migrations, DEC-031 Sponsored Quests deferred.
+
+---
+
+## 107. Dedicated Staging Architecture Approval, Sizing Review & Rehearsal Preparation (Directive 75)
+
+### Handover State & Objective
+Under Founder Directive 75, dedicated staging architecture design, provider evaluation, infrastructure sizing review, secret isolation matrix, 10-workstream executable runbook, and living documentation synchronization were executed under strict Master Rules 17 and 18 governance.
+
+Founder Decision: **Option A Selected — Dedicated Staging Cloud VPS (`staging.edclipse.com`)**.
+
+The release candidate artifact is strictly frozen to commit `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` (incorporating PR #55 squash-free merge `654e4513202082c3c2d07341a902963e5127804e`). The newer mainline HEAD commit `8fd69a15c6bd4757cd9d077794dea26cfcb3f6a2` was verified by exact git diff to contain purely living documentation changes across 4 files, with zero application code, zero dependency, and zero database modifications.
+
+Staging configurations were authored and staged: `docker-compose.staging.yml`, `Caddyfile.staging`, `.env.staging.template`, `scripts/seed_staging_data.cjs` (synthetic seeder), and `scripts/dlq_watchdog_staging.cjs` (isolated watchdog). The comprehensive operational runbook was created at `EDCLIPSE_V1_29_0_STAGING_ARCHITECTURE_AND_REHEARSAL_RUNBOOK.md`.
+
+### Key Handover Outcomes
+1. **Candidate & Mainline SHA Reconciliation**:
+   - Frozen Release Candidate: `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` (`v1.29.0-rc.1`).
+   - Mainline HEAD: `8fd69a15c6bd4757cd9d077794dea26cfcb3f6a2`.
+   - Reconciled delta: Zero code differences. Container artifact pinned to `803c4956e30efb86e0d0246a6d72c27d6a28a1a8`.
+2. **Infrastructure Sizing & Sizing Verdict**:
+   - Workload baseline: ~1.1 GB RAM. Peak during Playwright E2E and image extraction: ~2.7–3.1 GB RAM.
+   - Recommended VPS: **4 vCPU / 8 GB RAM / 80–100 GB NVMe** (66% safety headroom; 100% hardware parity with production).
+   - Provider evaluation:
+     * **Hetzner Cloud CX33 (Recommended for Rehearsal Lifecycle):** 4 vCPU, 8 GB RAM, 80 GB NVMe, 20 TB traffic. €8.99/mo (~$9.70/mo) with bundled IPv4. €0 setup fee. Hourly billing (~€0.013/hr, <€1.00 for a 72-hour rehearsal window).
+     * **Contabo Cloud VPS 1 (Virtualization Parity Alternative):** 4 vCPU, 8 GB RAM, 100 GB NVMe, 32 TB traffic. ~$5.28–$6.50/mo.
+3. **Secret Isolation & Zero-PII Invariant**:
+   - Staging PostgreSQL container isolated on `staging-internal-net` (`internal: true`).
+   - Distinct staging HMAC secret, session secret, Lemon Squeezy sandbox credentials, Bunny Stream staging video library, Resend test mode, and isolated staging alert sinks.
+   - Zero production user records in staging; purely synthetic test accounts (`*.test@edclipse.com`).
+4. **Ten-Workstream Rehearsal Runbook (WS1–WS10)**:
+   - Formulated with prerequisites, commands, expected results, failure conditions, and evidence requirements across infrastructure bootstrap, artifact integrity, database seeding, web deployment, RBAC verification, learning player & watermark, payment sandbox, DLQ watchdog, Playwright E2E, and rollback simulation.
+5. **Critical Release Safety Gates & Master Rule 18 Boundaries**:
+   - Pre-execution checklist established (Gates 1–10).
+   - VPS purchasing, DNS modifications, staging deployments, and production changes remain strictly locked.
+   - Contabo VPS `169.58.74.10` untouched, running `v1.28.1` in healthy soak mode.
+   - DEC-031 Sponsored Quests deferred.

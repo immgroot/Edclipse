@@ -7211,3 +7211,44 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Mainline HEAD Commit SHA**: `803c4956e30efb86e0d0246a6d72c27d6a28a1a8`
 - **Candidate Release Version**: `v1.29.0-rc.1`
 - **Status**: **v1.29.0 RELEASE CANDIDATE AUDITED & VERIFIED (456/456 GREEN) — STAGING REHEARSAL PLAN PREPARED — PRODUCTION SAFETY GATES DEFINED — RELEASE VERDICT: CONDITIONAL (AWAITING STAGING REHEARSAL & FOUNDER GO) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 2.8 Motion 109: Dedicated Staging Architecture Approval, Sizing Review & Rehearsal Preparation (Founder Directive 75)
+- **Scope & Objectives**: Fulfill Founder Directive 75 under explicit Founder authorization for Option A (Dedicated Staging Cloud VPS: `staging.edclipse.com`), infrastructure preflight, sizing and cost review, secret isolation matrix, 10-workstream executable runbook, and living documentation synchronization under Master Rules 17 and 18:
+  1. Candidate SHA & Mainline Reconciliation:
+     - Confirmed frozen release candidate SHA: `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` (incorporating PR #55 squash-free merge `654e4513202082c3c2d07341a902963e5127804e`).
+     - Verified mainline HEAD SHA: `8fd69a15c6bd4757cd9d077794dea26cfcb3f6a2`.
+     - Direct diff confirmation: Exactly 0 application code files, 0 dependencies, 0 database schemas, and 0 config files differ between `803c495` and `8fd69a1` (diff restricted solely to 4 living documentation files).
+     - Candidate artifact frozen to `803c4956e30efb86e0d0246a6d72c27d6a28a1a8`. Zero release tags created.
+  2. Staging Infrastructure Sizing & Cost Analysis:
+     - Workload memory footprint audited: Next.js 15 SSR (~350 MB), PostgreSQL 16 (~300 MB), Caddy 2.8 (~50 MB), Docker/OS daemons (~450 MB) = ~1.1 GB base.
+     - Test load headroom evaluated: Headless Chromium Playwright E2E suite requires ~1.6 GB peak RAM; container build/extractions require ~2.0 GB.
+     - Sizing verdict: 2 vCPU / 4 GB RAM is minimum feasible but risks memory thrashing under test execution (~20% margin); **4 vCPU / 8 GB RAM / 80–100 GB NVMe** is recommended (100% production parity, ~66% safety headroom).
+     - Provider pricing evaluated:
+       * **Hetzner Cloud CX33 (Recommended for Rehearsal Lifecycle)**: 4 vCPU, 8 GB RAM, 80 GB NVMe, 20 TB traffic. €8.99/mo (~$9.70/mo) with bundled IPv4. €0 setup fee. Hourly billing (~€0.013/hr, <€1.00 for a 72-hour rehearsal window).
+       * **Contabo Cloud VPS 1 (Virtualization Parity Alternative)**: 4 vCPU, 8 GB RAM, 100 GB NVMe, 32 TB traffic. ~$5.28–$6.50/mo.
+  3. Staging Architecture & Secret Isolation:
+     - Hostname: `staging.edclipse.com` (UFW ports 22, 80, 443; non-root deploy user; SSH keys only).
+     - Network Isolation: PostgreSQL 16 on private Docker bridge network (`staging-internal-net`, `internal: true`) with zero public port binding.
+     - Secret Separation: Dedicated staging database credentials, unique 64-char session hex secret, distinct HMAC proof key, Lemon Squeezy test mode, Bunny Stream staging video library, Resend test mode, and staging alert sink/Discord channel.
+     - Zero PII Invariant: Strictly synthetic test accounts (`*.test@edclipse.com`) and synthetic course fixtures.
+  4. Executable 10-Workstream Runbook Formulated:
+     - WS1: Infrastructure Bootstrap (OS, UFW, Docker, Caddy, directories).
+     - WS2: Release Artifact Integrity (candidate freeze, SHA256 digest assertion).
+     - WS3: Database Setup & Synthetic Seeding (`seed_staging_data.cjs`).
+     - WS4: Web Application & HTTPS Deployment (`staging.edclipse.com` TLS, healthcheck).
+     - WS5: Authentication & Role Verification (student, staff, suspended, expired, redirects).
+     - WS6: Learning Space & Bunny Playback (free preview, paywall, watermark drift, `?t=` seeking).
+     - WS7: Payment & Membership Sandbox (Lemon Squeezy sandbox HMAC, replay protection, 1-credit 30d redemption).
+     - WS8: DLQ Worker & Staging Watchdog (fault injection, down container detection, staging sink).
+     - WS9: Browser & Security Regression (Playwright responsive E2E, timestamp hardening).
+     - WS10: Cutover & Rollback Simulation (emergency container rollback, duration measurement, DB integrity).
+  5. Governance & Invariants:
+     - Master Rules 17 and 18 strictly enforced. VPS purchasing and provisioning deferred. DNS mutation deferred. Production host `169.58.74.10` untouched in soak mode. Zero database migrations. DEC-031 Sponsored Quests deferred.
+- **Target Surfaces**: `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/01_UNIFIED_MASTER_ROADMAP.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `docker-compose.staging.yml`, `Caddyfile.staging`, `.env.staging.template`, `scripts/seed_staging_data.cjs`, `scripts/dlq_watchdog_staging.cjs`, `EDCLIPSE_V1_29_0_STAGING_ARCHITECTURE_AND_REHEARSAL_RUNBOOK.md`.
+- **Git Branch**: `main` (synchronized with `origin/main`)
+- **Frozen Release Candidate SHA**: `803c4956e30efb86e0d0246a6d72c27d6a28a1a8`
+- **Mainline HEAD Commit SHA**: `8fd69a15c6bd4757cd9d077794dea26cfcb3f6a2`
+- **Candidate Release Version**: `v1.29.0-rc.1`
+- **Status**: **DEDICATED STAGING ARCHITECTURE SPECIFIED — SIZING & PRICING AUDITED (HETZNER CX33 €8.99/mo / CONTABO VPS 1 ~$6/mo) — ISOLATION MATRIX ESTABLISHED — 10-WORKSTREAM RUNBOOK PREPARED — PRE-EXECUTION SAFETY GATES DEFINED — AWAITING FOUNDER PROVISIONING DIRECTIVE (DIRECTIVE 76) — MASTER RULE 18 STANDDOWN RE-ENGAGED**

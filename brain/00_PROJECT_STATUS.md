@@ -3341,3 +3341,56 @@ The candidate release `v1.29.0-rc.1` contains approved work across Phase 2.8 Bat
 - Zero release tags pushed.
 - DEC-031 Sponsored Quests strictly remain deferred.
 - Strict operational standdown re-engaged awaiting Founder authorization for Staging Rehearsal.
+
+---
+
+## 99. Dedicated Staging Architecture Approval, Sizing Review & Rehearsal Runbook (Founder Directive 75)
+
+### 1. Release Candidate Identity & SHA Freezing
+- **Verified Candidate Commit SHA:** `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` (incorporating PR #55 squash-free merge `654e4513202082c3c2d07341a902963e5127804e`).
+- **Mainline HEAD Commit SHA:** `8fd69a15c6bd4757cd9d077794dea26cfcb3f6a2`.
+- **Mainline vs. Candidate Delta:** Exactly 0 application code files, 0 dependencies, 0 database schemas, and 0 config files differ (diff restricted solely to 4 living documentation files).
+- **Candidate Artifact Freeze:** The staging container artifact is strictly frozen to commit `803c4956e30efb86e0d0246a6d72c27d6a28a1a8`. Later commits will not be silently included. Release tagging and GitHub release publishing remain strictly locked.
+
+### 2. Founder Decision & Dedicated Staging Architecture (Option A)
+- **Approved Architecture:** Option A — Dedicated Staging Cloud VPS.
+- **Dedicated Staging Hostname:** `staging.edclipse.com`.
+- **Target OS & Container Orchestration:** Ubuntu 24.04 LTS, Docker Engine 26+, Docker Compose v2.
+- **Reverse Proxy & HTTPS:** Caddy 2.8 alpine with automatic Let's Encrypt / ZeroSSL TLS, HTTP/2 & HTTP/3 multiplexing, zstd/gzip compression, and `X-Environment: staging` headers (`Caddyfile.staging`).
+- **Database Engine:** PostgreSQL 16 container (`staging_db`) strictly isolated on Docker private bridge network (`staging-internal-net`, `internal: true`) with persistent volume `staging_postgres_data`. Public port 5432 is strictly blocked from WAN.
+- **Compose Stack:** Fully specified in `docker-compose.staging.yml`.
+
+### 3. Sizing and Cost Review (2026 Telemetry)
+- **Workload Analysis:** Next.js 15 SSR (~350 MB), PostgreSQL 16 (~300 MB), Caddy 2.8 (~50 MB), Docker & OS (~450 MB) = ~1.1 GB base footprint.
+- **Test Execution Peak:** Headless Chromium Playwright E2E suite requires ~1.6 GB peak RAM; container build/extractions require ~2.0 GB peak RAM.
+- **Sizing Verdict:** 2 vCPU / 4 GB RAM is minimum feasible but leaves tight ~20% headroom; **4 vCPU / 8 GB RAM / 80–100 GB NVMe** is recommended (100% production hardware parity, ~66% safety headroom).
+- **Provider Evaluation:**
+  * **Hetzner Cloud CX33 (Recommended for Rehearsal Lifecycle):** 4 vCPU, 8 GB RAM, 80 GB NVMe, 20 TB traffic. Cost: **€8.99/mo** (~$9.70/mo) with bundled IPv4. Setup fee: **€0.00**. Hourly billing: **~€0.013/hr** (<€1.00 for a 72-hour rehearsal window).
+  * **Contabo Cloud VPS 1 (Virtualization Parity Alternative):** 4 vCPU, 8 GB RAM, 100 GB NVMe, 32 TB traffic. Cost: **~$5.28–$6.50/mo**.
+  * **DigitalOcean / Linode:** 4 vCPU / 8 GB RAM: $48.00/mo (excessive for staging).
+
+### 4. Strict Secret & Data Isolation Matrix
+- **Zero PII Invariant:** Production database dumps are strictly forbidden. Synthetic test accounts (`*.test@edclipse.com`) and synthetic course fixtures only (`scripts/seed_staging_data.cjs`).
+- **Cryptographic Proof Isolation:** Distinct staging HMAC secret (`PAYMENT_INTERNAL_PROOF_SECRET` / `PAYMENT_PROOF_HMAC_SECRET`). Signatures generated in staging cannot validate in production.
+- **Sandbox Integrations:** Lemon Squeezy test mode (`LEMON_SQUEEZY_TEST_MODE=true`), Bunny Stream isolated test video library, Resend sandbox API key (`EMAIL_FROM=onboarding@resend.dev`).
+- **Isolated Alert Sinks:** Dedicated staging Discord channel or local file sink (`scripts/dlq_watchdog_staging.cjs`); production `#alerts-critical` channel remains 100% silent.
+
+### 5. Executable Ten-Workstream Rehearsal Runbook
+Comprehensive executable procedures formulated for WS1 through WS10 in `EDCLIPSE_V1_29_0_STAGING_ARCHITECTURE_AND_REHEARSAL_RUNBOOK.md`:
+- WS1: Infrastructure Bootstrap (Ubuntu 24.04, UFW firewall 22/80/443, Docker Engine, Caddy, directories).
+- WS2: Release Artifact Integrity (candidate freeze, SHA256 digest export).
+- WS3: Database Setup & Synthetic Seeding (`seed_staging_data.cjs`).
+- WS4: Web Application & HTTPS Deployment (`staging.edclipse.com` TLS, healthcheck).
+- WS5: Authentication & Role Verification (student, staff, suspended, expired, redirects).
+- WS6: Learning Space & Bunny Playback (free preview, paywall overlay, watermark drift, `?t=` seeking).
+- WS7: Payment & Membership Sandbox (Lemon Squeezy sandbox HMAC, replay protection, 1-credit 30d redemption).
+- WS8: DLQ Worker & Staging Watchdog (fault injection, down container detection, staging sink).
+- WS9: Browser & Security Regression (Playwright responsive E2E, timestamp hardening).
+- WS10: Cutover & Rollback Simulation (emergency container rollback, duration measurement, DB integrity).
+
+### 6. Master Rule 18 Standdown Re-engaged
+- Production Contabo VPS `169.58.74.10` untouched, running `v1.28.1` (`057a296e74e93fb1d9edc090352f88bf2740d04b`) in healthy soak mode.
+- VPS purchasing and provisioning: DEFERRED pending explicit Founder authorization.
+- DNS mutations, staging deployments, and production migrations: NOT AUTHORIZED.
+- DEC-031 Sponsored Quests strictly remain deferred.
+- Strict operational standdown re-engaged awaiting Founder Directive 76.
