@@ -2,62 +2,63 @@
 # EDCLIPSE — STAGING VIRTUAL HOST CONFIGURATION (Caddy v2.8.4)
 # Target Domain: staging.edclipse.com
 # Integrates into /home/edclipse/Edclipse/Caddyfile on Contabo VPS (169.58.74.10)
-# Reverse Proxies to 'staging_web:3000' on 'edclipse_public_net'
-# Governance: Master Rules 17 & 18 (Founder Directive 78G)
+# Reverse Proxies to 'edclipse_staging_web:3000' on 'edclipse_public_net'
+# Governance: Master Rules 17 & 18 (Founder Directives 78G & 78G.1)
 # ==============================================================================
 
 staging.edclipse.com {
-    # 1. Access Control: HTTP Basic Authentication for Founder & QA
-    # Webhook endpoints are explicitly bypassed so external test webhooks (Stripe Sandbox, Bunny) succeed
-    @needsAuth {
-        not path /api/webhooks/*
-    }
-    basicauth @needsAuth {
-        # Credentials: username 'founder_staging' with bcrypt-hashed secret
-        # Hash generated via: docker exec edclipse_caddy caddy hash-password
-        founder_staging $2a$14$zR1s9K0Xv7M6nQ2w8Y3uJe0F1L4A5B6C7D8E9F0G1H2I3J4K5L6M7
-    }
+	# 1. Access Control: HTTP Basic Authentication for Founder & QA
+	# Webhook endpoints are explicitly bypassed so external test webhooks
+	# (Safepay Sandbox, NOWPayments Sandbox, Bunny Stream, Resend) deliver successfully.
+	# Webhook security is strictly enforced via HMAC payload signature verification.
+	@needsAuth {
+		not path /api/webhooks/*
+	}
+	basic_auth @needsAuth {
+		# Credentials supplied dynamically at deployment time via environment variables
+		# or secure host snippet. Zero plaintext passwords or reusable hashes in version control.
+		{$STAGING_AUTH_USER:founder_staging} {$STAGING_AUTH_HASH}
+	}
 
-    # 2. Reverse Proxy to Staging Web Application Container (on edclipse_public_net)
-    reverse_proxy staging_web:3000 {
-        header_up Host {host}
-        header_up X-Real-IP {remote_host}
-        header_up X-Forwarded-For {remote_host}
-        header_up X-Forwarded-Proto {scheme}
+	# 2. Reverse Proxy to Staging Web Application Container (on edclipse_public_net)
+	reverse_proxy edclipse_staging_web:3000 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
 
-        # WebSocket support
-        header_up Connection {>Connection}
-        header_up Upgrade {>Upgrade}
+		# WebSocket support
+		header_up Connection {>Connection}
+		header_up Upgrade {>Upgrade}
 
-        # Diagnostic traceability header
-        header_down X-Environment "staging"
+		# Diagnostic traceability header
+		header_down X-Environment "staging"
 
-        transport http {
-            response_header_timeout 60s
-            read_timeout 60s
-        }
-    }
+		transport http {
+			response_header_timeout 60s
+			read_timeout 60s
+		}
+	}
 
-    # 3. Modern Compression
-    encode zstd gzip
+	# 3. Modern Compression
+	encode zstd gzip
 
-    # 4. Staging Security Headers (Anti-indexing & strict isolation)
-    header {
-        Strict-Transport-Security "max-age=31536000"
-        X-Content-Type-Options "nosniff"
-        X-Frame-Options "SAMEORIGIN"
-        Referrer-Policy "strict-origin-when-cross-origin"
-        X-Robots-Tag "noindex, nofollow, noarchive"
-        -Server
-    }
+	# 4. Staging Security Headers (Anti-indexing & strict isolation)
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		-Server
+	}
 
-    # 5. Dedicated Staging Logging
-    log {
-        output file /var/log/caddy/staging_access.log {
-            roll_size 20mb
-            roll_keep 3
-            roll_keep_for 7d
-        }
-        format json
-    }
+	# 5. Dedicated Staging Logging
+	log {
+		output file /var/log/caddy/staging_access.log {
+			roll_size 20mb
+			roll_keep 3
+			roll_keep_for 7d
+		}
+		format json
+	}
 }
+

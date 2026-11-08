@@ -1,0 +1,175 @@
+name: Build, Test & Publish Staging Docker Stack (Directive 78G.1)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "main"
+      - "feat/directive-78g1-staging-remediation-and-build"
+    paths:
+      - ".github/workflows/build-and-test-staging.yml"
+      - "Dockerfile.staging-tools"
+      - "scripts/run_staging_tools.sh"
+      - "scripts/setup_staging_database_roles.cjs"
+      - "scripts/test_staging_privilege_separation.cjs"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-test-publish:
+    name: Staging Stack CI & Off-Host Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Tooling and Orchestration Scripts
+        uses: actions/checkout@v4
+        with:
+          path: tooling-repo
+
+      - name: Checkout Frozen Candidate Application (Strict Invariant)
+        uses: actions/checkout@v4
+        with:
+          ref: '803c4956e30efb86e0d0246a6d72c27d6a28a1a8'
+          path: frozen-app
+
+      - name: Enforce Exact Frozen Candidate Commit SHA
+        run: |
+          cd frozen-app
+          FROZEN_SHA="803c4956e30efb86e0d0246a6d72c27d6a28a1a8"
+          ACTUAL_SHA=$(git rev-parse HEAD)
+          echo "Checked out SHA: $ACTUAL_SHA"
+          if [ "$ACTUAL_SHA" != "$FROZEN_SHA" ]; then
+            echo "::error::Commit SHA mismatch! Expected $FROZEN_SHA, got $ACTUAL_SHA"
+            exit 1
+          fi
+          echo "[VERIFIED] Pure frozen candidate SHA $FROZEN_SHA confirmed."
+
+      - name: Automated Secret and Credential Scanning
+        run: |
+          echo "Auditing workspaces for secret leaks and credentials..."
+          cd tooling-repo
+          if ls .env* 1> /dev/null 2>&1; then
+            echo "::error::Uncommitted .env file detected in workspace!"
+            exit 1
+          fi
+          if grep -r -E --exclude-dir={.git,node_modules,brain,docs} "BEGIN (RSA|OPENSSH|EC|DSA|PGP) PRIVATE KEY" . ; then
+            echo "::error::Private key pattern detected in repository!"
+            exit 1
+          fi
+          if grep -r -E --exclude-dir={.git,node_modules,brain,docs} "postgres://.*:.*@169\.58\.74\.10" . ; then
+            echo "::error::Production database URL pattern detected!"
+            exit 1
+          fi
+          echo "[VERIFIED] Automated secret audit passed 100% clean."
+
+      - name: Set Lowercase Repository Owner
+        run: |
+          echo "REPO_OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> $GITHUB_ENV
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Step 1: Build & Push Frozen Application Web Image
+      - name: Build and Push Frozen Staging Web Image
+        id: build_web
+        uses: docker/build-push-action@v5
+        with:
+          context: frozen-app
+          file: frozen-app/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ env.REPO_OWNER }}/edclipse-web:staging-v1.29.0-rc.1-803c495
+          labels: |
+            org.opencontainers.image.source=https://github.com/immgroot/Edclipse
+            org.opencontainers.image.revision=803c4956e30efb86e0d0246a6d72c27d6a28a1a8
+            org.opencontainers.image.version=v1.29.0-rc.1
+            org.opencontainers.image.title=Edclipse Staging Web Application
+
+      # Step 2: Build & Push Dedicated Staging Tools Image
+      - name: Build and Push Dedicated Staging Tools Image
+        id: build_tools
+        uses: docker/build-push-action@v5
+        with:
+          context: tooling-repo
+          file: tooling-repo/Dockerfile.staging-tools
+          push: true
+          tags: |
+            ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495
+          labels: |
+            org.opencontainers.image.source=https://github.com/immgroot/Edclipse
+            org.opencontainers.image.revision=803c4956e30efb86e0d0246a6d72c27d6a28a1a8
+            org.opencontainers.image.version=v1.29.0-rc.1
+            org.opencontainers.image.title=Edclipse Staging Migration & Tooling Runner
+
+      # Step 3: Off-Host Disposable PostgreSQL 16 Test & Privilege Separation Suite
+      - name: Execute Disposable PostgreSQL 16 Validation & Privilege Test
+        run: |
+          echo "=== SPINNING UP DISPOSABLE TEST POSTGRESQL 16 CONTAINER ==="
+          docker network create disposable_staging_net
+
+          docker run -d \
+            --name disposable_pg \
+            --network disposable_staging_net \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD=disposable_test_admin_pass_98765 \
+            -e POSTGRES_DB=edclipse_staging_test \
+            postgres:16-alpine
+
+          echo "Awaiting disposable PostgreSQL readiness..."
+          sleep 5
+
+          echo "=== RUNNING STAGING TOOLS AGAINST DISPOSABLE CONTAINER ==="
+          docker run --rm \
+            --network disposable_staging_net \
+            -e EDCLIPSE_ENVIRONMENT=staging \
+            -e STAGING_ALLOW_MARKER_INIT=true \
+            -e FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED \
+            -e STAGING_ALLOW_SEED=true \
+            -e DB_HOST=disposable_pg \
+            -e DB_PORT=5432 \
+            -e DATABASE_URL=postgresql://postgres:disposable_test_admin_pass_98765@disposable_pg:5432/edclipse_staging_test \
+            -e ADMIN_DATABASE_URL=postgresql://postgres:disposable_test_admin_pass_98765@disposable_pg:5432/edclipse_staging_test \
+            -e APP_DATABASE_URL=postgresql://edclipse_staging_app:disposable_app_pass_12345@disposable_pg:5432/edclipse_staging_test \
+            -e STAGING_APP_PASSWORD=disposable_app_pass_12345 \
+            ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495 \
+            full-provision
+
+          echo "=== CLEANING UP DISPOSABLE TEST INFRASTRUCTURE ==="
+          docker stop disposable_pg || true
+          docker rm disposable_pg || true
+          docker network rm disposable_staging_net || true
+          echo "[OK] Disposable validation completed with 100% pass."
+
+      - name: Validate Staging Docker Compose Configuration
+        run: |
+          cd tooling-repo
+          cat << 'EOF' > .env.staging
+          STAGING_POSTGRES_ADMIN_PASSWORD=ci_mock_pass_123
+          STAGING_APP_PASSWORD=ci_mock_app_pass_456
+          EOF
+          docker compose -f docker-compose.staging.yml --env-file .env.staging config
+          rm -f .env.staging
+          echo "[OK] Docker compose configuration rendered cleanly."
+
+      - name: Record and Output Immutable Build Receipt
+        run: |
+          echo "================================================================="
+          echo "EDCLIPSE STAGING DOCKER STACK — IMMUTABLE BUILD RECEIPT"
+          echo "================================================================="
+          echo "GitHub Actions Run:   ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          echo "Frozen Source SHA:    803c4956e30efb86e0d0246a6d72c27d6a28a1a8"
+          echo "Web Image Tag:        ghcr.io/${{ env.REPO_OWNER }}/edclipse-web:staging-v1.29.0-rc.1-803c495"
+          echo "Web Image Digest:     ${{ steps.build_web.outputs.digest }}"
+          echo "Tools Image Tag:      ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495"
+          echo "Tools Image Digest:   ${{ steps.build_tools.outputs.digest }}"
+          echo "================================================================="

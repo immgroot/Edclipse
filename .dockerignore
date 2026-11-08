@@ -1,19 +1,48 @@
+# ==============================================================================
+# EDCLIPSE — DOCKER BUILD IGNORE RULES
+# Prevents host secrets, dev caches, and documentation from entering image context
+# ==============================================================================
+
+# Dependency & Build caches
 node_modules
 .next
 .git
 .github
-.env*.local
-.env
+.vercel
+
+# Environment & Secret files - strictly exclude all .env variants and keys
+.env*
+*.env
+*.pem
+*.key
+*.cert
+*.crt
+id_rsa*
+*.id_rsa*
+secrets/
+
+# Governance, Documentation & Artifacts
+brain/
+README.md
+*.md
+docs/
+scratch/
+
+# Logs & Package managers
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-.vercel
-README.md
-*.md
-scripts/
-test-suite.mjs
+
+# Test suites & Non-essential Scripts
 tests/
+test-suite.mjs
 apps/
-docs/
-scratch/
+
+# Scripts: ignore development scripts, whitelist staging tooling scripts
+scripts/*
+!scripts/init_staging_db_marker.cjs
+!scripts/setup_staging_database_roles.cjs
+!scripts/test_staging_privilege_separation.cjs
+!scripts/seed_staging_data.cjs
+!scripts/run_staging_tools.sh
