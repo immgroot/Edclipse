@@ -7572,3 +7572,48 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Mainline HEAD Commit**: `72de761`
 - **Status**: **LOCAL STAGING ENVIRONMENT PREFLIGHT & HARDWARE AUDIT COMPLETE — WORKSTATION PERFORMANCE EXCEPTIONAL (RYZEN 9 9950X3D 32-THREAD, 32GB RAM, 922GB FREE DISK) — RUNTIMES READY (NODE 24, PNPM 11, PLAYWRIGHT CHROMIUM 1248) — PORTS 3000/5432/80/443 UNBOUND — MISSING PREREQUISITES IDENTIFIED (WSL2 & DOCKER DESKTOP) — EXACT INSTALLATION REQUIREMENTS (PATH A) AND ZERO-REBOOT NATIVE ALTERNATIVE (PATH B) DOCUMENTED — MASTER RULE 18 STANDDOWN RE-ENGAGED AWAITING FOUNDER DIRECTION**
+
+
+---
+
+### Phase 2.8 Motion 118: Existing Contabo VPS Dual-Environment Staging Architecture & Deployment Readiness (Founder Directive 78E)
+- **Scope & Objectives**: Fulfill Founder Directive 78E under explicit Founder authorization for read-only empirical feasibility audit, resource capacity modeling, shared-host Docker Compose architecture, SEC-07 database identity compatibility assessment, dual-domain Caddy ingress design, operational safeguards, and deployment/rollback runbooks under Master Rules 17 and 18:
+  1. Founder Decision Transition:
+     - Formally cancelled the planned local Windows staging deployment.
+     - Confirmed zero local software installations (no WSL2, no Docker Desktop, no local Postgres).
+     - Transitioned to hosting two separate EDCLIPSE environments on existing Contabo VPS (`169.58.74.10`):
+       - Production: `edclipse.com` (`v1.28.1`, Commit: `057a296`), 0 downtime, 100% healthy.
+       - Proposed Staging: `staging.edclipse.com` (`v1.29.0-rc.1`, Frozen SHA: `803c4956e30efb86e0d0246a6d72c27d6a28a1a8`).
+  2. Phase 1 — Live Empirical Resource Feasibility & Telemetry:
+     - CPU: 4 vCPUs AMD EPYC; host load average: `0.08, 0.08, 0.12` (>97% idle compute headroom).
+     - RAM: 7,941 MiB total (~7.75 GiB); **1,604 MiB used**; **6,336 MiB available (79.8% free headroom)**.
+     - Production Container Steady-State Footprint: `edclipse_web` (218.9 MiB), `edclipse_postgres` (121.2 MiB), `edclipse_caddy` (47.3 MiB) &rarr; **Aggregate Production Footprint: 387.4 MiB (6.9% of limit)**.
+     - Storage (`/dev/sda1`): 96 GiB total; **49 GiB used** (51%); **48 GiB free** (49%). Inodes: 1,320,075 used (10.2%); **11,656,053 free (89.8%)**.
+     - Swap Space: **0 MB** (Identified as primary host-wide vulnerability; 4 GiB swapfile creation mandated as pre-implementation condition).
+     - Workload Segregation: Next.js compilation throttled (`--memory 2048m --cpus 2.0`), Prisma migrations ephemeral, Playwright browser suite offloaded to Founder PC (Ryzen 9 9950X3D / 32 GB RAM) over HTTPS `https://staging.edclipse.com` (0 MB VPS browser load).
+  3. Phase 2 — Shared-Host Docker & Ingress Architecture:
+     - Compose Project Name: `edclipse-staging` (`-p edclipse-staging`) preventing namespace collisions.
+     - Container Names: `edclipse_staging_web` (Limit: 1.5 vCPU, 1536M RAM) and `edclipse_staging_postgres` (Limit: 1.0 vCPU, 1024M RAM).
+     - Dedicated Volume: `edclipse_staging_postgres_data` (NVMe volume completely independent from `edclipse_postgres_data`).
+     - Network Isolation: Staging DB attached strictly to `edclipse_staging_internal_net` (`internal: true`). Staging web attached to `edclipse_public_net` (for Caddy reverse proxy) and `edclipse_staging_internal_net`.
+     - Cross-Database Network Isolation: Neither web container has access to the opposing DB; DB containers have zero public port exposures.
+     - Dual-Domain Caddy Ingress: Evaluated existing production `edclipse_caddy` container. Routes `edclipse.com` and `staging.edclipse.com` via SNI without adding a second Caddy container or binding ports 80/443. Staging gated by HTTP Basic Authentication.
+     - Safe Caddy Reload: Validated with `caddy validate` before reload; backed by `Caddyfile.prod.bak` instant rollback.
+  4. Phase 3 — SEC-07 Security Architecture & Shared-Host Compatibility:
+     - Proved that existing SEC-07 interlocks (`scripts/init_staging_db_marker.cjs` & `scripts/seed_staging_data.cjs`) run cleanly inside Docker:
+       - Hostname `staging_db` in `APPROVED_STAGING_HOSTS`.
+       - Database `edclipse_staging_db` in `APPROVED_STAGING_DB_NAMES`.
+       - Live engine `inet_server_addr()` returns internal Docker bridge IP (`172.20.0.x`), **not** `169.58.74.10` &rarr; interlock does not false-trip.
+       - Production DB `edclipse_prod` fails closed immediately if targeted.
+       - Multi-layer verification model: Preflight assertion &rarr; Engine attestation &rarr; Volume/Table check &rarr; Network detachment.
+  5. Phase 4 — Operational Safeguards & Risk Analysis:
+     - 10 operational safeguards established: health baselines, hard cgroups, network detachment audits, Caddy prevalidation, pre-action backups, memory pressure probes, emergency staging killswitch (`docker compose -p edclipse-staging stop`), separate `/home/edclipse/staging/` directory with `chmod 700`, zero production migrations, zero container overlap.
+     - Explicitly documented unavoidable shared-host risks (host kernel/hardware single point of failure, 0 B swap OOM risk, shared Caddy process, disk I/O saturation).
+  6. Phase 5 — Governance & Standdown:
+     - Authored authoritative report: `EDCLIPSE_DIRECTIVE_78E_SHARED_CONTABO_STAGING_READINESS_REPORT.md`.
+     - Final Recommendation: **CONDITIONAL GO** (Conditioned on 4 GiB swapfile, cgroups, remote Playwright, Caddy validation).
+     - Master Rule 18 standdown strictly engaged awaiting Founder approval.
+- **Target Surfaces**: Contabo VPS `169.58.74.10`, `EDCLIPSE_DIRECTIVE_78E_SHARED_CONTABO_STAGING_READINESS_REPORT.md`, `brain/`.
+- **Git Branch**: `main`
+- **Mainline HEAD Commit**: `8248688`
+- **Status**: **EXISTING CONTABO VPS DUAL-ENVIRONMENT STAGING ARCHITECTURE & FEASIBILITY REPORT COMPLETE — HOST CAPACITY VERIFIED LEAN (6.3 GIB FREE RAM, 48 GIB FREE DISK, 0.08 LOAD AVG) — SHARED-HOST STAGING COMPOSE ARCHITECTURE DESIGNED (ISOLATED NETWORKS & VOLUMES) — SEC-07 COMPATIBILITY VERIFIED 100% INTACT WITHOUT BYPASS — DUAL-DOMAIN CADDY INGRESS WITH ATOMIC RELOAD FORMULATED — 10 OPERATIONAL SAFEGUARDS & EMERGENCY KILLSWITCH SPECIFIED — CONDITIONAL GO RECOMMENDATION DELIVERED — MASTER RULE 18 STANDDOWN RE-ENGAGED**

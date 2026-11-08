@@ -4162,3 +4162,39 @@ Under Founder Directive 78D, a comprehensive read-only empirical audit of the Fo
 7. **Production Isolation & Standdown**:
    - Contabo production VPS `169.58.74.10` running `v1.28.1` remains completely untouched in healthy soak mode.
    - Master Rule 18 standdown re-engaged awaiting Founder decision.
+
+
+---
+
+## 116. Existing Contabo VPS Dual-Environment Staging Architecture & Feasibility Report (Founder Directive 78E)
+
+### Handover State & Objective
+Under Founder Directive 78E, the planned local Windows staging deployment was cancelled, and a comprehensive read-only empirical feasibility audit, resource capacity modeling, shared-host Docker Compose architecture, SEC-07 database identity compatibility assessment, dual-domain Caddy ingress design, operational safeguards, and deployment/rollback runbooks were delivered under Master Rules 17 and 18.
+
+### Key Audit Findings & Strategic Architecture
+1. **Decision Transition**: Local PC staging cancelled; zero local software installed. Focus shifted to hosting production (`edclipse.com`, `v1.28.1`) and staging (`staging.edclipse.com`, `v1.29.0-rc.1`) on the existing Contabo VPS (`169.58.74.10`).
+2. **Empirical Host Capacity**:
+   - Host load average: `0.08, 0.08, 0.12` on 4 vCPUs AMD EPYC (>97% idle compute headroom).
+   - Available RAM: **6,336 MiB** (out of 7,941 MiB). Production containers consume only **387.4 MiB** (6.9% of limit).
+   - Available Disk: **48 GiB free** (51% used on 96 GiB SSD).
+   - Primary Vulnerability: **0 MB swap space**. Creating a 4 GiB swapfile is required prior to staging deployment.
+3. **Shared-Host Compose Design**:
+   - Project: `edclipse-staging` (`-p edclipse-staging`).
+   - Containers: `edclipse_staging_web` (1.5 vCPU / 1536M RAM) and `edclipse_staging_postgres` (1.0 vCPU / 1024M RAM).
+   - Storage Volume: `edclipse_staging_postgres_data` (dedicated NVMe volume).
+   - Networks: Dedicated `edclipse_staging_internal_net` (`internal: true`) for DB isolation; `edclipse_public_net` for Caddy reverse-proxy routing.
+4. **SEC-07 Interlock Compatibility**:
+   - Verified that `init_staging_db_marker.cjs` and `seed_staging_data.cjs` run cleanly inside Docker:
+     - `staging_db` and `edclipse_staging_db` match whitelists.
+     - `inet_server_addr()` reports internal Docker bridge IP (`172.20.0.x`), not `169.58.74.10`.
+     - Zero modifications or bypasses of SEC-07 required.
+5. **Caddy Ingress & Safe Reload**:
+   - Existing production Caddy routes both `edclipse.com` and `staging.edclipse.com` via SNI without port collisions.
+   - Staging domain protected by HTTP Basic Authentication.
+   - Pre-validation runbook (`caddy validate`) and instant rollback (`Caddyfile.prod.bak`) ensure zero downtime for `edclipse.com`.
+6. **Playwright Workload Offloading**:
+   - Browser automation tests offloaded to Founder Windows PC (Ryzen 9 9950X3D, 32 GB RAM) over HTTPS against `https://staging.edclipse.com`, imposing **0 MB RAM** and **0% CPU** browser overhead on the VPS.
+7. **Recommendation**: **CONDITIONAL GO** (Conditioned on 4 GiB swapfile, cgroups, remote Playwright, Caddy validation).
+8. **Governance Standdown**:
+   - Authoritative Report: `EDCLIPSE_DIRECTIVE_78E_SHARED_CONTABO_STAGING_READINESS_REPORT.md`.
+   - Master Rule 18 standdown strictly re-engaged awaiting Founder authorization.

@@ -3689,3 +3689,53 @@ Tested and 100% verified against `src/app/learn/[slug]/[lectureId]/LearnPlayerCl
 - Target Release Candidate `v1.29.0-rc.1` commit `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` verified pure.
 - Live production Contabo host `169.58.74.10` running `v1.28.1` remains completely untouched in healthy soak mode.
 - Master Rule 18 standdown re-engaged awaiting Founder authorization on Path A vs. Path B.
+
+
+---
+
+## 108. Existing Contabo VPS Dual-Environment Staging Architecture & Feasibility Report (Founder Directive 78E)
+
+### 1. Founder Decision Transition
+- Planned local Windows staging deployment formally cancelled per Directive 78E.
+- Zero local workstation software installations (no WSL2, no Docker Desktop, no Windows Postgres).
+- Host target: Existing Contabo Cloud VPS `169.58.74.10` (Ubuntu 24.04 LTS, 4 vCPUs, 8 GB RAM, 96 GB SSD).
+- Production domain: `edclipse.com` (`v1.28.1`, Commit `057a296`, 0 downtime, 100% healthy).
+- Proposed staging domain: `staging.edclipse.com` (`v1.29.0-rc.1`, Frozen SHA `803c4956e30efb86e0d0246a6d72c27d6a28a1a8`).
+
+### 2. Live Host Resource Telemetry & Capacity Headroom
+- **CPU**: 4 vCPUs AMD EPYC; host load average: `0.08, 0.08, 0.12` (>97% idle compute capacity).
+- **Physical RAM**: 7,941 MiB total (~7.75 GiB); **1,604 MiB used** (20.2%); **6,336 MiB available (79.8% free headroom)**.
+- **Production Container Footprint**: `edclipse_web` (218.9 MiB), `edclipse_postgres` (121.2 MiB), `edclipse_caddy` (47.3 MiB) &rarr; **Aggregate Production RAM: 387.4 MiB (6.9% of limit)**.
+- **NVMe Storage**: 96 GiB total; **49 GiB used** (51%); **48 GiB free** (49%). Inodes: 1,320,075 used (10.2%); **11,656,053 free (89.8%)**.
+- **Swap Space**: **0 MB** (Identified as primary host vulnerability; 4 GiB host swapfile creation required prior to deployment).
+
+### 3. Shared-Host Compose & Ingress Architecture
+- **Staging Compose Project**: `edclipse-staging` (`-p edclipse-staging`) preventing namespace collisions.
+- **Container Names**: `edclipse_staging_web` (Limit: 1.5 vCPU, 1536M RAM) and `edclipse_staging_postgres` (Limit: 1.0 vCPU, 1024M RAM).
+- **Volume Isolation**: Dedicated `edclipse_staging_postgres_data` NVMe volume completely independent from `edclipse_postgres_data`.
+- **Network Isolation**:
+  - `edclipse_staging_internal_net` (`internal: true`): strictly bridges `edclipse_staging_web` and `edclipse_staging_postgres`. Zero public route, zero connection to `edclipse_internal_net`.
+  - `edclipse_public_net`: bridges `edclipse_caddy` to `edclipse_web` and `edclipse_staging_web`.
+  - Staging database port 5432 is completely unpublished to host or internet.
+- **Caddy Ingress & Zero-Downtime Reload**:
+  - Existing production Caddy container (`edclipse_caddy`) routes both `edclipse.com` and `staging.edclipse.com` via SNI.
+  - No second Caddy container and no port 80/443 bind conflicts.
+  - Staging domain protected by HTTP Basic Authentication.
+  - Pre-validation runbook (`caddy validate`) and instant rollback (`Caddyfile.prod.bak`) ensure zero downtime for `edclipse.com`.
+
+### 4. SEC-07 Interlock Compatibility Assessment
+- Staging bootstrap (`scripts/init_staging_db_marker.cjs`) and seeder (`scripts/seed_staging_data.cjs`) run cleanly inside Docker:
+  - Whitelist: `staging_db` is in `APPROVED_STAGING_HOSTS`; `edclipse_staging_db` is in `APPROVED_STAGING_DB_NAMES`.
+  - Engine attestation: `inet_server_addr()` reports internal Docker bridge IP (`172.20.0.x`), which does NOT equal `169.58.74.10`.
+  - Interlock does not false-trip while running inside the staging container network.
+  - Production database `edclipse_prod` is actively protected and fails closed immediately if targeted.
+  - Zero modifications, bypasses, or weakening of SEC-07 required.
+
+### 5. Final Recommendation & Master Rule 18 Standdown
+- **Recommendation: CONDITIONAL GO**.
+- Mandatory Pre-Implementation Gates:
+  1. Provision 4 GiB swapfile on host (`/swapfile`).
+  2. Configure DNS A-Record for `staging.edclipse.com` &rarr; `169.58.74.10`.
+  3. Offload Playwright browser tests to Founder PC over HTTPS (0 MB VPS browser load).
+  4. Founder explicit authorization under Master Rule 18.
+- Status: **READ-ONLY FEASIBILITY COMPLETE — STANDDOWN ENGAGED AWAITING FOUNDER AUTHORIZATION**.
