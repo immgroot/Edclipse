@@ -18,7 +18,13 @@
  * 8. Zero implicit execution: Strictly standalone; never imported or executed implicitly by seeder or app.
  */
 
-const { PrismaClient } = require('@prisma/client');
+let PrismaClient;
+function getPrismaClient() {
+  if (!PrismaClient) {
+    PrismaClient = require('@prisma/client').PrismaClient;
+  }
+  return PrismaClient;
+}
 
 const APPROVED_STAGING_HOSTS = ['staging_db', 'localhost', '127.0.0.1'];
 const APPROVED_STAGING_DB_NAMES = ['edclipse_staging_db', 'edclipse_staging_test'];
@@ -152,7 +158,8 @@ async function initStagingMarker() {
   const preflight = validateBootstrapPreflight(dbUrl, process.env);
   console.log(`[BOOTSTRAP PREFLIGHT] Target preflight verified: Host='${preflight.hostname}', DB='${preflight.dbName}'.`);
 
-  const prisma = new PrismaClient();
+  const Prisma = getPrismaClient();
+  const prisma = new Prisma();
 
   try {
     // 1. Independent Server Inspection & Production IP Interlock

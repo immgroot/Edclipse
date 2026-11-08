@@ -8,7 +8,13 @@
 
 const fs = require('fs');
 const path = require('path');
-const { Client } = require('pg');
+let Client;
+function getPgClient() {
+  if (!Client) {
+    Client = require('pg').Client;
+  }
+  return Client;
+}
 
 const APPROVED_STAGING_DB_NAMES = ['edclipse_staging_db', 'edclipse_staging_test'];
 const PRODUCTION_IP = '169.58.74.10';
@@ -40,7 +46,8 @@ async function initStagingBaseline() {
 
   const { adminUrl } = validateBaselinePreflight(process.env);
 
-  const client = new Client({ connectionString: adminUrl });
+  const PgClient = getPgClient();
+  const client = new PgClient({ connectionString: adminUrl });
   await client.connect();
 
   try {

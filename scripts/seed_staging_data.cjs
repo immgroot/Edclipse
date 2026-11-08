@@ -15,7 +15,13 @@
  * 5. Production IP (169.58.74.10) is actively blocked at the database engine level.
  */
 
-const { PrismaClient } = require('@prisma/client');
+let PrismaClient;
+function getPrismaClient() {
+  if (!PrismaClient) {
+    PrismaClient = require('@prisma/client').PrismaClient;
+  }
+  return PrismaClient;
+}
 const { validateCanonicalMarker } = require('./init_staging_db_marker.cjs');
 
 const APPROVED_STAGING_HOSTS = ['staging_db', 'localhost', '127.0.0.1'];
@@ -133,7 +139,8 @@ async function seedStaging() {
   const validation = validateStagingIdentity(dbUrl, process.env);
   console.log(`[STAGING SEED] Preflight validated: Host='${validation.hostname}', DB='${validation.dbName}'.`);
 
-  const prisma = new PrismaClient();
+  const Prisma = getPrismaClient();
+const prisma = new Prisma();
 
   try {
     // 7. Database Self-Identification Assertion (Direct Server Query)
