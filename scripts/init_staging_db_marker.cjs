@@ -229,6 +229,21 @@ async function initStagingMarker() {
       VALUES ('system_environment', 'staging', $1, 'staging_bootstrap');
     `, currentDb);
 
+    // 3b. Ensure Prisma migration tracking table is initialized (avoids P3005 non-empty schema error)
+    console.log('[BOOTSTRAP] Initializing _prisma_migrations tracking table...');
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "_prisma_migrations" (
+        "id" VARCHAR(36) PRIMARY KEY,
+        "checksum" VARCHAR(64) NOT NULL,
+        "finished_at" TIMESTAMPTZ,
+        "migration_name" VARCHAR(255) NOT NULL,
+        "logs" TEXT,
+        "rolled_back_at" TIMESTAMPTZ,
+        "started_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
+        "applied_steps_count" INTEGER NOT NULL DEFAULT 0
+      );
+    `);
+
     // 4. Database Privilege Isolation (Part C)
     // Revoke mutation privileges from PUBLIC and grant read-only SELECT to application/seeder
     console.log('[BOOTSTRAP] Hardening database privilege boundaries on _edclipse_environment_marker...');
