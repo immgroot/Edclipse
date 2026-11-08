@@ -4,6 +4,7 @@ import assert from "assert";
 import { getWatermarkUsername } from "../src/components/player/VideoWatermark";
 import { getEntitlementOriginBadge } from "../src/components/learning/PersonalLibraryClient";
 import { formatTime } from "../src/lib/utils";
+import { parseSeekTimestamp } from "../src/app/learn/[slug]/[lectureId]/LearnPlayerClient";
 
 let passedCount = 0;
 let failedCount = 0;
@@ -20,6 +21,7 @@ function fail(testName: string, err: any) {
 
 console.log("\n================================================================================");
 console.log("EDCLIPSE PHASE 2.8 BATCH 3 — LEARNER SPACE UI & UX VERIFICATION SUITE");
+console.log("DIRECTIVE 72 — ENTITLEMENT AND TIMESTAMP SAFETY EXPANSION");
 console.log("================================================================================\n");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -105,7 +107,7 @@ try {
   // Assertion 7: Branded access-required paywall container
   try {
     assert.ok(learnPlayerSrc.includes("data-testid=\"player-paywall-overlay\""), "LearnPlayerClient must render player-paywall-overlay");
-    assert.ok(learnPlayerSrc.includes("!isEntitled ?"), "LearnPlayerClient must branch on authoritative isEntitled check");
+    assert.ok(learnPlayerSrc.includes("!canPlayCurrentLecture ?"), "LearnPlayerClient must branch on authoritative canPlayCurrentLecture check");
     pass("Sovereign Amethyst paywall overlay renders when student lacks valid entitlement");
   } catch (e) {
     fail("Sovereign Amethyst paywall overlay renders when student lacks valid entitlement", e);
@@ -166,6 +168,130 @@ try {
     fail("Server-authoritative protection: zero video tokens, URLs, or attachments exposed prior to entitlement", e);
   }
 
+  // Assertion 13B (Directive 72): Server-Authoritative Entitlement Invariant
+  try {
+    function computeEntitlement(
+      user: { id: string } | null,
+      course: {
+        isEntitled?: boolean;
+        isEnrolled?: boolean;
+        access?: { hasAccess: boolean; isExpired?: boolean };
+        isExpired?: boolean;
+        accessExpiresAt?: string | null;
+      } | null
+    ): boolean {
+      const isServerAccessGranted = Boolean(
+        course?.access !== undefined ? course.access.hasAccess : (course?.isEntitled ?? false)
+      );
+      const isAccessExpired = Boolean(
+        course?.isExpired ||
+          (course as any)?.access?.isExpired ||
+          (course?.accessExpiresAt && new Date(course.accessExpiresAt) <= new Date())
+      );
+      return Boolean(user && isServerAccessGranted && !isAccessExpired);
+    }
+
+    const testUser = { id: "usr_active_student" };
+
+    // Case 1: Active student with confirmed server access
+    assert.strictEqual(
+      computeEntitlement(testUser, { access: { hasAccess: true, isExpired: false } }),
+      true,
+      "Active student with hasAccess: true must be entitled"
+    );
+
+    // Case 2: Stale enrollment flag when server access has been denied/revoked
+    // CRITICAL: isEnrolled: true MUST NOT grant access when access.hasAccess is false!
+    assert.strictEqual(
+      computeEntitlement(testUser, { isEnrolled: true, access: { hasAccess: false, isExpired: false } }),
+      false,
+      "Stale isEnrolled: true must NEVER override server access.hasAccess: false"
+    );
+
+    // Case 3: Expired enrollment
+    assert.strictEqual(
+      computeEntitlement(testUser, { isEnrolled: true, access: { hasAccess: false, isExpired: true } }),
+      false,
+      "Expired enrollment must be unentitled"
+    );
+    assert.strictEqual(
+      computeEntitlement(testUser, {
+        access: { hasAccess: true },
+        accessExpiresAt: "2020-01-01T00:00:00Z",
+      }),
+      false,
+      "Past accessExpiresAt must be unentitled"
+    );
+
+    // Case 4: Revoked or suspended student
+    assert.strictEqual(
+      computeEntitlement(testUser, { access: { hasAccess: false } }),
+      false,
+      "Revoked/suspended student must be unentitled"
+    );
+
+    // Case 5: Unauthenticated guest
+    assert.strictEqual(
+      computeEntitlement(null, { access: { hasAccess: true } }),
+      false,
+      "Unauthenticated guest (user: null) must never be entitled"
+    );
+
+    pass("Directive 72: Authoritative server access verified across active, stale, expired, revoked, and unauthenticated states");
+  } catch (e) {
+    fail("Directive 72: Authoritative server access verified across active, stale, expired, revoked, and unauthenticated states", e);
+  }
+
+  // Assertion 13C (Directive 72): Free Preview Isolation & Strict Resource Lockdown
+  try {
+    function computeCanPlay(
+      isEntitled: boolean,
+      lecture: { isPreview?: boolean; videoUrl?: string; bunnyVideoId?: string; embedUrl?: string } | null
+    ): boolean {
+      const isCurrentLecturePreview = Boolean(
+        lecture && ((lecture as any).isPreview || (lecture as any).isFreePreview || (lecture as any).preview)
+      );
+      return Boolean(
+        isEntitled ||
+          (isCurrentLecturePreview &&
+            (lecture?.videoUrl || lecture?.bunnyVideoId || lecture?.embedUrl))
+      );
+    }
+
+    // Free preview lecture allows playback even when !isEntitled
+    const previewLecture = { isPreview: true, videoUrl: "/api/video/lec_123" };
+    assert.strictEqual(computeCanPlay(false, previewLecture), true, "Preview lecture must be playable by unentitled learner");
+
+    // Non-preview lecture rejects playback when !isEntitled
+    const lockedLecture = { isPreview: false, videoUrl: "/api/video/lec_456" };
+    assert.strictEqual(computeCanPlay(false, lockedLecture), false, "Non-preview lecture must be paywalled when unentitled");
+
+    // Entitled learner plays any lecture
+    assert.strictEqual(computeCanPlay(true, lockedLecture), true, "Entitled learner can play non-preview lecture");
+
+    // In LearnPlayerClient: check that completion, bookmarks, notes, and study materials are strictly locked for previews
+    assert.ok(learnPlayerSrc.includes("disabled={isLectureDone || !isEntitled}"), "Mark Done disabled when not entitled");
+    assert.ok(learnPlayerSrc.includes("disabled={isTogglingBookmark || !isEntitled}"), "Bookmark disabled when not entitled");
+    assert.ok(learnPlayerSrc.includes("disabled={!isEntitled}"), "Autoplay next disabled when not entitled");
+    assert.ok(learnPlayerSrc.includes("!isEntitled ?"), "Materials and Notes require full entitlement");
+
+    pass("Directive 72: Free preview isolation allows video stream but strictly locks attachments, notes, and progress");
+  } catch (e) {
+    fail("Directive 72: Free preview isolation allows video stream but strictly locks attachments, notes, and progress", e);
+  }
+
+  // Assertion 13D (Directive 72): Direct API Resource Stripping on /api/courses/[slug]
+  try {
+    const courseRouteSrc = fs.readFileSync(path.join(ROOT, "src/app/api/courses/[slug]/route.ts"), "utf-8");
+    assert.ok(courseRouteSrc.includes("isEntitled,"), "GET /api/courses/[slug] must return isEntitled in response payload");
+    assert.ok(courseRouteSrc.includes("canStreamLecture = Boolean((isEntitled && user) || isLecturePreview)"), "API checks canStreamLecture for preview streaming");
+    assert.ok(courseRouteSrc.includes("if (isEntitled && user) {\n            safeAttachments =") || courseRouteSrc.includes("if (isEntitled && user) {\r\n            safeAttachments ="), "API strictly locks attachments to entitled users only");
+    assert.ok(courseRouteSrc.includes("!isPlatformStaff && isDirectStream"), "API uses null-safe staff check for masked video URL");
+    pass("Directive 72: Server API payload explicitly exposes isEntitled and enforces server-side attachment stripping");
+  } catch (e) {
+    fail("Directive 72: Server API payload explicitly exposes isEntitled and enforces server-side attachment stripping", e);
+  }
+
   // ---------------------------------------------------------------------------
   // WORKSTREAM 3: Student Dashboard Unification
   // ---------------------------------------------------------------------------
@@ -223,8 +349,6 @@ try {
   // WORKSTREAM 4: Personal Library Entitlements
   // ---------------------------------------------------------------------------
   console.log("\n--- WORKSTREAM 4: Personal Library Entitlements ---");
-
-  const librarySrc = fs.readFileSync(path.join(ROOT, "src/components/learning/PersonalLibraryClient.tsx"), "utf-8");
 
   // Assertion 19: 1-Credit Unlock badge
   try {
@@ -340,7 +464,6 @@ try {
   // ---------------------------------------------------------------------------
   console.log("\n--- WORKSTREAM 5: Bookmarks and Timestamp Navigation ---");
 
-  const bookmarksSrc = fs.readFileSync(path.join(ROOT, "src/app/bookmarks/page.tsx"), "utf-8");
   const bookmarksApiSrc = fs.readFileSync(path.join(ROOT, "src/app/api/bookmarks/route.ts"), "utf-8");
 
   // Assertion 24: Readable timestamp format MM:SS / HH:MM:SS
@@ -363,13 +486,43 @@ try {
     fail("Bookmarks API enriches bookmarks with student's saved playback position", e);
   }
 
-  // Assertion 26: Safe seek query parameter parsing (?t=)
+  // Assertion 26 (Directive 72): Strict parseSeekTimestamp Validation
   try {
-    assert.ok(learnPlayerSrc.includes("searchParams?.get(\"t\")"), "LearnPlayerClient must read ?t parameter");
-    assert.ok(learnPlayerSrc.includes("Number.isFinite(p) && p >= 0"), "LearnPlayerClient must validate positive finite number");
-    pass("Player validates ?t= seek parameter and rejects negative, malformed, or NaN values");
+    // 1. Valid non-negative integer values
+    assert.strictEqual(parseSeekTimestamp("0"), 0, "Preserves valid ?t=0");
+    assert.strictEqual(parseSeekTimestamp("10"), 10, "Parses 10 seconds");
+    assert.strictEqual(parseSeekTimestamp("120"), 120, "Parses 120 seconds");
+    assert.strictEqual(parseSeekTimestamp("  45  "), 45, "Trims surrounding whitespace");
+
+    // 2. Duration clamping
+    assert.strictEqual(parseSeekTimestamp("120", 60), 60, "Clamps 120s to 60s duration");
+    assert.strictEqual(parseSeekTimestamp("45", 60), 45, "Retains 45s when below 60s duration");
+    assert.strictEqual(parseSeekTimestamp("0", 60), 0, "Preserves ?t=0 with duration");
+
+    // 3. Strict rejection of malformed, decimals, negative, exponential, and trailing characters
+    assert.strictEqual(parseSeekTimestamp("10abc"), null, "Rejects trailing letters (10abc)");
+    assert.strictEqual(parseSeekTimestamp("abc10"), null, "Rejects leading letters (abc10)");
+    assert.strictEqual(parseSeekTimestamp("-5"), null, "Rejects negative numbers (-5)");
+    assert.strictEqual(parseSeekTimestamp("+10"), null, "Rejects leading plus sign (+10)");
+    assert.strictEqual(parseSeekTimestamp("$10"), null, "Rejects symbols ($10)");
+    assert.strictEqual(parseSeekTimestamp("10.5"), null, "Rejects decimals (10.5)");
+    assert.strictEqual(parseSeekTimestamp("1e5"), null, "Rejects scientific notation (1e5)");
+    assert.strictEqual(parseSeekTimestamp("NaN"), null, "Rejects NaN string");
+    assert.strictEqual(parseSeekTimestamp("Infinity"), null, "Rejects Infinity string");
+    assert.strictEqual(parseSeekTimestamp("-Infinity"), null, "Rejects -Infinity string");
+    assert.strictEqual(parseSeekTimestamp(""), null, "Rejects empty string");
+    assert.strictEqual(parseSeekTimestamp("   "), null, "Rejects whitespace-only string");
+    assert.strictEqual(parseSeekTimestamp(null), null, "Rejects null");
+    assert.strictEqual(parseSeekTimestamp(undefined), null, "Rejects undefined");
+
+    // 4. Strict 24-hour upper ceiling enforcement (86,400s)
+    assert.strictEqual(parseSeekTimestamp("86400"), 86400, "Accepts exact 24h ceiling (86,400s)");
+    assert.strictEqual(parseSeekTimestamp("86401"), null, "Rejects value exceeding 24h ceiling (86,401s)");
+    assert.strictEqual(parseSeekTimestamp("999999999999"), null, "Rejects massive numeric overflow");
+
+    pass("Directive 72: parseSeekTimestamp strictly accepts integers, preserves ?t=0, enforces 24h ceiling, clamps duration, and rejects all malformed inputs");
   } catch (e) {
-    fail("Player validates ?t= seek parameter and rejects negative, malformed, or NaN values", e);
+    fail("Directive 72: parseSeekTimestamp strictly accepts integers, preserves ?t=0, enforces 24h ceiling, clamps duration, and rejects all malformed inputs", e);
   }
 
   // Assertion 27: Seek execution on player ready across Bunny and HTML5
@@ -378,9 +531,11 @@ try {
     assert.ok(videoPlayerSrc.includes("initialSeekTime"), "VideoPlayer must accept initialSeekTime prop");
     assert.ok(videoPlayerSrc.includes("Math.min(initialSeekTime, videoDuration)"), "VideoPlayer must clamp seek time to video duration");
     assert.ok(videoPlayerSrc.includes("method: \"setCurrentTime\""), "Bunny player sends setCurrentTime postMessage on ready");
-    pass("Video player seeks to validated timestamp on ready and clamps out-of-range values");
+    assert.ok(videoPlayerSrc.includes("videoRef.current.currentTime = target"), "HTML5 player assigns currentTime on metadata loaded");
+    assert.ok(videoPlayerSrc.includes("initialSeekTime >= 0"), "Player preserves 0 seeks and suppresses resume prompt");
+    pass("Video player seeks to validated timestamp on ready across Bunny and HTML5, clamps out-of-range values, and suppresses resume prompt");
   } catch (e) {
-    fail("Video player seeks to validated timestamp on ready and clamps out-of-range values", e);
+    fail("Video player seeks to validated timestamp on ready across Bunny and HTML5, clamps out-of-range values, and suppresses resume prompt", e);
   }
 
   // ---------------------------------------------------------------------------

@@ -119,6 +119,8 @@ export interface CourseData {
   allowanceCost?: number;
   accessSource?: string | null;
   accessExpiresAt?: string | Date | null;
+  access?: any;
+  isExpired?: boolean;
   membershipOptions?: any[];
   membershipAccessOptions?: any[];
   freeCoursesUsed?: number;

@@ -233,7 +233,10 @@ export async function GET(
         let returnedDefaultProvider: "bunny-embed" | null = null;
         let returnedHasBunnySource = false;
 
-        if (isEntitled && user) {
+        const isLecturePreview = Boolean((lecture as any).isPreview || (lecture as any).isFreePreview || (lecture as any).preview);
+        const canStreamLecture = Boolean((isEntitled && user) || isLecturePreview);
+
+        if (canStreamLecture) {
           // Detect authoritative video source availability (Bunny Stream exclusive)
           let bId = (lecture as any).bunnyVideoId;
           if (!bId && lecture.videoProvider === "bunny") {
@@ -256,12 +259,13 @@ export async function GET(
 
           const isDirectStream = lecture.videoProvider === "direct";
           maskedVideoUrl =
-            !isPlatformStaffRole(user.role) && isDirectStream
+            !isPlatformStaff && isDirectStream
               ? `/api/video/${lecture.id}`
               : lecture.videoUrl;
           maskedEmbedUrl = `/api/embed/${lecture.id}`;
 
-          safeAttachments = lecture.attachments.map((att) => ({
+          if (isEntitled && user) {
+            safeAttachments = lecture.attachments.map((att) => ({
             ...att,
             fileUrl: `/api/attachments/${att.id}`,
           }));
@@ -287,6 +291,7 @@ export async function GET(
               isDownloadable: assoc.isDownloadable,
               fileUrl: `/api/resources/${assoc.asset.id}/download`,
             }));
+          }
         }
 
         return {
@@ -307,6 +312,7 @@ export async function GET(
           duration: lecture.duration,
           sortOrder: lecture.sortOrder,
           status: lecture.status,
+          isPreview: isLecturePreview,
           attachments: safeAttachments,
           resources: safeResources,
           isBookmarked: bookmarkSet.has(lecture.id),
@@ -376,6 +382,7 @@ export async function GET(
           isRegionalOverride: access.isRegionalOverride,
           accessDurationDays: course.accessDurationDays,
           isEnrolled,
+          isEntitled,
           isFree: access.isFree,
           accessSource: access.accessSource,
           accessExpiresAt: access.accessExpiresAt,

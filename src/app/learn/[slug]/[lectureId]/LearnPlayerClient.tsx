@@ -34,6 +34,42 @@ import { useToast } from "@/components/ui/Toast";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import { formatMoney } from "@/lib/payments/regional";
 
+/**
+ * Strict numeric parser for ?t= seek parameter.
+ * - Accepts non-negative integers only (digits 0-9)
+ * - Rejects malformed strings, trailing chars ("10abc"), symbols ("+10", "$10"),
+ *   decimals ("10.5"), exponential notation ("1e5"), negative numbers ("-5"),
+ *   special values ("NaN", "Infinity")
+ * - Enforces a strict 24-hour upper ceiling (86,400 seconds)
+ * - Preserves valid 0 seeks (e.g., ?t=0)
+ * - Clamps accepted seek value to maxDurationSeconds when duration is known (> 0)
+ */
+export function parseSeekTimestamp(
+  raw?: string | null,
+  maxDurationSeconds?: number
+): number | null {
+  if (raw === undefined || raw === null) return null;
+  const trimmed = typeof raw === "string" ? raw.trim() : String(raw).trim();
+  if (!trimmed) return null;
+
+  // Strict digits-only pattern: no decimals, signs, exponents, or letters
+  if (!/^\d+$/.test(trimmed)) return null;
+
+  const parsed = parseInt(trimmed, 10);
+  if (!Number.isSafeInteger(parsed) || parsed < 0) return null;
+
+  // Enforce 24-hour ceiling (86,400 seconds)
+  const MAX_SEEK_CEILING = 86400;
+  if (parsed > MAX_SEEK_CEILING) return null;
+
+  // Clamp to known lecture duration if valid and positive
+  if (typeof maxDurationSeconds === "number" && maxDurationSeconds > 0) {
+    return Math.min(parsed, Math.floor(maxDurationSeconds));
+  }
+
+  return parsed;
+}
+
 interface LearnPlayerClientProps {
   slug: string;
   lectureId: string;
@@ -54,16 +90,8 @@ export function LearnPlayerClient({
   const isBookmarksEnabled = isFeatureEnabled("feature.bookmarks", true);
   const isNotesEnabled = isFeatureEnabled("feature.notes", true);
 
-  // Parse and safely validate ?t= timestamp seek parameter
+  // Raw ?t= timestamp seek parameter
   const rawT = searchParams?.get("t");
-  const targetSeekTime = useMemo(() => {
-    if (!rawT) return null;
-    const p = parseFloat(rawT);
-    if (!isNaN(p) && Number.isFinite(p) && p >= 0) {
-      return Math.floor(p);
-    }
-    return null;
-  }, [rawT]);
 
   const [course, setCourse] = useState<CourseData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -101,8 +129,18 @@ export function LearnPlayerClient({
     load();
   }, [slug]);
 
-  // Server-authoritative entitlement state
-  const isEntitled = Boolean(user && (course?.isEntitled || course?.isEnrolled));
+  // Server-authoritative entitlement check
+  // Access is strictly granted ONLY when the server confirms active access AND it has not expired.
+  // Stale enrollment flags or cached tokens never override server access decisions.
+  const isServerAccessGranted = Boolean(
+    (course as any)?.access !== undefined ? (course as any).access.hasAccess : (course?.isEntitled ?? false)
+  );
+  const isAccessExpired = Boolean(
+    (course as any)?.isExpired ||
+      (course as any)?.access?.isExpired ||
+      (course?.accessExpiresAt && new Date(course.accessExpiresAt) <= new Date())
+  );
+  const isEntitled = Boolean(user && isServerAccessGranted && !isAccessExpired);
 
   // Determine specific access / paywall state
   const accessState = useMemo(() => {
@@ -256,6 +294,27 @@ export function LearnPlayerClient({
     currentIndex !== -1 && currentIndex < flatLectures.length - 1
       ? flatLectures[currentIndex + 1].lecture
       : null;
+
+  // Parse and strictly validate ?t= timestamp seek parameter with duration clamping
+  const targetSeekTime = useMemo(() => {
+    return parseSeekTimestamp(rawT, currentLecture?.duration);
+  }, [rawT, currentLecture?.duration]);
+
+  // Free preview support: allow playback if the lecture is explicitly marked as preview
+  const isCurrentLecturePreview = Boolean(
+    currentLecture &&
+      ((currentLecture as any).isPreview ||
+        (currentLecture as any).isFreePreview ||
+        (currentLecture as any).preview)
+  );
+
+  const canPlayCurrentLecture = Boolean(
+    isEntitled ||
+      (isCurrentLecturePreview &&
+        (currentLecture?.videoUrl ||
+          currentLecture?.bunnyVideoId ||
+          currentLecture?.embedUrl))
+  );
 
   // Sync bookmark state
   useEffect(() => {
@@ -497,7 +556,7 @@ export function LearnPlayerClient({
           {/* Video Player Container (Permanent Cinema Stage) */}
           <div className="w-full p-0 sm:p-2 lg:p-4 2xl:p-6 flex justify-center bg-black/95 sm:bg-transparent">
             <div className="w-full max-w-[1440px] 2xl:max-w-[1600px] overflow-hidden rounded-none sm:rounded-2xl shadow-2xl bg-black">
-              {!isEntitled ? (
+              {!canPlayCurrentLecture ? (
                 /* Sovereign Amethyst Access-Required Screen / Paywall Overlay */
                 <div
                   data-testid="player-paywall-overlay"
