@@ -3611,3 +3611,41 @@ Tested and 100% verified against `src/app/learn/[slug]/[lectureId]/LearnPlayerCl
 - Master Rules 17 and 18 strictly enforced: Zero files deleted, zero Docker prunes executed, zero container restarts, zero database mutations.
 - Contabo production VPS `169.58.74.10` running `v1.28.1` remains completely untouched in healthy soak mode.
 - Standdown re-engaged awaiting Founder authorization on cleanup level selection.
+
+
+---
+
+## 106. Controlled Production Docker Build Cache Cleanup & Post-Cleanup Verification (Founder Directive 78A.2)
+
+### 1. Pre-Cleanup vs. Post-Cleanup Storage Metrics (`169.58.74.10`)
+- **Block Device (`/dev/sda1`)**:
+  * Used Storage: Decreased from **77 GiB (81% utilization)** down to **49 GiB (51% utilization)**.
+  * Available Free Headroom: Expanded from **20 GiB (19% free)** up to **48 GiB (49% free)** &rarr; **+28 GiB net storage recovered (+140% free space increase)**.
+  * Inodes Used: Decreased from 1,869,858 (15%) to 1,320,075 (11%) &rarr; **549,783 inodes freed**.
+- **Docker Engine Buildx Build Cache**:
+  * Total Cache: Reduced from **65.26 GB (255 records)** down to **34.67 GB (150 records)**.
+  * Pruned: **30.59 GB** of unreferenced, expired BuildKit layer snapshots older than 7 days (`until=168h`).
+  * Remaining Reclaimable Cache: 29.91 GB (layers < 7 days old).
+- **Docker Images & Volumes**:
+  * Images: Exactly 8.031 GB across 36 images (3 active, 33 inactive). 100% intact.
+  * Local Volumes: Exactly 2.786 GB across 55 volumes (4 active, 51 orphaned anonymous). 100% intact.
+  * Containers: 39.19 MB across 3 running containers. 100% intact.
+
+### 2. Execution Protocol & Safety Boundaries
+- Authorized Command: `docker builder prune --filter 'until=168h' -f`.
+- Strict Invariants Enforced: Zero broad prunes (`docker system prune`, `docker image prune`, `docker volume prune`, `docker builder prune -a`, `docker rmi`, `rm -rf`, `journalctl --vacuum-time`).
+- Affected Builder: `default*` (`docker` driver/endpoint, BuildKit v0.33.0).
+
+### 3. Production Health & Continuity Evidence
+- **Container Restarts**: Exactly **0 restarts** across `edclipse_web`, `edclipse_postgres`, and `edclipse_caddy`.
+- **Container IDs & Uptime**: Cryptographically identical IDs; monotonic uptime preserved (web running since 2026-11-05; postgres and caddy running since 2026-10-18).
+- **Application Ingress**: `curl` to `https://edclipse.com/` verified **HTTP Code: 200 OK**.
+- **PostgreSQL 16 Readiness**: Port 5432 accepting connections; strictly 21 migrations applied; 0 rolled back; buffer cache hit ratio **99.97%**; 0 ungranted locks.
+- **Caddy Reverse Proxy**: Configuration validated as 100% valid.
+- **Rollback Asset Availability**: `candidate-v1.28.0-a0f0d3f` and `candidate-v1.27.3-76dd4eb` verified present.
+- **Database Volumes & Backups**: `edclipse_postgres_data` intact; all 84 backup snapshots in `/home/edclipse/backups` and `edclipse-backups` intact.
+
+### 4. Operational Verdict & Governance
+- **Capacity Verdict**: Server disk constraint is fully resolved with **48 GiB free space (49% free headroom)**. No immediate further cleanup required.
+- **Staging Verdict**: Shared Contabo staging remains **NO-GO** due to Caddy port collision (80/443), zero swap memory, and SEC-07 interlock. Dedicated Hetzner CX33 VPS (< €0.15 rehearsal cost) remains the approved staging architecture.
+- **Master Rule 18**: Standdown re-engaged. Standing by for Founder Directive 78B.

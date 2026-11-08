@@ -7499,3 +7499,37 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Mainline HEAD Commit**: `00b9dcd`
 - **Status**: **PRODUCTION VPS DISK FORENSICS COMPLETE — 76.12 GB OF 77 GB CONFIRMED DOCKER STORAGE — 65.26 GB BUILD CACHE IDENTIFIED (60.50–63.75 GB RECLAIMABLE) — 51 ORPHANED VOLUMES (2.7 GB) & 3 OBSOLETE MIGRATION IMAGES (4.1 GB) CATALOGED — THREE CLEANUP FORECAST SCENARIOS PREPARED (CONSERVATIVE 17.2%, MODERATE 9.8%, MAXIMUM SAFE 5.6%) — ZERO PRODUCTION MUTATIONS (MASTER RULE 18 STRICTLY ENFORCED) — STANDDOWN AWAITING FOUNDER AUTHORIZATION**
+
+
+---
+
+### Phase 2.8 Motion 116: Controlled Production Docker Build Cache Cleanup & Post-Cleanup Verification (Founder Directive 78A.2)
+- **Scope & Objectives**: Fulfill Founder Directive 78A.2 under explicit Founder authorization for conservative Docker build cache cleanup, before-and-after empirical storage verification, container health inspection, and rollback/database asset protection on live Contabo production VPS `169.58.74.10` running `v1.28.1` under Master Rules 17 and 18:
+  1. Phase 1 — Pre-Cleanup Baseline Verification:
+     - Recorded `/dev/sda1` baseline: 96 GiB capacity, **77 GiB used (81% utilization)**, **20 GiB free (19% headroom)**; 1,869,858 inodes used (15%).
+     - Verified builder `default*` (docker driver, BuildKit v0.33.0). Confirmed zero active builds or compose operations.
+     - Confirmed build cache state: 255 records total (**65.26 GB**; 61.95 GB private, 3.305 GB shared; 60.50–63.75 GB reclaimable). Verified 218 records older than 7 days (~53.05 GB).
+     - Captured active container states: `edclipse_web` (`77a2b87c1ebe`), `edclipse_postgres` (`fc309567a489`), `edclipse_caddy` (`07ba1d11c44e`) — all running with 0 restarts.
+     - Verified rollback baselines (`candidate-v1.28.0-a0f0d3f`, `candidate-v1.27.3-76dd4eb`), volumes (`edclipse_postgres_data`, `edclipse_caddy_data`), and 84 backups intact.
+     - Live application HTTP check: `HTTP Code: 200 OK`.
+  2. Phase 2 — Controlled Cache Cleanup Execution:
+     - Authorized command: `docker builder prune --filter 'until=168h' -f`.
+     - Excluded broad commands: zero execution of `docker system prune`, `docker image prune`, `docker volume prune`, `docker builder prune -a`, `docker rmi`, or `rm -rf`.
+     - Targeted execution unlinked 105 expired, unreferenced BuildKit records older than 7 days.
+     - Pruned build cache reported by BuildKit: **30.59 GB**.
+  3. Phase 3 — Post-Cleanup Empirical Verification:
+     - **Host Filesystem Measurements**: `/dev/sda1` storage used dropped from **77 GiB (81%) down to 49 GiB (51%)**; free headroom expanded from **20 GiB to 48 GiB** (+28 GiB / +140% free space increase). Inodes decreased from 1,869,858 to 1,320,075 (**549,783 inodes freed**).
+     - **Docker Build Cache**: Dropped from **65.26 GB down to 34.67 GB** (150 records remain, 29.91 GB reclaimable).
+     - **Container Continuity**: Exactly **0 container restarts**. Container IDs and startedAt timestamps are identical across `edclipse_web`, `edclipse_postgres`, and `edclipse_caddy`.
+     - **PostgreSQL 16 Health**: Container running continuously, accepting connections on 5432; strictly 21 applied migrations; 0 rolled back; buffer cache hit ratio **99.97%**; 0 ungranted locks.
+     - **Caddy Ingress & App Health**: Configuration validated cleanly; `curl` via `edclipse.com` domain returned `HTTP Code: 200 OK`.
+     - **Protected Assets Intact**: Rollback images (`candidate-v1.28.0`, `candidate-v1.27.3`), database volume `edclipse_postgres_data`, TLS certificates `edclipse_caddy_data`, and all 84 backup snapshots verified 100% intact.
+  4. Strategic Recommendations & Boundaries:
+     - No immediate further cleanup required: 48 GiB free space provides ample operational headroom.
+     - Shared Contabo staging co-location remains **NO-GO** due to Caddy port collision (80/443), zero swap memory (OOM risk), and SEC-07 interlock. Dedicated Hetzner CX33 VPS (Option B) remains the approved staging architecture.
+     - Authored authoritative report: `EDCLIPSE_DIRECTIVE_78A2_CONSERVATIVE_CACHE_CLEANUP_REPORT.md`.
+     - Master Rule 18 standdown re-engaged.
+- **Target Surfaces**: Contabo VPS `169.58.74.10`, `EDCLIPSE_DIRECTIVE_78A2_CONSERVATIVE_CACHE_CLEANUP_REPORT.md`, `brain/`.
+- **Git Branch**: `main`
+- **Mainline HEAD Commit**: `73eb2ca`
+- **Status**: **CONSERVATIVE DOCKER BUILD CACHE CLEANUP SUCCESSFULLY EXECUTED — 30.59 GB BUILDKIT CACHE PRUNED — FILESYSTEM UTILIZATION DROPPED FROM 81% (77 GIB USED) TO 51% (49 GIB USED) — FREE SPACE EXPANDED FROM 20 GIB TO 48 GIB (+140%) — 549,783 INODES FREED — ZERO CONTAINER RESTARTS — ZERO DOWNTIME — 100% CONTINUOUS HTTP 200 OK — POSTGRESQL 16 99.97% HIT RATIO INTACT — ALL ROLLBACK IMAGES & BACKUPS PRESERVED — MASTER RULE 18 STANDDOWN RE-ENGAGED**

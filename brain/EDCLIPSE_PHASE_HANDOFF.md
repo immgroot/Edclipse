@@ -4108,3 +4108,33 @@ Under Founder Directive 78A.1, an empirical, non-destructive filesystem and Dock
    - Zero files deleted, zero Docker prunes executed, zero container restarts, zero database mutations.
    - Contabo VPS `169.58.74.10` remains completely untouched in healthy soak mode.
    - Standdown re-engaged awaiting Founder authorization on cleanup level selection.
+
+
+---
+
+## 114. Controlled Production Docker Build Cache Cleanup & Post-Cleanup Verification (Directive 78A.2)
+
+### Handover State & Objective
+Under Founder Directive 78A.2, a conservative, controlled Docker build cache cleanup targeting BuildKit records older than 7 days (`until=168h`) was executed and empirically verified on the Contabo production VPS `169.58.74.10` running `v1.28.1` under Master Rules 17 and 18.
+
+### Key Outcomes & Verification Metrics
+1. **Disk Headroom More Than Doubled**:
+   - Filesystem storage used dropped from **77 GiB (81%) down to 49 GiB (51%)**.
+   - Available free space expanded from **20 GiB up to 48 GiB** (+28 GiB net gain, +140% free space increase).
+   - Inodes freed: **549,783 inodes** (utilization dropped from 15% to 11%).
+2. **Build Cache Pruned Safely**:
+   - Total build cache reduced from **65.26 GB (255 records) down to 34.67 GB (150 records)**.
+   - Pruned: **30.59 GB** of expired unreferenced multistage build layers older than 7 days.
+   - Zero images, containers, volumes, database files, backups, or logs were deleted.
+3. **Zero Production Impact (100% Continuous)**:
+   - Exactly **0 container restarts** across `edclipse_web`, `edclipse_postgres`, and `edclipse_caddy`.
+   - Live HTTP ingress: **HTTP 200 OK** on `https://edclipse.com/`.
+   - PostgreSQL 16: Accepting connections, 21 migrations intact, 0 locks, 99.97% buffer cache hit ratio.
+   - Rollback images: `candidate-v1.28.0-a0f0d3f` and `candidate-v1.27.3-76dd4eb` verified present.
+   - Backups & volumes: `edclipse_postgres_data` and all 84 backup snapshots verified 100% intact.
+4. **Strategic Architecture Status**:
+   - While disk pressure on the Contabo VPS is resolved (48 GiB free), shared staging co-location remains **NO-GO** due to Caddy port collision (80/443), zero swap memory (OOM risk), and SEC-07 interlock.
+   - Dedicated Hetzner CX33 VPS (Option B, < €0.15 rehearsal cost) remains the approved staging deployment path.
+5. **Governance Standdown**:
+   - Authored authoritative report: `EDCLIPSE_DIRECTIVE_78A2_CONSERVATIVE_CACHE_CLEANUP_REPORT.md`.
+   - Master Rule 18 standdown strictly re-engaged. Awaiting Founder Directive 78B.
