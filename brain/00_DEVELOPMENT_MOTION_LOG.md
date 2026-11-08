@@ -7034,3 +7034,74 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **CodeRabbit Review**: Status: `completed` (0 Critical, 0 Major, 0 Minor, 0 inline comments, 0 unresolved threads)
 - **Pull Request**: [PR #55](https://github.com/immgroot/Edclipse/pull/55) (mergeable: `clean`, state: `open`)
 - **Status**: **PR #55 VERIFIED & READY FOR FOUNDER MERGE AUTHORIZATION — 267/267 GREEN — GITHUB ACTIONS CI SUCCESS — CODERABBIT 0 FINDINGS — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 2.8 Motion 106: PR #55 Final Entitlement and Timestamp Safety Review (Founder Directive 72)
+- **Scope & Objectives**: Fulfill Founder Directive 72 under limited Founder authorization for targeted remediation, testing, commit, and PR update on PR #55 (`feat/ui-phase-2-8-batch-3-learner-space-refinement`):
+  1. Server-Authoritative Entitlement Invariant: Investigated `Boolean(user && (course?.isEntitled || course?.isEnrolled))` in `src/app/learn/[slug]/[lectureId]/LearnPlayerClient.tsx`. Hardened entitlement logic into a multi-factor server-authoritative check:
+     ```typescript
+     const isServerAccessGranted = Boolean(
+       (course as any)?.access !== undefined ? (course as any).access.hasAccess : (course?.isEntitled ?? false)
+     );
+     const isAccessExpired = Boolean(
+       (course as any)?.isExpired ||
+         (course as any)?.access?.isExpired ||
+         (course?.accessExpiresAt && new Date(course.accessExpiresAt) <= new Date())
+     );
+     const isEntitled = Boolean(user && isServerAccessGranted && !isAccessExpired);
+     ```
+     Guaranteed that stale `isEnrolled: true` flags or cached tokens can NEVER override server-denied access (`access.hasAccess === false`).
+  2. Free Preview Isolation & Strict Resource Lockdown: Separated video playback from privileged curriculum entitlements:
+     ```typescript
+     const isCurrentLecturePreview = Boolean(
+       currentLecture &&
+         ((currentLecture as any).isPreview ||
+           (currentLecture as any).isFreePreview ||
+           (currentLecture as any).preview)
+     );
+     const canPlayCurrentLecture = Boolean(
+       isEntitled ||
+         (isCurrentLecturePreview &&
+           (currentLecture?.videoUrl ||
+             currentLecture?.bunnyVideoId ||
+             currentLecture?.embedUrl))
+     );
+     ```
+     When `canPlayCurrentLecture` is true, the video player renders. When false, the Sovereign Amethyst paywall overlay renders. Downloadable attachments, resources, and study notes remain strictly locked behind `!isEntitled`. Completion marking (`Mark Done`), bookmarking, and autoplay next remain strictly disabled when `!isEntitled`.
+  3. Direct Server API Hardening: Updated `src/app/api/courses/[slug]/route.ts`:
+     - Exposes `isEntitled` directly in the JSON response payload.
+     - Implements `canStreamLecture = Boolean((isEntitled && user) || isLecturePreview)` with null-safe staff checking (`!isPlatformStaff && isDirectStream`) allowing unauthenticated and unenrolled students to stream preview lectures.
+     - Strictly locks `safeAttachments` and `safeResources` to `if (isEntitled && user)`, guaranteeing unentitled students never receive attachment download URLs.
+     - Exposes `isPreview: isLecturePreview` on returned lecture objects.
+  4. Strict Numeric Timestamp Seek Parsing: Replaced permissive `parseFloat()` in `LearnPlayerClient.tsx` with exported `parseSeekTimestamp(raw?: string | null, maxDurationSeconds?: number): number | null`:
+     - Strictly validates non-negative integers via `/^\d+$/` regex.
+     - Enforces a 24-hour upper ceiling (86,400 seconds).
+     - Preserves valid `?t=0` seeks.
+     - Clamps accepted values to known lecture duration (`maxDurationSeconds`).
+     - Rejects malformed strings, trailing characters (`10abc`), symbols (`$10`, `+10`), decimals (`10.5`), exponential notation (`1e5`), negative numbers (`-5`), `NaN`, `Infinity`, and whitespace.
+  5. Type Contract Alignment: Added optional `access?: any` and `isExpired?: boolean` to `CourseData` in `src/lib/types.ts`.
+  6. Expanded Verification Battery: Expanded `tests/test_batch_3_learner_space_ui.ts` to 30 / 30 assertions (100% Green). Verified all regression suites:
+     - `tests/test_batch_3_learner_space_ui.ts`: 30 / 30 passed.
+     - `tests/test_phase_2_8_batch_3_learner_space_regression.ts`: 12 / 12 passed.
+     - `tests/test_middleware_routing_dec_025.ts`: 50 / 50 passed.
+     - `tests/test_dec_028_redemption_duration.ts`: 5 / 5 passed.
+     - `tests/test_dec_030_membership_allowances.ts`: 7 / 7 passed.
+     - `tests/test_batch_1_refinements.ts`: 109 / 109 passed.
+     - `tests/test_batch_2_storefront_ui.ts`: 25 / 25 passed.
+     - `tests/test_batch_3_playwright_e2e.ts`: 32 / 32 passed.
+     - `tsc --noEmit`: 0 errors.
+     - Cumulative: 270 / 270 assertions (100% Green).
+  7. Commit & Push: Committed `6f2d4eec554763ae26c40a88050b0eb51ff22e1d` and pushed to `origin/feat/ui-phase-2-8-batch-3-learner-space-refinement`. PR #55 updated cleanly (`mergeable: true`, `mergeable_state: clean`).
+  8. CI & Review Verification:
+     - GitHub Actions Run `42455019766` completed with status `completed`, conclusion `success` (100% Green across PostgreSQL 16 pipeline).
+     - CodeRabbit Review completed with 0 Critical, 0 Major, and 0 Minor findings, and 0 unresolved blocking review threads.
+  9. Governance & Master Rule 18 Standdown: Re-engaged. Zero production deployments, zero merges to `main`, zero VPS modifications (`169.58.74.10` untouched), zero database migrations. DEC-031 Sponsored Quests remain deferred. Awaiting Founder authorization before PR #55 merge.
+- **Target Surfaces**: `src/app/api/courses/[slug]/route.ts`, `src/app/learn/[slug]/[lectureId]/LearnPlayerClient.tsx`, `src/lib/types.ts`, `tests/test_batch_3_learner_space_ui.ts`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/01_UNIFIED_MASTER_ROADMAP.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`.
+- **Git Branch**: `feat/ui-phase-2-8-batch-3-learner-space-refinement` (tracked with `origin/feat/ui-phase-2-8-batch-3-learner-space-refinement`)
+- **Remediation Commit SHA**: `6f2d4eec554763ae26c40a88050b0eb51ff22e1d`
+- **GitHub Actions CI Run**: `42455019766` (status: `completed`, conclusion: `success`, 100% Green)
+- **CodeRabbit Review**: Status: `completed` (0 Critical, 0 Major, 0 Minor, 0 inline comments, 0 unresolved threads)
+- **Pull Request**: [PR #55](https://github.com/immgroot/Edclipse/pull/55) (mergeable: `clean`, state: `open`)
+- **Status**: **PR #55 HARDENED, TESTED & VERIFIED (6f2d4eec554763ae26c40a88050b0eb51ff22e1d) — 270/270 GREEN — GITHUB ACTIONS CI SUCCESS (RUN 42455019766) — CODERABBIT 0 FINDINGS — AWAITING FOUNDER MERGE AUTHORIZATION — MASTER RULE 18 STANDDOWN RE-ENGAGED**

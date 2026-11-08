@@ -3773,3 +3773,43 @@ Under Founder Directive 71, limited-scope founder authorization was executed to 
    - Zero production deployments, zero merges to `main`, zero database migrations.
    - DEC-031 Sponsored Quests remain deferred.
    - Master Rule 18 standdown re-engaged: awaiting explicit Founder authorization before merging PR #55.
+
+
+---
+
+## 104. PR #55 Entitlement & Timestamp Safety Verification Handover (Directive 72)
+
+### Handover State & Objective
+Under Founder Directive 72, targeted remediation, testing, commit, and PR update was executed for PR #55 (`feat/ui-phase-2-8-batch-3-learner-space-refinement`). The branch was updated with commit `6f2d4eec554763ae26c40a88050b0eb51ff22e1d` and pushed to `origin`.
+
+### Key Handover Outcomes
+1. **Server-Authoritative Entitlement**:
+   - Replaced permissive client entitlement check with authoritative multi-factor access check in `LearnPlayerClient.tsx`.
+   - Verified that stale `isEnrolled: true` flags or cached tokens never override server-denied access (`access.hasAccess === false`).
+   - Verified expired enrollments (`accessExpiresAt` in past or `access.isExpired: true`) and revoked/suspended states reliably block playback.
+   - Preserved free preview video streaming via `canPlayCurrentLecture` while strictly locking downloadable attachments, resources, notes, bookmarks, and completion tracking behind `!isEntitled`.
+2. **Direct API Hardening**:
+   - `/api/courses/[slug]/route.ts` updated to explicitly expose `isEntitled` in response payload.
+   - Enforced null-safe staff checking for masked video URLs (`!isPlatformStaff && isDirectStream`).
+   - Strictly locked attachments and downloadable resources behind `if (isEntitled && user)`.
+   - Added `isPreview: isLecturePreview` on returned lectures.
+3. **Strict Numeric Timestamp Seek Parsing**:
+   - Replaced `parseFloat()` with exported `parseSeekTimestamp()`.
+   - Strictly validates non-negative integers via `/^\d+$/`.
+   - Preserves valid `?t=0` seeks.
+   - Enforces 24-hour upper ceiling (86,400s) and clamps to lecture duration.
+   - Rejects malformed strings, trailing characters, symbols, decimals, exponential notation, negative numbers, `NaN`, `Infinity`, and whitespace.
+4. **Comprehensive Test Battery**:
+   - Total assertions: **270 / 270 passed (100% Green)** across 8 test suites, including 32 / 32 real Playwright headless Chromium browser assertions.
+   - TypeScript compiler (`tsc --noEmit`): **0 errors**.
+5. **PR #55 & CI Pipeline Status**:
+   - PR URL: [PR #55](https://github.com/immgroot/Edclipse/pull/55)
+   - Updated Head SHA: `6f2d4eec554763ae26c40a88050b0eb51ff22e1d`
+   - Mergeability: Clean (`mergeable: true`, `mergeable_state: clean`)
+   - GitHub Actions CI Run: `42455019766` (`Payments CI & PostgreSQL 16 Integration`) — **COMPLETED (success)** (100% Green across all 27 pipeline steps).
+   - CodeRabbit Automated Review: Completed with **0 Critical, 0 Major, 0 Minor issues**, 0 inline review comments, 0 unresolved blocking threads.
+6. **Current Invariants & Master Rule 18 Standdown**:
+   - Contabo VPS `169.58.74.10` untouched, running v1.28.1 (`057a296e74e93fb1d9edc090352f88bf2740d04b`).
+   - Zero production deployments, zero merges to `main`, zero database migrations.
+   - DEC-031 Sponsored Quests remain deferred.
+   - Master Rule 18 standdown re-engaged: awaiting explicit Founder authorization before merging PR #55.
