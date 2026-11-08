@@ -33,6 +33,7 @@ RUN npx prisma generate
 
 # Copy baseline schema DDL and staging orchestration scripts
 COPY scripts/baseline_schema.sql ./scripts/baseline_schema.sql
+COPY scripts/audit_migration_history_parity.cjs ./scripts/audit_migration_history_parity.cjs
 COPY scripts/init_staging_baseline.cjs ./scripts/init_staging_baseline.cjs
 COPY scripts/init_staging_db_marker.cjs ./scripts/init_staging_db_marker.cjs
 COPY scripts/setup_staging_database_roles.cjs ./scripts/setup_staging_database_roles.cjs
