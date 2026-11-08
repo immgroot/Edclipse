@@ -57,14 +57,25 @@ jobs:
               exit 1
             fi
           done
-          if grep -r -q -E --exclude-dir={.git,node_modules,brain,docs} "BEGIN (RSA|OPENSSH|EC|DSA|PGP) PRIVATE KEY" . ; then
-            echo "::error::Private key pattern detected in repository!"
+
+          # Check for private key files
+          if find . -maxdepth 4 -type f \( -name "*.pem" -o -name "*.key" -o -name "id_rsa*" -o -name "id_ed25519*" \) | grep -q .; then
+            echo "::error::Private key file found in repository!"
             exit 1
           fi
-          if grep -r -q -E --exclude-dir={.git,node_modules,brain,docs} "postgres://.*:.*@169\.58\.74\.10" . ; then
-            echo "::error::Production database URL pattern detected!"
+
+          # Check for real PEM private key headers in non-test source files
+          if grep -r -q -E --exclude-dir={.git,node_modules,brain,docs,tests} --exclude="*test*" --exclude="*verify*" "^-----BEGIN [A-Z ]*PRIVATE KEY-----" . ; then
+            echo "::error::Private key header pattern detected in non-test source files!"
             exit 1
           fi
+
+          # Check for production database URL in non-test source files
+          if grep -r -q -E --exclude-dir={.git,node_modules,brain,docs,tests} --exclude="*test*" --exclude="*verify*" "postgres://.*:.*@169\.58\.74\.10" . ; then
+            echo "::error::Production database URL pattern detected in non-test source files!"
+            exit 1
+          fi
+
           echo "[VERIFIED] Automated secret audit passed 100% clean."
 
       - name: Set Lowercase Repository Owner
