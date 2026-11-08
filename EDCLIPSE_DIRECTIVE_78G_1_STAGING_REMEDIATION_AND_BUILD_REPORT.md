@@ -192,6 +192,7 @@ All material defects identified in Directive 78G have been remediated, verified,
 - **Repository**: `immgroot/Edclipse`
 - **Branch**: `feat/directive-78g1-staging-remediation-and-build`
 - **Target Base**: `main`
+- **Pull Request**: [PR #57](https://github.com/immgroot/Edclipse/pull/57) (`https://github.com/immgroot/Edclipse/pull/57`)
 - **Scope**: Workstreams 1 through 6 remediation and off-host verification harness.
 
 In compliance with **Master Rule 18**, pull request merging, swapfile creation, DNS record addition, and staging container launch are **NOT AUTHORIZED** until the Founder explicitly reviews and approves this package.

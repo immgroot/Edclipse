@@ -3864,7 +3864,7 @@ Tested and 100% verified against `src/app/learn/[slug]/[lectureId]/LearnPlayerCl
 - **Disposable Container Test**: Clean execution of SEC-07 bootstrap, schema push (85 tables), role privilege configuration, 11 privilege separation assertions, and synthetic seeder (4 users, 2 courses, 2 lectures, 4 tiers - Zero PII).
 
 ### 3. Gated Pull Request & Master Rule 18 Standdown
-- Changes sealed on dedicated branch `feat/directive-78g1-staging-remediation-and-build` and submitted as Pull Request against `main`.
+- Changes sealed on dedicated branch `feat/directive-78g1-staging-remediation-and-build` and submitted as [PR #57](https://github.com/immgroot/Edclipse/pull/57) (`https://github.com/immgroot/Edclipse/pull/57`) against `main`.
 - Authoritative Report: `EDCLIPSE_DIRECTIVE_78G_1_STAGING_REMEDIATION_AND_BUILD_REPORT.md`.
 - **Engineering Verdict**: **CONDITIONAL GO FOR STAGING PROVISIONING**.
 - In strict adherence to **Master Rule 18**, PR merging, swapfile creation, Cloudflare DNS configuration, and staging bring-up stand down awaiting explicit Founder review.

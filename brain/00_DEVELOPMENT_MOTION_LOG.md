@@ -7734,5 +7734,6 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Target Surfaces**: `.github/workflows/build-and-test-staging.yml`, `Dockerfile.staging-tools`, `scripts/`, `Caddyfile.staging`, `docker-compose.staging.yml`, `EDCLIPSE_DIRECTIVE_78G_1_STAGING_REMEDIATION_AND_BUILD_REPORT.md`, `brain/`.
 - **Git Branch**: `feat/directive-78g1-staging-remediation-and-build`
 - **Head Commit**: `62c2c6d`
+- **PR Number**: [PR #57](https://github.com/immgroot/Edclipse/pull/57) (`https://github.com/immgroot/Edclipse/pull/57`)
 - **Status**: **`PR OPEN`**
 

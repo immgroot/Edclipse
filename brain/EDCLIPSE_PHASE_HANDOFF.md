@@ -4282,7 +4282,7 @@ Pursuant to **Founder Directive 78G.1**, Antigravity remediated all material def
    - Added `staging_tools` under `tools` profile, network aliases `staging_web` and `edclipse_staging_web`, hard cgroups (Web: 1.5 CPU / 1536M RAM, DB: 1.0 CPU / 1024M RAM), zero published DB ports. Validated cleanly via `docker compose config`.
 7. **Authoritative Report & Staging PR Gate**:
    - Authored authoritative report: `EDCLIPSE_DIRECTIVE_78G_1_STAGING_REMEDIATION_AND_BUILD_REPORT.md`.
-   - Gated Pull Request prepared on branch `feat/directive-78g1-staging-remediation-and-build` against `main`.
+   - Gated Pull Request submitted: [PR #57](https://github.com/immgroot/Edclipse/pull/57) (`https://github.com/immgroot/Edclipse/pull/57`) on branch `feat/directive-78g1-staging-remediation-and-build` against `main`.
    - Recommendation: **CONDITIONAL GO FOR STAGING PROVISIONING** (awaiting Cloudflare DNS A-Record and elevated swapfile command).
    - In accordance with **Master Rule 18**, pull request merging, swapfile creation, DNS configuration, and staging bring-up stand down awaiting explicit Founder review.
 
