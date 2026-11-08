@@ -222,6 +222,28 @@ ALL SEEDER & DATABASE IDENTITY SAFETY TESTS PASSED (100% SECURE).
 ```
 **Total Offline Test Count:** **112 Assertions Passing, 0 Failures.**
 
+### 6.1 Verified Off-Host GitHub Actions CI Build Receipt
+
+Both off-host workflows on branch `feat/directive-78g1-staging-remediation-and-build` (Commit `8501bc5`) executed to 100% completion with zero errors:
+
+| Workflow Pipeline | Run ID | Status | Conclusion | Key Verification |
+|---|---|:---:|:---:|---|
+| **Staging Stack CI & Off-Host Verification** | [42506031612](https://github.com/immgroot/Edclipse/actions/runs/42506031612) | completed | **SUCCESS** | All 21 steps passed (Reachable negative tests, zero mutation, 24 safety vectors, 58 parity checks, full-provisioning, web health check, and runtime secret inspection). |
+| **Payments CI & PostgreSQL 16 Integration** | [42506036706](https://github.com/immgroot/Edclipse/actions/runs/42506036706) | completed | **SUCCESS** | All 24 integration test batteries passed on clean PostgreSQL 16. |
+
+```
+=================================================================
+EDCLIPSE STAGING DOCKER STACK — IMMUTABLE BUILD RECEIPT
+=================================================================
+GitHub Actions Run:   https://github.com/immgroot/Edclipse/actions/runs/42506031612
+Frozen Source SHA:    803c4956e30efb86e0d0246a6d72c27d6a28a1a8
+Web Image Tag:        ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.1-803c495
+Web Image Digest:     sha256:efcb21757d68ee17a9cac073d2b0667fd79ac2b07c29d147a7ddd947a68bcaa5
+Tools Image Tag:      ghcr.io/immgroot/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495
+Tools Image Digest:   sha256:0a3476e6937adf9ad0e789aa95d8805f72860304520ac64cbd5119a06e9e7da1
+=================================================================
+```
+
 ---
 
 ## 7. Master Rules 17 & 18 Compliance & Final Standdown
