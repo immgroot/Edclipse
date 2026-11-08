@@ -72,6 +72,8 @@ services:
     image: postgres:16-alpine
     container_name: edclipse_staging_postgres
     restart: unless-stopped
+    env_file:
+      - .env.staging
     environment:
       POSTGRES_USER: ${STAGING_POSTGRES_USER:-edclipse_staging_user}
       POSTGRES_PASSWORD: ${STAGING_POSTGRES_PASSWORD:?Staging DB password required}

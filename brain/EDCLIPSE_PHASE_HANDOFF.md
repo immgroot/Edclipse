@@ -3987,3 +3987,24 @@ All staging artifacts were audited on disk and verified. The rollback procedure 
 5. **Provider Sizing & Pricing**: Confirmed Hetzner Cloud CX33 at €8.99/mo (€0 setup fee, ~€0.013/hr, maximum initial cost €8.99).
 6. **Scoped PR Prepared**: Branch `feat/staging-infrastructure-and-rehearsal-runbook` prepared with approved non-secret files and documentation. PR merge locked pending separate Founder authorization.
 7. **Strict Master Rule 18 Boundaries**: Zero VPS purchases, zero DNS mutations, zero staging deployments, zero production operations.
+
+---
+
+## 109. PR #56 Staging Infrastructure Security Remediation & Final Merge Readiness (Directive 76B)
+
+### Handover State & Objective
+Under Founder Directive 76B, targeted security remediations (SEC-01 through SEC-04), independent review validation, monotonic timer accounting, and living documentation updates were executed on branch `feat/staging-infrastructure-and-rehearsal-runbook` for PR #56 under strict Master Rules 17 and 18 governance.
+
+All 4 security issues identified in Directive 76B were remediated and verified locally:
+1. Rollback digest verification implemented via immutable `sha256:[a-f0-9]{64}` Docker Image IDs, with pre-check in daemon cache and post-check on running container image ID.
+2. Mutable fallback tags removed; missing baseline artifacts fail closed; rollback compose override enforces mandatory image parameter.
+3. Seeder hardened with 6-layer positive staging identity verification; 12/12 negative and positive vectors tested and passing.
+4. Compose environment handling unified with `env_file` on `staging_db` and mandatory `--env-file .env.staging` flag on all CLI commands.
+5. Monotonic wall-clock timer implemented for rollback 45-second timeout with millisecond-precision measurement.
+6. Offline validator updated to dynamically probe binaries and report `NOT EXECUTED` for missing host tools with exact Linux commands.
+
+### Key Handover Outcomes
+1. **Target PR:** [PR #56](https://github.com/immgroot/Edclipse/pull/56) on `immgroot/Edclipse`.
+2. **Local Regression Suite:** 12/12 seeder safety tests, 30/30 learner space UI tests, and 0 TypeScript errors.
+3. **Master Rule 18 Boundaries:** PR #56 merge, VPS purchasing, staging deployment, and production mutations remain strictly LOCKED pending Founder Directive 77.
+4. **Live Production Status:** Contabo host `169.58.74.10` running `v1.28.1` in healthy soak mode.

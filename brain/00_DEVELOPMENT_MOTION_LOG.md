@@ -7305,3 +7305,45 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `feat/staging-infrastructure-and-rehearsal-runbook`
 - **Base Commit**: `210c2c35792c3da27f5bd029fcdef056ac5c397b`
 - **Status**: **STAGING ARTIFACTS VERIFIED & AUDITED — ROLLBACK PROCEDURE HARDENED VIA IMMUTABLE DIGESTS — TIMESTAMP 8-VECTOR SUITE 100% TESTED — OFFLINE VALIDATION BATTERY 100% GREEN — PROVIDER SIZING & PRICING CONFIRMED — SCOPED PR PREPARED — AWAITING FOUNDER DIRECTIVE 76B FOR PROVISIONING — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 2.8 Motion 111: PR #56 Staging Infrastructure Security Remediation & Final Merge Readiness (Founder Directive 76B)
+- **Scope & Objectives**: Fulfill Founder Directive 76B under explicit Founder authorization for targeted code remediation, independent security review, local validation, PR #56 branch update, and living documentation synchronization under Master Rules 17 and 18:
+  1. SEC-01 & SEC-02 Hardened Rollback via Immutable Image IDs:
+     - Hardened `scripts/rollback_staging.sh` to strictly mandate and validate an immutable Docker Image ID (`sha256:[a-f0-9]{64}`) from `/opt/edclipse-staging/baseline_image_id.txt` or `STAGING_BASELINE_IMAGE_ID`.
+     - Validates image presence in local Docker daemon cache before container recreation (`docker image inspect`).
+     - Recreates container via `docker-compose.staging.rollback.yml` with parameter override.
+     - Performs post-rollback verification: queries `ACTUAL_CONTAINER_IMAGE_ID=$(docker inspect --format='{{.Image}}' edclipse_staging_web)` and asserts strict equality with expected baseline image ID (fails closed with exit code 1 on mismatch).
+     - Completely eliminated mutable fallback tag `edclipse-web:candidate-v1.28.1-057a296`. Missing, unreadable, or malformed baseline ID files immediately fail closed.
+     - Hardened `docker-compose.staging.rollback.yml` with mandatory parameter assertion: `image: ${STAGING_ROLLBACK_IMAGE:?Staging rollback image ID must be provided}`.
+     - Replaced flawed loop counter (`sleep 0.5` + `ELAPSED=$((ELAPSED+1))`) with true monotonic wall-clock elapsed timing (`NOW=$(date +%s); ELAPSED=$((NOW - LOOP_START))`), guaranteeing exact 45-second timeout and millisecond-precision switchover measurement without pre-assumed numbers.
+  2. SEC-03 Positive Staging Identity Verification in Seeder:
+     - Rewrote `scripts/seed_staging_data.cjs` to eliminate brittle negative pattern matching (`!includes('169.58.74.10')`).
+     - Implemented 6-layer Positive Staging Identity Verification:
+       * Layer 1: Requires `process.env.EDCLIPSE_ENVIRONMENT === 'staging'`.
+       * Layer 2: Requires `process.env.STAGING_ALLOW_SEED === 'true'`.
+       * Layer 3: Whitelist validates database host (`staging_db`, `localhost`, `127.0.0.1`).
+       * Layer 4: Whitelist validates database name (`edclipse_staging_db`, `edclipse_staging_test`).
+       * Layer 5: Queries live database engine (`SELECT current_database()`) and asserts match against approved staging names.
+       * Layer 6: Creates and verifies dedicated marker table `_edclipse_environment_marker` with `environment = 'staging'` (fails closed on non-staging marker).
+     - Authored and executed `tests/test_seeder_safety.cjs` testing 12 negative and positive vectors. Result: 12/12 PASS (100% Green).
+  3. SEC-04 Docker Compose Environment Variable Handling:
+     - Updated `docker-compose.staging.yml` to include `env_file: - .env.staging` in `staging_db` service definition as well.
+     - Enforced explicit `--env-file .env.staging` on all Docker Compose commands across scripts and runbooks to guarantee compose file variable interpolation (e.g. `${STAGING_POSTGRES_PASSWORD}`).
+     - Updated `.env.staging.template` with required environment markers, comments, and Bunny Stream staging placeholders.
+  4. Part C Staging Configuration Validator:
+     - Rewrote `scripts/validate_staging_offline.cjs` to dynamically probe local binary availability.
+     - Accurately reports missing Windows binaries (Docker, Caddy, Bash) as `NOT EXECUTED` with exact reproducible Linux VPS commands, rather than simulating pass status.
+     - Executed all 6 in-process validations with 100% PASS (environment completeness, network/port isolation, secret sanitization, seeder safety, rollback hardening, zero production refs).
+  5. Bunny Stream Staging Asset Strategy:
+     - Formulated staging video asset isolation strategy using dedicated dummy identifiers (`BUNNY_STAGING_PREVIEW_GUID` and `BUNNY_STAGING_PROTECTED_GUID`) or isolated test library.
+     - Zero mutation or deletion of production Bunny Stream video assets.
+     - Documented safe fail-closed fallback when optional Bunny API keys are omitted in staging.
+  6. Living Documentation & Runbook Updates:
+     - Updated `EDCLIPSE_V1_29_0_STAGING_ARCHITECTURE_AND_REHEARSAL_RUNBOOK.md` (workspace root and `brain/`) for WS3, WS4, WS6, and WS10.
+     - Master Rules 17 and 18 strictly enforced. PR #56 merge remains LOCKED. VPS purchase/provisioning remains LOCKED. Production Contabo host `169.58.74.10` remains untouched in healthy soak mode. DEC-031 Sponsored Quests strictly remain DEFERRED.
+- **Target Surfaces**: `scripts/rollback_staging.sh`, `docker-compose.staging.rollback.yml`, `scripts/seed_staging_data.cjs`, `tests/test_seeder_safety.cjs`, `docker-compose.staging.yml`, `.env.staging.template`, `scripts/validate_staging_offline.cjs`, `EDCLIPSE_V1_29_0_STAGING_ARCHITECTURE_AND_REHEARSAL_RUNBOOK.md`, `brain/`.
+- **Git Branch**: `feat/staging-infrastructure-and-rehearsal-runbook`
+- **Base Mainline Commit**: `210c2c35792c3da27f5bd029fcdef056ac5c397b`
+- **Status**: **STAGING INFRASTRUCTURE SECURITY REMEDIATION COMPLETE (SEC-01 TO SEC-04) — ROLLBACK DIGEST & MONOTONIC TIMER VERIFIED — SEEDER POSITIVE IDENTITY BATTERY 12/12 PASS — VALIDATOR REAL BINARY PROBING IMPLEMENTED — PR #56 UPDATED & READY FOR REVIEW — AWAITING FOUNDER DIRECTIVE 77 FOR MERGE & PROVISIONING — MASTER RULE 18 STANDDOWN RE-ENGAGED**

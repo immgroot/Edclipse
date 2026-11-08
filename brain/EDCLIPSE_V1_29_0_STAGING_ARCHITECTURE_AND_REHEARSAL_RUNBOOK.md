@@ -235,60 +235,65 @@ flowchart TD
 ---
 
 ### Workstream 3 (WS3) — Database Setup & Synthetic Seeding
-- **Objective:** Initialize the containerized PostgreSQL 16 database, run Prisma migrations to establish the schema, and seed synthetic non-PII test fixtures.
+- **Objective:** Initialize the containerized PostgreSQL 16 database, run Prisma migrations to establish the schema, and seed synthetic non-PII test fixtures using SEC-03 positive identity verification.
 - **Prerequisites:** `docker-compose.staging.yml` and `.env.staging` staged in `/opt/edclipse-staging/`.
 - **Executable Procedure:**
   ```bash
   cd /opt/edclipse-staging
   
   # 1. Start staging PostgreSQL container
-  docker compose -f docker-compose.staging.yml up -d staging_db
+  docker compose --env-file .env.staging -f docker-compose.staging.yml up -d staging_db
   
   # 2. Await PostgreSQL container healthy state
-  docker compose -f docker-compose.staging.yml exec staging_db pg_isready -U edclipse_staging_user -d edclipse_staging_db
+  docker compose --env-file .env.staging -f docker-compose.staging.yml exec staging_db pg_isready -U edclipse_staging_user -d edclipse_staging_db
   
   # 3. Apply Prisma migrations to the isolated staging database
-  docker compose -f docker-compose.staging.yml run --rm staging_web npx prisma migrate deploy
+  docker compose --env-file .env.staging -f docker-compose.staging.yml run --rm staging_web npx prisma migrate deploy
   
   # 4. Verify migration state
-  docker compose -f docker-compose.staging.yml run --rm staging_web npx prisma migrate status
+  docker compose --env-file .env.staging -f docker-compose.staging.yml run --rm staging_web npx prisma migrate status
   
-  # 5. Execute synthetic data seeder
-  docker compose -f docker-compose.staging.yml run --rm staging_web node scripts/seed_staging_data.cjs
+  # 5. Execute synthetic data seeder (enforces positive staging identity)
+  docker compose --env-file .env.staging -f docker-compose.staging.yml run --rm staging_web node scripts/seed_staging_data.cjs
   
   # 6. Audit database table counts
-  docker compose -f docker-compose.staging.yml exec staging_db psql -U edclipse_staging_user -d edclipse_staging_db -c "SELECT COUNT(*) FROM \"User\"; SELECT COUNT(*) FROM \"Course\"; SELECT COUNT(*) FROM \"Lecture\";"
+  docker compose --env-file .env.staging -f docker-compose.staging.yml exec staging_db psql -U edclipse_staging_user -d edclipse_staging_db -c "SELECT COUNT(*) FROM \"User\"; SELECT COUNT(*) FROM \"Course\"; SELECT COUNT(*) FROM \"Lecture\"; SELECT * FROM \"_edclipse_environment_marker\";"
   ```
+- **Positive Staging Identity Verification (SEC-03):**
+  - Requires `EDCLIPSE_ENVIRONMENT === 'staging'` and `STAGING_ALLOW_SEED === 'true'`.
+  - Whitelist validates database host (`staging_db`, `localhost`, `127.0.0.1`) and database name (`edclipse_staging_db`, `edclipse_staging_test`).
+  - Queries live engine `SELECT current_database()` and creates/validates dedicated `_edclipse_environment_marker` table.
+  - Strictly fails closed if any check fails, preventing accidental execution against production.
 - **Expected Results:** `prisma migrate status` reports "Database schema is up to date"; seeder populates 4 synthetic users, 2 courses, 2 lectures, and 4 tiers; zero connection to production host `169.58.74.10`.
-- **Failure Conditions:** Migration error; connection to wrong database host; foreign key violation during seeding.
-- **Evidence Requirements:** Output of `prisma migrate status` and synthetic row count table.
-
+- **Failure Conditions:** Migration error; connection to wrong database host; foreign key violation during seeding; seeder identity check failure.
+- **Evidence Requirements:** Output of `prisma migrate status`, synthetic row count table, and `_edclipse_environment_marker` verification.
 ---
 
 ### Workstream 4 (WS4) — Web Application & HTTPS Deployment
 - **Objective:** Deploy the web application container and Caddy reverse proxy; acquire automatic TLS certificate for `staging.edclipse.com`.
-- **Prerequisites:** DNS A record for `staging.edclipse.com` propagated to the staging VPS IPv4; WS3 database operational.
+- **Prerequisites:** DNS A record for `staging.edclipse.com` propagated to the staging VPS IPv4; WS3 database operational; `.env.staging` present.
 - **Executable Procedure:**
   ```bash
   cd /opt/edclipse-staging
   
-  # 1. Launch staging web and Caddy containers
-  docker compose -f docker-compose.staging.yml up -d staging_web staging_caddy
+  # 1. Launch staging web and Caddy containers (explicit --env-file for compose interpolation)
+  docker compose --env-file .env.staging -f docker-compose.staging.yml up -d staging_web staging_caddy
   
   # 2. Monitor startup logs
-  docker compose -f docker-compose.staging.yml logs -f staging_web &
+  docker compose --env-file .env.staging -f docker-compose.staging.yml logs -f staging_web &
   sleep 15; kill %1
   
   # 3. Probe internal healthcheck
-  docker compose -f docker-compose.staging.yml exec staging_web wget -qO- http://127.0.0.1:3000/api/health
+  docker compose --env-file .env.staging -f docker-compose.staging.yml exec staging_web wget -qO- http://127.0.0.1:3000/api/health
   
   # 4. Probe external HTTPS endpoint
   curl -Iv https://staging.edclipse.com/api/health
   ```
+- **Docker Compose Environment Invariant (SEC-04):**
+  - Passing `--env-file .env.staging` explicitly to all `docker compose` commands guarantees environment variables (e.g. `${STAGING_POSTGRES_PASSWORD}`) interpolate into service definitions, while `env_file: - .env.staging` populates container runtimes.
 - **Expected Results:** HTTP 200 OK returned on both internal and external probes; Caddy provisions valid Let's Encrypt TLS certificate; `X-Environment: staging` header present.
 - **Failure Conditions:** Caddy ACME challenge failure (DNS mismatch); Next.js container crashing or timing out on healthcheck.
 - **Evidence Requirements:** Output of `curl -Iv https://staging.edclipse.com/api/health` showing valid certificate and headers.
-
 ---
 
 ### Workstream 5 (WS5) — Authentication & Role Verification
@@ -328,6 +333,10 @@ flowchart TD
 ### Workstream 6 (WS6) — Learning Space & Bunny Playback Verification
 - **Objective:** Verify the Batch 3 learning space refinements on staging: CourseOverviewClient, Free Preview streaming, Server-Authoritative Entitlement gating, paywall overlay, drifting watermark rendering, and strict timestamp seeking (`?t=`).
 - **Prerequisites:** WS5 authenticated student session; synthetic course and lectures.
+- **Bunny Stream Staging Asset Strategy:**
+  - Dedicated staging video identifiers (`BUNNY_STAGING_PREVIEW_GUID` and `BUNNY_STAGING_PROTECTED_GUID`) isolate staging playback from production assets.
+  - Staging tests operate strictly against non-production video GUIDs or an isolated test library. Under zero circumstances are production video assets mutated or deleted.
+  - When optional Bunny API credentials are intentionally omitted during staging rehearsal, the API safely handles missing tokens without crashing, maintaining strict fail-closed gating on protected lectures.
 - **Executable Procedure:**
   ```bash
   # 1. Request course overview
@@ -337,7 +346,7 @@ flowchart TD
   curl -s -b /tmp/student_cookie.txt https://staging.edclipse.com/api/courses/staging-course-web-dev | grep -q "module-1-introduction" && echo "PASS: Preview lecture present"
   
   # 3. Verify video stream credentials returned for Free Preview
-  # (Must return signed Bunny Stream token for preview lecture)
+  # (Returns signed Bunny Stream token for preview lecture if configured, or clean preview metadata)
   
   # 4. Request Protected lecture (Lecture 2) without course purchase
   # Must return isEntitled: false, withholding signed playback token and attachments
@@ -349,7 +358,6 @@ flowchart TD
 - **Expected Results:** Free preview accessible; protected lecture paywalled; watermark parameters conform to Sovereign Amethyst specification; timestamp seeks cleanly.
 - **Failure Conditions:** Protected lecture leaking signed Bunny video token; watermark exposing student email or internal database UUID.
 - **Evidence Requirements:** JSON payloads of `/api/courses/staging-course-web-dev` for preview vs protected lectures.
-
 ---
 
 ### Workstream 7 (WS7) — Payment & Membership Sandbox Rehearsal
@@ -471,8 +479,8 @@ flowchart TD
 ---
 
 ### Workstream 10 (WS10) — Cutover & Rollback Simulation
-- **Objective:** Simulate an operational release deployment, trigger an emergency rollback using immutable image digests, measure exact switchover durations, and verify zero data corruption.
-- **Prerequisites:** WS1–WS9 complete and passing; baseline image digest recorded in `/opt/edclipse-staging/baseline_image_digest.txt`.
+- **Objective:** Simulate an operational release deployment, trigger an emergency rollback using immutable Docker Image IDs, measure exact switchover durations with monotonic wall-clock timing, and verify zero data corruption.
+- **Prerequisites:** WS1–WS9 complete and passing; baseline image ID recorded in `/opt/edclipse-staging/baseline_image_id.txt`.
 - **Executable Procedure:**
   ```bash
   cd /opt/edclipse-staging
@@ -480,22 +488,27 @@ flowchart TD
   # 1. Assert pre-rollback baseline health
   curl -s -f http://127.0.0.1:3000/api/health > /dev/null || { echo "ERROR: Service unhealthy before test"; exit 1; }
   
-  # 2. Record pre-rollback baseline image digest
-  docker inspect --format='{{.Image}}' edclipse_staging_web > /opt/edclipse-staging/baseline_image_digest.txt
-  echo "Recorded baseline image digest: $(cat /opt/edclipse-staging/baseline_image_digest.txt)"
+  # 2. Record pre-rollback baseline immutable Docker Image ID (sha256:<64 hex chars>)
+  docker inspect --format='{{.Image}}' edclipse_staging_web > /opt/edclipse-staging/baseline_image_id.txt
+  EXPECTED_BASELINE=$(cat /opt/edclipse-staging/baseline_image_id.txt)
+  echo "Recorded baseline immutable image ID: ${EXPECTED_BASELINE}"
   
   # 3. Simulate deploying an unviable candidate revision (v1.29.1-simulated-fault)
   docker tag edclipse-web:staging-v1.29.0-rc.1-803c495 edclipse-web:simulated-fault
-  STAGING_WEB_IMAGE=edclipse-web:simulated-fault docker compose -f docker-compose.staging.yml up -d --no-deps --force-recreate staging_web
+  STAGING_WEB_IMAGE=edclipse-web:simulated-fault docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --no-deps --force-recreate staging_web
   
   # 4. Trigger explicit immutable rollback via script
-  # Uses docker-compose.staging.rollback.yml to explicitly override staging_web image to baseline digest
+  # Uses docker-compose.staging.rollback.yml to explicitly override staging_web image to baseline ID
+  # Enforces SEC-01 image ID validation, SEC-02 zero mutable fallbacks, and monotonic wall-clock timing
   bash /opt/edclipse-staging/scripts/rollback_staging.sh
   ```
-- **Expected Results:** Switchover completes cleanly; running container image matches recorded baseline digest (`baseline_image_digest.txt`); container returns HTTP 200 OK; measured rollback duration recorded (millisecond precision); zero database schema rollback or corruption.
+- **Hardened Rollback Invariants (SEC-01, SEC-02 & Part B):**
+  - **SEC-01 (Digest Verification):** Reads `/opt/edclipse-staging/baseline_image_id.txt`, validates format `sha256:[a-f0-9]{64}`, pre-inspects daemon cache, and verifies `ACTUAL_CONTAINER_IMAGE_ID=$(docker inspect --format='{{.Image}}' edclipse_staging_web)` strictly equals `EXPECTED_IMAGE_ID` post-rollback.
+  - **SEC-02 (Zero Mutable Fallbacks):** Completely eliminates mutable image tag fallbacks. Missing, unreadable, or malformed baseline ID files immediately fail closed.
+  - **Part B (Monotonic Elapsed Time Accounting):** Measures real elapsed wall-clock seconds (`NOW=$(date +%s); ELAPSED=$((NOW - LOOP_START))`), guaranteeing the 45-second timeout is accurate without arbitrary interval math. Switchover duration is logged with millisecond precision.
+- **Expected Results:** Switchover completes cleanly; running container image matches recorded baseline ID (`baseline_image_id.txt`); container returns HTTP 200 OK; measured rollback duration recorded (millisecond precision); zero database schema rollback or corruption.
 - **Failure Conditions:** Rollback fails to restore HTTP 200 within 45 seconds; container running unexpected image ID; database inconsistency.
-- **Evidence Requirements:** Exact millisecond-precision timestamps and measured switchover duration log from `rollback_staging.sh`.
-
+- **Evidence Requirements:** Exact millisecond-precision timestamps, measured switchover duration log, and `docker inspect` image ID verification output from `rollback_staging.sh`.
 ---
 
 ## 5. Critical Release Safety Gates (Pre-Execution Checklist)
@@ -512,7 +525,7 @@ Before issuing Founder Directive 76B to execute any remote infrastructure comman
 [ ] GATE 7: Staging Discord webhook configured to isolated staging channel (zero prod alert pollution).
 [ ] GATE 8: Independent review fallback confirmed (0 Critical, 0 Major security findings).
 [ ] GATE 9: Production host 169.58.74.10 confirmed untouched and in healthy soak mode.
-[ ] GATE 10: Explicit rollback mechanism verified via immutable image digests (no pre-assumed duration).
+[ ] GATE 10: Explicit rollback mechanism verified via immutable image IDs (SEC-01, SEC-02, monotonic timing; zero mutable tag fallbacks).
 [ ] GATE 11: Master Rule 18 standdown re-engaged pending explicit Founder execution directive.
 ```
 
@@ -520,7 +533,7 @@ Before issuing Founder Directive 76B to execute any remote infrastructure comman
 
 ## 6. Living Documentation Commit & Directive 76 Action Items
 
-### 6.1 Authorized Actions Requiring Explicit Founder Approval under Directive 76B:
+### 6.1 Authorized Actions Requiring Explicit Founder Approval under Directive 77:
 1. **VPS Purchase & Provisioning:** Authorize creating the Hetzner CX33 instance (€8.99/mo, $0 setup, hourly) or Contabo Cloud VPS 1 instance.
 2. **DNS Configuration:** Authorize adding DNS A record for `staging.edclipse.com` in Cloudflare / authoritative DNS.
 3. **Staging Execution:** Authorize running WS1 through WS10 on the newly provisioned staging host.

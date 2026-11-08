@@ -3443,3 +3443,27 @@ Tested and 100% verified against `src/app/learn/[slug]/[lectureId]/LearnPlayerCl
 - Staged and committed only approved non-secret configuration, scripts, and documentation.
 - Pushed to `origin` and opened PR against `main`.
 - Merge strictly locked pending separate Founder authorization.
+
+---
+
+## 101. PR #56 Staging Infrastructure Security Remediation & Final Merge Readiness (Founder Directive 76B)
+
+### 1. Security Remediation Summary (SEC-01 through SEC-04)
+- **SEC-01 (Rollback Digest Verification - MAJOR):** `scripts/rollback_staging.sh` enforces reading an immutable Docker Image ID (`sha256:[a-f0-9]{64}`) from `/opt/edclipse-staging/baseline_image_id.txt`. Pre-validates image presence in local Docker daemon via `docker image inspect`, recreates container via `docker-compose.staging.rollback.yml`, and asserts that `docker inspect --format='{{.Image}}' edclipse_staging_web` strictly matches the expected ID.
+- **SEC-02 (Removal of Mutable Fallbacks - MINOR):** Completely removed mutable fallback `edclipse-web:candidate-v1.28.1-057a296`. Missing, malformed, or unreadable baseline ID files immediately trigger fatal errors and fail closed. Rollback compose override enforces mandatory parameter via `${STAGING_ROLLBACK_IMAGE:?Staging rollback image ID must be provided}`.
+- **SEC-03 (Seeder Positive Staging Identity - MAJOR):** Completely rewrote `scripts/seed_staging_data.cjs` to eliminate brittle negative pattern matching. Enforces multi-layer positive identity verification: `EDCLIPSE_ENVIRONMENT === 'staging'`, `STAGING_ALLOW_SEED === 'true'`, whitelisted hosts (`staging_db`, `localhost`, `127.0.0.1`), whitelisted databases (`edclipse_staging_db`, `edclipse_staging_test`), live engine query `SELECT current_database()`, and dedicated table marker `_edclipse_environment_marker`. Tested across 12 vectors in `tests/test_seeder_safety.cjs` (12/12 PASS).
+- **SEC-04 (Compose Environment Handling - MINOR):** Added `env_file: - .env.staging` to `staging_db` service. Enforced explicit `--env-file .env.staging` across all Docker Compose deployment and management commands.
+- **Part B (Monotonic Rollback Timeout):** Replaced non-monotonic loop counter with real wall-clock elapsed timing (`NOW=$(date +%s); ELAPSED=$((NOW - LOOP_START))`), guaranteeing exact 45-second timeout and millisecond-precision switchover measurement.
+
+### 2. Validation & Test Battery Execution
+- **Seeder Safety Battery:** `node tests/test_seeder_safety.cjs` -> **12 / 12 PASS (100% Green)**.
+- **Offline Configuration Validator:** `node scripts/validate_staging_offline.cjs` -> **100% Safe**. Accurately marks missing Windows binaries as `NOT EXECUTED` with exact Linux commands; all 6 in-process checks pass.
+- **Learner Space UI Regression Battery:** `npx tsx tests/test_batch_3_learner_space_ui.ts` -> **30 / 30 PASS (100% Green)**.
+- **TypeScript Compilation:** `npx tsc --noEmit` -> **0 errors (100% Clean)**.
+
+### 3. Governance & Release Invariants
+- Master Rules 17 and 18 strictly enforced.
+- PR #56 merge remains **LOCKED**.
+- VPS purchase and provisioning remain **LOCKED**.
+- Production host `169.58.74.10` remains untouched in healthy soak mode.
+- DEC-031 Sponsored Quests strictly remain **DEFERRED**.
