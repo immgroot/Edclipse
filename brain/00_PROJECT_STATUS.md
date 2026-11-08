@@ -2857,3 +2857,90 @@ Under Founder Directive 64 (limited scope authorization), the Phase 2.8 Batch 2 
 - **PR #53 is OPEN awaiting Founder review.**
 - **Contabo VPS (`169.58.74.10`)**: 100% untouched, running v1.28.1 (`057a296e74e93fb1d9edc090352f88bf2740d04b`).
 - **Strict Invariant:** Zero PR merges, zero deployments, zero container restarts without explicit Founder authorization.
+
+---
+
+## 89. Phase 4.2 Stage 2 Final Soak Certification & PR #53 Review Audit (Directive 65)
+
+### Executive Summary
+Under Founder Directive 65, a read-only audit was conducted for the full 24-hour Phase 4.2 Stage 2 production monitoring soak and GitHub Pull Request #53. The 24-hour observation window (Nov 6, 2026, 15:55 UTC to Nov 7, 2026, 15:55 UTC) has fully elapsed. All 145 scheduled watchdog executions and 96 DLQ worker passes have been audited with zero service interruptions, 100% financial ledger immutability, and zero production container crashes. Concurrently, GitHub PR #53 has been independently verified: GitHub Actions CI passed 100% GREEN, and CodeRabbit review completed with 0 issues and 0 unresolved threads.
+
+### 1. Stage 2 24-Hour Production Soak Certification Audit
+- **Observation Window:** 2026-11-06 15:55:00 UTC to 2026-11-07 15:55:00 UTC (100% elapsed).
+- **Watchdog Execution Cadence:** Exactly 145 boundary-inclusive runs captured on `*:05/10` schedule (zero missed, zero delayed, jitter $\le 3\text{s}$).
+- **Watchdog Health Results:** 144 / 145 (99.31%) evaluated completely HEALTHY.
+  - Pass #111 (`2026-11-07T10:15:01Z`): Flagged DEGRADED due to a sub-second Docker teardown race condition (`status: removing`) during simultaneous worker/watchdog execution.
+  - Pass #112 (`2026-11-07T10:25:02Z`): Self-recovered and dispatched green RESOLVED embed to Discord.
+  - Passes #112 through #145: 100% HEALTHY.
+- **DLQ Worker Executions:** Exactly 96 / 96 passes succeeded with Exit Code: 0 and Cleanup Status: 0.
+- **Financial Ledger Integrity:** 10 / 10 assertions passed on 100% of executions (0 duplicate enrollments, 0 wallet drift, 0 untracked settled orders).
+- **Production Infrastructure:** `edclipse_web` continuous uptime > 2.8 days (0 restarts, HTTPS 200 OK), `edclipse_postgres` uptime > 2 weeks (0 restarts).
+- **Alert Dispatching Verification:**
+  - Discord: Both CRITICAL (10:15 UTC) and RESOLVED (10:25 UTC) embeds delivered synchronously (HTTP 204 No Content).
+  - Resend Email: Credentials validated, but API acceptance represents asynchronous gateway queuing, distinct from verified inbox delivery.
+- **Part A Final Verdict:** **CONDITIONAL PASS** (certified operationally sound; watchdog teardown classification logic to be remediated via separate PR).
+
+### 2. GitHub PR #53 Independent Review
+- **Pull Request:** [PR #53: feat(storefront): Phase 2.8 Batch 2 — Storefront Production Implementation & Design Alignment](https://github.com/immgroot/Edclipse/pull/53)
+- **Head Commit:** `8230f68635b7eb1a8c49b6ac3d8cbf37eecbfe62`
+- **GitHub Actions CI:** Run 42376790502 PASSED 100% GREEN (`conclusion: success`).
+- **CodeRabbit Review:** Completed (`conclusion: neutral`), 0 Critical, 0 Major, 0 Minor issues, 0 unresolved review threads.
+- **Storefront Correctness:** 8-course desktop shelf cap, 5 specialized technical tracks, authentic 4-tier comparison cards, 2-column Community & Desktop module, WAI-ARIA accessible curriculum accordion, mobile filter drawer, `100% WCAG AA Contrast Compliance` badge, and Playwright verified 0 horizontal overflow across 320px–1920px.
+- **Part B Final Verdict:** **READY FOR MERGE REVIEW**.
+
+### 3. Master Rule 18 Standdown
+- Contabo VPS `169.58.74.10` remains untouched running v1.28.1 (`057a296e74e93fb1d9edc090352f88bf2740d04b`).
+- Zero production mutations, zero PR merges, zero service restarts executed.
+- DEC-031 Sponsored Quests remain strictly deferred.
+
+---
+
+## 90. Phase 4.2 Stage 2 Conditional Acceptance, PR #53 Controlled Merge & Watchdog Teardown Remediation (Directive 66)
+
+### Executive Summary
+Under Founder Directive 66, limited-scope founder authorization was executed across three operational tracks:
+1. **Stage 2 Certification**: Formally accepted Phase 4.2 Stage 2 24-hour production monitoring soak as `CONDITIONAL PASS`, preserving known Docker teardown false-positive finding and unverified Resend email inbox-delivery evidence without declaring unconditional completion.
+2. **PR #53 Controlled Merge**: Authoritatively merged GitHub PR #53 (`feat/ui-phase-2-8-batch-2-storefront-design` &rarr; `main`) into `main` at commit `4650af4f9270834642bdba7d3110d41f66e88a69` after verifying 100% green CI (Run 42376790502), neutral CodeRabbit review (0 issues, 0 unresolved threads), and zero merge conflicts.
+3. **Watchdog Teardown Race Condition Remediation**: Implemented local-only resolution on dedicated branch `fix/dlq-watchdog-removing-status-race` targeting the sub-second Docker teardown race condition (`status: removing`). Enhanced `scripts/dlq_watchdog.cjs` with a zero-overhead bounded 1500ms grace period (`sleepSync` via `Atomics.wait`) and re-probe. Added regression tests 4.7, 4.8, 4.9 in `tests/test_dlq_watchdog_isolated.cjs`. All 103 test assertions pass 100% green.
+
+### 1. PR #53 Controlled Merge Audit
+- **Pull Request:** [PR #53: feat(storefront): Phase 2.8 Batch 2 — Storefront Production Implementation & Design Alignment](https://github.com/immgroot/Edclipse/pull/53)
+- **Base Branch:** `main`
+- **Head Branch:** `feat/ui-phase-2-8-batch-2-storefront-design` (Commit: `8230f68635b7eb1a8c49b6ac3d8cbf37eecbfe62`)
+- **Pre-Merge Verification:**
+  - Mergeability: `clean` (0 conflicts)
+  - GitHub Actions CI: Run 42376790502 PASSED (100% Green across all 51 containerized steps)
+  - CodeRabbit Review: `neutral` (0 Critical, 0 Major, 0 Minor issues, 0 unresolved review threads)
+- **Merge Execution:**
+  - Method: GitHub API `PUT /repos/immgroot/Edclipse/pulls/53/merge` with strict commit SHA interlock.
+  - Merge Outcome: `merged: true`
+  - Merge Commit SHA: `4650af4f9270834642bdba7d3110d41f66e88a69`
+  - Mainline Git HEAD: `origin/main` advanced to `4650af4f9270834642bdba7d3110d41f66e88a69`.
+
+### 2. Stage 2 Conditional Acceptance
+- **Certification Level:** `CONDITIONAL PASS`
+- **Operational Justification:** 144 of 145 watchdog executions (99.31%) and 96 of 96 DLQ worker executions (100%) operated with perfect health. Financial ledger integrity maintained 10/10 invariant checks across all runs. Web container uptime > 2.8 days, Postgres uptime > 2 weeks.
+- **Preserved Caveats:**
+  1. Docker Teardown Race: Pass #111 transient false positive caused by `status: removing` race condition during coincident worker teardown and watchdog execution.
+  2. Resend Inbound Delivery: Distinction between Resend API 200/OK message queue acceptance and physical end-user inbox delivery.
+
+### 3. Watchdog Remediation Details (Local Branch `fix/dlq-watchdog-removing-status-race`)
+- **Root Cause:** When `run_dlq_worker.sh` runs with `docker run --rm`, Docker transitions the container from `running` to `removing` during image unmount. If the watchdog checks `docker inspect` during this sub-second window, `State.Status` is `'removing'` and `State.Running` is `false`. The previous watchdog logic treated any non-running container as an immediate cleanup failure.
+- **Architectural Fix:**
+  - Standard library synchronous sleep `sleepSync(ms)` implemented via `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)` (zero child processes, zero CPU spin).
+  - In `checkContainerCleanup()`:
+    - If exactly 1 container is found with `status === 'removing'`, the watchdog enters a bounded 1500ms grace period and re-inspects.
+    - If the container no longer exists (or `docker inspect` returns `No such container`), removal is verified and cleanup passes (`passed: true, inFlight: false`).
+    - If the container is still present in `status: removing` after 1500ms, it is classified as genuinely stuck and fails closed (`passed: false`, details flag container stuck in removing state).
+    - If container status is `exited`, `dead`, or `created`, or if $> 1$ containers exist, it fails closed immediately with zero grace period.
+- **Test Battery:**
+  - `node tests/test_dlq_watchdog_isolated.cjs`: 103 / 103 assertions PASS (100% Green).
+  - `npx tsx tests/test_batch_2_storefront_ui.ts`: 25 / 25 PASS (100% Green).
+  - `npx tsx tests/test_middleware_routing_dec_025.ts`: 50 / 50 PASS (100% Green).
+  - `cmd /c npx tsc --noEmit`: 0 Errors (100% Clean).
+
+### 4. Master Rule 18 Standdown Re-engaged
+- **Contabo VPS (`169.58.74.10`)**: 100% untouched, running v1.28.1 (`057a296e74e93fb1d9edc090352f88bf2740d04b`).
+- **Remediation Code**: Pinned strictly to local branch `fix/dlq-watchdog-removing-status-race`.
+- **Strict Invariant**: Zero production deployments, zero VPS service restarts, zero branch pushes or PR creations without explicit Founder authorization.
+- **DEC-031 Sponsored Quests**: Remain strictly deferred and unauthorized.

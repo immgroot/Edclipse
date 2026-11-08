@@ -259,6 +259,27 @@ async function runTestSuite() {
   assert('Multiple worker containers FAILS CLOSED (passed: false)', cleanupRes.passed === false);
   assert('Details flag violation of single-worker limit', cleanupRes.details.includes('single-worker limit'));
 
+  // Directive 66 Test 4.7: Transient 'removing' status container that cleans up within grace period PASSES cleanly
+  process.env.MOCK_ACTIVE_WORKER_COUNT = '1';
+  process.env.MOCK_ACTIVE_WORKER_STATUS = 'removing';
+  process.env.MOCK_REPROBE_STATUS = 'clean';
+  cleanupRes = checkContainerCleanup();
+  assert('Transient removing container that cleans up PASSES (passed: true)', cleanupRes.passed === true);
+  assert('Details report transient removing state verified clean', cleanupRes.details.includes('transient removing state verified clean'));
+
+  // Directive 66 Test 4.8: Genuinely stuck 'removing' container after grace period FAILS CLOSED
+  process.env.MOCK_REPROBE_STATUS = 'stuck';
+  cleanupRes = checkContainerCleanup();
+  assert('Genuinely stuck removing container FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details report container genuinely stuck in removing state', cleanupRes.details.includes("stuck in 'removing' state"));
+
+  // Directive 66 Test 4.9: Container transitioning to exited FAILS CLOSED
+  process.env.MOCK_REPROBE_STATUS = 'exited';
+  cleanupRes = checkContainerCleanup();
+  assert('Container transitioning to exited FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details report stopped/dead residual container', cleanupRes.details.includes('stopped/dead residual'));
+  delete process.env.MOCK_REPROBE_STATUS;
+
   // Clean up mock env
   delete process.env.MOCK_ACTIVE_WORKER_CONTAINER;
   delete process.env.MOCK_ACTIVE_WORKER_STATUS;

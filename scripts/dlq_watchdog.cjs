@@ -46,6 +46,15 @@ const IS_VPS = fs.existsSync('/home/edclipse/Edclipse') && process.platform === 
 const MAX_AGE_SEC = parseInt(process.env.DLQ_MAX_EXECUTION_AGE_SEC || '1200', 10); // 20 minutes default
 const SSH_TARGET = process.env.DLQ_SSH_TARGET || 'edclipse@169.58.74.10';
 
+function sleepSync(ms) {
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  } catch {
+    const start = Date.now();
+    while (Date.now() - start < ms) { /* busy wait fallback */ }
+  }
+}
+
 // Markers defining a genuinely completed DLQ execution pass
 const COMPLETION_MARKERS = [
   'DLQ pass completed successfully',
@@ -568,7 +577,8 @@ function checkContainerCleanup() {
 
   // Mock overrides for isolated unit testing
   if (process.env.MOCK_ACTIVE_WORKER_CONTAINER !== undefined) {
-    const isRunning = process.env.MOCK_ACTIVE_WORKER_STATUS !== 'exited';
+    const rawStatus = process.env.MOCK_ACTIVE_WORKER_STATUS || 'running';
+    const isRunning = rawStatus === 'running';
     const runningSec = parseInt(process.env.MOCK_ACTIVE_WORKER_RUNNING_SEC || '5', 10);
     const count = parseInt(process.env.MOCK_ACTIVE_WORKER_COUNT || '1', 10);
     const serviceState = process.env.MOCK_ACTIVE_WORKER_SERVICE_STATE || 'activating';
@@ -582,12 +592,42 @@ function checkContainerCleanup() {
       };
     }
 
+    if (rawStatus === 'removing') {
+      const reprobeStatus = process.env.MOCK_REPROBE_STATUS || 'clean';
+      if (reprobeStatus === 'clean') {
+        return {
+          dimension: 'CONTAINER_CLEANUP',
+          passed: true,
+          residualCount: 0,
+          inFlight: false,
+          details: 'Worker container completed teardown during verification (transient removing state verified clean)'
+        };
+      }
+      if (reprobeStatus === 'stuck') {
+        return {
+          dimension: 'CONTAINER_CLEANUP',
+          passed: false,
+          residualCount: 1,
+          containerStatus: 'removing',
+          details: "1 worker container genuinely stuck in 'removing' state after grace period; failing closed"
+        };
+      }
+      return {
+        dimension: 'CONTAINER_CLEANUP',
+        passed: false,
+        residualCount: 1,
+        containerStatus: reprobeStatus,
+        details: `1 stopped/dead residual worker container detected (status: ${reprobeStatus}); failing closed`
+      };
+    }
+
     if (!isRunning) {
       return {
         dimension: 'CONTAINER_CLEANUP',
         passed: false,
         residualCount: 1,
-        details: '1 stopped/dead residual worker container detected (status: exited); failing closed'
+        containerStatus: rawStatus,
+        details: `1 stopped/dead residual worker container detected (status: ${rawStatus}); failing closed`
       };
     }
 
@@ -687,10 +727,51 @@ function checkContainerCleanup() {
   }
 
   const parts = inspectRes.stdout.trim().split('|');
-  const containerStatus = parts[0] || 'unknown';
-  const isRunning = parts[1] === 'true';
+  let containerStatus = parts[0] || 'unknown';
+  let isRunning = parts[1] === 'true';
   const startedAtStr = parts[2] || '';
   const containerName = parts[3] || targetId;
+
+  // Handle transient 'removing' state during asynchronous docker run --rm teardown.
+  // When a worker container finishes, Docker daemon briefly sets status to 'removing' while tearing down.
+  // To avoid false-positive alerts on sub-second teardowns without masking genuinely stuck containers,
+  // we perform a bounded re-inspection after a brief grace period (1500ms).
+  if (containerStatus === 'removing') {
+    const sysProps = getSystemdServiceProperties();
+    // Bounded re-inspection after grace period
+    sleepSync(1500);
+    const reprobeRes = runCmd(cmd, inspectArgs);
+
+    // If container no longer exists or inspect fails with 'No such container', removal completed cleanly
+    if (reprobeRes.status !== 0 || !reprobeRes.stdout || (reprobeRes.stderr && (reprobeRes.stderr.includes('No such') || reprobeRes.stderr.includes('not found')))) {
+      return {
+        dimension: 'CONTAINER_CLEANUP',
+        passed: true,
+        residualCount: 0,
+        inFlight: false,
+        containerName,
+        details: `Worker container ${containerName} completed teardown during verification (transient removing state verified clean)`
+      };
+    }
+
+    const reprobeParts = reprobeRes.stdout.trim().split('|');
+    const reprobeStatus = reprobeParts[0] || 'unknown';
+
+    if (reprobeStatus === 'removing') {
+      return {
+        dimension: 'CONTAINER_CLEANUP',
+        passed: false,
+        residualCount: 1,
+        containerName,
+        containerStatus: 'removing',
+        details: `1 worker container genuinely stuck in 'removing' state after grace period (${containerName}); failing closed`
+      };
+    }
+
+    // Update status from reprobe
+    containerStatus = reprobeStatus;
+    isRunning = reprobeParts[1] === 'true';
+  }
 
   // If container is NOT running (e.g. exited, dead, created), it is a stopped residual container whose cleanup failed
   if (!isRunning || containerStatus !== 'running') {

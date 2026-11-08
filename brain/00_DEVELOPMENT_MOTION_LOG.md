@@ -6894,3 +6894,30 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Commit SHA**: `6556d68f5daeba8b9d9d28c6f52d9b6eb53192a0`
 - **Pull Request**: [PR #53](https://github.com/immgroot/Edclipse/pull/53)
 - **Status**: **PR OPEN (PR #53 OPEN ON MAIN) — 35/35 PLAYWRIGHT E2E GREEN — 25/25 STOREFRONT UI GREEN — 100% CLEAN TSC — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 4.2 Motion 99: Stage 2 Final Soak Certification & PR #53 Review (Founder Directive 65)
+- **Scope & Objectives**: Fulfill Founder Directive 65 for read-only audit and verification under Master Rules 17 and 18:
+  1. Final 24-Hour Soak Certification (Part A): Observation window (Nov 6 15:55 UTC to Nov 7 15:55 UTC) fully elapsed. Analyzed all 145 scheduled watchdog executions: 144 healthy, exactly 1 degraded run (Pass #111 at 10:15 UTC due to sub-second Docker teardown race condition `status: removing`, which self-recovered in Pass #112 at 10:25 UTC). Reconciled all 96 DLQ worker passes (100% exit code 0, cleanup status 0). Live financial integrity verified 10/10 PASS on every run. Production web container uptime > 2.8 days (0 restarts, HTTPS 200 OK), PostgreSQL uptime > 2 weeks (0 restarts). Discord delivery verified (HTTP 204 for CRITICAL and RESOLVED embeds). Resend email API acceptance distinguished from downstream inbox delivery. Final Soak Verdict: **CONDITIONAL PASS**.
+  2. PR #53 Independent Review (Part B): Inspected GitHub PR #53 (`feat/ui-phase-2-8-batch-2-storefront-design` &rarr; `main`). Latest commit `8230f68635b7eb1a8c49b6ac3d8cbf37eecbfe62`. GitHub Actions CI Run 42376790502 passed 100% GREEN (`conclusion: success`). CodeRabbit GitHub App review completed (`conclusion: neutral`) with 0 Critical, 0 Major, 0 Minor issues, and 0 unresolved review threads. Verified Storefront UI correctness, accessibility (WAI-ARIA accordion, mobile filter drawer, 0 horizontal overflow), credit ledger display (`1 Credit` / `X Credits`), and server-authoritative regional pricing. Final PR #53 Verdict: **READY FOR MERGE REVIEW**.
+  3. Master Rule 18 Standdown: Zero production mutations, zero PR merges, zero deployments. DEC-031 Sponsored Quests remain strictly deferred.
+- **Target Surfaces**: `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/01_UNIFIED_MASTER_ROADMAP.md`, `brain/EDCLIPSE_PHASE_4_2_STAGE2_24H_SOAK_CERTIFICATION_AND_PR53_REVIEW_REPORT.md`.
+- **Git Branch**: `feat/ui-phase-2-8-batch-2-storefront-design`
+- **Head Commit**: `8230f68635b7eb1a8c49b6ac3d8cbf37eecbfe62`
+- **PR Link**: [PR #53](https://github.com/immgroot/Edclipse/pull/53)
+- **Status**: **STAGE 2 SOAK CERTIFIED (CONDITIONAL PASS) — PR #53 CI GREEN (0 CODERABBIT ISSUES) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 4.2 Motion 100: Stage 2 Conditional Acceptance, PR #53 Controlled Merge & Watchdog Teardown Remediation (Founder Directive 66)
+- **Scope & Objectives**: Fulfill Founder Directive 66 with strict limited authorization under Master Rules 17 and 18:
+  1. Stage 2 Conditional Acceptance: Formally accepted Phase 4.2 Stage 2 monitoring soak certification as CONDITIONAL PASS. Preserved known Docker teardown false-positive finding and unverified Resend email inbox-delivery distinction without declaring unconditional operational completion.
+  2. PR #53 Controlled Merge: Rechecked PR #53 (`feat/ui-phase-2-8-batch-2-storefront-design` &rarr; `main`) metadata, commit SHA `8230f68635b7eb1a8c49b6ac3d8cbf37eecbfe62`, green GitHub Actions CI (Run 42376790502), neutral CodeRabbit review (0 issues, 0 unresolved threads), clean mergeability, and branch protection. Executed controlled merge via GitHub API with SHA interlock: merge commit `4650af4f9270834642bdba7d3110d41f66e88a69`. Fetched `origin/main` locally.
+  3. Watchdog Teardown Race Condition Remediation (Local Development Only): Created dedicated branch `fix/dlq-watchdog-removing-status-race` from `origin/main`. In `scripts/dlq_watchdog.cjs`, implemented standard-library zero-overhead `sleepSync(ms)` via `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)` and enhanced `checkContainerCleanup()` to handle transient Docker `status: removing` states. Added a bounded 1500ms grace period followed by a re-probe. If the container is removed upon re-probe (or inspect returns not found), cleanup passes (`passed: true`). If still stuck in `removing` after 1500ms, it fails closed (`passed: false`). Immediate fail-closed is preserved for `exited`, `dead`, `created`, or $> 1$ containers.
+  4. Test Verification: Added regression tests 4.7, 4.8, 4.9 to `tests/test_dlq_watchdog_isolated.cjs`. Verified 103 / 103 tests pass (100% green). Verified storefront UI tests (25/25), middleware routing tests (50/50), and TypeScript compilation (`tsc --noEmit` 0 errors).
+  5. Master Rule 18 Standdown: Remediation is strictly local on `fix/dlq-watchdog-removing-status-race`. Zero production deployments, zero VPS service restarts, zero database mutations. DEC-031 Sponsored Quests remain deferred.
+- **Target Surfaces**: `scripts/dlq_watchdog.cjs`, `tests/test_dlq_watchdog_isolated.cjs`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/01_UNIFIED_MASTER_ROADMAP.md`.
+- **Git Branch**: `fix/dlq-watchdog-removing-status-race`
+- **Mainline Merge SHA**: `4650af4f9270834642bdba7d3110d41f66e88a69`
+- **Status**: **PR #53 MERGED TO MAIN (`4650af4f9270834642bdba7d3110d41f66e88a69`) — STAGE 2 CONDITIONAL PASS ACCEPTED — WATCHDOG REMEDIATION 103/103 PASS (LOCAL BRANCH) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
