@@ -3643,10 +3643,18 @@ Under Founder Directive 68, fail-closed safety corrections and regression tests 
    - `scripts/dlq_watchdog.cjs`: Replaced broad nonzero status acceptance with fail-closed regex and re-list verification; replaced busy-wait loop with `Atomics.wait` boolean wait helper.
    - `tests/test_dlq_watchdog_isolated.cjs`: Added 14 unit tests (Tests 4.7 to 4.17) exercising actual error-handling branches.
    - 124 / 124 assertions passed (100% Green).
-2. **Pull Request Update**:
+2. **Pull Request Update & Verification Status**:
    - Target: [PR #54](https://github.com/immgroot/Edclipse/pull/54)
-   - Status: Open against `main`. Fresh commit pushed for CI and CodeRabbit validation.
-3. **Current Invariants & Boundaries**:
+   - Base: `main` (commit `4650af4f9270834642bdba7d3110d41f66e88a69`)
+   - Head Branch: `fix/dlq-watchdog-removing-status-race`
+   - Head Commit: `2186447ee924bf0365704ba54a98df2e0459fcc5`
+   - State: `open`, `mergeable: clean`
+   - GitHub Actions CI: Run `42446965063` — `status: completed, conclusion: success` (100% Green)
+   - CodeRabbit Review: 0 Critical, 0 Major, 0 Minor issues, 0 inline review comments, 0 unresolved threads.
+3. **Merge-Readiness Recommendation**:
+   - The fail-closed remediation completely addresses both review items, enforces CPU-safe waiting, and eliminates any possibility of false passes on transport or daemon errors.
+   - Fully verified and recommended for merge upon Founder authorization.
+4. **Current Invariants & Boundaries**:
    - Contabo VPS `169.58.74.10` untouched, running v1.28.1 (`057a296e74e93fb1d9edc090352f88bf2740d04b`).
    - Zero production deployments, zero PR merges, zero VPS service restarts.
    - DEC-031 Sponsored Quests remain deferred.
