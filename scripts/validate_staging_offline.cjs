@@ -29,6 +29,8 @@ function validateAll() {
     networkAndPorts: { status: 'PENDING', details: [] },
     secretSanitization: { status: 'PENDING', details: [] },
     seederProtection: { status: 'PENDING', details: [] },
+    bootstrapProtection: { status: 'PENDING', details: [] },
+    privilegeIsolation: { status: 'PENDING', details: [] },
     rollbackHardening: { status: 'PENDING', details: [] },
     zeroProductionRefs: { status: 'PENDING', details: [] },
   };
@@ -220,17 +222,47 @@ function validateAll() {
   }
 
   // ---------------------------------------------------------------------------
-  // Check 7: Staging Database Identity Protection & Seeder Test Battery (SEC-03 & SEC-05)
+  // Check 7: Staging Database Identity Protection & Seeder Test Battery (SEC-03, SEC-05, SEC-07)
   // ---------------------------------------------------------------------------
   try {
     execSync('node tests/test_seeder_safety.cjs', { cwd: root, stdio: 'pipe' });
     results.seederProtection.status = 'PASS (100% Executable Verified)';
-    results.seederProtection.details.push('All 21 positive identity and safety vectors passed (100% Green).');
+    results.seederProtection.details.push('All 22 positive identity and safety vectors passed (100% Green).');
     results.seederProtection.details.push('Fails closed on missing marker, production marker, malformed marker, or localhost identity mismatch.');
+    results.seederProtection.details.push('Disallows arbitrary localhost tunnels without explicit flag or attestation token.');
     results.seederProtection.details.push('Seeder executes ZERO DDL or write operations on marker table.');
   } catch (err) {
     results.seederProtection.status = 'FAIL';
     results.seederProtection.details.push(`Seeder safety test battery failed: ${err.message}`);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Check 7b: Bootstrap Trust Boundary Test Battery (SEC-07 Parts A & B)
+  // ---------------------------------------------------------------------------
+  try {
+    execSync('node tests/test_bootstrap_safety.cjs', { cwd: root, stdio: 'pipe' });
+    results.bootstrapProtection.status = 'PASS (100% Executable Verified)';
+    results.bootstrapProtection.details.push('All 15 bootstrap trust and safety vectors passed (100% Green).');
+    results.bootstrapProtection.details.push('Mandates explicit Founder Directive approval token.');
+    results.bootstrapProtection.details.push('Asserts independent destination identity and production host interlock.');
+    results.bootstrapProtection.details.push('Strict fail-closed on invalid markers with zero silent repair.');
+  } catch (err) {
+    results.bootstrapProtection.status = 'FAIL';
+    results.bootstrapProtection.details.push(`Bootstrap safety test battery failed: ${err.message}`);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Check 7c: Marker Privilege Isolation Test Battery (SEC-07 Part C)
+  // ---------------------------------------------------------------------------
+  try {
+    execSync('node tests/test_database_privilege_isolation.cjs', { cwd: root, stdio: 'pipe' });
+    results.privilegeIsolation.status = 'PASS (100% Executable Verified)';
+    results.privilegeIsolation.details.push('All 11 privilege isolation vectors passed (100% Green).');
+    results.privilegeIsolation.details.push('REVOKE ALL FROM PUBLIC and SELECT-only granted to runtime role.');
+    results.privilegeIsolation.details.push('Runtime role forbidden from INSERT, UPDATE, DELETE, TRUNCATE, DROP.');
+  } catch (err) {
+    results.privilegeIsolation.status = 'FAIL';
+    results.privilegeIsolation.details.push(`Privilege isolation test battery failed: ${err.message}`);
   }
 
   // ---------------------------------------------------------------------------

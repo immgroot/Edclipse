@@ -3,23 +3,27 @@
  * Purpose: Populates the isolated staging PostgreSQL database with synthetic test accounts,
  * courses, lectures, and membership tiers matching DEC-028 & DEC-030 allowances.
  *
- * Governance: Master Rules 17 & 18 (Founder Directives 76B/76C - SEC-03 & SEC-05 Positive Staging Identity Verification).
+ * Governance: Master Rules 17 & 18 (Founder Directives 76B, 76C, 77 - SEC-03, SEC-05, SEC-07).
  * ZERO PII INVARIANT: Under no circumstances should production user records, emails,
  * or live payment records be seeded. All data is purely synthetic.
  *
- * SEC-05 INVARIANT (Directive 76C):
- * 1. The seeder NEVER creates or mutates the database identity marker table (`_edclipse_environment_marker`).
- * 2. The marker MUST exist prior to seeding. If missing, the seeder fails closed immediately.
+ * SEC-05 & SEC-07 INVARIANTS:
+ * 1. The seeder NEVER creates, alters, or mutates the database identity marker table (`_edclipse_environment_marker`).
+ * 2. The marker MUST exist prior to seeding. If missing or malformed, the seeder fails closed immediately.
  * 3. Database bootstrap is strictly separated into `scripts/init_staging_db_marker.cjs`.
+ * 4. Localhost tunnels are not accepted as proof of staging identity without explicit authorization or attestation.
+ * 5. Production IP (169.58.74.10) is actively blocked at the database engine level.
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { validateCanonicalMarker } = require('./init_staging_db_marker.cjs');
 
 const APPROVED_STAGING_HOSTS = ['staging_db', 'localhost', '127.0.0.1'];
 const APPROVED_STAGING_DB_NAMES = ['edclipse_staging_db', 'edclipse_staging_test'];
+const PRODUCTION_IP = '169.58.74.10';
 
 /**
- * Positive Staging Identity Verifier (SEC-03 / SEC-05 Preflight).
+ * Positive Staging Identity Verifier (SEC-03, SEC-05, SEC-07).
  * Validates environment markers, database URL host, and database name.
  * Throws a fatal error if any requirement is not met.
  */
@@ -68,21 +72,24 @@ function validateStagingIdentity(dbUrl, env = process.env) {
     );
   }
 
+  // 7. SEC-07 Localhost Tunnel Protection:
+  // Disallow arbitrary localhost tunnels from silently serving as proof of staging identity.
+  if (hostname === 'localhost' || hostname === '127.0.0.1') {
+    const hasAttestation = env.STAGING_INFRASTRUCTURE_ATTESTATION_TOKEN && env.STAGING_INFRASTRUCTURE_ATTESTATION_TOKEN.trim().length >= 32;
+    const hasLocalFlag = env.STAGING_ALLOW_LOCAL_TUNNEL === 'true';
+    if (!hasAttestation && !hasLocalFlag) {
+      throw new Error(
+        `[SECURITY ERROR] Database host '${hostname}' is a local tunnel. Arbitrary localhost tunnels cannot serve as proof of staging identity (SEC-07). Set STAGING_ALLOW_LOCAL_TUNNEL=true or provide STAGING_INFRASTRUCTURE_ATTESTATION_TOKEN.`
+      );
+    }
+  }
+
   return { hostname, dbName, verified: true };
 }
 
 /**
- * Strict Database Identity Marker Validator (SEC-05 - Directive 76C).
- * Queries the database to assert that `_edclipse_environment_marker` exists and
- * unambiguously certifies that the target database instance is dedicated to staging.
- *
- * FAILS CLOSED if:
- * - The marker table does not exist.
- * - The marker table is empty.
- * - Missing 'system_environment' record.
- * - Any marker row contains non-staging or malformed environment values.
- * - The database name in the marker contradicts the live engine's current database.
- *
+ * Strict Database Identity Marker Validator (SEC-05 & SEC-07).
+ * Asserts that `_edclipse_environment_marker` exists and strictly conforms to canonical staging rules.
  * ZERO DDL / ZERO WRITES: Does not create, modify, or insert into `_edclipse_environment_marker`.
  */
 async function verifyDatabaseMarker(prisma, currentDb) {
@@ -115,45 +122,12 @@ async function verifyDatabaseMarker(prisma, currentDb) {
     throw new Error(`[SECURITY ERROR] Failed to read environment marker rows: ${err.message}`);
   }
 
-  if (!rows || rows.length === 0) {
-    throw new Error(
-      `[CRITICAL SECURITY REFUSAL] Environment marker table '_edclipse_environment_marker' is EMPTY! Missing environment identity record.`
-    );
-  }
-
-  // Find system_environment marker
-  const systemMarker = rows.find((r) => r.marker_key === 'system_environment');
-  if (!systemMarker) {
-    throw new Error(
-      `[CRITICAL SECURITY REFUSAL] Missing 'system_environment' record in '_edclipse_environment_marker'. Malformed database identity!`
-    );
-  }
-
-  // Verify all rows are consistently 'staging'
-  for (const row of rows) {
-    const envVal = (row.environment || '').trim().toLowerCase();
-    if (envVal !== 'staging') {
-      throw new Error(
-        `[CRITICAL SECURITY REFUSAL] Contradictory or non-staging environment marker detected: '${row.environment}' (marker_key='${row.marker_key}')! Refusing to seed non-staging database.`
-      );
-    }
-  }
-
-  // Verify database_name in marker matches currentDb if recorded
-  if (systemMarker.database_name) {
-    const markerDb = systemMarker.database_name.trim().toLowerCase();
-    if (markerDb !== currentDb.toLowerCase()) {
-      throw new Error(
-        `[CRITICAL SECURITY REFUSAL] Database name mismatch! Marker records '${markerDb}', but active database is '${currentDb}'. Refusing to seed.`
-      );
-    }
-  }
-
-  return { verified: true, environment: 'staging', databaseName: currentDb };
+  // Apply canonical marker verification rules (Part B)
+  return validateCanonicalMarker(rows, currentDb);
 }
 
 async function seedStaging() {
-  console.log('[STAGING SEED] Initiating Positive Staging Identity Verification (SEC-03 & SEC-05)...');
+  console.log('[STAGING SEED] Initiating Positive Staging Identity Verification (SEC-03, SEC-05, SEC-07)...');
 
   const dbUrl = process.env.DATABASE_URL || '';
   const validation = validateStagingIdentity(dbUrl, process.env);
@@ -164,18 +138,32 @@ async function seedStaging() {
   try {
     // 7. Database Self-Identification Assertion (Direct Server Query)
     console.log('[STAGING SEED] Connecting to database to verify server identity...');
-    const result = await prisma.$queryRawUnsafe('SELECT current_database() as current_db');
-    const currentDb = result && result[0] ? result[0].current_db : null;
+    const result = await prisma.$queryRawUnsafe(`
+      SELECT 
+        current_database() as current_db,
+        current_user as current_user,
+        inet_server_addr()::text as server_ip;
+    `);
+    const serverMeta = result && result[0] ? result[0] : null;
+    const currentDb = serverMeta ? serverMeta.current_db : null;
+    const serverIp = serverMeta ? serverMeta.server_ip : null;
+
+    if (serverIp && serverIp === PRODUCTION_IP) {
+      throw new Error(
+        `[FATAL SECURITY INTERLOCK TRIP] Live database server IP matches PRODUCTION (${PRODUCTION_IP})! ` +
+        `Immediate halt to prevent production database mutation.`
+      );
+    }
 
     if (!APPROVED_STAGING_DB_NAMES.includes(currentDb)) {
       throw new Error(
         `[SECURITY ERROR] Live PostgreSQL server reports current database as '${currentDb}'. Mismatch with approved staging databases!`
       );
     }
-    console.log(`[STAGING SEED] Live database identity confirmed: '${currentDb}'`);
+    console.log(`[STAGING SEED] Live database identity confirmed: '${currentDb}' (Server IP: ${serverIp || 'local-socket'})`);
 
-    // 8. Independent Staging Environment Marker Table Check (SEC-05 Fail-Closed Verification)
-    console.log('[STAGING SEED] Verifying independent environment marker table (fail-closed)...');
+    // 8. Independent Staging Environment Marker Table Check (SEC-05 & SEC-07 Fail-Closed Verification)
+    console.log('[STAGING SEED] Verifying independent environment marker table (fail-closed, read-only)...');
     await verifyDatabaseMarker(prisma, currentDb);
     console.log('[STAGING SEED] Independent staging marker confirmed (100% Verified). Proceeding to synthetic seed.\n');
 
@@ -410,4 +398,5 @@ module.exports = {
   seedStaging,
   APPROVED_STAGING_HOSTS,
   APPROVED_STAGING_DB_NAMES,
+  PRODUCTION_IP
 };

@@ -253,18 +253,27 @@ flowchart TD
   # 4. Verify migration state
   docker compose --env-file .env.staging -f docker-compose.staging.yml run --rm staging_web npx prisma migrate status
   
-  # 5. Execute explicit administrative database identity bootstrap (SEC-05)
-  # Mandates STAGING_ALLOW_MARKER_INIT=true; establishes immutable _edclipse_environment_marker table
-  docker compose --env-file .env.staging -f docker-compose.staging.yml run --rm -e STAGING_ALLOW_MARKER_INIT=true staging_web node scripts/init_staging_db_marker.cjs
+  # 5. Execute explicit administrative database identity bootstrap (SEC-05 & SEC-07)
+  # Mandates STAGING_ALLOW_MARKER_INIT=true and FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED;
+  # establishes immutable _edclipse_environment_marker table and enforces role privilege isolation
+  docker compose --env-file .env.staging -f docker-compose.staging.yml run --rm \
+    -e STAGING_ALLOW_MARKER_INIT=true \
+    -e FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED \
+    staging_web node scripts/init_staging_db_marker.cjs
   
-  # 6. Execute synthetic data seeder (SEC-03 & SEC-05: Fails closed if marker is missing; zero DDL)
+  # 6. Execute synthetic data seeder (SEC-03, SEC-05 & SEC-07: Fails closed if marker is missing; zero DDL)
   docker compose --env-file .env.staging -f docker-compose.staging.yml run --rm staging_web node scripts/seed_staging_data.cjs
   
   # 7. Audit database table counts and verify immutable marker
   docker compose --env-file .env.staging -f docker-compose.staging.yml exec staging_db psql -U edclipse_staging_user -d edclipse_staging_db -c "SELECT COUNT(*) FROM \"User\"; SELECT COUNT(*) FROM \"Course\"; SELECT COUNT(*) FROM \"Lecture\"; SELECT * FROM \"_edclipse_environment_marker\";"
   ```
-- **Database Identity Architecture & Fail-Closed Invariants (SEC-03 & SEC-05):**
+- **Database Identity Architecture & Fail-Closed Invariants (SEC-03, SEC-05 & SEC-07):**
   - **Two-Phase Lifecycle Separation:** The seeder (`seed_staging_data.cjs`) NEVER creates or alters the environment marker table. Staging identity must be explicitly stamped beforehand by the dedicated administrative bootstrap tool (`init_staging_db_marker.cjs`).
+  - **SEC-07 Founder Authorization Gate:** Bootstrap strictly fails closed unless `FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED` (or `STAGING_FOUNDER_BOOTSTRAP_APPROVED=true`) is explicitly injected into the execution context.
+  - **SEC-07 Independent Destination & Production Interlock:** Queries live PostgreSQL runtime `SELECT current_database(), current_user, inet_server_addr()::text, inet_server_port()`. Asserts database is in approved staging names (`edclipse_staging_db`, `edclipse_staging_test`). If `inet_server_addr()` matches Contabo production host `169.58.74.10`, the interlock immediately trips and halts execution.
+  - **SEC-07 Localhost Tunnel Attestation:** Arbitrary localhost/127.0.0.1 tunnels cannot certify staging identity. Access over local loopback mandates an authentic `STAGING_INFRASTRUCTURE_ATTESTATION_TOKEN` (min 32 characters) to prove genuine infrastructure control.
+  - **SEC-07 Marker Consistency & No Silent Repair:** Valid canonical markers (`system_environment = 'staging'`, `database_name = currentDb`) are verified idempotently with zero modification. Contradictory, missing, or malformed markers fail closed immediately with zero silent repair or overwrite.
+  - **SEC-07 Part C Database Privilege Isolation:** The identity marker is owned by administrative role (`edclipse_staging_admin`). All permissions on `_edclipse_environment_marker` are revoked from `PUBLIC`. The application and seeder role (`edclipse_staging_user`) is granted strictly `SELECT`-only privileges; `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, and `DROP` are hard-denied at the database engine level.
   - **Strict Pre-Execution Assertions:** Requires `EDCLIPSE_ENVIRONMENT === 'staging'` and `STAGING_ALLOW_SEED === 'true'`. Hostname and database name are strictly whitelisted (`staging_db`, `localhost`, `127.0.0.1` and `edclipse_staging_db`, `edclipse_staging_test`).
   - **Engine Self-Identification:** Queries live PostgreSQL server `SELECT current_database()` to ensure the active database matches staging whitelists.
   - **Fail-Closed Marker Assertion:** Queries `_edclipse_environment_marker`. If the table does not exist, is empty, lacks `system_environment`, contains any non-staging value (e.g. `production`), or has a recorded database name that contradicts the active database, the seeder halts immediately with a fatal exit code.

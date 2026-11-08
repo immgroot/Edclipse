@@ -1,10 +1,9 @@
 /**
- * EDCLIPSE — SEEDER & DATABASE IDENTITY SAFETY TEST SUITE (SEC-03 & SEC-05)
+ * EDCLIPSE — SEEDER & DATABASE IDENTITY SAFETY TEST SUITE (SEC-03, SEC-05, SEC-07)
  * Tests positive staging identity verification, database marker fail-closed invariants,
- * and negative failure modes: missing marker, production marker, malformed marker,
- * localhost tunnel with untrusted database, unauthorized hosts/DBs, and zero-DDL invariant.
+ * localhost tunnel protections, and negative failure modes.
  *
- * Governance: Master Rules 17 & 18 (Founder Directives 76B & 76C).
+ * Governance: Master Rules 17 & 18 (Founder Directives 76B, 76C, 77).
  */
 
 const assert = require('assert');
@@ -12,7 +11,7 @@ const { validateStagingIdentity, verifyDatabaseMarker } = require('../scripts/se
 const { validateBootstrapPreflight } = require('../scripts/init_staging_db_marker.cjs');
 
 console.log('================================================================');
-console.log('EDCLIPSE SEEDER & DATABASE IDENTITY SAFETY TEST BATTERY (SEC-05)');
+console.log('EDCLIPSE SEEDER & DATABASE IDENTITY SAFETY TEST BATTERY (SEC-07)');
 console.log('================================================================\n');
 
 let passCount = 0;
@@ -41,7 +40,7 @@ async function runAsyncTest(name, fn) {
 }
 
 // -----------------------------------------------------------------------------
-// PART 1: Preflight Configuration & Whitelist Vectors (SEC-03)
+// PART 1: Preflight Configuration & Whitelist Vectors (SEC-03 & SEC-07)
 // -----------------------------------------------------------------------------
 
 // Vector 1: Missing EDCLIPSE_ENVIRONMENT
@@ -121,9 +120,16 @@ runTest('Vector 11 (Pos): Valid staging_db container URL passes preflight', () =
   assert.strictEqual(res.dbName, 'edclipse_staging_db');
 });
 
-// Vector 12: Valid 127.0.0.1 tunnel connection
-runTest('Vector 12 (Pos): Valid 127.0.0.1 tunnel URL passes preflight', () => {
+// Vector 12a: Unauthenticated localhost tunnel rejected (SEC-07)
+runTest('Vector 12a (Neg): Unauthenticated localhost tunnel rejected without flag or token (SEC-07)', () => {
   const env = { EDCLIPSE_ENVIRONMENT: 'staging', STAGING_ALLOW_SEED: 'true' };
+  const dbUrl = 'postgresql://edclipse_staging_user:secret@127.0.0.1:5432/edclipse_staging_test';
+  assert.throws(() => validateStagingIdentity(dbUrl, env), /Arbitrary localhost tunnels cannot serve as proof/);
+});
+
+// Vector 12b: Authenticated localhost tunnel connection accepted
+runTest('Vector 12b (Pos): Authenticated 127.0.0.1 tunnel URL passes preflight with confirmation flag', () => {
+  const env = { EDCLIPSE_ENVIRONMENT: 'staging', STAGING_ALLOW_SEED: 'true', STAGING_ALLOW_LOCAL_TUNNEL: 'true' };
   const dbUrl = 'postgresql://edclipse_staging_user:secret@127.0.0.1:5432/edclipse_staging_test';
   const res = validateStagingIdentity(dbUrl, env);
   assert.strictEqual(res.hostname, '127.0.0.1');
@@ -131,7 +137,7 @@ runTest('Vector 12 (Pos): Valid 127.0.0.1 tunnel URL passes preflight', () => {
 });
 
 // -----------------------------------------------------------------------------
-// PART 2: Database Marker & Localhost Tunneling Invariants (SEC-05)
+// PART 2: Database Marker & Localhost Tunneling Invariants (SEC-05 & SEC-07)
 // -----------------------------------------------------------------------------
 
 function createMockPrisma({ tableExists = true, rows = [], executeCalls = [] } = {}) {
@@ -191,7 +197,7 @@ function createMockPrisma({ tableExists = true, rows = [], executeCalls = [] } =
     });
     await assert.rejects(
       async () => verifyDatabaseMarker(mockPrisma, 'edclipse_staging_db'),
-      /Missing 'system_environment' record in '_edclipse_environment_marker'/
+      /Missing.*'system_environment' record in '_edclipse_environment_marker'/
     );
   });
 
@@ -216,7 +222,6 @@ function createMockPrisma({ tableExists = true, rows = [], executeCalls = [] } =
       tableExists: true,
       rows: [{ marker_key: 'system_environment', environment: 'staging', database_name: 'edclipse_staging_db' }]
     });
-    // Active connection connects to edclipse_staging_test, but marker was stamped for edclipse_staging_db
     await assert.rejects(
       async () => verifyDatabaseMarker(mockPrisma, 'edclipse_staging_test'),
       /Database name mismatch! Marker records 'edclipse_staging_db', but active database is 'edclipse_staging_test'/
@@ -248,13 +253,17 @@ function createMockPrisma({ tableExists = true, rows = [], executeCalls = [] } =
   });
 
   // Vector 21: Dedicated Bootstrap Preflight Authorization Check
-  runTest('Vector 21 (Pos): Dedicated bootstrap preflight requires explicit STAGING_ALLOW_MARKER_INIT', () => {
+  runTest('Vector 21 (Pos): Dedicated bootstrap preflight requires explicit flags & Founder authorization', () => {
     const dbUrl = 'postgresql://user:pass@staging_db:5432/edclipse_staging_db';
     assert.throws(
       () => validateBootstrapPreflight(dbUrl, { EDCLIPSE_ENVIRONMENT: 'staging' }),
       /Missing STAGING_ALLOW_MARKER_INIT confirmation flag/
     );
-    const validEnv = { EDCLIPSE_ENVIRONMENT: 'staging', STAGING_ALLOW_MARKER_INIT: 'true' };
+    const validEnv = {
+      EDCLIPSE_ENVIRONMENT: 'staging',
+      STAGING_ALLOW_MARKER_INIT: 'true',
+      FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH: 'DIRECTIVE_77_APPROVED'
+    };
     const res = validateBootstrapPreflight(dbUrl, validEnv);
     assert.strictEqual(res.verified, true);
   });
