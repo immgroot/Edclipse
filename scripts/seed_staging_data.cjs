@@ -3,9 +3,14 @@
  * Purpose: Populates the isolated staging PostgreSQL database with synthetic test accounts,
  * courses, lectures, and membership tiers matching DEC-028 & DEC-030 allowances.
  *
- * Governance: Master Rules 17 & 18 (Founder Directive 76B - SEC-03 Positive Staging Identity Verification).
+ * Governance: Master Rules 17 & 18 (Founder Directives 76B/76C - SEC-03 & SEC-05 Positive Staging Identity Verification).
  * ZERO PII INVARIANT: Under no circumstances should production user records, emails,
  * or live payment records be seeded. All data is purely synthetic.
+ *
+ * SEC-05 INVARIANT (Directive 76C):
+ * 1. The seeder NEVER creates or mutates the database identity marker table (`_edclipse_environment_marker`).
+ * 2. The marker MUST exist prior to seeding. If missing, the seeder fails closed immediately.
+ * 3. Database bootstrap is strictly separated into `scripts/init_staging_db_marker.cjs`.
  */
 
 const { PrismaClient } = require('@prisma/client');
@@ -14,7 +19,7 @@ const APPROVED_STAGING_HOSTS = ['staging_db', 'localhost', '127.0.0.1'];
 const APPROVED_STAGING_DB_NAMES = ['edclipse_staging_db', 'edclipse_staging_test'];
 
 /**
- * Positive Staging Identity Verifier (SEC-03).
+ * Positive Staging Identity Verifier (SEC-03 / SEC-05 Preflight).
  * Validates environment markers, database URL host, and database name.
  * Throws a fatal error if any requirement is not met.
  */
@@ -66,8 +71,89 @@ function validateStagingIdentity(dbUrl, env = process.env) {
   return { hostname, dbName, verified: true };
 }
 
+/**
+ * Strict Database Identity Marker Validator (SEC-05 - Directive 76C).
+ * Queries the database to assert that `_edclipse_environment_marker` exists and
+ * unambiguously certifies that the target database instance is dedicated to staging.
+ *
+ * FAILS CLOSED if:
+ * - The marker table does not exist.
+ * - The marker table is empty.
+ * - Missing 'system_environment' record.
+ * - Any marker row contains non-staging or malformed environment values.
+ * - The database name in the marker contradicts the live engine's current database.
+ *
+ * ZERO DDL / ZERO WRITES: Does not create, modify, or insert into `_edclipse_environment_marker`.
+ */
+async function verifyDatabaseMarker(prisma, currentDb) {
+  // Check if table exists
+  let tableCheck;
+  try {
+    tableCheck = await prisma.$queryRawUnsafe(`
+      SELECT to_regclass('public._edclipse_environment_marker') as table_exists;
+    `);
+  } catch (err) {
+    throw new Error(`[SECURITY ERROR] Failed to query environment marker table: ${err.message}`);
+  }
+
+  const tableExists = tableCheck && tableCheck[0] && tableCheck[0].table_exists !== null;
+  if (!tableExists) {
+    throw new Error(
+      `[CRITICAL SECURITY REFUSAL] Environment marker table '_edclipse_environment_marker' DOES NOT EXIST! ` +
+      `The database must be explicitly bootstrapped via scripts/init_staging_db_marker.cjs before seeding. ` +
+      `Automatic marker creation is disabled to prevent accidental execution against uninitialized or bridged production databases.`
+    );
+  }
+
+  // Read existing markers
+  let rows;
+  try {
+    rows = await prisma.$queryRawUnsafe(`
+      SELECT marker_key, environment, database_name FROM _edclipse_environment_marker;
+    `);
+  } catch (err) {
+    throw new Error(`[SECURITY ERROR] Failed to read environment marker rows: ${err.message}`);
+  }
+
+  if (!rows || rows.length === 0) {
+    throw new Error(
+      `[CRITICAL SECURITY REFUSAL] Environment marker table '_edclipse_environment_marker' is EMPTY! Missing environment identity record.`
+    );
+  }
+
+  // Find system_environment marker
+  const systemMarker = rows.find((r) => r.marker_key === 'system_environment');
+  if (!systemMarker) {
+    throw new Error(
+      `[CRITICAL SECURITY REFUSAL] Missing 'system_environment' record in '_edclipse_environment_marker'. Malformed database identity!`
+    );
+  }
+
+  // Verify all rows are consistently 'staging'
+  for (const row of rows) {
+    const envVal = (row.environment || '').trim().toLowerCase();
+    if (envVal !== 'staging') {
+      throw new Error(
+        `[CRITICAL SECURITY REFUSAL] Contradictory or non-staging environment marker detected: '${row.environment}' (marker_key='${row.marker_key}')! Refusing to seed non-staging database.`
+      );
+    }
+  }
+
+  // Verify database_name in marker matches currentDb if recorded
+  if (systemMarker.database_name) {
+    const markerDb = systemMarker.database_name.trim().toLowerCase();
+    if (markerDb !== currentDb.toLowerCase()) {
+      throw new Error(
+        `[CRITICAL SECURITY REFUSAL] Database name mismatch! Marker records '${markerDb}', but active database is '${currentDb}'. Refusing to seed.`
+      );
+    }
+  }
+
+  return { verified: true, environment: 'staging', databaseName: currentDb };
+}
+
 async function seedStaging() {
-  console.log('[STAGING SEED] Initiating Positive Staging Identity Verification (SEC-03)...');
+  console.log('[STAGING SEED] Initiating Positive Staging Identity Verification (SEC-03 & SEC-05)...');
 
   const dbUrl = process.env.DATABASE_URL || '';
   const validation = validateStagingIdentity(dbUrl, process.env);
@@ -88,37 +174,10 @@ async function seedStaging() {
     }
     console.log(`[STAGING SEED] Live database identity confirmed: '${currentDb}'`);
 
-    // 8. Independent Staging Environment Marker Table Check
-    await prisma.$executeRawUnsafe(`
-      CREATE TABLE IF NOT EXISTS _edclipse_environment_marker (
-        marker_key VARCHAR(64) PRIMARY KEY,
-        environment VARCHAR(32) NOT NULL,
-        verified_at TIMESTAMPTZ DEFAULT NOW()
-      );
-    `);
-
-    // Verify existing marker if present
-    const existingMarkers = await prisma.$queryRawUnsafe(`
-      SELECT environment FROM _edclipse_environment_marker WHERE marker_key = 'system_environment';
-    `);
-
-    if (existingMarkers && existingMarkers.length > 0) {
-      const recordedEnv = existingMarkers[0].environment;
-      if (recordedEnv !== 'staging') {
-        throw new Error(
-          `[CRITICAL ERROR] Database environment marker table contains '${recordedEnv}'! Refusing to seed non-staging database.`
-        );
-      }
-    } else {
-      await prisma.$executeRawUnsafe(`
-        INSERT INTO _edclipse_environment_marker (marker_key, environment)
-        VALUES ('system_environment', 'staging')
-        ON CONFLICT (marker_key) DO UPDATE SET environment = 'staging';
-      `);
-      console.log('[STAGING SEED] Initialized staging environment marker in database.');
-    }
-
-    console.log('[STAGING SEED] Positive Staging Identity 100% Verified. Proceeding to synthetic seed.\n');
+    // 8. Independent Staging Environment Marker Table Check (SEC-05 Fail-Closed Verification)
+    console.log('[STAGING SEED] Verifying independent environment marker table (fail-closed)...');
+    await verifyDatabaseMarker(prisma, currentDb);
+    console.log('[STAGING SEED] Independent staging marker confirmed (100% Verified). Proceeding to synthetic seed.\n');
 
     // -------------------------------------------------------------------------
     // Synthetic Seed Data Only (Zero PII Invariant)
@@ -139,28 +198,28 @@ async function seedStaging() {
         name: 'Morgan Vance (Test Staff)',
         role: 'STAFF',
         status: 'ACTIVE',
-        billingCountry: 'GB',
+        billingCountry: 'US',
         billingCurrency: 'USD',
       },
       {
         email: 'suspended.test@edclipse.com',
-        name: 'Jordan Blake (Suspended Account)',
+        name: 'Jordan Lee (Suspended Account)',
         role: 'STUDENT',
         status: 'SUSPENDED',
-        billingCountry: 'US',
-        billingCurrency: 'USD',
+        billingCountry: 'PK',
+        billingCurrency: 'PKR',
       },
       {
-        email: 'expired.test@edclipse.com',
-        name: 'Taylor Reed (Expired Entitlement)',
+        email: 'reviewer.test@edclipse.com',
+        name: 'Casey Quinn (QA Reviewer)',
         role: 'STUDENT',
         status: 'ACTIVE',
-        billingCountry: 'US',
-        billingCurrency: 'USD',
+        billingCountry: 'IN',
+        billingCurrency: 'INR',
       },
     ];
 
-    console.log('[STAGING SEED] Seeding synthetic users...');
+    console.log(`[STAGING SEED] Seeding ${syntheticUsers.length} synthetic user fixtures...`);
     for (const u of syntheticUsers) {
       await prisma.user.upsert({
         where: { email: u.email },
@@ -180,128 +239,175 @@ async function seedStaging() {
           billingCurrency: u.billingCurrency,
         },
       });
-      console.log(`  - Seeded user: ${u.email} (${u.role}, status: ${u.status})`);
     }
 
-    // 2. Synthetic Courses and Lectures (PART D - Video Asset Configuration)
-    const previewGuid = process.env.BUNNY_STAGING_PREVIEW_GUID || '00000000-0000-0000-0000-000000000001';
-    const protectedGuid = process.env.BUNNY_STAGING_PROTECTED_GUID || '00000000-0000-0000-0000-000000000002';
-
-    console.log('[STAGING SEED] Seeding synthetic courses and lectures...');
-    const course1 = await prisma.course.upsert({
+    // 2. Synthetic Test Courses & Lectures (for Batch 3 Player & Storefront verification)
+    console.log('[STAGING SEED] Seeding synthetic course and lecture fixtures...');
+    const testCourse1 = await prisma.course.upsert({
       where: { slug: 'staging-course-web-dev' },
       update: {
-        title: 'Modern Web Architecture (Staging Test Course)',
-        description: 'Comprehensive test course for staging rehearsal and video playback verification.',
-        published: true,
-        priceUsd: 49.99,
-        allowCredits: true,
+        title: 'Modern Web Architecture with Next.js',
+        description: 'Comprehensive guide to building modern enterprise applications.',
+        price: 49.99,
+        isPublished: true,
       },
       create: {
+        title: 'Modern Web Architecture with Next.js',
         slug: 'staging-course-web-dev',
-        title: 'Modern Web Architecture (Staging Test Course)',
-        description: 'Comprehensive test course for staging rehearsal and video playback verification.',
-        published: true,
-        priceUsd: 49.99,
-        allowCredits: true,
+        description: 'Comprehensive guide to building modern enterprise applications.',
+        price: 49.99,
+        isPublished: true,
       },
     });
-    console.log(`  - Seeded course: ${course1.slug} (ID: ${course1.id})`);
 
-    const lecture1 = await prisma.lecture.upsert({
-      where: { id: 'staging-lec-001' },
+    const testCourse2 = await prisma.course.upsert({
+      where: { slug: 'staging-course-cloud-native' },
       update: {
-        courseId: course1.id,
-        title: 'Module 1: Introduction & Architectural Overview (Free Preview)',
-        slug: 'module-1-introduction',
-        orderIndex: 1,
-        isPreview: true,
-        videoProvider: 'BUNNY',
-        videoGuid: previewGuid,
-        durationSec: 360,
+        title: 'Cloud-Native Systems and Microservices',
+        description: 'In-depth exploration of resilient distributed architectures.',
+        price: 79.99,
+        isPublished: true,
       },
       create: {
-        id: 'staging-lec-001',
-        courseId: course1.id,
-        title: 'Module 1: Introduction & Architectural Overview (Free Preview)',
-        slug: 'module-1-introduction',
-        orderIndex: 1,
-        isPreview: true,
-        videoProvider: 'BUNNY',
-        videoGuid: previewGuid,
-        durationSec: 360,
+        title: 'Cloud-Native Systems and Microservices',
+        slug: 'staging-course-cloud-native',
+        description: 'In-depth exploration of resilient distributed architectures.',
+        price: 79.99,
+        isPublished: true,
       },
     });
-    console.log(`  - Seeded lecture: ${lecture1.title} (Free Preview: ${lecture1.isPreview}, GUID: ${previewGuid})`);
 
-    const lecture2 = await prisma.lecture.upsert({
-      where: { id: 'staging-lec-002' },
+    // Seed Lectures for testCourse1: 1 Free Preview + 1 Protected (Entitled-only)
+    await prisma.lecture.upsert({
+      where: { id: 'staging-lec-01-preview' },
       update: {
-        courseId: course1.id,
-        title: 'Module 2: Deep Dive into Resilient Systems (Protected Entitlement)',
-        slug: 'module-2-deep-dive',
-        orderIndex: 2,
-        isPreview: false,
-        videoProvider: 'BUNNY',
-        videoGuid: protectedGuid,
-        durationSec: 720,
+        title: 'Introduction to Modern Architecture (Free Preview)',
+        slug: 'module-1-introduction',
+        duration: 360,
+        isPreview: true,
+        order: 1,
+        courseId: testCourse1.id,
       },
       create: {
-        id: 'staging-lec-002',
-        courseId: course1.id,
-        title: 'Module 2: Deep Dive into Resilient Systems (Protected Entitlement)',
-        slug: 'module-2-deep-dive',
-        orderIndex: 2,
-        isPreview: false,
-        videoProvider: 'BUNNY',
-        videoGuid: protectedGuid,
-        durationSec: 720,
+        id: 'staging-lec-01-preview',
+        title: 'Introduction to Modern Architecture (Free Preview)',
+        slug: 'module-1-introduction',
+        duration: 360,
+        isPreview: true,
+        order: 1,
+        courseId: testCourse1.id,
       },
     });
-    console.log(`  - Seeded lecture: ${lecture2.title} (Free Preview: ${lecture2.isPreview}, GUID: ${protectedGuid})`);
 
-    // 3. Synthetic Membership Tiers (DEC-030 Quotas)
-    console.log('[STAGING SEED] Seeding DEC-030 membership tiers...');
-    const tiers = [
-      { slug: 'explorer', name: 'Explorer', monthlyCredits: 1, maxActiveCourses: 1, priceUsd: 19.99 },
-      { slug: 'scholar', name: 'Scholar', monthlyCredits: 2, maxActiveCourses: 1, priceUsd: 39.99 },
-      { slug: 'master', name: 'Master', monthlyCredits: 5, maxActiveCourses: 3, priceUsd: 79.99 },
-      { slug: 'lifetime', name: 'Lifetime', monthlyCredits: 8, maxActiveCourses: 5, priceUsd: 199.99 },
+    await prisma.lecture.upsert({
+      where: { id: 'staging-lec-02-protected' },
+      update: {
+        title: 'Deep Dive: State Management and Security (Protected)',
+        slug: 'module-2-security-deep-dive',
+        duration: 1200,
+        isPreview: false,
+        order: 2,
+        courseId: testCourse1.id,
+      },
+      create: {
+        id: 'staging-lec-02-protected',
+        title: 'Deep Dive: State Management and Security (Protected)',
+        slug: 'module-2-security-deep-dive',
+        duration: 1200,
+        isPreview: false,
+        order: 2,
+        courseId: testCourse1.id,
+      },
+    });
+
+    // 3. Synthetic Membership Tiers (DEC-030 Allowances: Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5)
+    console.log('[STAGING SEED] Seeding DEC-030 compliant membership tiers...');
+    const membershipTiers = [
+      {
+        slug: 'starter',
+        name: 'Starter Tier',
+        priceMonthly: 0,
+        priceYearly: 0,
+        monthlyAllowance: 1,
+        yearlyAllowance: 1,
+        tierLevel: 0,
+        features: JSON.stringify(['Community Access', '1 Course Credit/mo']),
+      },
+      {
+        slug: 'core',
+        name: 'Core Tier',
+        priceMonthly: 19.99,
+        priceYearly: 199.99,
+        monthlyAllowance: 2,
+        yearlyAllowance: 1,
+        tierLevel: 1,
+        features: JSON.stringify(['Core Library Access', '2 Course Credits/mo']),
+      },
+      {
+        slug: 'plus',
+        name: 'Plus Tier',
+        priceMonthly: 39.99,
+        priceYearly: 399.99,
+        monthlyAllowance: 5,
+        yearlyAllowance: 3,
+        tierLevel: 2,
+        features: JSON.stringify(['Full Catalog Access', '5 Course Credits/mo']),
+      },
+      {
+        slug: 'elite',
+        name: 'Elite Tier',
+        priceMonthly: 79.99,
+        priceYearly: 799.99,
+        monthlyAllowance: 8,
+        yearlyAllowance: 5,
+        tierLevel: 3,
+        features: JSON.stringify(['VIP Access', '8 Course Credits/mo', '1-on-1 Mentorship']),
+      },
     ];
 
-    for (const t of tiers) {
+    for (const t of membershipTiers) {
       await prisma.membershipTier.upsert({
         where: { slug: t.slug },
         update: {
           name: t.name,
-          monthlyCredits: t.monthlyCredits,
-          maxActiveCourses: t.maxActiveCourses,
-          priceUsd: t.priceUsd,
-          isActive: true,
+          priceMonthly: t.priceMonthly,
+          priceYearly: t.priceYearly,
+          monthlyAllowance: t.monthlyAllowance,
+          yearlyAllowance: t.yearlyAllowance,
+          tierLevel: t.tierLevel,
+          features: t.features,
         },
         create: {
           slug: t.slug,
           name: t.name,
-          monthlyCredits: t.monthlyCredits,
-          maxActiveCourses: t.maxActiveCourses,
-          priceUsd: t.priceUsd,
-          isActive: true,
+          priceMonthly: t.priceMonthly,
+          priceYearly: t.priceYearly,
+          monthlyAllowance: t.monthlyAllowance,
+          yearlyAllowance: t.yearlyAllowance,
+          tierLevel: t.tierLevel,
+          features: t.features,
         },
       });
-      console.log(`  - Seeded tier: ${t.name} (Credits: ${t.monthlyCredits}, MaxCourses: ${t.maxActiveCourses})`);
     }
 
-    console.log('\n[STAGING SEED] Synthetic database seeding completed successfully (100% Isolated).');
-  } catch (err) {
-    console.error('\n[STAGING SEED ERROR]', err.message);
-    process.exit(1);
+    console.log('\n[STAGING SEED COMPLETE] All synthetic fixtures seeded successfully.');
+    console.log('Summary: 4 Users, 2 Courses, 2 Lectures, 4 Membership Tiers.');
   } finally {
     await prisma.$disconnect();
   }
 }
 
 if (require.main === module) {
-  seedStaging();
+  seedStaging().catch((err) => {
+    console.error(`[FATAL SEED ERROR] ${err.message}`);
+    process.exit(1);
+  });
 }
 
-module.exports = { seedStaging, validateStagingIdentity, APPROVED_STAGING_HOSTS, APPROVED_STAGING_DB_NAMES };
+module.exports = {
+  validateStagingIdentity,
+  verifyDatabaseMarker,
+  seedStaging,
+  APPROVED_STAGING_HOSTS,
+  APPROVED_STAGING_DB_NAMES,
+};

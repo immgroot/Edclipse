@@ -2,7 +2,7 @@
 # ==============================================================================
 # EDCLIPSE — STAGING IMMUTABLE ROLLBACK EXECUTION SCRIPT
 # Reverts staging web container to an immutable baseline image and verifies health.
-# Governance: Master Rules 17 & 18 (Founder Directives 75, 76A, 76B - SEC-01 & SEC-02)
+# Governance: Master Rules 17 & 18 (Founder Directives 75, 76A, 76B, 76C - SEC-01, SEC-02, SEC-06)
 # ==============================================================================
 set -euo pipefail
 
@@ -10,7 +10,7 @@ COMPOSE_DIR="/opt/edclipse-staging"
 cd "$COMPOSE_DIR"
 
 echo "=== INITIATING STAGING IMMUTABLE ROLLBACK PROCEDURE ==="
-START_TIME_MS=$(date +%s%3N)
+START_TIME_MS=$(date +%s%3N 2>/dev/null || echo "$(( $(date +%s) * 1000 ))")
 
 # ------------------------------------------------------------------------------
 # STEP 1: Positive Baseline Image Identification & Validation (SEC-01 & SEC-02)
@@ -52,7 +52,7 @@ fi
 echo "[ROLLBACK PREFLIGHT] Verified: Baseline image is present locally."
 
 # ------------------------------------------------------------------------------
-# STEP 2: Deploy Baseline Artifact via Docker Compose Override (SEC-04)
+# STEP 2: Deploy Baseline Artifact via Docker Compose Override (SEC-04 & SEC-06)
 # ------------------------------------------------------------------------------
 ENV_FILE="$COMPOSE_DIR/.env.staging"
 if [ ! -f "$ENV_FILE" ]; then
@@ -60,17 +60,19 @@ if [ ! -f "$ENV_FILE" ]; then
   exit 1
 fi
 
+# Configuration consistency invariant (SEC-06):
+# Define unified Docker Compose command targeting the exact rollback composition
+# for deployment, health check, and database compatibility checks.
+export STAGING_ROLLBACK_IMAGE="$EXPECTED_IMAGE_ID"
+COMPOSE_BASE_CMD=(docker compose --env-file "$ENV_FILE" -f "$COMPOSE_DIR/docker-compose.staging.yml" -f "$COMPOSE_DIR/docker-compose.staging.rollback.yml")
+
 echo "[ROLLBACK DEPLOY] Recreating staging_web container with baseline image..."
-STAGING_ROLLBACK_IMAGE="$EXPECTED_IMAGE_ID" docker compose \
-  --env-file "$ENV_FILE" \
-  -f "$COMPOSE_DIR/docker-compose.staging.yml" \
-  -f "$COMPOSE_DIR/docker-compose.staging.rollback.yml" \
-  up -d --no-deps --force-recreate staging_web
+"${COMPOSE_BASE_CMD[@]}" up -d --no-deps --force-recreate staging_web
 
 # ------------------------------------------------------------------------------
 # STEP 3: Cryptographic & Immutable Image ID Assertion (SEC-01)
 # ------------------------------------------------------------------------------
-ACTUAL_CONTAINER_IMAGE_ID=$(docker inspect --format='{{.Image}}' edclipse_staging_web)
+ACTUAL_CONTAINER_IMAGE_ID=$(docker inspect --format='{{.Image}}' edclipse_staging_web 2>/dev/null || echo "")
 
 echo "[ROLLBACK VERIFICATION] Expected Image ID: $EXPECTED_IMAGE_ID"
 echo "[ROLLBACK VERIFICATION] Actual Container Image: $ACTUAL_CONTAINER_IMAGE_ID"
@@ -83,9 +85,9 @@ fi
 echo "[ROLLBACK VERIFICATION] Image ID match confirmed (100% Immutable Match)."
 
 # ------------------------------------------------------------------------------
-# STEP 4: Monotonic Healthcheck Recovery Verification (PART B)
+# STEP 4: Monotonic Healthcheck Recovery Verification (PART B & SEC-06)
 # ------------------------------------------------------------------------------
-echo "[ROLLBACK HEALTH] Polling staging_web healthcheck endpoint..."
+echo "[ROLLBACK HEALTH] Polling restored staging_web baseline healthcheck endpoint..."
 TIMEOUT_SEC=45
 POLL_INTERVAL=0.5
 HEALTHY=false
@@ -95,10 +97,14 @@ while true; do
   NOW=$(date +%s)
   ELAPSED=$((NOW - LOOP_START))
 
-  # Probe internal healthcheck
-  if docker compose --env-file "$ENV_FILE" -f "$COMPOSE_DIR/docker-compose.staging.yml" exec -T staging_web wget -qO- http://127.0.0.1:3000/api/health > /dev/null 2>&1; then
-    HEALTHY=true
-    break
+  # Probe internal healthcheck targeting the exact restored container
+  if "${COMPOSE_BASE_CMD[@]}" exec -T staging_web wget -qO- http://127.0.0.1:3000/api/health > /dev/null 2>&1; then
+    # Double-check that running container image was not mutated during startup
+    CURRENT_RUNNING_IMAGE=$(docker inspect --format='{{.Image}}' edclipse_staging_web 2>/dev/null || echo "")
+    if [ "$CURRENT_RUNNING_IMAGE" = "$EXPECTED_IMAGE_ID" ]; then
+      HEALTHY=true
+      break
+    fi
   fi
 
   if [ "$ELAPSED" -ge "$TIMEOUT_SEC" ]; then
@@ -108,22 +114,27 @@ while true; do
   sleep "$POLL_INTERVAL"
 done
 
-END_TIME_MS=$(date +%s%3N)
-DURATION_MS=$((END_TIME_MS - START_TIME_MS))
-DURATION_SEC=$(awk "BEGIN {printf \"%.3f\", $DURATION_MS / 1000}")
-
-if [ "$HEALTHY" = true ]; then
-  echo "=== ROLLBACK HEALTH VERIFIED ==="
-  echo "[EVIDENCE] Measured Empirical Rollback Duration: ${DURATION_SEC}s (${DURATION_MS} ms)"
-else
+if [ "$HEALTHY" != true ]; then
   echo "[CRITICAL ROLLBACK ERROR] Rollback healthcheck timed out after ${ELAPSED}s (limit: ${TIMEOUT_SEC}s)!" >&2
   exit 1
 fi
 
 # ------------------------------------------------------------------------------
-# STEP 5: Database Schema & Migration Compatibility Verification
+# STEP 5: Database Schema & Migration Compatibility Verification (SEC-06)
 # ------------------------------------------------------------------------------
-echo "[ROLLBACK DB] Verifying staging database schema compatibility..."
-docker compose --env-file "$ENV_FILE" -f "$COMPOSE_DIR/docker-compose.staging.yml" run --rm staging_web npx prisma migrate status
+# Database checks must execute inside the restored baseline container environment
+echo "[ROLLBACK DB] Verifying staging database schema compatibility via baseline container..."
+if ! "${COMPOSE_BASE_CMD[@]}" run --rm staging_web npx prisma migrate status; then
+  echo "[CRITICAL ROLLBACK ERROR] Database migration compatibility check failed on baseline container!" >&2
+  exit 1
+fi
+
+# ------------------------------------------------------------------------------
+# STEP 6: Empirical Duration Recording (Only On Verified Success)
+# ------------------------------------------------------------------------------
+END_TIME_MS=$(date +%s%3N 2>/dev/null || echo "$(( $(date +%s) * 1000 ))")
+DURATION_MS=$((END_TIME_MS - START_TIME_MS))
+DURATION_SEC=$(awk "BEGIN {printf \"%.3f\", $DURATION_MS / 1000}" 2>/dev/null || echo "$((DURATION_MS / 1000))")
 
 echo "=== STAGING IMMUTABLE ROLLBACK COMPLETE (100% VERIFIED) ==="
+echo "[EVIDENCE] Measured Empirical Rollback Duration: ${DURATION_SEC}s (${DURATION_MS} ms)"

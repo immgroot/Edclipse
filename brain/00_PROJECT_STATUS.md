@@ -3467,3 +3467,35 @@ Tested and 100% verified against `src/app/learn/[slug]/[lectureId]/LearnPlayerCl
 - VPS purchase and provisioning remain **LOCKED**.
 - Production host `169.58.74.10` remains untouched in healthy soak mode.
 - DEC-031 Sponsored Quests strictly remain **DEFERRED**.
+
+---
+
+## 102. PR #56 Final Database Identity Hardening (SEC-05) & Rollback Consistency (SEC-06) (Founder Directive 76C)
+
+### 1. Security Remediation Summary (SEC-05 & SEC-06)
+- **SEC-05 (Database Identity Must Fail Closed - MAJOR):**
+  - Removed automatic marker creation from `scripts/seed_staging_data.cjs`.
+  - Enforced fail-closed behavior: `_edclipse_environment_marker` table MUST exist prior to seeding. If missing or empty, the seeder halts immediately with a fatal exit code.
+  - Verified marker explicitly contains `environment = 'staging'` and matching `database_name`.
+  - Prevented bridged/tunneled production database accidents: connecting via `localhost:5432` cannot pass unless the target database name is in staging whitelist, live PostgreSQL engine confirms current DB name, and the pre-existing immutable staging marker is present.
+  - Seeder executes ZERO DDL and ZERO writes on `_edclipse_environment_marker`.
+  - Authored standalone administrative bootstrap tool `scripts/init_staging_db_marker.cjs`, requiring explicit `STAGING_ALLOW_MARKER_INIT=true` and never callable implicitly by the seeder.
+- **SEC-06 (Rollback Configuration Consistency - MINOR):**
+  - Updated `scripts/rollback_staging.sh` to use unified Compose configuration (`COMPOSE_BASE_CMD`) combining `docker-compose.staging.yml` and `docker-compose.staging.rollback.yml` with `export STAGING_ROLLBACK_IMAGE="$EXPECTED_IMAGE_ID"`.
+  - Deployment, healthcheck probe, and database migration check (`prisma migrate status`) all execute within the exact restored baseline container environment.
+  - Mandatory baseline image ID enforced (`:?`), pre-checked in local daemon cache, verified post-deployment via `docker inspect`.
+  - Monotonic wall-clock elapsed timing records empirical duration only upon verified success.
+
+### 2. Verification & Test Battery Results
+- **Seeder & Database Identity Battery:** `node tests/test_seeder_safety.cjs` -> **21 / 21 PASS (100% Green)**.
+- **Rollback Safety & Consistency Battery:** `node tests/test_rollback_safety.cjs` -> **8 / 8 PASS (100% Green)**.
+- **Offline Configuration Validator:** `node scripts/validate_staging_offline.cjs` -> **100% Executable Checks PASS**.
+- **Learner Space UI Regression Battery:** `npx tsx tests/test_batch_3_learner_space_ui.ts` -> **30 / 30 PASS (100% Green)**.
+- **TypeScript Static Typecheck:** `npx tsc --noEmit` -> **0 errors (100% Clean)**.
+
+### 3. Governance & Release Invariants
+- Master Rules 17 and 18 strictly enforced.
+- PR #56 merge remains **LOCKED**.
+- VPS purchase and provisioning remain **LOCKED**.
+- Production host `169.58.74.10` remains untouched in healthy soak mode.
+- DEC-031 Sponsored Quests strictly remain **DEFERRED**.

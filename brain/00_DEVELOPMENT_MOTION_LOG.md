@@ -7347,3 +7347,45 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `feat/staging-infrastructure-and-rehearsal-runbook`
 - **Base Mainline Commit**: `210c2c35792c3da27f5bd029fcdef056ac5c397b`
 - **Status**: **STAGING INFRASTRUCTURE SECURITY REMEDIATION COMPLETE (SEC-01 TO SEC-04) — ROLLBACK DIGEST & MONOTONIC TIMER VERIFIED — SEEDER POSITIVE IDENTITY BATTERY 12/12 PASS — VALIDATOR REAL BINARY PROBING IMPLEMENTED — PR #56 UPDATED & READY FOR REVIEW — AWAITING FOUNDER DIRECTIVE 77 FOR MERGE & PROVISIONING — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 2.8 Motion 112: PR #56 Final Database Identity Hardening (SEC-05) & Rollback Consistency (SEC-06) (Founder Directive 76C)
+- **Scope & Objectives**: Fulfill Founder Directive 76C under explicit Founder authorization for targeted code remediation, independent security review, local validation, PR #56 branch update, and living documentation synchronization under Master Rules 17 and 18:
+  1. SEC-05 Database Identity Must Fail Closed:
+     - In `scripts/seed_staging_data.cjs`:
+       * Removed automatic marker creation (`CREATE TABLE IF NOT EXISTS` and `INSERT ... ON CONFLICT`).
+       * Replaced with `verifyDatabaseMarker(prisma, currentDb)`: requires `_edclipse_environment_marker` to exist before any seed mutation. If table is missing or empty, halts immediately with a fatal exit code.
+       * Asserts that marker explicitly contains `environment = 'staging'`. Rejects missing, malformed, or contradictory markers.
+       * Verifies database host and name against approved staging configuration (`staging_db`, `localhost`, `127.0.0.1` and `edclipse_staging_db`, `edclipse_staging_test`).
+       * Ensures a production database accessed through a local tunnel cannot pass merely because its URL uses `localhost`: requires approved DB name, engine self-identity confirmation (`SELECT current_database()`), and pre-existing immutable staging marker.
+       * Enforced ZERO DDL / zero write invariant: the seeder never creates or overwrites the marker during identity verification.
+     - Authored standalone administrative bootstrap tool `scripts/init_staging_db_marker.cjs`:
+       * One-time administrative bootstrap required before seeding.
+       * Requires deliberate authorization flags: `EDCLIPSE_ENVIRONMENT=staging` and `STAGING_ALLOW_MARKER_INIT=true`.
+       * Validates host, database name, and live server identity.
+       * Creates `_edclipse_environment_marker` and stamps immutable staging identity.
+       * Fails closed if any non-staging marker already exists.
+       * Strictly isolated: never imported or callable implicitly by the seeder.
+  2. SEC-06 Rollback Configuration Consistency:
+     - In `scripts/rollback_staging.sh`:
+       * Unified Compose command `COMPOSE_BASE_CMD` targeting both `docker-compose.staging.yml` and `docker-compose.staging.rollback.yml` with `export STAGING_ROLLBACK_IMAGE="$EXPECTED_IMAGE_ID"`.
+       * Guarantees that container deployment, healthcheck probe, and database compatibility check (`prisma migrate status`) all execute against the exact restored baseline container environment.
+       * Pre-validates baseline image presence in local daemon cache via `docker image inspect`.
+       * Asserts running container image ID strictly equals expected baseline ID post-deployment.
+       * Zero mutable fallback tags permitted (syntax `${STAGING_ROLLBACK_IMAGE:?}` enforced).
+       * Health check timeout or DB migration error produces a fatal non-zero exit code (1).
+       * Measured empirical rollback duration recorded only upon verified health and migration success.
+  3. Safety & Regression Batteries:
+     - `tests/test_seeder_safety.cjs`: Expanded to 21 vectors (missing marker, production marker, empty table, malformed marker, contradictory rows, localhost tunnel identity mismatch, valid staging marker, seeder zero-DDL assertion, bootstrap preflight). Result: **21 / 21 PASS (100% Green)**.
+     - `tests/test_rollback_safety.cjs`: Authored 8-vector test suite (mandatory `:?` syntax, missing baseline halt, sha256 regex, daemon cache check, running ID assertion, config consistency, zero mutable tags, monotonic timer). Result: **8 / 8 PASS (100% Green)**.
+     - `scripts/validate_staging_offline.cjs`: Updated to execute both test batteries, accurately mark missing host binaries as `NOT EXECUTED`, and verify all in-process checks with **100% PASS**.
+     - `tests/test_batch_3_learner_space_ui.ts`: **30 / 30 PASS (100% Green)**.
+     - `tsc --noEmit`: **0 static TypeScript errors (100% Clean)**.
+  4. Runbook & Documentation Updates:
+     - Updated `EDCLIPSE_V1_29_0_STAGING_ARCHITECTURE_AND_REHEARSAL_RUNBOOK.md` (root and `brain/`) for WS3 (two-phase database initialization and trust boundary documentation) and WS10 (SEC-06 configuration consistency).
+     - Master Rules 17 and 18 strictly enforced. PR #56 merge remains LOCKED. VPS purchasing/provisioning remains LOCKED. Production host `169.58.74.10` untouched in healthy soak mode. DEC-031 Sponsored Quests remain DEFERRED.
+- **Target Surfaces**: `scripts/init_staging_db_marker.cjs`, `scripts/seed_staging_data.cjs`, `scripts/rollback_staging.sh`, `tests/test_seeder_safety.cjs`, `tests/test_rollback_safety.cjs`, `scripts/validate_staging_offline.cjs`, `EDCLIPSE_V1_29_0_STAGING_ARCHITECTURE_AND_REHEARSAL_RUNBOOK.md`, `brain/`.
+- **Git Branch**: `feat/staging-infrastructure-and-rehearsal-runbook`
+- **Base Commit**: `210c2c35792c3da27f5bd029fcdef056ac5c397b`
+- **Status**: **FINAL DATABASE IDENTITY HARDENING (SEC-05) & ROLLBACK CONSISTENCY (SEC-06) COMPLETE — FAIL-CLOSED MARKER & STANDALONE BOOTSTRAP IMPLEMENTED — 21 SEEDER & 8 ROLLBACK SAFETY TESTS 100% PASS — PR #56 BRANCH UPDATED — AWAITING FOUNDER DIRECTIVE 77 FOR CONTROLLED MERGE & PROVISIONING — MASTER RULE 18 STANDDOWN RE-ENGAGED**

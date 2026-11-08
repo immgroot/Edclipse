@@ -234,8 +234,8 @@ flowchart TD
 
 ---
 
-### Workstream 3 (WS3) — Database Setup & Synthetic Seeding
-- **Objective:** Initialize the containerized PostgreSQL 16 database, run Prisma migrations to establish the schema, and seed synthetic non-PII test fixtures using SEC-03 positive identity verification.
+### Workstream 3 (WS3) — Database Setup, Identity Bootstrap & Synthetic Seeding
+- **Objective:** Initialize the containerized PostgreSQL 16 database, run Prisma migrations to establish the schema, execute the explicit administrative database marker bootstrap (`scripts/init_staging_db_marker.cjs`), and seed synthetic non-PII test fixtures (`scripts/seed_staging_data.cjs`) under SEC-03 and SEC-05 fail-closed identity verification.
 - **Prerequisites:** `docker-compose.staging.yml` and `.env.staging` staged in `/opt/edclipse-staging/`.
 - **Executable Procedure:**
   ```bash
@@ -253,20 +253,28 @@ flowchart TD
   # 4. Verify migration state
   docker compose --env-file .env.staging -f docker-compose.staging.yml run --rm staging_web npx prisma migrate status
   
-  # 5. Execute synthetic data seeder (enforces positive staging identity)
+  # 5. Execute explicit administrative database identity bootstrap (SEC-05)
+  # Mandates STAGING_ALLOW_MARKER_INIT=true; establishes immutable _edclipse_environment_marker table
+  docker compose --env-file .env.staging -f docker-compose.staging.yml run --rm -e STAGING_ALLOW_MARKER_INIT=true staging_web node scripts/init_staging_db_marker.cjs
+  
+  # 6. Execute synthetic data seeder (SEC-03 & SEC-05: Fails closed if marker is missing; zero DDL)
   docker compose --env-file .env.staging -f docker-compose.staging.yml run --rm staging_web node scripts/seed_staging_data.cjs
   
-  # 6. Audit database table counts
+  # 7. Audit database table counts and verify immutable marker
   docker compose --env-file .env.staging -f docker-compose.staging.yml exec staging_db psql -U edclipse_staging_user -d edclipse_staging_db -c "SELECT COUNT(*) FROM \"User\"; SELECT COUNT(*) FROM \"Course\"; SELECT COUNT(*) FROM \"Lecture\"; SELECT * FROM \"_edclipse_environment_marker\";"
   ```
-- **Positive Staging Identity Verification (SEC-03):**
-  - Requires `EDCLIPSE_ENVIRONMENT === 'staging'` and `STAGING_ALLOW_SEED === 'true'`.
-  - Whitelist validates database host (`staging_db`, `localhost`, `127.0.0.1`) and database name (`edclipse_staging_db`, `edclipse_staging_test`).
-  - Queries live engine `SELECT current_database()` and creates/validates dedicated `_edclipse_environment_marker` table.
-  - Strictly fails closed if any check fails, preventing accidental execution against production.
-- **Expected Results:** `prisma migrate status` reports "Database schema is up to date"; seeder populates 4 synthetic users, 2 courses, 2 lectures, and 4 tiers; zero connection to production host `169.58.74.10`.
-- **Failure Conditions:** Migration error; connection to wrong database host; foreign key violation during seeding; seeder identity check failure.
-- **Evidence Requirements:** Output of `prisma migrate status`, synthetic row count table, and `_edclipse_environment_marker` verification.
+- **Database Identity Architecture & Fail-Closed Invariants (SEC-03 & SEC-05):**
+  - **Two-Phase Lifecycle Separation:** The seeder (`seed_staging_data.cjs`) NEVER creates or alters the environment marker table. Staging identity must be explicitly stamped beforehand by the dedicated administrative bootstrap tool (`init_staging_db_marker.cjs`).
+  - **Strict Pre-Execution Assertions:** Requires `EDCLIPSE_ENVIRONMENT === 'staging'` and `STAGING_ALLOW_SEED === 'true'`. Hostname and database name are strictly whitelisted (`staging_db`, `localhost`, `127.0.0.1` and `edclipse_staging_db`, `edclipse_staging_test`).
+  - **Engine Self-Identification:** Queries live PostgreSQL server `SELECT current_database()` to ensure the active database matches staging whitelists.
+  - **Fail-Closed Marker Assertion:** Queries `_edclipse_environment_marker`. If the table does not exist, is empty, lacks `system_environment`, contains any non-staging value (e.g. `production`), or has a recorded database name that contradicts the active database, the seeder halts immediately with a fatal exit code.
+  - **Localhost Tunneling Protection:** Access through a local SSH tunnel (`localhost:5432`) cannot pass merely because the hostname is `localhost`; it must target an approved staging database name, the live server must confirm the name, and the pre-existing immutable staging marker must be present.
+- **Trust Boundary & Security Limitations:**
+  - *Trust Boundary:* The database identity boundary relies on three independent isolation tiers: (1) physical/container network isolation (PostgreSQL on internal bridge net with 0 host ports mapped), (2) cryptographic credential isolation (unique staging database credentials and distinct JWT/HMAC keys), and (3) two-phase administrative marker verification (administrative initialization separated from application and seeder runtimes).
+  - *Remaining Limitations:* An attacker or rogue script with direct superuser/DDL access to the staging PostgreSQL daemon could theoretically manipulate tables. Therefore, staging database credentials must never be shared or stored near production environments.
+- **Expected Results:** `prisma migrate status` reports "Database schema is up to date"; marker bootstrap stamps `system_environment = 'staging'`; seeder populates 4 synthetic users, 2 courses, 2 lectures, and 4 tiers; zero connection to production host `169.58.74.10`.
+- **Failure Conditions:** Migration error; connection to wrong database host; foreign key violation during seeding; seeder identity check failure; missing or malformed marker.
+- **Evidence Requirements:** Output of `prisma migrate status`, marker bootstrap log, synthetic row count table, and `_edclipse_environment_marker` verification.
 ---
 
 ### Workstream 4 (WS4) — Web Application & HTTPS Deployment
@@ -502,10 +510,11 @@ flowchart TD
   # Enforces SEC-01 image ID validation, SEC-02 zero mutable fallbacks, and monotonic wall-clock timing
   bash /opt/edclipse-staging/scripts/rollback_staging.sh
   ```
-- **Hardened Rollback Invariants (SEC-01, SEC-02 & Part B):**
+- **Hardened Rollback Invariants (SEC-01, SEC-02, SEC-06 & Part B):**
   - **SEC-01 (Digest Verification):** Reads `/opt/edclipse-staging/baseline_image_id.txt`, validates format `sha256:[a-f0-9]{64}`, pre-inspects daemon cache, and verifies `ACTUAL_CONTAINER_IMAGE_ID=$(docker inspect --format='{{.Image}}' edclipse_staging_web)` strictly equals `EXPECTED_IMAGE_ID` post-rollback.
   - **SEC-02 (Zero Mutable Fallbacks):** Completely eliminates mutable image tag fallbacks. Missing, unreadable, or malformed baseline ID files immediately fail closed.
-  - **Part B (Monotonic Elapsed Time Accounting):** Measures real elapsed wall-clock seconds (`NOW=$(date +%s); ELAPSED=$((NOW - LOOP_START))`), guaranteeing the 45-second timeout is accurate without arbitrary interval math. Switchover duration is logged with millisecond precision.
+  - **SEC-06 (Configuration Consistency):** Unifies Compose configuration across deployment, healthcheck, and database schema compatibility checks via `COMPOSE_BASE_CMD` and `STAGING_ROLLBACK_IMAGE`. Ensures `prisma migrate status` runs inside the exact baseline container environment.
+  - **Part B (Monotonic Elapsed Time Accounting):** Measures real elapsed wall-clock seconds (`NOW=$(date +%s); ELAPSED=$((NOW - LOOP_START))`), guaranteeing the 45-second timeout is accurate without arbitrary interval math. Switchover duration is logged with millisecond precision only upon verified success.
 - **Expected Results:** Switchover completes cleanly; running container image matches recorded baseline ID (`baseline_image_id.txt`); container returns HTTP 200 OK; measured rollback duration recorded (millisecond precision); zero database schema rollback or corruption.
 - **Failure Conditions:** Rollback fails to restore HTTP 200 within 45 seconds; container running unexpected image ID; database inconsistency.
 - **Evidence Requirements:** Exact millisecond-precision timestamps, measured switchover duration log, and `docker inspect` image ID verification output from `rollback_staging.sh`.
