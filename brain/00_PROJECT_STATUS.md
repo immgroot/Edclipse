@@ -3822,3 +3822,51 @@ Tested and 100% verified against `src/app/learn/[slug]/[lectureId]/LearnPlayerCl
   2. Run `sudo bash scripts/provision_host_swapfile.sh` on Contabo VPS.
   3. Authorize Phase 2 execution under Master Rule 18.
 - Status: **PHASE 1 COMPLETE — STANDDOWN FULLY RE-ENGAGED**.
+
+---
+
+## 111. Staging Infrastructure Remediation, Real Off-Host Image Build & Gated PR (Founder Directive 78G.1)
+
+### 1. Workstream Remediation & Architecture
+- Pursuant to **Founder Directive 78G.1**, all material defects identified in Directive 78G staging preparation were remediated off-host across 6 engineering workstreams under Master Rules 17 and 18.
+- **Off-Host CI & Build Pipeline**:
+  - Authored `.github/workflows/build-and-test-staging.yml` enforcing strict checkout of approved frozen candidate `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` (`v1.29.0-rc.1`) in an isolated directory.
+  - Implemented automated commit SHA assertion rejecting any dynamic override; automated pre-build secret scanning; hardened `.dockerignore` blocking all `.env*` files, keys, and certificates.
+  - Built and published both staging container images off-host to GHCR on GitHub-hosted 16 GB RAM runner.
+- **Dedicated Staging Tooling & Migration Runner**:
+  - Built `Dockerfile.staging-tools` and `scripts/run_staging_tools.sh` containing Prisma CLI, PostgreSQL client, SEC-07 bootstrap, schema push, role setup, and synthetic seeding.
+  - Leaves the frozen application container pristine and unmutated.
+- **Database Privilege Separation & Empirical Verification**:
+  - Authored `scripts/setup_staging_database_roles.cjs` configuring unprivileged runtime role `edclipse_staging_app` (`NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT`).
+  - Table ownership retained strictly by migrator/admin user; runtime role granted `SELECT`-only on `_edclipse_environment_marker`.
+  - Authored `scripts/test_staging_privilege_separation.cjs` asserting role attributes, positive SELECT, and negative UPDATE, INSERT, DELETE, TRUNCATE, and DROP attempts (PostgreSQL error 42501). Empirically verified in CI: **11 PASSED, 0 FAILED**.
+- **Caddy v2.8.4 Virtual Host Hardening**:
+  - Replaced hardcoded credentials with dynamic environment expansion `basic_auth` using `{$STAGING_AUTH_USER}` and `{$STAGING_AUTH_HASH}`.
+  - Updated proxy upstream to explicit container name `edclipse_staging_web:3000` on `edclipse_public_net`.
+  - Audited authentic external webhooks (`/api/webhooks/*` for Safepay, NOWPayments, Bunny Stream, Resend). Verified syntax against remote Caddy v2.8.4 binary on VPS (EXIT CODE 0, 0 warnings).
+- **Infrastructure Shell Script Safety Engineering**:
+  - `scripts/provision_host_swapfile.sh`: POSIX `df -P` disk free calculation ($\ge 20$ GiB required), `/proc/swaps` idempotency, `ERR` cleanup trap.
+  - `scripts/rollback_host_swapfile.sh`: Mandatory memory pressure check (`SWAP_USED_KB + 512MB < MEM_AVAIL_KB`) preventing kernel Out-Of-Memory panic during `swapoff`.
+  - `scripts/emergency_staging_stop.sh`: Exact `-p edclipse-staging` targeting, label filtering, execution timer, and verification of production container health.
+  - Verified 100% PASS across all shell scripts via remote Linux `bash -n` syntax check.
+- **Docker Compose Validation**:
+  - Added `staging_tools` under `tools` profile, network aliases `staging_web` and `edclipse_staging_web`, hard cgroups (Web: 1.5 CPU / 1536M RAM, DB: 1.0 CPU / 1024M RAM), zero published DB ports. Validated cleanly via `docker compose config`.
+
+### 2. Off-Host Build & Verification Receipt
+- **GitHub Actions Run**: [Run #42494422820](https://github.com/immgroot/Edclipse/actions/runs/42494422820) (Job ID: `128773513587`, **21/21 steps successful**)
+- **Target Git Commit (Frozen Candidate)**: `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` (`v1.29.0-rc.1`)
+- **Staging Web Application Image**:
+  - Tag: `ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.1-803c495`
+  - Immutable Digest: `sha256:1434f40124b54235b37c30ba7da6466bc5f04a1f572a7f44a507160b846ca769`
+- **Staging Tooling & Migration Image**:
+  - Tag: `ghcr.io/immgroot/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495`
+  - Immutable Digest: `sha256:78b954815a0ead80afa11682421e9808c401f86ef02834563d5915907a1ea925`
+- **Disposable Container Test**: Clean execution of SEC-07 bootstrap, schema push (85 tables), role privilege configuration, 11 privilege separation assertions, and synthetic seeder (4 users, 2 courses, 2 lectures, 4 tiers - Zero PII).
+
+### 3. Gated Pull Request & Master Rule 18 Standdown
+- Changes sealed on dedicated branch `feat/directive-78g1-staging-remediation-and-build` and submitted as Pull Request against `main`.
+- Authoritative Report: `EDCLIPSE_DIRECTIVE_78G_1_STAGING_REMEDIATION_AND_BUILD_REPORT.md`.
+- **Engineering Verdict**: **CONDITIONAL GO FOR STAGING PROVISIONING**.
+- In strict adherence to **Master Rule 18**, PR merging, swapfile creation, Cloudflare DNS configuration, and staging bring-up stand down awaiting explicit Founder review.
+- Status: **REMEDIATION & OFF-HOST BUILDS COMPLETE — PR OPEN — STANDDOWN FULLY RE-ENGAGED**.
+
