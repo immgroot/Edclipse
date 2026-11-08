@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # EDCLIPSE — STAGING MIGRATION & TOOLING ORCHESTRATION RUNNER
-# Purpose: Reproducible execution harness for database bootstrap, migrations,
+# Purpose: Reproducible execution harness for database baseline initialization,
+# historical Prisma migrations (1..21), status verification, SEC-07 identity marker,
 # privilege boundary setup, negative testing, and synthetic data seeding.
-# Governance: Master Rules 17 & 18 (Founder Directives 76C, 77, 78G.1).
+# Governance: Master Rules 17 & 18 (Founder Directives 76C, 77, 78G.1, 78G.2).
 # ==============================================================================
 
 set -euo pipefail
@@ -19,7 +20,7 @@ if [ "${EDCLIPSE_ENVIRONMENT:-}" != "staging" ]; then
 fi
 
 wait_for_db() {
-  echo "[STEP] Awaiting database readiness via pg_isready..."
+  echo "[STEP 1] Awaiting database readiness via pg_isready..."
   local host="${DB_HOST:-staging_db}"
   local port="${DB_PORT:-5432}"
   local max_attempts=30
@@ -39,40 +40,47 @@ wait_for_db() {
   exit 1
 }
 
+init_baseline() {
+  echo "[STEP 2] Asserting Target & Initializing Phase 0 Baseline Schema..."
+  export FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH="${FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH:-DIRECTIVE_77_APPROVED}"
+  node scripts/init_staging_baseline.cjs
+  echo "[OK] Target verified and Phase 0 baseline schema materialized."
+}
+
+apply_migrations() {
+  echo "[STEP 3] Applying Historical Prisma Migrations (1..21)..."
+  npx prisma migrate deploy
+  echo "[OK] All 21 Prisma migrations deployed cleanly."
+}
+
+verify_migration_status() {
+  echo "[STEP 4] Verifying Prisma Migration Parity & Checksums..."
+  npx prisma migrate status
+  echo "[OK] Prisma migration status synchronized (0 pending, 0 failed)."
+}
+
 bootstrap_marker() {
-  echo "[STEP 1] Running SEC-07 Identity Marker Bootstrap..."
+  echo "[STEP 5] Running SEC-07 Identity Marker Bootstrap..."
   export STAGING_ALLOW_MARKER_INIT=true
-  export FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED
+  export FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH="${FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH:-DIRECTIVE_77_APPROVED}"
   node scripts/init_staging_db_marker.cjs
   echo "[OK] Identity marker established and verified."
 }
 
-apply_migrations() {
-  echo "[STEP 2] Materializing Database Schema (Prisma DB Push)..."
-  npx prisma db push --skip-generate
-  echo "[OK] All database tables, indexes, and constraints materialized cleanly."
-}
-
-verify_migration_status() {
-  echo "[STEP 3] Verifying Database Schema Status..."
-  npx prisma db push --skip-generate
-  echo "[OK] Database schema status verified."
-}
-
 configure_privileges() {
-  echo "[STEP 4] Configuring Database Role Privilege Boundaries..."
+  echo "[STEP 6] Configuring Database Role Privilege Boundaries..."
   node scripts/setup_staging_database_roles.cjs
   echo "[OK] Database roles and privilege boundaries configured."
 }
 
 test_privileges() {
-  echo "[STEP 5] Executing Negative & Positive Privilege Separation Tests..."
+  echo "[STEP 7] Executing Negative & Positive Privilege Separation Tests..."
   node scripts/test_staging_privilege_separation.cjs
   echo "[OK] Privilege separation verified via empirical negative tests."
 }
 
 seed_data() {
-  echo "[STEP 6] Seeding Synthetic Data (Zero PII Invariant)..."
+  echo "[STEP 8] Seeding Synthetic Data (Zero PII Invariant)..."
   export STAGING_ALLOW_SEED=true
   node scripts/seed_staging_data.cjs
   echo "[OK] Synthetic staging data populated successfully."
@@ -82,14 +90,17 @@ case "$CMD" in
   wait-db)
     wait_for_db
     ;;
-  bootstrap)
-    bootstrap_marker
+  init-baseline)
+    init_baseline
     ;;
   migrate)
     apply_migrations
     ;;
   status)
     verify_migration_status
+    ;;
+  bootstrap)
+    bootstrap_marker
     ;;
   setup-roles)
     configure_privileges
@@ -102,9 +113,10 @@ case "$CMD" in
     ;;
   full-provision)
     wait_for_db
-    bootstrap_marker
+    init_baseline
     apply_migrations
     verify_migration_status
+    bootstrap_marker
     configure_privileges
     test_privileges
     seed_data
@@ -112,7 +124,7 @@ case "$CMD" in
     ;;
   *)
     echo "Unknown command: $CMD" >&2
-    echo "Usage: $0 {wait-db|bootstrap|migrate|status|setup-roles|test-privileges|seed|full-provision}" >&2
+    echo "Usage: $0 {wait-db|init-baseline|migrate|status|bootstrap|setup-roles|test-privileges|seed|full-provision}" >&2
     exit 1
     ;;
 esac

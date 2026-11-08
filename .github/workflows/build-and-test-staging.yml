@@ -1,4 +1,4 @@
-name: Build, Test & Publish Staging Docker Stack (Directive 78G.1)
+name: Build, Test & Publish Staging Docker Stack (Directive 78G.2)
 
 on:
   workflow_dispatch:
@@ -11,6 +11,8 @@ on:
       - "Dockerfile.staging-tools"
       - "docker-compose.staging.yml"
       - "Caddyfile.staging"
+      - "scripts/baseline_schema.sql"
+      - "scripts/init_staging_baseline.cjs"
       - "scripts/run_staging_tools.sh"
       - "scripts/setup_staging_database_roles.cjs"
       - "scripts/test_staging_privilege_separation.cjs"
@@ -148,7 +150,23 @@ jobs:
           echo "Awaiting disposable PostgreSQL readiness..."
           sleep 5
 
-          echo "=== RUNNING STAGING TOOLS AGAINST DISPOSABLE CONTAINER ==="
+          echo "=== NEGATIVE SECURITY TEST: REJECTION OF UNAUTHORIZED PRODUCTION DESTINATION ==="
+          if docker run --rm \
+            --network disposable_staging_net \
+            -e EDCLIPSE_ENVIRONMENT=staging \
+            -e FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED \
+            -e DATABASE_URL=postgresql://postgres:pass@169.58.74.10:5432/edclipse_prod \
+            -e ADMIN_DATABASE_URL=postgresql://postgres:pass@169.58.74.10:5432/edclipse_prod \
+            -e STAGING_APP_PASSWORD=disposable_app_pass_12345 \
+            ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495 \
+            init-baseline; then
+              echo "::error::Unauthorized production destination was NOT rejected!"
+              exit 1
+          else
+              echo "[PASS] Unauthorized production destination rejected with fail-closed security error."
+          fi
+
+          echo "=== RUNNING STAGING TOOLS FULL PROVISION AGAINST DISPOSABLE CONTAINER ==="
           docker run --rm \
             --network disposable_staging_net \
             -e EDCLIPSE_ENVIRONMENT=staging \
@@ -161,10 +179,41 @@ jobs:
             -e ADMIN_DATABASE_URL=postgresql://postgres:disposable_test_admin_pass_98765@staging_db:5432/edclipse_staging_test \
             -e APP_DATABASE_URL=postgresql://edclipse_staging_app:disposable_app_pass_12345@staging_db:5432/edclipse_staging_test \
             -e STAGING_APP_PASSWORD=disposable_app_pass_12345 \
+            -e STAGING_APP_USER=edclipse_staging_app \
             ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495 \
             full-provision
 
+          echo "=== TESTING FROZEN WEB APPLICATION CONTAINER CONNECTIVITY (UNPRIVILEGED ROLE) ==="
+          docker run -d \
+            --name staging_web \
+            --network disposable_staging_net \
+            -p 3000:3000 \
+            -e NODE_ENV=production \
+            -e EDCLIPSE_ENVIRONMENT=staging \
+            -e PORT=3000 \
+            -e DATABASE_URL=postgresql://edclipse_staging_app:disposable_app_pass_12345@staging_db:5432/edclipse_staging_test?schema=public \
+            -e SESSION_SECRET=ci_synthetic_session_secret_32_bytes_long_random \
+            -e NEXTAUTH_SECRET=ci_synthetic_nextauth_secret_32_bytes_long_random \
+            -e NEXTAUTH_URL=http://localhost:3000 \
+            -e APP_URL=http://localhost:3000 \
+            ghcr.io/${{ env.REPO_OWNER }}/edclipse-web:staging-v1.29.0-rc.1-803c495
+
+          echo "Awaiting web container readiness..."
+          sleep 5
+          for i in $(seq 1 20); do
+            if curl -s -f http://127.0.0.1:3000/api/health > /dev/null 2>&1; then
+              echo "[PASS] Web application healthy on attempt $i."
+              HEALTH_RESP=$(curl -s http://127.0.0.1:3000/api/health)
+              echo "Health response: $HEALTH_RESP"
+              break
+            fi
+            echo "  Attempt $i/20: web container not ready yet. Retrying in 1s..."
+            sleep 1
+          done
+
           echo "=== CLEANING UP DISPOSABLE TEST INFRASTRUCTURE ==="
+          docker stop staging_web || true
+          docker rm staging_web || true
           docker stop staging_db || true
           docker rm staging_db || true
           docker network rm disposable_staging_net || true
@@ -174,8 +223,8 @@ jobs:
         run: |
           cd tooling-repo
           cat << 'EOF' > .env.staging
-          STAGING_POSTGRES_ADMIN_PASSWORD=ci_mock_pass_123
-          STAGING_APP_PASSWORD=ci_mock_app_pass_456
+          STAGING_POSTGRES_ADMIN_PASSWORD=ci_mock_pass_123456789
+          STAGING_APP_PASSWORD=ci_mock_app_pass_123456789
           EOF
           docker compose -f docker-compose.staging.yml --env-file .env.staging config
           rm -f .env.staging

@@ -229,21 +229,6 @@ async function initStagingMarker() {
       VALUES ('system_environment', 'staging', $1, 'staging_bootstrap');
     `, currentDb);
 
-    // 3b. Ensure Prisma migration tracking table is initialized (avoids P3005 non-empty schema error)
-    console.log('[BOOTSTRAP] Initializing _prisma_migrations tracking table...');
-    await prisma.$executeRawUnsafe(`
-      CREATE TABLE IF NOT EXISTS "_prisma_migrations" (
-        "id" VARCHAR(36) PRIMARY KEY,
-        "checksum" VARCHAR(64) NOT NULL,
-        "finished_at" TIMESTAMPTZ,
-        "migration_name" VARCHAR(255) NOT NULL,
-        "logs" TEXT,
-        "rolled_back_at" TIMESTAMPTZ,
-        "started_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
-        "applied_steps_count" INTEGER NOT NULL DEFAULT 0
-      );
-    `);
-
     // 4. Database Privilege Isolation (Part C)
     // Revoke mutation privileges from PUBLIC and grant read-only SELECT to application/seeder
     console.log('[BOOTSTRAP] Hardening database privilege boundaries on _edclipse_environment_marker...');
@@ -251,15 +236,18 @@ async function initStagingMarker() {
       REVOKE ALL ON TABLE _edclipse_environment_marker FROM PUBLIC;
     `);
 
-    // If edclipse_staging_user exists, restrict to SELECT only
-    try {
-      await prisma.$executeRawUnsafe(`
-        GRANT SELECT ON TABLE _edclipse_environment_marker TO edclipse_staging_user;
-        REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE _edclipse_environment_marker FROM edclipse_staging_user;
-      `);
-      console.log('[BOOTSTRAP] Granted SELECT-only permission to edclipse_staging_user (mutations strictly revoked).');
-    } catch (e) {
-      console.log('[BOOTSTRAP] Note: Role edclipse_staging_user not yet present or already configured.');
+    // Restrict _edclipse_environment_marker to SELECT only for application roles
+    const appRoles = [process.env.STAGING_APP_USER || 'edclipse_staging_app', 'edclipse_staging_user'];
+    for (const role of Array.from(new Set(appRoles))) {
+      try {
+        await prisma.$executeRawUnsafe(`
+          GRANT SELECT ON TABLE _edclipse_environment_marker TO "${role.replace(/"/g, '""')}";
+          REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE _edclipse_environment_marker FROM "${role.replace(/"/g, '""')}";
+        `);
+        console.log(`[BOOTSTRAP] Granted SELECT-only permission to ${role} (mutations strictly revoked).`);
+      } catch (e) {
+        // Role not yet present
+      }
     }
 
     console.log(`[BOOTSTRAP SUCCESS] Staging identity marker established: DB='${currentDb}', Environment='staging'.`);

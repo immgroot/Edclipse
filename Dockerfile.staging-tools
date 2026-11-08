@@ -1,7 +1,7 @@
 # ==============================================================================
 # EDCLIPSE — DEDICATED STAGING TOOLING & MIGRATION IMAGE
 # Target: Alpine Linux with Node.js 22, Prisma CLI, pg_isready, and tooling scripts
-# Governance: Master Rules 17 & 18 (Founder Directives 76C, 77, 78G.1)
+# Governance: Master Rules 17 & 18 (Founder Directives 76C, 77, 78G.1, 78G.2)
 # ==============================================================================
 
 FROM node:22-alpine AS staging-tools
@@ -15,12 +15,9 @@ RUN apk add --no-cache libc6-compat postgresql-client bash
 RUN addgroup --system --gid 1002 stagingtools && \
     adduser --system --uid 1002 --ingroup stagingtools stagingtools
 
-# Copy package manifests and schema
+# Copy package manifests and canonical Prisma schema & migrations
 COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml* package-lock.json* ./
 COPY prisma ./prisma/
-
-# Append _edclipse_environment_marker model to schema.prisma so Prisma db push recognizes the SEC-07 marker table
-RUN printf '\nmodel edclipse_environment_marker {\n  marker_key     String    @id @db.VarChar(64)\n  environment    String    @db.VarChar(32)\n  database_name  String    @db.VarChar(64)\n  initialized_at DateTime? @default(now()) @db.Timestamptz(6)\n  initialized_by String    @db.VarChar(64)\n\n  @@map("_edclipse_environment_marker")\n}\n' >> prisma/schema.prisma
 
 # Install dependencies deterministically (including Prisma CLI and pg driver)
 RUN if [ -f pnpm-lock.yaml ]; then \
@@ -34,7 +31,9 @@ RUN if [ -f pnpm-lock.yaml ]; then \
 # Generate Prisma Client
 RUN npx prisma generate
 
-# Copy staging tools, bootstrap, privilege setup, tests, and seeder
+# Copy baseline schema DDL and staging orchestration scripts
+COPY scripts/baseline_schema.sql ./scripts/baseline_schema.sql
+COPY scripts/init_staging_baseline.cjs ./scripts/init_staging_baseline.cjs
 COPY scripts/init_staging_db_marker.cjs ./scripts/init_staging_db_marker.cjs
 COPY scripts/setup_staging_database_roles.cjs ./scripts/setup_staging_database_roles.cjs
 COPY scripts/test_staging_privilege_separation.cjs ./scripts/test_staging_privilege_separation.cjs

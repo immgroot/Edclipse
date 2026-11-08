@@ -20,6 +20,12 @@ services:
       - NODE_ENV=production
       - EDCLIPSE_ENVIRONMENT=staging
       - PORT=3000
+      # Connect strictly via unprivileged runtime role (edclipse_staging_app)
+      - DATABASE_URL=postgresql://${STAGING_APP_USER:-edclipse_staging_app}:${STAGING_APP_PASSWORD}@staging_db:5432/${STAGING_POSTGRES_DB:-edclipse_staging_db}?schema=public
+      # Strip administrative credentials from web application runtime container
+      - POSTGRES_PASSWORD=
+      - STAGING_POSTGRES_ADMIN_PASSWORD=
+      - ADMIN_DATABASE_URL=
     depends_on:
       staging_db:
         condition: service_healthy
@@ -101,8 +107,14 @@ services:
     environment:
       - NODE_ENV=production
       - EDCLIPSE_ENVIRONMENT=staging
-      - DATABASE_URL=${STAGING_ADMIN_DATABASE_URL:-postgresql://postgres:${STAGING_POSTGRES_ADMIN_PASSWORD}@staging_db:5432/edclipse_staging_db}
-      - APP_DATABASE_URL=${DATABASE_URL:-postgresql://edclipse_staging_app:${STAGING_APP_PASSWORD}@staging_db:5432/edclipse_staging_db}
+      - DB_HOST=staging_db
+      - DB_PORT=5432
+      - DATABASE_URL=postgresql://${STAGING_POSTGRES_ADMIN_USER:-postgres}:${STAGING_POSTGRES_ADMIN_PASSWORD}@staging_db:5432/${STAGING_POSTGRES_DB:-edclipse_staging_db}?schema=public
+      - ADMIN_DATABASE_URL=postgresql://${STAGING_POSTGRES_ADMIN_USER:-postgres}:${STAGING_POSTGRES_ADMIN_PASSWORD}@staging_db:5432/${STAGING_POSTGRES_DB:-edclipse_staging_db}?schema=public
+      - APP_DATABASE_URL=postgresql://${STAGING_APP_USER:-edclipse_staging_app}:${STAGING_APP_PASSWORD}@staging_db:5432/${STAGING_POSTGRES_DB:-edclipse_staging_db}?schema=public
+      - STAGING_APP_USER=${STAGING_APP_USER:-edclipse_staging_app}
+      - STAGING_APP_PASSWORD=${STAGING_APP_PASSWORD}
+      - FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED
     depends_on:
       staging_db:
         condition: service_healthy

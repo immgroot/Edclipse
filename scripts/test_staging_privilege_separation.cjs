@@ -3,32 +3,27 @@
  * Purpose: Executes empirical negative and positive authorization tests using the
  * unprivileged runtime role (edclipse_staging_app) against PostgreSQL 16.
  *
- * Governance: Master Rules 17 & 18 (Founder Directive 78G.1 Workstream 3).
+ * Governance: Master Rules 17 & 18 (Founder Directives 78G.1 & 78G.2 - Workstream 2 & 3).
  *
  * Assertions:
- * 1. Runtime role can connect and read application tables (Positive Test).
- * 2. Runtime role can read _edclipse_environment_marker (Positive Test).
- * 3. Runtime role CANNOT UPDATE _edclipse_environment_marker (Negative Test -> 42501 permission denied).
- * 4. Runtime role CANNOT INSERT into _edclipse_environment_marker (Negative Test -> 42501 permission denied).
- * 5. Runtime role CANNOT DELETE from _edclipse_environment_marker (Negative Test -> 42501 permission denied).
- * 6. Runtime role CANNOT TRUNCATE _edclipse_environment_marker (Negative Test -> 42501 permission denied).
- * 7. Runtime role CANNOT DROP TABLE _edclipse_environment_marker (Negative Test -> 42501 must be owner).
- * 8. Runtime role does NOT possess SUPERUSER, CREATEDB, or CREATEROLE attributes.
- * 9. Runtime role does NOT inherit ownership or membership of the admin/superuser role.
+ * 1. Unit Test: Hostile identifier input rejected (SQL injection protection).
+ * 2. Unit Test: Weak or missing password rejected (fail-closed).
+ * 3. Runtime role can connect and read application tables (Positive Test).
+ * 4. Runtime role can read _edclipse_environment_marker (Positive Test).
+ * 5. Runtime role CANNOT UPDATE _edclipse_environment_marker (Negative Test -> 42501 permission denied).
+ * 6. Runtime role CANNOT INSERT into _edclipse_environment_marker (Negative Test -> 42501 permission denied).
+ * 7. Runtime role CANNOT DELETE from _edclipse_environment_marker (Negative Test -> 42501 permission denied).
+ * 8. Runtime role CANNOT TRUNCATE _edclipse_environment_marker (Negative Test -> 42501 permission denied).
+ * 9. Runtime role CANNOT DROP TABLE _edclipse_environment_marker (Negative Test -> 42501 must be owner).
+ * 10. Runtime role does NOT possess SUPERUSER, CREATEDB, or CREATEROLE attributes.
+ * 11. Runtime role does NOT inherit ownership or membership of the admin/superuser role.
  */
 
 const { Client } = require('pg');
+const { sanitizeIdentifier, escapeLiteral } = require('./setup_staging_database_roles.cjs');
 
 async function testPrivilegeSeparation() {
   console.log('=== EDCLIPSE DATABASE PRIVILEGE SEPARATION EMPIRICAL VERIFICATION ===');
-
-  const appDbUrl = process.env.APP_DATABASE_URL;
-  if (!appDbUrl) {
-    throw new Error('APP_DATABASE_URL required (must connect as edclipse_staging_app).');
-  }
-
-  const client = new Client({ connectionString: appDbUrl });
-  await client.connect();
 
   let testPassed = 0;
   let testFailed = 0;
@@ -42,6 +37,44 @@ async function testPrivilegeSeparation() {
       testFailed++;
     }
   }
+
+  // --- UNIT TESTS: Input Sanitization & Invariants ---
+  console.log('\n--- Unit Tests: Credential & Identifier Hardening ---');
+  try {
+    let threw = false;
+    try {
+      sanitizeIdentifier("hacker; DROP TABLE 'User' CASCADE; --", "malicious_user");
+    } catch (e) {
+      threw = true;
+    }
+    assert('Hostile SQL identifier rejected', threw);
+
+    let threwEmpty = false;
+    try {
+      sanitizeIdentifier("", "empty_user");
+    } catch (e) {
+      threwEmpty = true;
+    }
+    assert('Empty SQL identifier rejected', threwEmpty);
+
+    const validSanitized = sanitizeIdentifier("edclipse_staging_app", "valid_user");
+    assert('Valid SQL identifier safely quoted', validSanitized === '"edclipse_staging_app"');
+
+    const escaped = escapeLiteral("p@ss'w0rd!");
+    assert('Literal single quotes escaped safely', escaped === "p@ss''w0rd!");
+  } catch (err) {
+    assert('Sanitization assertions passed', false, err.message);
+  }
+
+  // --- INTEGRATION TESTS: Live Database Privilege Boundary ---
+  console.log('\n--- Live PostgreSQL Privilege Separation Tests ---');
+  const appDbUrl = process.env.APP_DATABASE_URL;
+  if (!appDbUrl) {
+    throw new Error('APP_DATABASE_URL required (must connect as edclipse_staging_app).');
+  }
+
+  const client = new Client({ connectionString: appDbUrl });
+  await client.connect();
 
   try {
     // Audit Session & Role Attributes
