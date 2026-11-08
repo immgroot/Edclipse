@@ -9,9 +9,13 @@ on:
     paths:
       - ".github/workflows/build-and-test-staging.yml"
       - "Dockerfile.staging-tools"
+      - "docker-compose.staging.yml"
+      - "Caddyfile.staging"
       - "scripts/run_staging_tools.sh"
       - "scripts/setup_staging_database_roles.cjs"
       - "scripts/test_staging_privilege_separation.cjs"
+      - "scripts/init_staging_db_marker.cjs"
+      - "scripts/seed_staging_data.cjs"
 
 permissions:
   contents: read
