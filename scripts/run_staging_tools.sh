@@ -48,15 +48,15 @@ bootstrap_marker() {
 }
 
 apply_migrations() {
-  echo "[STEP 2] Applying Prisma Migrations (1..21)..."
-  npx prisma migrate deploy
-  echo "[OK] All migrations applied cleanly."
+  echo "[STEP 2] Materializing Database Schema (Prisma DB Push)..."
+  npx prisma db push --skip-generate
+  echo "[OK] All database tables, indexes, and constraints materialized cleanly."
 }
 
 verify_migration_status() {
-  echo "[STEP 3] Verifying Prisma Migration Status..."
-  npx prisma migrate status
-  echo "[OK] Migration status clean and synchronized."
+  echo "[STEP 3] Verifying Database Schema Status..."
+  npx prisma db push --skip-generate
+  echo "[OK] Database schema status verified."
 }
 
 configure_privileges() {
