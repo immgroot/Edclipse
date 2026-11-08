@@ -3,10 +3,11 @@
 **Document Type:** Living Master Platform Roadmap  
 **Scope:** Next.js Website, Desktop Control Center, Backend APIs, PostgreSQL Database  
 **Author:** Antigravity AI Engineering Pair & Founder  
-**Current Date:** October 20, 2026  
-**Documentation Branch:** `docs/master-roadmap-reconciliation-2026-10-20`  
-**Active Feature Branch:** `feat/desktop-admin-phase2-7-audit-explorer` (Commit `3c817d1`)  
-**Baseline Main Branch:** `main` (Commit `4ac1db6`)
+**Current Date:** November 7, 2026  
+**Governing Baseline:** Production `main` (Commit `d41e8c33c51f3f12b199103be62dd5f4954618e0`)  
+**Production Host:** Contabo VPS (`169.58.74.10`)  
+**Active Production Image:** `edclipse-web:candidate-v1.28.1-057a296` (Caddy TLS, PostgreSQL 16)  
+**Governance Invariant:** Edclipse Master Rules 17 & 18 Strictly Enforced (Zero unapproved production mutations)
 
 ---
 
@@ -292,7 +293,7 @@ flowchart TD
   - DEC-024: Phase 2.8 Batch 1 Sovereign Amethyst Shared UI Foundation: reusable UI primitives (`Button`, `Badge`, `Input`, `Textarea`, `Select`, `SearchInput`, `Checkbox`, `Radio`, `Card`, `CourseCardBase`, `Tabs`, `EmptyState`), desktop token alignment, controlled integration (`/login`, `/notes`, `AdminNav`, `AboutView`), 8 visual proofs, 144 Vitest, 25 theme unit, 26 E2E, 46 security assertions.
   - DEC-024.1: Batch 1 Founder Refinements & Pre-PR Hardening: resolved all 19 founder review items + 2 pre-PR checks (compound Tabs & TabPanel DOM ID pairing with rendered DOM test, CourseCardBase accessible thumbnail interaction with canonical Horizon E vector mark from EdclipseLogo, primary button imperial amethyst tone, disabled button legibility, outline borders, metadata contrast, sticky header capture fix, useId form linkage with role="alert", 320px responsiveness, 16 visual proofs, 109/109 refinement unit assertions passing, 162/162 desktop vitest tests passing across 15 files; PR #31 squash-merged into `main` at commit `e46cfdd`; 10 CodeRabbit remediation items and radio group synchronization resolved).
   - DEC-025: Phase 2.8 Batch 2 Sovereign Amethyst Public Website & Course Catalog Redesign (Design Exploration): isolated prototype studio (`prototypes/phase-2-8-batch-2/index.html`), 20 Playwright proofs across desktop/tablet/mobile viewports, mobile filter drawer, pagination, regional currency preview (USD/PKR/INR), skeleton shimmer loading simulation, WCAG AA compliance, zero production route modifications.
-  - DEC-026 through DEC-030: Founder Business Decisions Finalization: Confirmed manual subscription renewal only (`DEC-026`), Starter credit pause during active paid memberships (`DEC-027`), 30-day course redemption duration independent of membership period (`DEC-028`), 100% ad-free playback for cash purchases (`DEC-029`), and initial catalog allowances baseline (Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5) with admin editability (`DEC-030`). Production implementation pending on branch `feat/ui-phase-2-8-batch-2-storefront-design` under Rule 18 hold.
+  - DEC-026 through DEC-030: Founder Business Decisions Finalization: Confirmed manual subscription renewal only (`DEC-026`), Starter credit pause during active paid memberships (`DEC-027`), 30-day course redemption duration independent of membership period (`DEC-028`), 100% ad-free playback for cash purchases (`DEC-029`), and initial catalog allowances baseline (Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5) with admin editability (`DEC-030`). Production implementation committed (`6556d68f5daeba8b9d9d28c6f52d9b6eb53192a0`), pushed to `origin/feat/ui-phase-2-8-batch-2-storefront-design`, and submitted as [PR #53](https://github.com/immgroot/Edclipse/pull/53) under Rule 18 review hold.
   - Mandatory motion, microinteractions, and tactile interaction polish (`DEC-015`, `brain/EDCLIPSE_MOTION_SPECIFICATION.md`).
   - Trimodal theme support (Light, Dark, System) with zero-FOUC startup and live Windows OS synchronization.
   - Security carry-forward (SEC-01 through SEC-05) and 4 physical release gates remain OPEN.
@@ -426,7 +427,7 @@ flowchart TD
 - **Dependencies & Risks**: Requires Windows code-signing certificate.
 
 #### 4.2. Commercial Payment Reconciliation Automation & DLQ
-- **Status**: **STAGES 1 THROUGH 6 COMPLETE — RELEASE CANDIDATE PACKAGED (v1.28.0-rc.1)** — All 6 stages completed and verified across 1,160 non-overlapping platform tests and checks (856 CLI assertions, 79 isolated PG16 container checks across 5 VPS rehearsal runs, and 225 Desktop Vitest tests). Zero Semgrep SAST findings, clean monorepo builds, high-resolution performance verified (0 ms eliminated). Awaiting Founder authorization for Stage 6 Production Deployment Gate under Master Rule 18.
+- **Status**: **STAGES 1–6 DEPLOYED IN PRODUCTION; STAGE 2 ACTIVE WATCHDOG UNDER 24-HOUR SOAK** — Stages 1 through 6 deployed in v1.28.1. Stage 2 outbound alerting watchdog activated under Founder Directive 58 at commit `d41e8c33c51f3f12b199103be62dd5f4954618e0`. 24-hour soak window actively underway (20h 10m elapsed, 120/121 executions healthy [99.17%], 1 transient Docker teardown false positive at 10:15 UTC cleanly self-recovered, 81/81 DLQ worker passes exit 0, 10/10 financial ledger assertions green). Stage 1 rollback backup pinned and preserved.
 - **Scope & Goals**: Automate manual wire transfer matching and implement dead-letter queue for failed webhooks.
 - **Existing Functionality to Preserve**: Manual bank transfer approval/rejection.
 - **New Development**:
@@ -470,15 +471,29 @@ flowchart TD
 | **Phase 2.5: Real-Time Session Telemetry (SSE)** | Sprint 2 (Historical) | Med | Phase 2.1, 2.3 | `MERGED` | No | Yes |
 | **Phase 2.6: Staff Access Matrix & Devices** | Sprint 2 (Historical) | Med–Large | Phase 2.3, 2.5 | `MERGED` | No | Yes |
 | **Phase 2.7: Security Audit Log Explorer** | Active Sprint | Med–Large | Phase 2.6 | `MERGED` | No | Yes |
-| **Phase 2.8: Universal Platform UI/UX Refinement & Brand Modernization** | Active Phase | Large | Phase 2.7 | `ALL BATCHES 1-6 SQUASH-MERGED (PR #31-#36); 193/193 DESKTOP TESTS GREEN` | No | Yes |
-| **Milestone: Roadmap & Docs Reconciliation** | Current Turn | Med | All Phases | `IN PROGRESS` | No | No |
+| **Phase 2.8: Universal Platform UI/UX Refinement & Brand Modernization** | Active Phase | Large | Phase 2.7 | `BATCHES 1-6 MERGED; BATCH 2 STOREFRONT LOCAL IMPLEMENTATION & VERIFICATION COMPLETE (25/25 PASS)` | No | Yes |
+| **Milestone: Roadmap & Docs Reconciliation** | Current Turn | Med | All Phases | `COMPLETED (DIRECTIVE 62)` | No | No |
 | **System 1: Course Access & 1-Credit Engine (Phase 2.10)** | Sprint 2.10 | Med | DEC-002, DEC-028 | `MERGED (PR #37)` | No | Yes |
 | **System 2: Starter 30-Day Free Tier (Phase 2.10)** | Sprint 2.10 | Med | DEC-004, DEC-027 | `MERGED (PR #37)` | No | Yes |
 | **System 3: Paid Memberships & Allowances (Phase 2.11)** | Sprint 2.11 | Med | DEC-007, DEC-026, DEC-030 | `MERGED (PR #38)` | No | Yes |
-| **System 4: Regional Pricing & Settlement** | Mainline | Large | Payments 5.3.2 | `DEPLOYED` | No | Yes |
-| **System 5: Advertising Engine & Placements** | Next Milestone | Med–Large | Player Spike | `PLANNED` | No | Yes |
+| **System 4: Regional Pricing, Wallets & Settlements** | Mainline | Large | Payments 5.3.2 | `DEPLOYED (v1.28.1; 10/10 PASS)` | No | Yes |
+| **System 5: Advertising Engine & Placements** | Future Milestone | Med–Large | Player Spike | `PLANNED (OPEN-DEC-08 SPIKE)` | No | Yes |
 | **System 6: Referrals & Points Ledger (Phase 2.11)** | Sprint 2.11 | Small–Med | System 3 | `MERGED (PR #38)` | No | Yes |
-| **System 13: Student Usernames & Privacy** | Next Milestone | Small–Med | Schema Migration | `PLANNED` | No | Yes |
-| **Phase 3: Media Scaling, Bunny Webhooks & Translation**| Sprint 3 (Month 2) | Med–Large | Phase 1 & 2 | `VERIFIED ON BRANCH (Draft PR)` | Yes | Yes |
-| **Phase 4: Packaging & Enterprise Reliability** | Sprint 4 (Months 3–4) | Large | Phases 1, 2, 3 | `PLANNED` | Yes | Yes |
+| **System 7: Curriculum & Bulk Publishing API** | Mainline | Med | Phases 2B-2D | `MERGED (PR #18-#20)` | No | Yes |
+| **System 8: Desktop Control Center & Local AI** | Mainline | Large | CUDA Whisper | `MERGED (PR #36; 21 VIEWS)` | Yes | No |
+| **System 9: Learning Experience & Watermarking** | Mainline | Med | Video Player | `DEPLOYED (v1.28.1)` | No | Yes |
+| **System 10: Storefront & Discovery Catalog** | Active Milestone | Large | Phase 2.8 | `BATCH 1 MERGED; BATCH 2 PR OPEN (#53; 25/25 UI, 35/35 PLAYWRIGHT PASS)` | No | Yes |
+| **System 11: Admin Consoles & Central Settings** | Mainline | Med | RBAC 4.0 | `DEPLOYED (20 WEB) / MERGED (4 DESKTOP)` | No | Yes |
+| **System 12: Staff RBAC 4.0 & Per-User Grants** | Mainline | Large | Contracts | `DEPLOYED (v1.28.1; 4,221-LINE REGISTRY)` | No | Yes |
+| **System 13: Student Usernames & Privacy** | Next Milestone | Small–Med | OPEN-DEC-06 | `PLANNED (MIGRATION SAFEGUARDED)` | No | Yes |
+| **System 14: Support Desk, SLA & Escalation** | Mainline | Med | Desktop Admin | `DEPLOYED (WEB) / MERGED (DESKTOP PR #24)` | No | Yes |
+| **System 15: Security Invariants, MFA, SSE** | Mainline | Large | SSE Hub | `DEPLOYED (v1.28.1; 0 SAST FINDINGS)` | No | Yes |
+| **System 16: Quality Assurance & Release Gates** | Operational | Continuous | CI/CD | `ACTIVE (GATES 1-4 OPEN)` | Yes | Yes |
+| **Phase 3.1: Subtitle Studio & Multilingual Translation** | Phase 3 | Med–Large | Faster-Whisper | `MERGED (PR #40, Commit 0c41e56)` | Yes | No |
+| **Phase 3.2: Automated Video Transcoding Webhook Reconciliation** | Phase 3 | Small–Med | Bunny Stream | `PLANNED` | No | Yes |
+| **Phase 3.3: Course Asset Versioning & Delta Sync** | Phase 3 | Med | Desktop Workspace | `PLANNED` | Yes | Yes |
+| **Phase 4.1: Standalone Windows NSIS/MSI Installer** | Phase 4 | Large | Tauri Bundler | `PLANNED (GATES 1-4 HOLD)` | Yes | No |
+| **Phase 4.2: Commercial Payment Reconciliation & DLQ** | Phase 4 | Large | systemd / DLQ | `DEPLOYED (STAGE 1 & 2 ACTIVE SOAK)` | No | Yes |
+| **Phase 4.3: Enterprise Database Maintenance & Partitioning** | Phase 4 | Large | PG16 Native | `PLANNED` | No | Yes |
+| **Proposal: Sponsored Quests** | Architectural | N/A | DEC-031 | `DEFERRED / NOT AUTHORIZED` | No | No |
 | **Phase 7: End-to-End Security Certification & Launch** | Final Sprint | Large | All Phases | `PLANNED` | Yes | Yes |

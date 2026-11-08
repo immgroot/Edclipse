@@ -446,6 +446,15 @@ export function CourseOverviewClient({
                 {course.category}
               </span>
             )}
+            <span className="px-3 py-1 text-xs font-bold text-violet-800 dark:text-violet-300 bg-violet-100 dark:bg-violet-950/60 border border-violet-200 dark:border-violet-800/40 rounded-full font-mono uppercase">
+              {(course as any).accessMode === "CREDIT_ONLY"
+                ? "1-CREDIT ONLY"
+                : (course as any).accessMode === "FREE" || course.priceMinor === 0 || (course as any).isFree
+                ? "FREE ACCESS"
+                : (course as any).accessMode === "PAID"
+                ? "CASH ONLY"
+                : "PAID_OR_CREDITS MODE (SYSTEM 1)"}
+            </span>
             {course.tags && (
               <span className="text-xs text-stone-500 dark:text-zinc-500 font-mono">
                 {course.tags}
@@ -1011,6 +1020,9 @@ export function CourseOverviewClient({
                   <span className="text-[10px] font-mono font-bold tracking-widest text-violet-300 uppercase mt-1">EDCLIPSE ACADEMY</span>
                 </div>
               )}
+              {!course.isEnrolled && (
+                <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-black/80 text-white">Preview Free Lecture</span>
+              )}
             </div>
 
             <div className="p-5 space-y-4">
@@ -1098,6 +1110,15 @@ export function CourseOverviewClient({
                         size="md"
                       />
                     </div>
+                    <div className="text-[11px] text-stone-600 dark:text-zinc-400 border-t border-stone-200 dark:border-zinc-800/80 pt-2">
+                      Fixed Credit Rule: Unlocks for <strong className="text-violet-700 dark:text-violet-400 font-bold">strictly 1 credit</strong> (<code className="font-mono text-[10px]">DEC-002</code>).
+                    </div>
+                  </div>
+
+                  {/* Membership Pass Notice */}
+                  <div className="p-3 rounded-xl bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800/40 text-[11px] text-violet-900 dark:text-violet-300">
+                    <span className="font-bold block mb-0.5">Membership Inclusion:</span>
+                    <span>Directly included in <strong className="font-semibold">Plus Pass &amp; Elite Pass</strong> without consuming credits.</span>
                   </div>
 
                   {enrollError && (

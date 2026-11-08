@@ -12,6 +12,8 @@ export interface CourseCardBaseProps {
   category?: string;
   levelBadge?: string;
   membershipBadge?: "starter" | "core" | "plus" | "elite";
+  accessMode?: "FREE" | "PAID" | "CREDIT_ONLY" | "PAID_OR_CREDITS" | "MEMBERSHIP_INCLUDED" | string;
+  isEnrolled?: boolean;
   duration?: string;
   lessonsCount?: number;
   rating?: number;
@@ -31,6 +33,8 @@ export const CourseCardBase: React.FC<CourseCardBaseProps> = ({
   category,
   levelBadge,
   membershipBadge,
+  accessMode,
+  isEnrolled,
   duration,
   lessonsCount,
   rating,
@@ -121,6 +125,19 @@ export const CourseCardBase: React.FC<CourseCardBaseProps> = ({
               {category}
             </Badge>
           )}
+          {accessMode && (
+            accessMode === "CREDIT_ONLY" ? (
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-violet-600 text-white shadow">1-CREDIT ONLY</span>
+            ) : accessMode === "FREE" ? (
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-600 text-white shadow">FREE</span>
+            ) : accessMode === "PAID" ? (
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-stone-700 text-white shadow">CASH ONLY</span>
+            ) : accessMode === "MEMBERSHIP_INCLUDED" ? (
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-violet-900/80 text-violet-200 backdrop-blur-md border border-violet-500/30">PASS INCLUDED</span>
+            ) : accessMode === "PAID_OR_CREDITS" ? (
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-black/60 text-white backdrop-blur-md border border-white/20">CREDIT / BUY</span>
+            ) : null
+          )}
           {membershipBadge && (
             <Badge variant={membershipBadge} size="sm">
               {membershipBadge.toUpperCase()}
@@ -128,13 +145,17 @@ export const CourseCardBase: React.FC<CourseCardBaseProps> = ({
           )}
         </div>
 
-        {levelBadge && (
+        {isEnrolled ? (
+          <div className="absolute top-2.5 right-2.5 z-10 pointer-events-none">
+            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500 text-stone-950 shadow-md">Enrolled</span>
+          </div>
+        ) : levelBadge ? (
           <div className="absolute top-2.5 right-2.5 z-10 pointer-events-none">
             <Badge variant="overlay-brand" size="sm">
               {levelBadge}
             </Badge>
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Course Info Content */}

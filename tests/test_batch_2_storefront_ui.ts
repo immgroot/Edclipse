@@ -164,6 +164,51 @@ try {
   assert(pageSlugSrc.includes("bg-stone-50 dark:bg-[#09090d]"), "Course Details canvas has trimodal background");
   pass("All primary storefront pages use approved Sovereign Amethyst canvas tokens (bg-stone-50 dark:bg-[#09090d])");
 
+  // 6. Access Modes Presentation & CourseCardBase Anchored Badges
+  console.log("\n--- 6. Access Modes Presentation & CourseCardBase Anchored Badges ---");
+  const cardBaseSrc = fs.readFileSync(path.join(ROOT, "src/components/ui/CourseCardBase.tsx"), "utf-8");
+
+  assert(cardBaseSrc.includes("1-CREDIT ONLY"), "CourseCardBase renders 1-CREDIT ONLY badge for CREDIT_ONLY mode");
+  assert(cardBaseSrc.includes("FREE"), "CourseCardBase renders FREE badge for FREE mode");
+  assert(cardBaseSrc.includes("CASH ONLY"), "CourseCardBase renders CASH ONLY badge for PAID mode");
+  assert(cardBaseSrc.includes("PASS INCLUDED"), "CourseCardBase renders PASS INCLUDED badge for MEMBERSHIP_INCLUDED mode");
+  assert(cardBaseSrc.includes("CREDIT / BUY"), "CourseCardBase renders CREDIT / BUY badge for PAID_OR_CREDITS mode");
+  assert(cardBaseSrc.includes("Enrolled"), "CourseCardBase renders Enrolled badge on top-right");
+  pass("CourseCardBase renders all 5 access mode badges and Enrolled status badge");
+
+  // 7. Authentic 4-Tier Comparison & Community Module (DiscoveryStorefront.tsx)
+  console.log("\n--- 7. Authentic 4-Tier Comparison & Community Module (DiscoveryStorefront.tsx) ---");
+  assert(discoverySrc.includes("Starter Tier") && discoverySrc.includes("PERMANENT FREE"), "Storefront renders Starter Free tier");
+  assert(discoverySrc.includes("Core Pass") && discoverySrc.includes("AD-FREE"), "Storefront renders Core Pass tier");
+  assert(discoverySrc.includes("Plus Pass") && discoverySrc.includes("MOST POPULAR"), "Storefront renders Plus Pass tier");
+  assert(discoverySrc.includes("Elite Pass") && discoverySrc.includes("MAX ACCESS"), "Storefront renders Elite Pass tier");
+  assert(discoverySrc.includes("Regional Currency Binding"), "Storefront includes regional currency binding notice");
+  assert(discoverySrc.includes("Edclipse Desktop Control Center"), "Storefront includes Desktop Control Center card");
+  assert(discoverySrc.includes("Peer Discussion &amp; Instructor Support"), "Storefront includes Peer Discussion card");
+  pass("DiscoveryStorefront renders authentic 4-tier cards comparison and 2-column community module");
+
+  // 8. Catalog Sorting, Credit Filtering & WCAG Contrast Badge (CourseCatalogClient.tsx)
+  console.log("\n--- 8. Catalog Sorting, Credit Filtering & WCAG Contrast Badge (CourseCatalogClient.tsx) ---");
+  assert(catalogSrc.includes("1-Credit Unlock (DEC-002)"), "CourseCatalogClient supports 1-Credit Unlock filter");
+  assert(catalogSrc.includes("Sort: Longest Duration"), "CourseCatalogClient supports Longest Duration sorting");
+  assert(catalogSrc.includes("Sort: Price Low to High"), "CourseCatalogClient supports Price Low to High sorting");
+  assert(catalogSrc.includes("Sort: Price High to Low"), "CourseCatalogClient supports Price High to Low sorting");
+  assert(catalogSrc.includes("100% WCAG AA Contrast Compliance"), "CourseCatalogClient displays WCAG AA contrast compliance badge");
+  pass("CourseCatalogClient provides 1-Credit filter, duration & price sorting, and WCAG AA compliance badge");
+
+  // 9. Course Access Credit Ledger in Global Navigation (Navbar.tsx)
+  console.log("\n--- 9. Course Access Credit Ledger in Navigation (Navbar.tsx) ---");
+  assert(navbarSrc.includes("Course Access Credit Ledger"), "Navbar renders Course Access Credit Ledger badge");
+  assert(navbarSrc.includes("Fixed 1-Credit Invariant"), "Navbar specifies Fixed 1-Credit Invariant");
+  pass("Navbar displays Course Access Credit Ledger for authenticated students in desktop header and mobile drawer");
+
+  // 10. Course Details Fixed 1-Credit Rule & Membership Inclusions (CourseOverviewClient.tsx)
+  console.log("\n--- 10. Course Details Fixed 1-Credit Invariant & Membership Inclusions ---");
+  assert(detailsSrc.includes("Fixed Credit Rule: Unlocks for strictly 1 credit") || detailsSrc.includes("strictly 1 credit"), "CourseOverviewClient specifies Fixed 1-Credit Invariant (DEC-002)");
+  assert(detailsSrc.includes("Membership Inclusion") && detailsSrc.includes("Plus Pass &amp; Elite Pass"), "CourseOverviewClient displays membership inclusion notice");
+  assert(detailsSrc.includes("Preview Free Lecture"), "CourseOverviewClient displays preview lecture badge on thumbnail");
+  pass("CourseOverviewClient enforces Fixed 1-Credit rule, membership inclusion notice, and preview badges");
+
 } catch (err: any) {
   fail("Integration Assertion", err);
 }

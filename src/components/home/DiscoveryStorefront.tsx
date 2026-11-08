@@ -23,6 +23,8 @@ import {
   Users,
   Award,
   ExternalLink,
+  Monitor,
+  MessageSquare,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { formatDuration } from "@/lib/utils";
@@ -50,6 +52,7 @@ interface CourseItem {
   currency?: string;
   formattedPrice?: string;
   isEnrolled?: boolean;
+  accessMode?: string;
   sectionsCount: number;
   totalLectures: number;
   totalDuration: number;
@@ -430,47 +433,154 @@ export function DiscoveryStorefront({
         return (
           <section
             key="membership_banner"
-            data-theme-container="dark" className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-violet-900 via-indigo-950 to-zinc-950 border border-violet-800/40 p-6 sm:p-10 shadow-2xl text-white preserve-dark-text"
+            id="membership-section"
+            className="relative rounded-2xl sm:rounded-3xl overflow-hidden bg-gradient-to-r from-violet-900/10 via-purple-900/5 to-white dark:from-violet-950/60 dark:via-[#181824] dark:to-[#12121a] border border-violet-300 dark:border-violet-800/40 p-6 sm:p-10 shadow-xl transition-all"
           >
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-              <div className="space-y-3 max-w-2xl">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-violet-600 text-white">
-                  <Zap className="w-3 h-3 fill-current" />
-                  <span>Edclipse All-Access Pass</span>
+            <div className="space-y-6">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div className="space-y-2 max-w-2xl">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-violet-600 text-white shadow-sm">
+                    <Zap className="w-3.5 h-3.5 fill-current" />
+                    <span>30-Day Platform Memberships (DEC-001)</span>
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-stone-900 dark:text-white tracking-tight">
+                    Authentic Tier Plans &amp; Credit Allowances
+                  </h2>
+                  <p className="text-xs sm:text-sm text-stone-600 dark:text-zinc-300 leading-relaxed">
+                    Standardized 30-day periods across all tiers. Fixed 1-credit course redemptions. Displayed tier pricing and credit allowances reflect admin-configurable starting proposals (<code className="text-violet-600 dark:text-violet-400 font-mono">OPEN-DEC-05</code>).
+                  </p>
                 </div>
-                <h2 className="text-xl sm:text-2xl font-bold text-white">
-                  Unlock Every Technical Course with One Subscription
-                </h2>
-                <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                  Zero individual course paywalls. Gain full streaming access to technical courses, downloadable resources, self-paced progress tracking, and dedicated support.
-                </p>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 text-xs text-zinc-300">
-                  <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>All Curricula</span>
+                {/* Regional Pricing Notice Badge */}
+                <div className="shrink-0 p-3 rounded-xl bg-white/70 dark:bg-black/40 border border-stone-200 dark:border-zinc-800 text-[11px] text-stone-600 dark:text-zinc-400 max-w-xs">
+                  <span className="font-bold text-stone-800 dark:text-zinc-200 block mb-0.5">Regional Currency Binding:</span>
+                  <span>Prices automatically resolve to USD, PKR, or INR based on client geolocation. No manual currency toggle on buyer surfaces.</span>
+                </div>
+              </div>
+
+              {/* Authentic 4-Tier Comparison Cards (Starter, Core, Plus, Elite) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+                {/* Tier 1: Starter Free (DEC-004) */}
+                <div className="p-4 rounded-2xl bg-white/80 dark:bg-black/30 border border-stone-200 dark:border-zinc-800 flex flex-col justify-between space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-stone-800 dark:text-zinc-200">Starter Tier</span>
+                      <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-400">PERMANENT FREE</span>
+                    </div>
+                    <div className="text-lg font-mono font-extrabold text-stone-900 dark:text-white mt-1">$0.00 <span className="text-[10px] text-stone-500 font-normal">/ 30 days</span></div>
+                    <ul className="text-[11px] text-stone-600 dark:text-zinc-400 mt-2 space-y-1.5">
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span>1 credit upon verification</span>
+                      </li>
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span>1 credit/30d (non-stacking, max 1)</span>
+                      </li>
+                      <li className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                        <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                        <span>Pre &amp; 50% mid-roll ads (DEC-005)</span>
+                      </li>
+                    </ul>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>HD Streaming</span>
+                  <div className="text-[10px] text-stone-400 border-t border-stone-100 dark:border-zinc-800 pt-2">
+                    *Viewing ads never awards credits (DEC-006)
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>Code & Notes</span>
+                </div>
+
+                {/* Tier 2: Core Pass */}
+                <div className="p-4 rounded-2xl bg-white/80 dark:bg-black/30 border border-stone-200 dark:border-zinc-800 flex flex-col justify-between space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-stone-800 dark:text-zinc-200">Core Pass</span>
+                      <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300">AD-FREE</span>
+                    </div>
+                    <div className="text-lg font-mono font-extrabold text-violet-700 dark:text-violet-400 mt-1">$2.49 <span className="text-[10px] text-stone-500 font-normal">/ 30 days</span></div>
+                    <ul className="text-[11px] text-stone-600 dark:text-zinc-400 mt-2 space-y-1.5">
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span>2 credits 1st purchase (Prop.)</span>
+                      </li>
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span>1 renewal credit / 30 days</span>
+                      </li>
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span>100% Ad-Free Video Playback</span>
+                      </li>
+                    </ul>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>Course Access</span>
+                  <div className="text-[10px] text-stone-400 border-t border-stone-100 dark:border-zinc-800 pt-2">
+                    Core-eligible course redemptions
+                  </div>
+                </div>
+
+                {/* Tier 3: Plus Pass (Popular) */}
+                <div className="p-4 rounded-2xl bg-violet-50/80 dark:bg-violet-950/40 border border-violet-300 dark:border-violet-700/60 relative flex flex-col justify-between space-y-3">
+                  <span className="absolute -top-2.5 right-3 text-[9px] font-mono font-bold px-2 py-0.5 rounded bg-violet-600 text-white shadow-sm">MOST POPULAR</span>
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-violet-900 dark:text-violet-200">Plus Pass</span>
+                      <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-violet-200 dark:bg-violet-900/60 text-violet-800 dark:text-violet-200">1080p HD</span>
+                    </div>
+                    <div className="text-lg font-mono font-extrabold text-violet-700 dark:text-violet-300 mt-1">$3.99 <span className="text-[10px] text-stone-500 font-normal">/ 30 days</span></div>
+                    <ul className="text-[11px] text-stone-700 dark:text-zinc-300 mt-2 space-y-1.5">
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span>5 credits 1st purchase (Prop.)</span>
+                      </li>
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span>3 renewal credits / 30 days</span>
+                      </li>
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span>Core + Plus Course Eligibility</span>
+                      </li>
+                    </ul>
+                  </div>
+                  <div className="text-[10px] text-violet-700 dark:text-violet-400 border-t border-violet-200 dark:border-violet-800/60 pt-2 font-medium">
+                    Offline notes &amp; high-bitrate stream
+                  </div>
+                </div>
+
+                {/* Tier 4: Elite Pass */}
+                <div className="p-4 rounded-2xl bg-white/80 dark:bg-black/30 border border-stone-200 dark:border-zinc-800 flex flex-col justify-between space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-stone-800 dark:text-zinc-200">Elite Pass</span>
+                      <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">MAX ACCESS</span>
+                    </div>
+                    <div className="text-lg font-mono font-extrabold text-violet-700 dark:text-violet-400 mt-1">$7.49 <span className="text-[10px] text-stone-500 font-normal">/ 30 days</span></div>
+                    <ul className="text-[11px] text-stone-600 dark:text-zinc-400 mt-2 space-y-1.5">
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span>8 credits 1st purchase (Prop.)</span>
+                      </li>
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span>5 renewal credits / 30 days</span>
+                      </li>
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span>All Published Courses Eligible</span>
+                      </li>
+                    </ul>
+                  </div>
+                  <div className="text-[10px] text-stone-400 border-t border-stone-100 dark:border-zinc-800 pt-2">
+                    Priority instructor support &amp; lab review
                   </div>
                 </div>
               </div>
 
-              <div className="shrink-0 flex flex-col sm:flex-row items-center gap-3">
+              {/* Compare Plans CTA Button */}
+              <div className="pt-2 flex justify-center">
                 <Link
                   href="/subscribe"
-                  className="w-full sm:w-auto px-6 py-3.5 rounded-xl font-bold text-sm bg-violet-600 hover:bg-violet-500 text-white shadow-xl shadow-violet-600/30 transition-transform active:scale-95 text-center flex items-center justify-center gap-2"
+                  className="px-6 py-3 rounded-xl font-bold text-xs bg-violet-700 hover:bg-violet-800 dark:bg-violet-600 dark:hover:bg-violet-500 text-white shadow-lg shadow-violet-600/20 transition-all flex items-center gap-2"
                 >
-                  <span>View Membership Plans</span>
+                  <span>Compare All Plans &amp; Subscribe</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </div>
@@ -580,6 +690,8 @@ export function DiscoveryStorefront({
                       category={course.category || undefined}
                       duration={formatDuration(course.totalDuration)}
                       lessonsCount={course.totalLectures}
+                      accessMode={(course as any).accessMode || (course.priceMinor === 0 || (course as any).isFree ? "FREE" : "PAID_OR_CREDITS")}
+                      isEnrolled={course.isEnrolled}
                       price={
                         <PriceBadge
                           formattedPrice={course.formattedPrice}
@@ -648,37 +760,57 @@ export function DiscoveryStorefront({
   return (
     <div className="space-y-12 sm:space-y-16 pb-12">
       {sortedSectionIds.map((id: string) => renderSection(id))}
-      {/* 5. COMMUNITY & SUPPORT BOX */}
-      <section className="rounded-3xl bg-white dark:bg-zinc-900/40 border border-stone-200/90 dark:border-zinc-800 p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-sm">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-bold">
-            <Users className="w-3.5 h-3.5" />
-            <span>Community & Support</span>
+      {/* SECTION 5: COMMUNITY & DESKTOP COMPANION MODULE */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] flex flex-col justify-between space-y-4 shadow-xs">
+          <div className="space-y-2">
+            <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-400 flex items-center justify-center">
+              <Monitor className="w-5 h-5" />
+            </div>
+            <h3 className="text-lg font-bold text-stone-900 dark:text-white">Edclipse Desktop Control Center</h3>
+            <p className="text-xs text-stone-600 dark:text-zinc-400 leading-relaxed">
+              Accelerate your workflow with local RTX-powered AI transcription, offline media caching, and real-time session telemetry on Windows 11.
+            </p>
           </div>
-          <h3 className="text-lg font-bold text-stone-900 dark:text-zinc-100">
-            Join the Edclipse Community & Support Channels
-          </h3>
-          <p className="text-xs text-stone-600 dark:text-zinc-400 max-w-xl leading-relaxed">
-            Connect with fellow learners, get answers to technical questions, report platform issues, and stay updated on new curriculum releases.
-          </p>
+          <div className="pt-2">
+            <Link
+              href="/desktop"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-700 dark:text-violet-400 hover:underline"
+            >
+              <span>View Desktop Specs (Tauri v2 Native)</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
-          <Link
-            href="/contact"
-            className="px-4 py-2.5 rounded-xl text-xs font-semibold text-stone-700 dark:text-zinc-300 hover:text-stone-950 dark:hover:text-white bg-stone-100 hover:bg-stone-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 border border-stone-300/80 dark:border-zinc-700 transition-colors"
-          >
-            Contact Support
-          </Link>
-          <a
-            href="https://discord.gg/edclipse"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 transition-colors flex items-center gap-1.5 shadow-lg shadow-indigo-600/20"
-          >
-            <span>Join Discord</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+        <div className="p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] flex flex-col justify-between space-y-4 shadow-xs">
+          <div className="space-y-2">
+            <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
+              <MessageSquare className="w-5 h-5" />
+            </div>
+            <h3 className="text-lg font-bold text-stone-900 dark:text-white">Peer Discussion &amp; Instructor Support</h3>
+            <p className="text-xs text-stone-600 dark:text-zinc-400 leading-relaxed">
+              Every course includes lecture-synced timestamped notes, question-and-answer threads with verified staff, and peer project review.
+            </p>
+          </div>
+          <div className="pt-2 flex items-center gap-3">
+            <Link
+              href="/contact"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-700 dark:text-zinc-300 hover:underline"
+            >
+              <span>Contact Support</span>
+            </Link>
+            <span className="text-stone-300 dark:text-zinc-700">•</span>
+            <a
+              href="https://discord.gg/edclipse"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+            >
+              <span>Join Discord Community</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
         </div>
       </section>
     </div>
