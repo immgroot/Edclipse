@@ -23,6 +23,7 @@ import { formatDuration, formatTime } from "@/lib/utils";
 import { formatMoney } from "@/lib/payments/regional";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { CourseCardSkeleton, DashboardHeroSkeleton } from "@/components/ui/Skeleton";
+import { CourseCardBase } from "@/components/ui/CourseCardBase";
 import { MembershipChips } from "@/components/commerce/MembershipChips";
 
 function formatTrialDuration(val?: number, unit?: string, daysFallback?: number): string {
@@ -778,163 +779,94 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
               {filteredCourses.slice(0, visibleCount).map((course) => (
-                <div
+                <CourseCardBase
                   key={course.id}
-                  className="group flex flex-col bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] hover:border-violet-300 dark:hover:border-zinc-700 rounded-2xl overflow-hidden shadow-xs hover:shadow-xl transition-all duration-200 hover:-translate-y-1 flex-1"
-                >
-                  {/* Course Thumbnail */}
-                  <Link
-                    href={`/courses/${course.slug}`}
-                    className="block relative aspect-video w-full bg-stone-900 dark:bg-zinc-950 overflow-hidden cursor-pointer"
-                    tabIndex={-1}
-                    aria-label={`View ${course.title} overview`}
-                  >
-                    {course.thumbnailUrl ? (
-                      <img
-                        src={course.thumbnailUrl}
-                        alt={course.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-violet-950/40 via-zinc-900 to-zinc-950 flex items-center justify-center text-zinc-600">
-                        <Layers className="w-10 h-10 stroke-[1.5]" />
-                      </div>
-                    )}
-
-                    <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 pointer-events-none">
-                      {course.category && (
-                        <span className="px-2 py-0.5 text-[10px] font-semibold text-zinc-200 bg-black/70 backdrop-blur-md rounded border border-white/10">
-                          {course.category}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="absolute top-2.5 right-2.5 pointer-events-none">
-                      {course.isEnrolled ? (
-                        <span className="px-2 py-0.5 text-[10px] font-semibold text-emerald-300 bg-emerald-950/80 backdrop-blur-md rounded border border-emerald-500/40 flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                          <span>Enrolled</span>
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 text-[10px] font-semibold text-zinc-300 bg-black/80 backdrop-blur-md rounded border border-zinc-700">
-                          {course.priceMinor === 0
-                            ? "Free"
-                            : formatMoney({
-                                amountMinor: course.priceMinor || 0,
-                                currency: course.currency || "USD",
-                                showFree: true,
-                              })}
-                        </span>
-                      )}
-                    </div>
-                  </Link>
-
-                  {/* Content */}
-                  <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                    <div className="space-y-2">
+                  title={course.title}
+                  href={`/courses/${course.slug}`}
+                  thumbnailUrl={course.thumbnailUrl}
+                  category={course.category}
+                  isEnrolled={course.isEnrolled}
+                  duration={formatDuration(course.totalDuration)}
+                  lessonsCount={course.totalLectures}
+                  className="flex-1"
+                  actionSlot={
+                    <div className="flex items-center gap-2 w-full pt-1">
                       <Link
                         href={`/courses/${course.slug}`}
-                        className="block group/title focus:outline-none"
+                        className="flex-1 py-1.5 px-3 text-center text-xs font-medium text-stone-700 dark:text-zinc-300 hover:text-stone-900 dark:hover:text-white bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 rounded-xl transition-colors"
                       >
-                        <h4 className="font-semibold text-sm sm:text-base text-stone-900 dark:text-zinc-100 group-hover/title:text-violet-600 dark:group-hover/title:text-violet-400 transition-colors line-clamp-2">
-                          {course.title}
-                        </h4>
+                        Overview
                       </Link>
 
-                      {course.description && (
-                        <p className="text-xs text-stone-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
-                          {course.description}
-                        </p>
-                      )}
-
-                      {/* Tag badges */}
-                      {course.courseTags && course.courseTags.length > 0 && (
-                        <div className="flex flex-wrap gap-1 pt-0.5">
-                          {course.courseTags.slice(0, 3).map((tag) => (
-                            <span
-                              key={tag.id}
-                              className="text-[9px] px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-400 border border-stone-200 dark:border-zinc-700/50 font-mono"
-                            >
-                              #{tag.name}
-                            </span>
-                          ))}
-                          {course.courseTags.length > 3 && (
-                            <span className="text-[9px] px-1 py-0.5 text-stone-400 dark:text-zinc-500 font-mono">
-                              +{course.courseTags.length - 3}
-                            </span>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="flex items-center gap-2 text-xs text-stone-400 dark:text-zinc-500 pt-1 font-mono">
-                        <span>{course.sectionsCount} Sections</span>
-                        <span>•</span>
-                        <span>{course.totalLectures} Lectures</span>
-                        <span>•</span>
-                        <span>{formatDuration(course.totalDuration)}</span>
-                      </div>
-
-                      {/* Truthful membership eligibility chips (omitted for free courses) */}
-                      {!course.isEnrolled && (
-                        <MembershipChips
-                          membershipOptions={(course as any).membershipOptions || (course as any).membershipAccessOptions}
-                          isFree={course.priceMinor === 0 || (course as any).isFree}
-                        />
-                      )}
-                    </div>
-
-                    {/* Progress & Actions */}
-                    <div className="space-y-3 pt-3 border-t border-stone-100 dark:border-zinc-800/80">
-                      {course.isEnrolled && (
-                        <div className="space-y-1">
-                          <div className="flex justify-between items-center text-xs text-stone-500 dark:text-zinc-400">
-                            <span>Progress</span>
-                            <span className="font-mono font-medium text-stone-800 dark:text-zinc-200">
-                              {course.progressPercentage}%
-                            </span>
-                          </div>
-                          <ProgressBar progress={course.progressPercentage} size="sm" />
-                        </div>
-                      )}
-
-                      <div className="flex items-center gap-2 pt-1">
+                      {course.isEnrolled ? (
+                        <Link
+                          href={
+                            course.lastWatchedLecture
+                              ? `/learn/${course.slug}/${course.lastWatchedLecture.id}`
+                              : `/courses/${course.slug}`
+                          }
+                          className="btn-specular py-1.5 px-3.5 text-center text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 rounded-xl transition-colors flex items-center gap-1.5 shadow-sm"
+                        >
+                          <Play className="w-3 h-3 fill-current" />
+                          <span>
+                            {course.progressPercentage >= 100
+                              ? "Review"
+                              : course.progressPercentage > 0
+                              ? "Continue"
+                              : "Start"}
+                          </span>
+                        </Link>
+                      ) : (
                         <Link
                           href={`/courses/${course.slug}`}
-                          className="flex-1 py-2 px-3 text-center text-xs font-medium text-stone-700 dark:text-zinc-300 hover:text-stone-900 dark:hover:text-white bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 rounded-xl transition-colors"
+                          className="btn-specular py-1.5 px-3.5 text-center text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors flex items-center gap-1.5"
                         >
-                          Overview
+                          <span>Enroll</span>
                         </Link>
-
-                        {course.isEnrolled ? (
-                          <Link
-                            href={
-                              course.lastWatchedLecture
-                                ? `/learn/${course.slug}/${course.lastWatchedLecture.id}`
-                                : `/courses/${course.slug}`
-                            }
-                            className="btn-specular py-2 px-3.5 text-center text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 rounded-xl transition-colors flex items-center gap-1.5 shadow-sm"
-                          >
-                            <Play className="w-3 h-3 fill-current" />
-                            <span>
-                              {course.progressPercentage >= 100
-                                ? "Review"
-                                : course.progressPercentage > 0
-                                ? "Continue"
-                                : "Start"}
-                            </span>
-                          </Link>
-                        ) : (
-                          <Link
-                            href={`/courses/${course.slug}`}
-                            className="btn-specular py-2 px-3.5 text-center text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors flex items-center gap-1.5"
-                          >
-                            <span>Enroll</span>
-                          </Link>
-                        )}
-                      </div>
+                      )}
                     </div>
-                  </div>
-                </div>
+                  }
+                >
+                  {course.description && (
+                    <p className="text-xs text-stone-500 dark:text-zinc-400 line-clamp-2 leading-relaxed mt-1">
+                      {course.description}
+                    </p>
+                  )}
+
+                  {/* Tag badges */}
+                  {course.courseTags && course.courseTags.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-1.5">
+                      {course.courseTags.slice(0, 3).map((tag) => (
+                        <span
+                          key={tag.id}
+                          className="text-[9px] px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-400 border border-stone-200 dark:border-zinc-700/50 font-mono"
+                        >
+                          #{tag.name}
+                        </span>
+                      ))}
+                      {course.courseTags.length > 3 && (
+                        <span className="text-[9px] px-1 py-0.5 text-stone-400 dark:text-zinc-500 font-mono">
+                          +{course.courseTags.length - 3}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Progress bar */}
+                  {course.isEnrolled && (
+                    <div className="space-y-1 pt-3 mt-auto">
+                      <div className="flex justify-between items-center text-xs text-stone-500 dark:text-zinc-400">
+                        <span>
+                          {course.completedLectures || 0} of {course.totalLectures || 0} lectures
+                        </span>
+                        <span className="font-mono font-medium text-stone-800 dark:text-zinc-200">
+                          {course.progressPercentage}%
+                        </span>
+                      </div>
+                      <ProgressBar progress={course.progressPercentage} size="sm" />
+                    </div>
+                  )}
+                </CourseCardBase>
               ))}
             </div>
 

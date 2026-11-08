@@ -3658,3 +3658,83 @@ Under Founder Directive 68, fail-closed safety corrections and regression tests 
    - Contabo VPS `169.58.74.10` untouched, running v1.28.1 (`057a296e74e93fb1d9edc090352f88bf2740d04b`).
    - Zero production deployments, zero PR merges, zero VPS service restarts.
    - DEC-031 Sponsored Quests remain deferred.
+
+
+---
+
+## 101. PR #54 Merge Closure & Phase 2.8 Batch 3 Readiness Audit Handover (Directive 69)
+
+### Handover State & Objective
+Under Founder Directive 69, limited-scope founder authorization was executed to merge PR #54 into `main` and execute a comprehensive forensic readiness audit of Phase 2.8 Batch 3. Pre-merge verification confirmed all 6 mandatory gates passed cleanly (head commit `547b30a99f120bbf05d1f5f3916eab970de11f2b`, Actions Run `42447328925` 27/27 steps green, branch protection clean, 0 unresolved threads). PR #54 was merged via standard merge commit `83a25b4d36e0e4dd997772614b53eb28d798f916`, fast-forwarding `main` and closing the watchdog teardown race remediation. A complete feature classification for Phase 2.8 Batch 3 was performed against the approved design specification and interactive prototype.
+
+### Key Handover Outcomes
+1. **PR #54 Merged to Mainline**:
+   - Merge Commit SHA: `83a25b4d36e0e4dd997772614b53eb28d798f916`
+   - Target Base: `main`
+   - State: Merged and synchronized on `origin/main` and local `main`.
+2. **Phase 2.8 Batch 3 Audit Findings**:
+   - **Student Dashboard (`/my-learning`)**: PARTIAL. Hero continue card and filtering active; needs component unification with `CourseCardBase` and visual alignment with prototype.
+   - **Personal Master Library (`/my-learning/library`)**: PARTIAL. Pagination, multi-sort, and search active; needs dynamic entitlement origin chips (`1-CREDIT UNLOCK`, `INCLUDED IN PLUS`, `DIRECT CASH`).
+   - **Course Player (`/learn/...`)**: PARTIAL. 16:9 cinema environment, notes, syllabus, and progress active; needs forensic anti-piracy 24s keyframe watermark drift (`UID • IP • Timestamp`) and unenrolled player paywall overlay.
+   - **Lecture Sidebar (`CourseSidebar.tsx`)**: IMPLEMENTED. Accordion syllabus, completion checkmarks, mobile drawer active.
+   - **Progress Tracking (`/api/progress`)**: IMPLEMENTED. One-way completion persistence (`>= 90%`) active.
+   - **Bookmarks (`/bookmarks`)**: PARTIAL. Needs video timestamp badges and 1-click jump-to-time deep-links.
+   - **Study Notes (`/notes`)**: IMPLEMENTED. Notes notebook with timestamp badges and delete actions active.
+   - **Auth & Onboarding (`/register`, `/account-status`)**: IMPLEMENTED. 4-stage password meter, terms consent gating, 5-state diagnostic hub active.
+   - **Subscribe Matrix (`/subscribe`)**: IMPLEMENTED. 4-tier grid, regional currency lock (PKR, INR, USD), DEC-026 to DEC-030 guarantees active.
+   - **Sponsored Quests**: BLOCKED / DEFERRED under DEC-031.
+3. **Next Recommended Milestone & Scoped Proposal**:
+   - **Proposal**: Phase 2.8 Batch 3 Production Implementation & Alignment Package (branch `feat/ui-phase-2-8-batch-3-learner-space-refinement`).
+   - Deliverables:
+     1. Unify `StudentDashboardClient` with `CourseCardBase`.
+     2. Implement dynamic entitlement origin chips in `PersonalLibraryClient`.
+     3. Add 24s drifting forensic watermark (`UID • IP • Timestamp`) to `VideoPlayer` and `VideoWatermark`.
+     4. Add polished Sovereign Amethyst paywall overlay for unenrolled visitors in `LearnPlayerClient`.
+     5. Author dedicated UI verification test suite `tests/test_batch_3_learner_space_ui.ts` (comparable to `test_batch_2_storefront_ui.ts`).
+4. **Current Invariants & Boundaries**:
+   - Contabo VPS `169.58.74.10` untouched, running v1.28.1 (`057a296e74e93fb1d9edc090352f88bf2740d04b`).
+   - Zero production deployments, zero VPS modifications, zero database migrations.
+   - DEC-031 Sponsored Quests remain deferred.
+
+---
+
+## 102. Phase 2.8 Batch 3 Learner Space Refinement Implementation Handover (Directive 70)
+
+### Handover State & Objective
+Under Founder Directive 70, local production refinement and verification of Phase 2.8 Batch 3 (Learner Space, Player Experience & Anti-Piracy Watermark) was executed on dedicated branch `feat/ui-phase-2-8-batch-3-learner-space-refinement` created from `main` (`83a25b4d36e0e4dd997772614b53eb28d798f916`). All 5 workstreams were completed strictly adhering to Master Rules 17 and 18, preserving existing backend contracts, auth rules, video security, and progress invariants.
+
+### Key Handover Outcomes
+1. **Workstream 1: Player Watermark Refinement**:
+   - `src/app/globals.css`: Added `@keyframes watermark-drift-24s` (24-second infinite smooth drift trajectory across 4 quadrants) and accessibility override `@media (prefers-reduced-motion: reduce)` which anchors position to top-left with zero animation.
+   - `src/components/player/VideoWatermark.tsx`: Exported `getWatermarkUsername()`, sanitizing display user (`/[^a-z0-9_.-]/gi`) with fallback to `"student"` (`EDCLIPSE@${displayUser}`). Strict privacy boundary: zero exposure of internal database IDs, IP addresses, or email addresses. Non-obstructive dark pill styling, `select-none pointer-events-none z-40`, and `data-testid="video-watermark"`.
+   - `src/components/player/VideoPlayer.tsx`: Mounted `<VideoWatermark>` over both Bunny Stream iframe embed and custom HTML5 video containers.
+2. **Workstream 2: Player Access & Paywall UX**:
+   - `src/app/learn/[slug]/[lectureId]/LearnPlayerClient.tsx`: Evaluates server-authoritative entitlement `isEntitled = Boolean(user && (course?.isEntitled || course?.isEnrolled))`. When false, replaces video player with branded Sovereign Amethyst paywall overlay: lock icon, state badge (`AUTHENTICATION REQUIRED`, `ACCESS ELAPSED`, `FREE ENROLLMENT AVAILABLE`, `1-CREDIT UNLOCK AVAILABLE`, `ENROLLMENT REQUIRED`), descriptive context, and CTAs (login redirect, free enroll, 1-credit unlock, or formatted purchase).
+   - Replaced materials and notes panels with locked status notifications when unentitled; disabled Mark Done and Bookmark buttons; backend API `/api/courses/[slug]` guarantees zero leakage of Bunny tokens, signed URLs, attachments, or private resources before authorization; zero DB schema or backend policy modifications.
+   - `src/app/learn/[slug]/[lectureId]/page.tsx`: Wrapped `LearnPlayerClient` inside `<Suspense>` boundary with branded fallback spinner for robust Next.js App Router streaming and `useSearchParams()` compliance.
+3. **Workstream 3: Student Dashboard Unification**:
+   - `src/app/StudentDashboardClient.tsx`: Replaced 144 lines of duplicate inline card markup with shared `<CourseCardBase>` component. Preserved continue-learning hero card, enrolled-only filtering invariant, topic tags, progress percentage/bars, and responsive 4-column grid.
+4. **Workstream 4: Personal Library Entitlements**:
+   - `src/components/learning/PersonalLibraryClient.tsx`: Added `getEntitlementOriginBadge()` mapping server `entitlement` and `enrollmentType` fields to `1-CREDIT UNLOCK`, `INCLUDED IN PLUS` (or tier), `DIRECT CASH`, `FREE CATALOG`, and fallback `ACTIVE ENROLLMENT` based strictly on server data without client guessing. Unified library course grid using `<CourseCardBase>`.
+5. **Workstream 5: Bookmarks & Timestamp Navigation**:
+   - `src/app/api/bookmarks/route.ts`: Enriched `GET` response by querying student `prisma.progress` across bookmarked lecture IDs, providing `currentPosition` and `progress`.
+   - `src/app/bookmarks/page.tsx`: Displays formatted `MM:SS` / `HH:MM:SS` timestamp badges (`[08:42]`), deep-links to `/learn/[slug]/[lectureId]?t=[seconds]`, and adds inline delete actions with toast notifications.
+   - `src/app/learn/[slug]/[lectureId]/LearnPlayerClient.tsx`: Parses `searchParams.get("t")`, validates positive finite number (`Math.floor(p)`), and passes `initialSeekTime` to `<VideoPlayer>`.
+   - `src/components/player/VideoPlayer.tsx`: Accepts `initialSeekTime`; clamps to duration; commands Bunny Stream iframe via `postMessage({ context: "player.js", method: "setCurrentTime", value: targetPos })` upon `ready`; seeks HTML5 video on `handleLoadedMetadata`; suppresses `showResumePrompt` on deep-links.
+6. **Type Contract Alignment**:
+   - `src/lib/types.ts`: Added optional `isEntitled?: boolean`, `effectivePriceMinor?: number`, `effectiveCurrency?: string`, and `formattedPrice?: string` to `CourseData`.
+7. **Verification Battery**:
+   - `tests/test_batch_3_learner_space_ui.ts`: **27 / 27 passed (100% Green)**.
+   - `tests/test_phase_2_8_batch_3_learner_space_regression.ts`: **12 / 12 passed (100% Green)**.
+   - `tests/test_middleware_routing_dec_025.ts`: **50 / 50 passed (100% Green)**.
+   - `tests/test_dec_028_redemption_duration.ts`: **5 / 5 passed (100% Green)**.
+   - `tests/test_dec_030_membership_allowances.ts`: **7 / 7 passed (100% Green)**.
+   - `tests/test_batch_1_refinements.ts`: **109 / 109 passed (100% Green)**.
+   - `tests/test_batch_2_storefront_ui.ts`: **25 / 25 passed (100% Green)**.
+   - `tsc --noEmit`: **0 errors**.
+
+### Current Invariants & Next Steps
+- **Branch**: `feat/ui-phase-2-8-batch-3-learner-space-refinement`.
+- **Status**: Local implementation & testing complete.
+- **Awaiting**: Founder review and explicit authorization for staging, commit, push, and PR creation.
+- **Master Rule 18 Standdown**: Re-engaged. Zero production deployments, zero VPS modifications (`169.58.74.10` untouched), zero database migrations. DEC-031 Sponsored Quests remain deferred.

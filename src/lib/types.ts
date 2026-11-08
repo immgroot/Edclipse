@@ -108,7 +108,11 @@ export interface CourseData {
   currency?: string;
   accessDurationDays?: number;
   isEnrolled?: boolean;
+  isEntitled?: boolean;
   canEnrollFree?: boolean;
+  effectivePriceMinor?: number;
+  effectiveCurrency?: string;
+  formattedPrice?: string;
   canUseAllowance?: boolean;
   canStartTrial?: boolean;
   canPurchase?: boolean;

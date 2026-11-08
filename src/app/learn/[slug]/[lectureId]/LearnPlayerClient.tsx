@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -21,6 +21,9 @@ import {
   Eye,
   Paperclip,
   Zap,
+  Lock,
+  ShieldCheck,
+  ArrowRight,
 } from "lucide-react";
 import { CourseData, LectureItemData, SessionUser, AttachmentData } from "@/lib/types";
 import { VideoPlayer, PlayerEngineType } from "@/components/player/VideoPlayer";
@@ -29,6 +32,7 @@ import { LectureNotes } from "@/components/player/LectureNotes";
 import { AttachmentViewerModal } from "@/components/player/AttachmentViewerModal";
 import { useToast } from "@/components/ui/Toast";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { formatMoney } from "@/lib/payments/regional";
 
 interface LearnPlayerClientProps {
   slug: string;
@@ -44,10 +48,22 @@ export function LearnPlayerClient({
   watermarkEnabled = true,
 }: LearnPlayerClientProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { success, error } = useToast();
   const { isFeatureEnabled } = useSiteSettings();
   const isBookmarksEnabled = isFeatureEnabled("feature.bookmarks", true);
   const isNotesEnabled = isFeatureEnabled("feature.notes", true);
+
+  // Parse and safely validate ?t= timestamp seek parameter
+  const rawT = searchParams?.get("t");
+  const targetSeekTime = useMemo(() => {
+    if (!rawT) return null;
+    const p = parseFloat(rawT);
+    if (!isNaN(p) && Number.isFinite(p) && p >= 0) {
+      return Math.floor(p);
+    }
+    return null;
+  }, [rawT]);
 
   const [course, setCourse] = useState<CourseData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -84,6 +100,125 @@ export function LearnPlayerClient({
     }
     load();
   }, [slug]);
+
+  // Server-authoritative entitlement state
+  const isEntitled = Boolean(user && (course?.isEntitled || course?.isEnrolled));
+
+  // Determine specific access / paywall state
+  const accessState = useMemo(() => {
+    if (!user) {
+      return {
+        type: "UNAUTHENTICATED" as const,
+        title: "Sign In Required",
+        badge: "AUTHENTICATION REQUIRED",
+        description: `Sign in to your Edclipse account to stream "${course?.title || "this course"}", access downloadable code attachments, and track curriculum completion.`,
+        primaryAction: {
+          label: "Sign In to Edclipse",
+          href: `/login?redirect=/learn/${slug}/${lectureId}`,
+        },
+        secondaryAction: {
+          label: "Create Account",
+          href: "/register",
+        },
+      };
+    }
+
+    const isExpired =
+      Boolean(course?.accessExpiresAt && new Date(course.accessExpiresAt) <= new Date()) ||
+      (course as any)?.access?.reason?.toLowerCase().includes("expired");
+
+    if (isExpired) {
+      return {
+        type: "EXPIRED" as const,
+        title: "Enrollment Expired",
+        badge: "ACCESS ELAPSED",
+        description: `Your access to "${course?.title || "this course"}" has elapsed. Renew your enrollment or activate a membership pass to resume learning.`,
+        primaryAction: {
+          label: "Renew Course Enrollment",
+          href: `/courses/${slug}`,
+        },
+        secondaryAction: {
+          label: "Explore Membership Plans",
+          href: "/subscribe",
+        },
+      };
+    }
+
+    if (course?.canEnrollFree || (course as any)?.isFree || (course as any)?.effectivePriceMinor === 0) {
+      return {
+        type: "FREE_AVAILABLE" as const,
+        title: "Free Enrollment Required",
+        badge: "FREE ENROLLMENT AVAILABLE",
+        description: `"${course?.title || "This course"}" is open for free enrollment. Enroll now to unlock high-definition video playback, curriculum tracking, and resource files.`,
+        primaryAction: {
+          label: "Enroll in Course (Free)",
+          href: `/courses/${slug}`,
+        },
+        secondaryAction: {
+          label: "Course Overview",
+          href: `/courses/${slug}`,
+        },
+      };
+    }
+
+    if (course?.canUseAllowance) {
+      return {
+        type: "CREDIT_AVAILABLE" as const,
+        title: "Course Enrollment Required",
+        badge: "1-CREDIT UNLOCK AVAILABLE",
+        description: `You have membership course allowance available. Redeem 1 credit to unlock full 30-day access to "${course?.title || "this course"}".`,
+        primaryAction: {
+          label: "Unlock with 1 Credit",
+          href: `/courses/${slug}`,
+        },
+        secondaryAction: {
+          label: "Course Overview",
+          href: `/courses/${slug}`,
+        },
+      };
+    }
+
+    if (course?.canPurchase) {
+      const priceDisplay =
+        course.formattedPrice ||
+        (course.effectivePriceMinor
+          ? formatMoney({
+              amountMinor: course.effectivePriceMinor,
+              currency: course.effectiveCurrency || "USD",
+              showFree: true,
+            })
+          : null);
+      return {
+        type: "PURCHASE_REQUIRED" as const,
+        title: "Course Enrollment Required",
+        badge: "ENROLLMENT REQUIRED",
+        description: `This lecture is part of "${course?.title || "this course"}". Valid enrollment or an active membership pass is required to stream this lecture and access curriculum files.`,
+        primaryAction: {
+          label: priceDisplay ? `Enroll — ${priceDisplay}` : "Enroll in Course",
+          href: `/courses/${slug}`,
+        },
+        secondaryAction: {
+          label: "View Membership Plans",
+          href: "/subscribe",
+        },
+      };
+    }
+
+    return {
+      type: "UNAUTHORIZED" as const,
+      title: "Course Enrollment Required",
+      badge: "ENROLLMENT REQUIRED",
+      description: `This lecture is part of "${course?.title || "this course"}". Valid enrollment is required to stream this lecture.`,
+      primaryAction: {
+        label: "View Course Syllabus",
+        href: `/courses/${slug}`,
+      },
+      secondaryAction: {
+        label: "Membership Plans",
+        href: "/subscribe",
+      },
+    };
+  }, [user, course, slug, lectureId]);
 
   // Flattened lecture sequence for seamless next/previous navigation across sections
   const flatLectures = useMemo(() => {
@@ -199,7 +334,7 @@ export function LearnPlayerClient({
   };
 
   const handleToggleBookmark = async () => {
-    if (!course || !currentLecture || isTogglingBookmark) return;
+    if (!course || !currentLecture || isTogglingBookmark || !isEntitled) return;
     setIsTogglingBookmark(true);
 
     try {
@@ -254,7 +389,7 @@ export function LearnPlayerClient({
   const isLectureDone = Boolean(currentLecture.progress?.completed);
 
   const handleMarkLectureDone = async () => {
-    if (isLectureDone || !course || !currentLecture) return;
+    if (isLectureDone || !course || !currentLecture || !isEntitled) return;
     try {
       const res = await fetch("/api/progress", {
         method: "POST",
@@ -331,7 +466,8 @@ export function LearnPlayerClient({
               type="checkbox"
               checked={autoplayNext}
               onChange={(e) => setAutoplayNext(e.target.checked)}
-              className="w-3.5 h-3.5 rounded border-stone-300 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-800 text-violet-600 accent-violet-600 cursor-pointer"
+              disabled={!isEntitled}
+              className="w-3.5 h-3.5 rounded border-stone-300 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-800 text-violet-600 accent-violet-600 cursor-pointer disabled:opacity-50"
             />
             <span>Autoplay next</span>
           </label>
@@ -361,57 +497,109 @@ export function LearnPlayerClient({
           {/* Video Player Container (Permanent Cinema Stage) */}
           <div className="w-full p-0 sm:p-2 lg:p-4 2xl:p-6 flex justify-center bg-black/95 sm:bg-transparent">
             <div className="w-full max-w-[1440px] 2xl:max-w-[1600px] overflow-hidden rounded-none sm:rounded-2xl shadow-2xl bg-black">
-              <VideoPlayer
-                key={currentLecture.id}
-                provider={currentLecture.videoProvider}
-                videoUrl={currentLecture.videoUrl}
-                embedUrl={currentLecture.embedUrl}
-                videoMetadata={currentLecture.videoMetadata}
-                thumbnailUrl={currentLecture.thumbnailUrl}
-                lectureId={currentLecture.id}
-                lectureTitle={currentLecture.title}
-                initialProgress={currentLecture.progress}
-                duration={currentLecture.duration}
-                autoplayNext={autoplayNext}
-                onNextLecture={handleNextLecture}
-                attachments={currentLecture.attachments || []}
-                resources={currentLecture.resources || []}
-                userEmail={user?.email}
-                userName={user?.name}
-                userId={user?.userId}
-                watermarkEnabled={watermarkEnabled}
-                preferredEngine={effectiveEngine}
-                onEngineChange={handleSelectEngine}
-                onProgressUpdate={(pos, dur, comp) => {
-                  if (comp) {
-                    setCourse((prev) => {
-                      if (!prev || !prev.sections) return prev;
-                      return {
-                        ...prev,
-                        sections: prev.sections.map((sec) => ({
-                          ...sec,
-                          lectures: sec.lectures.map((lec) => {
-                            if (lec.id === currentLecture.id) {
-                              return {
-                                ...lec,
-                                progress: {
-                                  ...(lec.progress || {
-                                    currentPosition: pos,
-                                    duration: dur,
-                                    lastWatchedAt: new Date().toISOString(),
-                                  }),
-                                  completed: true,
-                                },
-                              };
-                            }
-                            return lec;
-                          }),
-                        })),
-                      };
-                    });
-                  }
-                }}
-              />
+              {!isEntitled ? (
+                /* Sovereign Amethyst Access-Required Screen / Paywall Overlay */
+                <div
+                  data-testid="player-paywall-overlay"
+                  className="relative w-full aspect-video flex flex-col items-center justify-center p-6 sm:p-10 text-center bg-gradient-to-br from-zinc-950 via-[#100d1c] to-black border border-stone-200/20 dark:border-[#272732] select-none overflow-hidden"
+                >
+                  <div className="absolute inset-0 bg-radial-at-c from-violet-950/30 via-transparent to-transparent pointer-events-none" />
+
+                  <div className="relative z-10 max-w-lg w-full space-y-4">
+                    <div className="w-14 h-14 rounded-2xl bg-violet-600/15 border border-violet-500/30 text-violet-400 flex items-center justify-center mx-auto shadow-inner">
+                      <Lock className="w-6 h-6 stroke-[1.75]" />
+                    </div>
+
+                    <div className="inline-block">
+                      <span className="px-3 py-1 text-[10px] font-mono font-bold uppercase rounded-md bg-violet-950/80 border border-violet-700/50 text-violet-300 tracking-wider">
+                        {accessState.badge}
+                      </span>
+                    </div>
+
+                    <div className="space-y-2">
+                      <h3 className="text-xl sm:text-2xl font-bold text-stone-100 dark:text-white">
+                        {accessState.title}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-stone-400 dark:text-zinc-400 leading-relaxed max-w-md mx-auto">
+                        {accessState.description}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                      <Link
+                        href={accessState.primaryAction.href}
+                        data-testid="paywall-primary-cta"
+                        className="btn-specular w-full sm:w-auto px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-lg shadow-violet-900/30 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <span>{accessState.primaryAction.label}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+
+                      {accessState.secondaryAction && (
+                        <Link
+                          href={accessState.secondaryAction.href}
+                          className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-stone-900/80 hover:bg-stone-800 text-stone-300 hover:text-white text-xs font-medium border border-stone-800 transition-colors flex items-center justify-center cursor-pointer"
+                        >
+                          {accessState.secondaryAction.label}
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <VideoPlayer
+                  key={currentLecture.id}
+                  provider={currentLecture.videoProvider}
+                  videoUrl={currentLecture.videoUrl}
+                  embedUrl={currentLecture.embedUrl}
+                  videoMetadata={currentLecture.videoMetadata}
+                  thumbnailUrl={currentLecture.thumbnailUrl}
+                  lectureId={currentLecture.id}
+                  lectureTitle={currentLecture.title}
+                  initialProgress={currentLecture.progress}
+                  duration={currentLecture.duration}
+                  autoplayNext={autoplayNext}
+                  onNextLecture={handleNextLecture}
+                  attachments={currentLecture.attachments || []}
+                  resources={currentLecture.resources || []}
+                  userEmail={user?.email}
+                  userName={user?.name}
+                  userId={user?.userId}
+                  watermarkEnabled={watermarkEnabled}
+                  preferredEngine={effectiveEngine}
+                  onEngineChange={handleSelectEngine}
+                  initialSeekTime={targetSeekTime}
+                  onProgressUpdate={(pos, dur, comp) => {
+                    if (comp) {
+                      setCourse((prev) => {
+                        if (!prev || !prev.sections) return prev;
+                        return {
+                          ...prev,
+                          sections: prev.sections.map((sec) => ({
+                            ...sec,
+                            lectures: sec.lectures.map((lec) => {
+                              if (lec.id === currentLecture.id) {
+                                return {
+                                  ...lec,
+                                  progress: {
+                                    ...(lec.progress || {
+                                      currentPosition: pos,
+                                      duration: dur,
+                                      lastWatchedAt: new Date().toISOString(),
+                                    }),
+                                    completed: true,
+                                  },
+                                };
+                              }
+                              return lec;
+                            }),
+                          })),
+                        };
+                      });
+                    }
+                  }}
+                />
+              )}
             </div>
           </div>
 
@@ -442,14 +630,18 @@ export function LearnPlayerClient({
                   <button
                     type="button"
                     onClick={handleMarkLectureDone}
-                    disabled={isLectureDone}
+                    disabled={isLectureDone || !isEntitled}
                     className={`flex items-center justify-center gap-1.5 px-3 py-2 min-h-[38px] sm:min-h-[36px] text-xs font-semibold rounded-xl border transition-all shrink-0 whitespace-nowrap ${
-                      isLectureDone
+                      !isEntitled
+                        ? "bg-stone-100 dark:bg-zinc-900/50 border-stone-200 dark:border-zinc-800 text-stone-400 dark:text-zinc-600 cursor-not-allowed opacity-60"
+                        : isLectureDone
                         ? "bg-emerald-50 dark:bg-emerald-500/20 border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300 cursor-default"
                         : "bg-stone-100 dark:bg-zinc-900 hover:bg-stone-200 dark:hover:bg-zinc-800 border-stone-200 dark:border-zinc-700 text-stone-800 dark:text-zinc-200 active:scale-95 cursor-pointer shadow-xs"
                     }`}
                     title={
-                      isLectureDone
+                      !isEntitled
+                        ? "Enrollment required to track completion"
+                        : isLectureDone
                         ? "Lecture is marked as completed (Permanent)"
                         : "Mark this lecture as completed"
                     }
@@ -462,13 +654,21 @@ export function LearnPlayerClient({
                   {isBookmarksEnabled && (
                     <button
                       onClick={handleToggleBookmark}
-                      disabled={isTogglingBookmark}
-                      className={`flex items-center justify-center gap-1.5 px-3 py-2 min-h-[38px] sm:min-h-[36px] text-xs font-medium rounded-xl border transition-colors shrink-0 whitespace-nowrap cursor-pointer ${
-                        isBookmarked
-                          ? "bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-600/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/60"
-                          : "bg-stone-100 dark:bg-zinc-900 border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200"
+                      disabled={isTogglingBookmark || !isEntitled}
+                      className={`flex items-center justify-center gap-1.5 px-3 py-2 min-h-[38px] sm:min-h-[36px] text-xs font-medium rounded-xl border transition-colors shrink-0 whitespace-nowrap ${
+                        !isEntitled
+                          ? "bg-stone-100 dark:bg-zinc-900/50 border-stone-200 dark:border-zinc-800 text-stone-400 dark:text-zinc-600 cursor-not-allowed opacity-60"
+                          : isBookmarked
+                          ? "bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-600/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/60 cursor-pointer"
+                          : "bg-stone-100 dark:bg-zinc-900 border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200 cursor-pointer"
                       }`}
-                      title={isBookmarked ? "Remove bookmark" : "Bookmark this lecture"}
+                      title={
+                        !isEntitled
+                          ? "Enrollment required to bookmark"
+                          : isBookmarked
+                          ? "Remove bookmark"
+                          : "Bookmark this lecture"
+                      }
                       aria-label={isBookmarked ? "Remove bookmark" : "Bookmark lecture"}
                     >
                       <Bookmark
@@ -557,143 +757,167 @@ export function LearnPlayerClient({
                   )}
 
                   {/* Lecture Study Material Attachments & Resources */}
-                  {(() => {
-                    const allMaterials: {
-                      id: string;
-                      title: string;
-                      fileType: string;
-                      fileSize?: string;
-                      downloadUrl: string;
-                      canView: boolean;
-                      rawAttachment?: AttachmentData;
-                    }[] = [];
+                  {!isEntitled ? (
+                    <div className="p-6 rounded-2xl bg-white dark:bg-zinc-900/40 border border-stone-200 dark:border-zinc-800 text-center space-y-2">
+                      <Lock className="w-8 h-8 text-stone-400 dark:text-zinc-600 mx-auto" />
+                      <p className="text-xs font-semibold text-stone-800 dark:text-zinc-200">
+                        Curriculum Materials Locked
+                      </p>
+                      <p className="text-xs text-stone-500 dark:text-zinc-400 max-w-sm mx-auto">
+                        Course enrollment is required to download lecture attachments and code repositories.
+                      </p>
+                    </div>
+                  ) : (
+                    (() => {
+                      const allMaterials: {
+                        id: string;
+                        title: string;
+                        fileType: string;
+                        fileSize?: string;
+                        downloadUrl: string;
+                        canView: boolean;
+                        rawAttachment?: AttachmentData;
+                      }[] = [];
 
-                    (currentLecture.attachments || []).forEach((att) => {
-                      allMaterials.push({
-                        id: att.id,
-                        title: att.title,
-                        fileType: att.fileType,
-                        fileSize: att.fileSize || undefined,
-                        downloadUrl: `/api/attachments/${att.id}?download=true`,
-                        canView: true,
-                        rawAttachment: att,
+                      (currentLecture.attachments || []).forEach((att) => {
+                        allMaterials.push({
+                          id: att.id,
+                          title: att.title,
+                          fileType: att.fileType,
+                          fileSize: att.fileSize || undefined,
+                          downloadUrl: `/api/attachments/${att.id}?download=true`,
+                          canView: true,
+                          rawAttachment: att,
+                        });
                       });
-                    });
 
-                    (currentLecture.resources || []).forEach((res) => {
-                      const ext = res.fileName?.split(".").pop()?.toLowerCase() || res.type.toLowerCase();
-                      const isPdf = ext === "pdf";
-                      const isText = ["txt", "log", "text", "markdown", "md", "json", "vtt", "srt", "code"].includes(ext);
-                      const sizeStr = res.fileSize > 0
-                        ? res.fileSize >= 1024 * 1024
-                          ? `${(res.fileSize / (1024 * 1024)).toFixed(1)} MB`
-                          : `${Math.round(res.fileSize / 1024)} KB`
-                        : undefined;
+                      (currentLecture.resources || []).forEach((res) => {
+                        const ext = res.fileName?.split(".").pop()?.toLowerCase() || res.type.toLowerCase();
+                        const isPdf = ext === "pdf";
+                        const isText = ["txt", "log", "text", "markdown", "md", "json", "vtt", "srt", "code"].includes(ext);
+                        const sizeStr = res.fileSize > 0
+                          ? res.fileSize >= 1024 * 1024
+                            ? `${(res.fileSize / (1024 * 1024)).toFixed(1)} MB`
+                            : `${Math.round(res.fileSize / 1024)} KB`
+                          : undefined;
 
-                      allMaterials.push({
-                        id: res.id,
-                        title: res.title,
-                        fileType: ext,
-                        fileSize: sizeStr,
-                        downloadUrl: res.fileUrl,
-                        canView: isPdf || isText,
-                        rawAttachment: (isPdf || isText) ? {
+                        allMaterials.push({
                           id: res.id,
-                          lectureId: currentLecture.id,
                           title: res.title,
-                          fileUrl: res.fileUrl,
-                          fileType: isPdf ? "pdf" : "txt",
+                          fileType: ext,
                           fileSize: sizeStr,
-                        } : undefined,
+                          downloadUrl: res.fileUrl,
+                          canView: isPdf || isText,
+                          rawAttachment: (isPdf || isText) ? {
+                            id: res.id,
+                            lectureId: currentLecture.id,
+                            title: res.title,
+                            fileUrl: res.fileUrl,
+                            fileType: isPdf ? "pdf" : "txt",
+                            fileSize: sizeStr,
+                          } : undefined,
+                        });
                       });
-                    });
 
-                    if (allMaterials.length === 0) return null;
+                      if (allMaterials.length === 0) return null;
 
-                    return (
-                      <div className="space-y-3 pt-2">
-                        <div className="flex items-center gap-2 text-xs font-mono font-medium text-stone-500 dark:text-zinc-400 uppercase tracking-wider">
-                          <Paperclip className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
-                          <span>Study Materials &amp; Resources ({allMaterials.length})</span>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          {allMaterials.map((item) => {
-                            const isPdf = item.fileType.toLowerCase() === "pdf";
-                            const isText = ["txt", "log", "text", "markdown", "md", "json", "vtt", "srt", "code"].includes(item.fileType.toLowerCase());
+                      return (
+                        <div className="space-y-3 pt-2">
+                          <div className="flex items-center gap-2 text-xs font-mono font-medium text-stone-500 dark:text-zinc-400 uppercase tracking-wider">
+                            <Paperclip className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                            <span>Study Materials &amp; Resources ({allMaterials.length})</span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {allMaterials.map((item) => {
+                              const isPdf = item.fileType.toLowerCase() === "pdf";
+                              const isText = ["txt", "log", "text", "markdown", "md", "json", "vtt", "srt", "code"].includes(item.fileType.toLowerCase());
 
-                            return (
-                              <div
-                                key={item.id}
-                                className="flex items-center justify-between p-3.5 rounded-2xl bg-white dark:bg-zinc-900/60 border border-stone-200 dark:border-zinc-800 hover:border-violet-300 dark:hover:border-violet-500/50 transition-all group shadow-xs"
-                              >
+                              return (
                                 <div
-                                  onClick={() => item.canView && item.rawAttachment && setViewingAttachment(item.rawAttachment)}
-                                  className={`flex items-center gap-3 min-w-0 flex-1 ${item.canView ? "cursor-pointer" : ""}`}
+                                  key={item.id}
+                                  className="flex items-center justify-between p-3.5 rounded-2xl bg-white dark:bg-zinc-900/60 border border-stone-200 dark:border-zinc-800 hover:border-violet-300 dark:hover:border-violet-500/50 transition-all group shadow-xs"
                                 >
-                                  <div className="w-8 h-8 rounded-xl bg-stone-100 dark:bg-zinc-800/80 border border-stone-200 dark:border-zinc-700/50 flex items-center justify-center shrink-0 group-hover:bg-violet-50 dark:group-hover:bg-violet-950/60 group-hover:border-violet-300 dark:group-hover:border-violet-500/50 group-hover:text-violet-600 dark:group-hover:text-violet-300 text-stone-500 dark:text-zinc-400 transition-colors">
-                                    {isPdf ? (
-                                      <FileText className="w-4 h-4 text-rose-500" />
-                                    ) : isText ? (
-                                      <FileText className="w-4 h-4 text-amber-500" />
-                                    ) : (
-                                      <Paperclip className="w-4 h-4 text-violet-500" />
-                                    )}
-                                  </div>
-                                  <div className="min-w-0 pr-2">
-                                    <p className="text-xs font-semibold text-stone-800 dark:text-zinc-200 group-hover:text-violet-600 dark:group-hover:text-white truncate">
-                                      {item.title}
-                                    </p>
-                                    <div className="flex items-center gap-2 text-[10px] text-stone-500 dark:text-zinc-500 font-mono mt-0.5">
-                                      <span className="uppercase font-semibold text-stone-600 dark:text-zinc-400">
-                                        {item.fileType}
-                                      </span>
-                                      {item.fileSize && (
-                                        <>
-                                          <span>•</span>
-                                          <span>{item.fileSize}</span>
-                                        </>
+                                  <div
+                                    onClick={() => item.canView && item.rawAttachment && setViewingAttachment(item.rawAttachment)}
+                                    className={`flex items-center gap-3 min-w-0 flex-1 ${item.canView ? "cursor-pointer" : ""}`}
+                                  >
+                                    <div className="w-8 h-8 rounded-xl bg-stone-100 dark:bg-zinc-800/80 border border-stone-200 dark:border-zinc-700/50 flex items-center justify-center shrink-0 group-hover:bg-violet-50 dark:group-hover:bg-violet-950/60 group-hover:border-violet-300 dark:group-hover:border-violet-500/50 group-hover:text-violet-600 dark:group-hover:text-violet-300 text-stone-500 dark:text-zinc-400 transition-colors">
+                                      {isPdf ? (
+                                        <FileText className="w-4 h-4 text-rose-500" />
+                                      ) : isText ? (
+                                        <FileText className="w-4 h-4 text-amber-500" />
+                                      ) : (
+                                        <Paperclip className="w-4 h-4 text-violet-500" />
                                       )}
                                     </div>
+                                    <div className="min-w-0 pr-2">
+                                      <p className="text-xs font-semibold text-stone-800 dark:text-zinc-200 group-hover:text-violet-600 dark:group-hover:text-white truncate">
+                                        {item.title}
+                                      </p>
+                                      <div className="flex items-center gap-2 text-[10px] text-stone-500 dark:text-zinc-500 font-mono mt-0.5">
+                                        <span className="uppercase font-semibold text-stone-600 dark:text-zinc-400">
+                                          {item.fileType}
+                                        </span>
+                                        {item.fileSize && (
+                                          <>
+                                            <span>•</span>
+                                            <span>{item.fileSize}</span>
+                                          </>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    {item.canView && item.rawAttachment && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setViewingAttachment(item.rawAttachment!)}
+                                        className="px-2.5 py-1.5 rounded-lg bg-stone-100 dark:bg-zinc-800 hover:bg-violet-600 hover:text-white text-stone-700 dark:text-zinc-300 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                                        title="View Resource In-App"
+                                      >
+                                        <Eye className="w-3.5 h-3.5" />
+                                        <span className="hidden sm:inline">View</span>
+                                      </button>
+                                    )}
+                                    <a
+                                      href={item.downloadUrl}
+                                      className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors"
+                                      title="Download File"
+                                    >
+                                      <Download className="w-3.5 h-3.5" />
+                                    </a>
                                   </div>
                                 </div>
-
-                                <div className="flex items-center gap-1 shrink-0">
-                                  {item.canView && item.rawAttachment && (
-                                    <button
-                                      type="button"
-                                      onClick={() => setViewingAttachment(item.rawAttachment!)}
-                                      className="px-2.5 py-1.5 rounded-lg bg-stone-100 dark:bg-zinc-800 hover:bg-violet-600 hover:text-white text-stone-700 dark:text-zinc-300 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
-                                      title="View Resource In-App"
-                                    >
-                                      <Eye className="w-3.5 h-3.5" />
-                                      <span className="hidden sm:inline">View</span>
-                                    </button>
-                                  )}
-                                  <a
-                                    href={item.downloadUrl}
-                                    className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors"
-                                    title="Download File"
-                                  >
-                                    <Download className="w-3.5 h-3.5" />
-                                  </a>
-                                </div>
-                              </div>
-                            );
-                          })}
+                              );
+                            })}
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })()}
+                      );
+                    })()
+                  )}
                 </div>
               )}
 
               {/* Tab 2: Notes */}
               {isNotesEnabled && activeTab === "notes" && (
                 <div className="animate-fade-in">
-                  <LectureNotes
-                    courseId={course.id}
-                    lectureId={currentLecture.id}
-                  />
+                  {!isEntitled ? (
+                    <div className="p-6 rounded-2xl bg-white dark:bg-zinc-900/40 border border-stone-200 dark:border-zinc-800 text-center space-y-2">
+                      <Lock className="w-8 h-8 text-stone-400 dark:text-zinc-600 mx-auto" />
+                      <p className="text-xs font-semibold text-stone-800 dark:text-zinc-200">
+                        Study Notes Locked
+                      </p>
+                      <p className="text-xs text-stone-500 dark:text-zinc-400 max-w-sm mx-auto">
+                        Sign in and enroll in this course to capture and save timestamped notes.
+                      </p>
+                    </div>
+                  ) : (
+                    <LectureNotes
+                      courseId={course.id}
+                      lectureId={currentLecture.id}
+                    />
+                  )}
                 </div>
               )}
             </div>

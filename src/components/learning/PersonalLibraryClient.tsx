@@ -19,6 +19,7 @@ import { SessionUser } from "@/lib/types";
 import { formatDuration } from "@/lib/utils";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { CourseCardSkeleton } from "@/components/ui/Skeleton";
+import { CourseCardBase } from "@/components/ui/CourseCardBase";
 
 interface CourseTagItem {
   id: string;
@@ -35,6 +36,18 @@ interface EnrolledCourseItem {
   category?: string;
   courseTags?: CourseTagItem[];
   isEnrolled?: boolean;
+  hasAccess?: boolean;
+  isFree?: boolean;
+  enrollmentType?: string;
+  consumesFreeSlot?: boolean;
+  accessStatus?: string;
+  entitlement?: {
+    enrollmentType: string;
+    expiresAt: string | null;
+    isUnlimited: boolean;
+    status: string;
+    consumesFreeSlot: boolean;
+  } | null;
   sectionsCount: number;
   totalLectures: number;
   totalDuration: number;
@@ -47,6 +60,87 @@ interface EnrolledCourseItem {
     duration: number;
   } | null;
   updatedAt?: string;
+}
+
+export interface EntitlementOriginBadge {
+  label: string;
+  badgeClass: string;
+  title: string;
+}
+
+export function getEntitlementOriginBadge(course: EnrolledCourseItem): EntitlementOriginBadge {
+  const rawType = (course.entitlement?.enrollmentType || course.enrollmentType || "").toUpperCase();
+  const consumesSlot = Boolean(course.entitlement?.consumesFreeSlot ?? course.consumesFreeSlot);
+
+  // 1. 1-CREDIT UNLOCK: Consumed an allowance credit
+  if (consumesSlot || rawType === "CREDIT" || rawType === "ALLOWANCE") {
+    return {
+      label: "1-CREDIT UNLOCK",
+      badgeClass: "bg-violet-900/90 text-violet-200 border-violet-500/50 shadow-xs",
+      title: "Unlocked using 1 membership course allowance credit",
+    };
+  }
+
+  // 2. INCLUDED IN PLUS / TIER: Direct tier all-access pass
+  if (
+    rawType === "MEMBERSHIP" ||
+    rawType === "MEMBERSHIP_ALL_ACCESS" ||
+    rawType.includes("PLUS") ||
+    rawType.includes("CORE") ||
+    rawType.includes("ELITE")
+  ) {
+    let tierName = "PLUS";
+    if (rawType.includes("ELITE")) tierName = "ELITE";
+    else if (rawType.includes("CORE")) tierName = "CORE";
+    return {
+      label: `INCLUDED IN ${tierName}`,
+      badgeClass: "bg-indigo-950/90 text-indigo-200 border-indigo-500/50 shadow-xs",
+      title: `Full course access included with active ${tierName} membership pass`,
+    };
+  }
+
+  // 3. DIRECT CASH: Direct paid single purchase
+  if (rawType === "PAID" || rawType === "DIRECT_PURCHASE" || rawType === "ADMIN_PAID") {
+    return {
+      label: "DIRECT CASH",
+      badgeClass: "bg-emerald-950/90 text-emerald-200 border-emerald-500/50 shadow-xs",
+      title: "Direct paid purchase entitlement",
+    };
+  }
+
+  // 4. FREE CATALOG: Authoritative free catalog course
+  if (rawType === "FREE" || course.isFree) {
+    return {
+      label: "FREE CATALOG",
+      badgeClass: "bg-stone-800/90 dark:bg-zinc-800/90 text-stone-200 dark:text-zinc-200 border-stone-600/50 dark:border-zinc-700/50 shadow-xs",
+      title: "Free catalog enrollment",
+    };
+  }
+
+  // 5. Admin complimentary
+  if (rawType === "ADMIN_GRANT" || rawType === "ADMIN_COMPLIMENTARY") {
+    return {
+      label: "ADMIN PASS",
+      badgeClass: "bg-amber-950/90 text-amber-200 border-amber-500/50 shadow-xs",
+      title: "Administrative entitlement grant",
+    };
+  }
+
+  // 6. Trial
+  if (rawType === "TRIAL") {
+    return {
+      label: "TRIAL ACCESS",
+      badgeClass: "bg-amber-950/90 text-amber-300 border-amber-500/50 shadow-xs",
+      title: "Temporary trial access",
+    };
+  }
+
+  // 7. Generic fallback when server provenance is not available
+  return {
+    label: "ACTIVE ENROLLMENT",
+    badgeClass: "bg-stone-800/80 dark:bg-zinc-800/80 text-stone-300 dark:text-zinc-300 border-stone-600/40 dark:border-zinc-700/40",
+    title: "Active course enrollment",
+  };
 }
 
 type FilterTab = "ALL" | "IN_PROGRESS" | "COMPLETED" | "NOT_STARTED";
@@ -387,126 +481,96 @@ export function PersonalLibraryClient({ user }: { user: SessionUser | null }) {
           {filteredAndSortedCourses.map((course) => {
             const hasStarted = course.progressPercentage > 0;
             const isCompleted = course.progressPercentage >= 100;
+            const originBadge = getEntitlementOriginBadge(course);
 
             return (
-              <div
+              <CourseCardBase
                 key={course.id}
-                className="group flex flex-col bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] hover:border-violet-300 dark:hover:border-zinc-700 rounded-2xl overflow-hidden shadow-xs hover:shadow-xl transition-all duration-200 hover:-translate-y-1"
-              >
-                {/* Thumbnail */}
-                <Link
-                  href={`/courses/${course.slug}`}
-                  className="block relative aspect-video w-full bg-stone-900 dark:bg-zinc-950 overflow-hidden cursor-pointer"
-                >
-                  {course.thumbnailUrl ? (
-                    <img
-                      src={course.thumbnailUrl}
-                      alt={course.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-violet-950/40 via-zinc-900 to-zinc-950 flex items-center justify-center text-zinc-600">
-                      <Layers className="w-10 h-10 stroke-[1.5]" />
-                    </div>
-                  )}
-
-                  {course.category && (
-                    <div className="absolute top-2.5 left-2.5 pointer-events-none">
-                      <span className="px-2 py-0.5 text-[10px] font-semibold text-zinc-200 bg-black/70 backdrop-blur-md rounded border border-white/10">
-                        {course.category}
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="absolute top-2.5 right-2.5 pointer-events-none">
-                    <span className="px-2 py-0.5 text-[10px] font-semibold text-emerald-300 bg-emerald-950/80 backdrop-blur-md rounded border border-emerald-500/40 flex items-center gap-1">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                      <span>{isCompleted ? "Completed" : "Enrolled"}</span>
-                    </span>
-                  </div>
-                </Link>
-
-                {/* Content */}
-                <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                  <div className="space-y-2">
+                title={course.title}
+                href={`/courses/${course.slug}`}
+                thumbnailUrl={course.thumbnailUrl}
+                category={course.category}
+                isEnrolled={course.isEnrolled}
+                duration={formatDuration(course.totalDuration)}
+                lessonsCount={course.totalLectures}
+                className="flex-1"
+                actionSlot={
+                  <div className="flex items-center gap-2 w-full pt-1">
                     <Link
                       href={`/courses/${course.slug}`}
-                      className="block group/title focus:outline-none"
+                      className="flex-1 py-1.5 px-3 text-center text-xs font-medium text-stone-700 dark:text-zinc-300 hover:text-stone-900 dark:hover:text-white bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 rounded-xl transition-colors"
                     >
-                      <h4 className="font-semibold text-sm sm:text-base text-stone-900 dark:text-zinc-100 group-hover/title:text-violet-600 dark:group-hover/title:text-violet-400 transition-colors line-clamp-2">
-                        {course.title}
-                      </h4>
+                      Overview
                     </Link>
-
-                    {course.description && (
-                      <p className="text-xs text-stone-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
-                        {course.description}
-                      </p>
-                    )}
-
-                    {/* Tag badges */}
-                    {course.courseTags && course.courseTags.length > 0 && (
-                      <div className="flex flex-wrap gap-1 pt-0.5">
-                        {course.courseTags.slice(0, 3).map((tag) => (
-                          <span
-                            key={tag.id}
-                            className="text-[9px] px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-400 border border-stone-200 dark:border-zinc-700/50 font-mono"
-                          >
-                            #{tag.name}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="flex items-center gap-2 text-xs text-stone-400 dark:text-zinc-500 pt-1 font-mono">
-                      <span>{course.sectionsCount} Sections</span>
-                      <span>•</span>
-                      <span>{course.totalLectures} Lectures</span>
-                      <span>•</span>
-                      <span className="flex items-center gap-1">
-                        <Clock className="w-3 h-3 text-stone-400 dark:text-zinc-500" />
-                        {formatDuration(course.totalDuration)}
-                      </span>
-                    </div>
+                    <Link
+                      href={
+                        course.lastWatchedLecture
+                          ? `/learn/${course.slug}/${course.lastWatchedLecture.id}`
+                          : `/courses/${course.slug}`
+                      }
+                      className="btn-specular py-1.5 px-3.5 text-center text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 rounded-xl transition-colors flex items-center gap-1.5 shadow-sm"
+                    >
+                      <Play className="w-3 h-3 fill-current" />
+                      <span>{isCompleted ? "Review" : hasStarted ? "Continue" : "Start"}</span>
+                    </Link>
                   </div>
-
-                  {/* Progress & Actions */}
-                  <div className="space-y-3 pt-3 border-t border-stone-100 dark:border-zinc-800">
-                    <div className="space-y-1">
-                      <div className="flex justify-between items-center text-xs text-stone-500 dark:text-zinc-400">
-                        <span>
-                          {course.completedLectures} of {course.totalLectures} lectures
-                        </span>
-                        <span className="font-mono font-medium text-stone-800 dark:text-zinc-200">
-                          {course.progressPercentage}%
-                        </span>
-                      </div>
-                      <ProgressBar progress={course.progressPercentage} size="sm" />
-                    </div>
-
-                    <div className="flex items-center gap-2 pt-1">
-                      <Link
-                        href={`/courses/${course.slug}`}
-                        className="flex-1 py-2 px-3 text-center text-xs font-medium text-stone-700 dark:text-zinc-300 hover:text-stone-900 dark:hover:text-white bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 rounded-xl transition-colors"
-                      >
-                        Overview
-                      </Link>
-
-                      <Link
-                        href={
-                          course.lastWatchedLecture
-                            ? `/learn/${course.slug}/${course.lastWatchedLecture.id}`
-                            : `/courses/${course.slug}`
-                        }
-                        className="btn-specular py-2 px-3.5 text-center text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 rounded-xl transition-colors flex items-center gap-1.5 shadow-sm"
-                      >
-                        <Play className="w-3 h-3 fill-current" />
-                        <span>{isCompleted ? "Review" : hasStarted ? "Continue" : "Start"}</span>
-                      </Link>
-                    </div>
-                  </div>
+                }
+              >
+                {/* Trustworthy Entitlement Origin Badge */}
+                <div className="flex items-center justify-between gap-2 pt-2">
+                  <span
+                    data-testid="library-origin-badge"
+                    className={`px-2 py-0.5 text-[10px] font-mono font-bold rounded-md border backdrop-blur-md ${originBadge.badgeClass}`}
+                    title={originBadge.title}
+                  >
+                    {originBadge.label}
+                  </span>
+                  {isCompleted && (
+                    <span className="px-2 py-0.5 text-[9px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 rounded-md border border-emerald-300 dark:border-emerald-700/40 flex items-center gap-1">
+                      <CheckCircle2 className="w-2.5 h-2.5 text-emerald-500" />
+                      <span>Completed</span>
+                    </span>
+                  )}
                 </div>
-              </div>
+
+                {course.description && (
+                  <p className="text-xs text-stone-500 dark:text-zinc-400 line-clamp-2 leading-relaxed mt-2">
+                    {course.description}
+                  </p>
+                )}
+
+                {/* Topic Tags */}
+                {course.courseTags && course.courseTags.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-1.5">
+                    {course.courseTags.slice(0, 3).map((tag) => (
+                      <span
+                        key={tag.id}
+                        className="text-[9px] px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-400 border border-stone-200 dark:border-zinc-700/50 font-mono"
+                      >
+                        #{tag.name}
+                      </span>
+                    ))}
+                    {course.courseTags.length > 3 && (
+                      <span className="text-[9px] px-1 py-0.5 text-stone-400 dark:text-zinc-500 font-mono">
+                        +{course.courseTags.length - 3}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Progress bar */}
+                <div className="space-y-1 pt-3 mt-auto">
+                  <div className="flex justify-between items-center text-xs text-stone-500 dark:text-zinc-400">
+                    <span>
+                      {course.completedLectures || 0} of {course.totalLectures || 0} lectures
+                    </span>
+                    <span className="font-mono font-medium text-stone-800 dark:text-zinc-200">
+                      {course.progressPercentage}%
+                    </span>
+                  </div>
+                  <ProgressBar progress={course.progressPercentage} size="sm" />
+                </div>
+              </CourseCardBase>
             );
           })}
         </div>

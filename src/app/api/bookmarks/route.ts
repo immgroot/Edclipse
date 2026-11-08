@@ -55,8 +55,32 @@ export async function GET() {
       },
     });
 
+    const lectureIds = bookmarks.map((b) => b.lectureId);
+    const progressList = await prisma.progress.findMany({
+      where: {
+        userId: user.id,
+        lectureId: { in: lectureIds },
+      },
+      select: {
+        lectureId: true,
+        currentPosition: true,
+        duration: true,
+        completed: true,
+      },
+    });
+    const progressMap = new Map(progressList.map((p) => [p.lectureId, p]));
+
+    const enrichedBookmarks = bookmarks.map((b) => {
+      const p = progressMap.get(b.lectureId);
+      return {
+        ...b,
+        currentPosition: p ? p.currentPosition : 0,
+        progress: p || null,
+      };
+    });
+
     return NextResponse.json(
-      { bookmarks },
+      { bookmarks: enrichedBookmarks },
       {
         headers: {
           "Cache-Control": "private, no-cache, no-store, max-age=0, must-revalidate",

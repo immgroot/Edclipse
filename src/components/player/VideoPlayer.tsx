@@ -62,6 +62,7 @@ interface VideoPlayerProps {
   watermarkEnabled?: boolean;
   preferredEngine?: PlayerEngineType;
   onEngineChange?: (engine: PlayerEngineType) => void;
+  initialSeekTime?: number | null;
 }
 
 export function VideoPlayer({
@@ -85,6 +86,7 @@ export function VideoPlayer({
   watermarkEnabled = true,
   preferredEngine,
   onEngineChange,
+  initialSeekTime,
 }: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -264,6 +266,10 @@ export function VideoPlayer({
 
   // Check if we should offer resume
   useEffect(() => {
+    if (initialSeekTime !== null && initialSeekTime !== undefined && initialSeekTime >= 0) {
+      setShowResumePrompt(false);
+      return;
+    }
     if (initialProgress && initialProgress.currentPosition > 10) {
       const isNearEnd =
         initialProgress.duration > 0 &&
@@ -275,7 +281,7 @@ export function VideoPlayer({
         }
       }
     }
-  }, [initialProgress, lectureId, playerEngine]);
+  }, [initialProgress, lectureId, playerEngine, initialSeekTime]);
 
   // Toggle player engine preference
   const handleSwitchEngine = (newEngine: PlayerEngineType) => {
@@ -356,13 +362,20 @@ export function VideoPlayer({
         if (!payload || payload.context !== "player.js") return;
 
         if (payload.event === "ready") {
-          // If student has saved resume position, command iframe to seek using exact targetOrigin
-          if (savedPosition > 10 && iframeRef.current?.contentWindow) {
+          const hasValidSeek =
+            initialSeekTime !== null &&
+            initialSeekTime !== undefined &&
+            Number.isFinite(initialSeekTime) &&
+            initialSeekTime >= 0;
+          const targetPos = hasValidSeek
+            ? (videoDuration > 0 ? Math.min(initialSeekTime, videoDuration) : initialSeekTime)
+            : (savedPosition > 10 ? savedPosition : null);
+          if (targetPos !== null && iframeRef.current?.contentWindow) {
             iframeRef.current.contentWindow.postMessage(
               JSON.stringify({
                 context: "player.js",
                 method: "setCurrentTime",
-                value: savedPosition,
+                value: targetPos,
               }),
               event.origin
             );
@@ -413,6 +426,7 @@ export function VideoPlayer({
     saveProgress,
     autoplayNext,
     onNextLecture,
+    initialSeekTime,
   ]);
 
   // Handle resume action
@@ -444,6 +458,17 @@ export function VideoPlayer({
       setVideoDuration(dur);
     }
     videoRef.current.playbackRate = playbackSpeed;
+
+    if (
+      initialSeekTime !== null &&
+      initialSeekTime !== undefined &&
+      Number.isFinite(initialSeekTime) &&
+      initialSeekTime >= 0
+    ) {
+      const target = dur > 0 ? Math.min(initialSeekTime, dur) : initialSeekTime;
+      videoRef.current.currentTime = target;
+      setCurrentTime(target);
+    }
 
     // Apply subtitle tracks mode
     applySubtitleMode(subtitlesEnabled, activeSubtitleIndex);
@@ -784,6 +809,8 @@ export function VideoPlayer({
           allowFullScreen
           title={lectureTitle}
         />
+        {/* Floating anti-piracy watermark overlay over Bunny Stream player */}
+        <VideoWatermark userName={userName} enabled={watermarkEnabled} />
       </div>
     );
   }
