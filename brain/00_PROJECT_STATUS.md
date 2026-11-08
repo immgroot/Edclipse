@@ -3778,3 +3778,47 @@ Tested and 100% verified against `src/app/learn/[slug]/[lectureId]/LearnPlayerCl
   3. Off-host GitHub Actions image build executed for candidate `803c495`.
   4. Explicit Founder authorization under Master Rule 18 to proceed with Phase 1–4 deployment.
 - Status: **PLANNING COMPLETE — STANDDOWN FULLY RE-ENGAGED**.
+
+
+---
+
+## 110. Shared-Host Staging — Phase 1 Execution & Deployment Preparation (Founder Directive 78G)
+
+### 1. Off-Host Immutable Image Build Pipeline
+- Dedicated workflow `.github/workflows/build-staging-image.yml` established to build frozen candidate `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` on GitHub-hosted 16 GB RAM runner.
+- Target coordinate: `ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.1-803c495`.
+- Offloads 100% of Next.js compilation CPU and memory overhead from the live production VPS (0% VPS compilation spike).
+- Secret sanitization verified: zero `.env` files in build layers. Rollback images on host strictly preserved.
+
+### 2. Corrected Staging Docker Compose Stack
+- `docker-compose.staging.yml` re-architected for shared Contabo VPS co-location:
+  - Removed duplicate `staging_caddy` service, resolving port 80/443 collision.
+  - `staging_web` connects to `edclipse_public_net` (for Caddy reverse proxy) and `edclipse_staging_internal_net`.
+  - `staging_db` connects exclusively to `edclipse_staging_internal_net` (`internal: true`).
+  - Hard cgroup caps: Web (1.50 vCPU, 1536M RAM), DB (1.00 vCPU, 1024M RAM).
+  - Storage volume: dedicated `edclipse_staging_postgres_data`.
+
+### 3. DNS Readiness & Cloudflare Specification
+- Live DNS audit: `staging.edclipse.com` verified non-existent (`Non-existent domain`).
+- Cloudflare A-Record specification prepared:
+  - Name: `staging`
+  - IPv4: `169.58.74.10`
+  - Proxy Status: `DNS only (Grey Cloud)` recommended for direct Let's Encrypt ACME HTTP-01 issuance.
+
+### 4. Payment Sandbox & Webhook Ingress Bypass
+- Native sandbox modes confirmed: `SAFEPAY_ENVIRONMENT=sandbox` (`sandbox.api.getsafepay.com`) and `NOWPAYMENTS_ENVIRONMENT=sandbox` (`api-sandbox.nowpayments.io/v1`).
+- `Caddyfile.staging` updated with `@needsAuth` matcher: enforces HTTP Basic Auth on all human/admin routes while explicitly bypassing `/api/webhooks/*` so external test webhooks (Stripe Sandbox, Bunny) pass through to application-layer HMAC signature verification.
+
+### 5. Automated Shell Scripts & Remote Validation
+- Authored `scripts/provision_host_swapfile.sh` (4 GiB at `/swapfile`, `vm.swappiness=15`).
+- Authored `scripts/rollback_host_swapfile.sh` (safe deactivation, file removal, fstab cleanup).
+- Authored `scripts/emergency_staging_stop.sh` (halts staging in < 2s without touching production).
+- Verified 100% PASS across all shell scripts via remote Linux `bash -n` syntax check.
+
+### 6. Phase 2 Recommendation & Governance Standdown
+- **Recommendation: GO FOR PHASE 2**.
+- Pre-Implementation Action Items for Founder:
+  1. Add Cloudflare A-Record `staging.edclipse.com` &rarr; `169.58.74.10` (DNS only).
+  2. Run `sudo bash scripts/provision_host_swapfile.sh` on Contabo VPS.
+  3. Authorize Phase 2 execution under Master Rule 18.
+- Status: **PHASE 1 COMPLETE — STANDDOWN FULLY RE-ENGAGED**.

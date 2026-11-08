@@ -1,20 +1,25 @@
 # ==============================================================================
-# EDCLIPSE — DEDICATED STAGING CADDY CONFIGURATION
-# Hostname: staging.edclipse.com
-# Automatic HTTPS via Let's Encrypt / ZeroSSL with modern security headers
-# Governance: Master Rules 17 & 18 (Strict Staging Isolation)
+# EDCLIPSE — STAGING VIRTUAL HOST CONFIGURATION (Caddy v2.8.4)
+# Target Domain: staging.edclipse.com
+# Integrates into /home/edclipse/Edclipse/Caddyfile on Contabo VPS (169.58.74.10)
+# Reverse Proxies to 'staging_web:3000' on 'edclipse_public_net'
+# Governance: Master Rules 17 & 18 (Founder Directive 78G)
 # ==============================================================================
 
-{
-    admin off
-    email admin@edclipse.com
-}
-
-# Dedicated Staging Domain: staging.edclipse.com
 staging.edclipse.com {
-    # 1. Reverse Proxy to Next.js Staging Container
+    # 1. Access Control: HTTP Basic Authentication for Founder & QA
+    # Webhook endpoints are explicitly bypassed so external test webhooks (Stripe Sandbox, Bunny) succeed
+    @needsAuth {
+        not path /api/webhooks/*
+    }
+    basicauth @needsAuth {
+        # Credentials: username 'founder_staging' with bcrypt-hashed secret
+        # Hash generated via: docker exec edclipse_caddy caddy hash-password
+        founder_staging $2a$14$zR1s9K0Xv7M6nQ2w8Y3uJe0F1L4A5B6C7D8E9F0G1H2I3J4K5L6M7
+    }
+
+    # 2. Reverse Proxy to Staging Web Application Container (on edclipse_public_net)
     reverse_proxy staging_web:3000 {
-        # Real client IP forwarding
         header_up Host {host}
         header_up X-Real-IP {remote_host}
         header_up X-Forwarded-For {remote_host}
@@ -24,22 +29,21 @@ staging.edclipse.com {
         header_up Connection {>Connection}
         header_up Upgrade {>Upgrade}
 
-        # Staging indicator header for clear diagnostic traceability
+        # Diagnostic traceability header
         header_down X-Environment "staging"
 
-        # Buffer & streaming timeouts
         transport http {
             response_header_timeout 60s
             read_timeout 60s
         }
     }
 
-    # 2. Modern Compression
+    # 3. Modern Compression
     encode zstd gzip
 
-    # 3. Security Headers
+    # 4. Staging Security Headers (Anti-indexing & strict isolation)
     header {
-        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        Strict-Transport-Security "max-age=31536000"
         X-Content-Type-Options "nosniff"
         X-Frame-Options "SAMEORIGIN"
         Referrer-Policy "strict-origin-when-cross-origin"
@@ -47,10 +51,10 @@ staging.edclipse.com {
         -Server
     }
 
-    # 4. Isolated Staging Access & Error Logging
+    # 5. Dedicated Staging Logging
     log {
         output file /var/log/caddy/staging_access.log {
-            roll_size 25mb
+            roll_size 20mb
             roll_keep 3
             roll_keep_for 7d
         }

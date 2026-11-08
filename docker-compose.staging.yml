@@ -1,42 +1,15 @@
 # ==============================================================================
-# EDCLIPSE — DEDICATED STAGING DOCKER STACK (Ubuntu 24.04 LTS / Dedicated VPS)
+# EDCLIPSE — SHARED-HOST STAGING DOCKER STACK (Contabo VPS: 169.58.74.10)
 # Target Hostname: staging.edclipse.com
-# Target Specs: 4 vCPU, 8 GB RAM, 80-100 GB NVMe (Hetzner CX33 / Contabo Cloud VPS 1)
+# Project Namespace: edclipse-staging (Strictly isolated from 'edclipse' production stack)
 # Frozen Release Candidate: v1.29.0-rc.1 (Commit 803c4956e30efb86e0d0246a6d72c27d6a28a1a8)
-# Governance: Master Rules 17 & 18 (Strict Logical, Database, & Network Isolation)
+# Governance: Master Rules 17 & 18 (SEC-07 Interlock, Dual-Internal Network Isolation)
 # ==============================================================================
 
 services:
-  # 1. Staging Reverse Proxy (Caddy: Automatic HTTPS via Let's Encrypt / ZeroSSL)
-  staging_caddy:
-    image: caddy:2.8-alpine
-    container_name: edclipse_staging_caddy
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile.staging:/etc/caddy/Caddyfile:ro
-      - staging_caddy_data:/data
-      - staging_caddy_config:/config
-      - staging_caddy_logs:/var/log/caddy
-    depends_on:
-      staging_web:
-        condition: service_healthy
-    networks:
-      - staging-public-net
-    deploy:
-      resources:
-        limits:
-          cpus: "0.50"
-          memory: 512M
-        reservations:
-          cpus: "0.10"
-          memory: 64M
-
-  # 2. Next.js 15 Standalone Web Application (Frozen Release Candidate)
+  # 1. Staging Next.js 15 Standalone Web Application
   staging_web:
-    image: ${STAGING_WEB_IMAGE:-edclipse-web:staging-v1.29.0-rc.1-803c495}
+    image: ${STAGING_WEB_IMAGE:-ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.1-803c495}
     container_name: edclipse_staging_web
     restart: unless-stopped
     expose:
@@ -45,21 +18,22 @@ services:
       - .env.staging
     environment:
       - NODE_ENV=production
+      - EDCLIPSE_ENVIRONMENT=staging
       - PORT=3000
     depends_on:
       staging_db:
         condition: service_healthy
     networks:
-      - staging-public-net
-      - staging-internal-net
+      - edclipse-public           # For reverse-proxy ingress from existing edclipse_caddy
+      - staging-internal          # Strictly isolated staging internal database network
     deploy:
       resources:
         limits:
-          cpus: "2.00"
-          memory: 2560M
+          cpus: "1.50"
+          memory: 1536M
         reservations:
-          cpus: "0.50"
-          memory: 512M
+          cpus: "0.25"
+          memory: 256M
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/health"]
       interval: 15s
@@ -67,7 +41,7 @@ services:
       retries: 3
       start_period: 20s
 
-  # 3. Dedicated Staging PostgreSQL Database (Isolated Instance & Volume)
+  # 2. Dedicated Staging PostgreSQL 16 Database (Isolated Instance & Volume)
   staging_db:
     image: postgres:16-alpine
     container_name: edclipse_staging_postgres
@@ -81,21 +55,21 @@ services:
       PGDATA: /var/lib/postgresql/data/pgdata
     command: >
       postgres
-      -c shared_buffers=256MB
-      -c work_mem=4MB
+      -c shared_buffers=128MB
+      -c work_mem=2MB
       -c maintenance_work_mem=64MB
-      -c effective_cache_size=1024MB
-      -c max_connections=40
-      -c wal_buffers=16MB
+      -c effective_cache_size=512MB
+      -c max_connections=30
+      -c wal_buffers=4MB
     volumes:
       - staging_postgres_data:/var/lib/postgresql/data
     networks:
-      - staging-internal-net
+      - staging-internal          # NEVER attached to edclipse-internal or public
     deploy:
       resources:
         limits:
-          cpus: "1.50"
-          memory: 2048M
+          cpus: "1.00"
+          memory: 1024M
         reservations:
           cpus: "0.25"
           memory: 256M
@@ -106,19 +80,34 @@ services:
       retries: 5
       start_period: 10s
 
+  # 3. Dedicated Staging Tooling & Migration Runner (Tools Profile)
+  # Executed via: docker compose -p edclipse-staging run --rm staging_migrate ...
+  staging_migrate:
+    image: ${STAGING_WEB_IMAGE:-ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.1-803c495}
+    container_name: edclipse_staging_migrate
+    profiles:
+      - tools
+    env_file:
+      - .env.staging
+    environment:
+      - NODE_ENV=production
+      - EDCLIPSE_ENVIRONMENT=staging
+    depends_on:
+      staging_db:
+        condition: service_healthy
+    networks:
+      - staging-internal
+
 volumes:
   staging_postgres_data:
     name: edclipse_staging_postgres_data
-  staging_caddy_data:
-    name: edclipse_staging_caddy_data
-  staging_caddy_config:
-    name: edclipse_staging_caddy_config
-  staging_caddy_logs:
-    name: edclipse_staging_caddy_logs
+  staging_storage_data:
+    name: edclipse_staging_storage_data
 
 networks:
-  staging-public-net:
-    name: edclipse_staging_public_net
-  staging-internal-net:
+  edclipse-public:
+    name: edclipse_public_net
+    external: true              # Connects to existing Caddy public bridge
+  staging-internal:
     name: edclipse_staging_internal_net
-    internal: true
+    internal: true              # Completely isolated, zero external routing, zero link to production

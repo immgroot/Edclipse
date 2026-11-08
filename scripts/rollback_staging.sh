@@ -6,7 +6,10 @@
 # ==============================================================================
 set -euo pipefail
 
-COMPOSE_DIR="/opt/edclipse-staging"
+COMPOSE_DIR="${STAGING_COMPOSE_DIR:-/home/edclipse/staging}"
+if [ ! -d "$COMPOSE_DIR" ] && [ -d "/opt/edclipse-staging" ]; then
+  COMPOSE_DIR="/opt/edclipse-staging"
+fi
 cd "$COMPOSE_DIR"
 
 echo "=== INITIATING STAGING IMMUTABLE ROLLBACK PROCEDURE ==="

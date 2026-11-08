@@ -4229,3 +4229,20 @@ Under Founder Directive 78F, Antigravity completed an exhaustive read-only secur
 6. **Governance Standdown**:
    - Authoritative Report: `EDCLIPSE_DIRECTIVE_78F_SHARED_HOST_STAGING_FINAL_SECURITY_GATE.md`.
    - Master Rule 18 standdown strictly re-engaged awaiting Founder authorization for Phases 1–4.
+
+
+---
+
+## 118. Shared-Host Staging — Phase 1 Execution & Deployment Preparation (Founder Directive 78G)
+
+### Handover State & Objective
+Under Founder Directive 78G, Antigravity completed all Phase 1 preparation activities for co-hosting `staging.edclipse.com` on the existing Contabo VPS (`169.58.74.10`) alongside production under Master Rules 17 and 18. Zero production mutations were performed.
+
+### Key Deliverables & Validation Status
+1. **Off-Host Build Workflow**: `.github/workflows/build-staging-image.yml` authored to build frozen candidate `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` on 16 GB RAM GitHub runner and publish to GHCR (`ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.1-803c495`). Eliminates 100% CPU compilation spikes on VPS.
+2. **Corrected Staging Compose Stack**: `docker-compose.staging.yml` re-architected to remove duplicate Caddy container, attach to `edclipse_public_net` and `edclipse_staging_internal_net`, and enforce 2.5 GiB RAM cgroup ceiling.
+3. **DNS Audit**: `staging.edclipse.com` verified non-existent. A-Record specification prepared for Cloudflare (A-Record `staging` &rarr; `169.58.74.10`, DNS only).
+4. **Payment Sandbox & Webhooks**: Safepay and NOWPayments sandbox configurations verified; `Caddyfile.staging` updated with `@needsAuth` matcher exempting `/api/webhooks/*` from HTTP Basic Auth while keeping HMAC signature verification active.
+5. **Deployment Scripts**: `scripts/provision_host_swapfile.sh`, `scripts/rollback_host_swapfile.sh`, `scripts/emergency_staging_stop.sh`, and `scripts/rollback_staging.sh` verified 100% PASS via remote Linux `bash -n`.
+6. **Recommendation**: **GO FOR PHASE 2**.
+7. **Governance Standdown**: Authoritative Report `EDCLIPSE_DIRECTIVE_78G_PHASE1_STAGING_PREPARATION_REPORT.md` delivered. Master Rule 18 standdown re-engaged awaiting Founder authorization for Phase 2.

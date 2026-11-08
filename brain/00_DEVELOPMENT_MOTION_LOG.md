@@ -7658,3 +7658,38 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Mainline HEAD Commit**: `911ae4d`
 - **Status**: **SHARED-HOST STAGING FINAL SECURITY GATE AUDIT COMPLETE — CROSS-BRIDGE ISOLATION EMPIRICALLY PROVEN (100% PACKET LOSS / TCP BLOCKED) — CADDY 2.8 DUAL-DOMAIN ROUTING WITH WEBHOOK BYPASS ARCHITECTED — RESOURCE SAFETY BOUNDARIES & SWAP REALITY ESTABLISHED — OFF-HOST GITHUB ACTIONS BUILD STRATEGY FORMULATED — CONDITIONAL GO VERDICT DELIVERED — MASTER RULE 18 STANDDOWN RE-ENGAGED AWAITING FOUNDER AUTHORIZATION**
+
+
+---
+
+### Phase 2.8 Motion 120: Shared-Host Staging Phase 1 Execution & Deployment Preparation (Founder Directive 78G)
+- **Scope & Objectives**: Fulfill Founder Directive 78G under explicit Founder authorization for Phase 1 preparation of shared-host staging deployment on Contabo VPS `169.58.74.10` alongside production under Master Rules 17 and 18:
+  1. Section 1 — Off-Host Immutable Build Pipeline:
+     - Authored dedicated GitHub Actions workflow `.github/workflows/build-staging-image.yml` to build frozen candidate `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` on 16 GB RAM GitHub runner.
+     - Publishes to GHCR: `ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.1-803c495` with immutable digest.
+     - Offloads 100% of compilation CPU/RAM from the live production host (0% compilation spike on VPS).
+     - Verified frozen candidate SHA `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` in Git; verified zero secrets in build layers.
+  2. Section 2 — Shared-Host Compose Stack Hardening:
+     - Updated `docker-compose.staging.yml`: removed redundant `staging_caddy` container (eliminating port 80/443 bind collision).
+     - Enforced strict cgroup limits: `staging_web` (1.50 vCPU, 1536M RAM), `staging_db` (1.00 vCPU, 1024M RAM).
+     - Isolated networks: `staging_db` connected strictly to `edclipse_staging_internal_net` (`internal: true`). `staging_web` dual-homed to `edclipse_public_net` and `edclipse_staging_internal_net`.
+  3. Section 3 — DNS Audit & Cloudflare Specification:
+     - Live DNS probe via `Resolve-DnsName` and `nslookup` confirmed `staging.edclipse.com` is non-existent (`Non-existent domain`).
+     - Formulated Cloudflare A-Record specification: `staging` &rarr; `169.58.74.10`, Proxy Status: `DNS only (Grey Cloud)` recommended for automatic Caddy ACME HTTP-01 challenge completion.
+  4. Section 4 — Payment Provider & Webhook Ingress Bypass:
+     - Verified Safepay (`SAFEPAY_ENVIRONMENT=sandbox` &rarr; `sandbox.api.getsafepay.com`) and NOWPayments (`NOWPAYMENTS_ENVIRONMENT=sandbox` &rarr; `api-sandbox.nowpayments.io/v1`).
+     - Hardened `Caddyfile.staging`: configured `@needsAuth` matcher requiring HTTP Basic Auth for all browser/admin routes while explicitly bypassing `/api/webhooks/*` so automated test webhooks (Stripe Sandbox, Bunny) succeed without 401 errors.
+     - Confirmed application-layer HMAC signature verification remains 100% active.
+  5. Section 5 — Automated Shell Scripts & Remote Linux Syntax Validation:
+     - Authored `scripts/provision_host_swapfile.sh` (4 GiB at `/swapfile`, `vm.swappiness=15`, safeguards >20 GB free disk).
+     - Authored `scripts/rollback_host_swapfile.sh` (disables swap, removes swapfile and cleans `/etc/fstab`).
+     - Authored `scripts/emergency_staging_stop.sh` (halts staging containers in < 2s without touching production).
+     - Normalized all scripts to Unix LF line endings; verified 100% PASS via remote Linux `bash -n` syntax validation on VPS.
+  6. Section 6 — Governance & Phase 2 Recommendation:
+     - Authored authoritative report: `EDCLIPSE_DIRECTIVE_78G_PHASE1_STAGING_PREPARATION_REPORT.md`.
+     - Explicit Recommendation: **GO FOR PHASE 2** (conditioned on DNS A-Record creation and elevated swapfile execution).
+     - Master Rule 18 standdown strictly re-engaged awaiting Founder authorization for Phase 2.
+- **Target Surfaces**: `.github/workflows/build-staging-image.yml`, `docker-compose.staging.yml`, `Caddyfile.staging`, `scripts/`, `brain/`.
+- **Git Branch**: `main`
+- **Mainline HEAD Commit**: `3624072`
+- **Status**: **PHASE 1 STAGING PREPARATION COMPLETE — OFF-HOST GHCR BUILD PIPELINE CONFIGURED — SHARED-HOST COMPOSE STACK HARDENED — DNS A-RECORD SPECIFICATION FORMULATED — PAYMENT SANDBOX & WEBHOOK BYPASS VERIFIED — SHELL SCRIPTS VALIDATED (100% BASH -N PASS) — GO FOR PHASE 2 RECOMMENDATION DELIVERED — MASTER RULE 18 STANDDOWN RE-ENGAGED**
