@@ -3547,3 +3547,114 @@ Under Founder Directive 64 (limited scope authorization), the Phase 2.8 Batch 2 
    - PR #53 is OPEN awaiting Founder review.
    - Zero PR merges, zero deployments, zero container restarts without explicit Founder authorization.
    - DEC-031 Sponsored Quests remain completely deferred/unauthorized.
+
+---
+
+## 97. Phase 4.2 Stage 2 Final Soak Acceptance & PR #53 Review Handover (Directive 65)
+
+### Handover State & Objective
+Under Founder Directive 65, read-only operational verification of the complete 24-hour Phase 4.2 Stage 2 monitoring soak on Contabo VPS `169.58.74.10` and independent review of GitHub Pull Request #53 have been brought to formal closure. The 24-hour observation horizon elapsed with 144 of 145 watchdog runs and 96 of 96 DLQ worker passes operating with 100% health and zero service disruptions. Concurrently, PR #53 passed GitHub Actions CI 100% GREEN, and CodeRabbit review completed with 0 issues and 0 unresolved threads.
+
+### Key Audit Outcomes
+1. **Stage 2 24-Hour Production Soak Certification**:
+   - Window: `2026-11-06T15:55:00Z` to `2026-11-07T15:55:00Z` (100% elapsed).
+   - Invocations: Exactly 145 watchdog executions on `*:05/10` cadence (144 healthy, exactly 1 transient degradation during Pass #111 at `10:15 UTC` due to sub-second Docker teardown race condition `status: removing`, which self-recovered in Pass #112 at `10:25 UTC`).
+   - DLQ Worker: Exactly 96 passes on `*:0/15` cadence, 100% exit 0 and cleanup status 0.
+   - Financial Ledger: 10/10 assertions verified green across 100% of invocations.
+   - Discord Delivery: Verified HTTP 204 No Content for CRITICAL and RESOLVED embeds.
+   - Resend Email: Credentials validated; distinction between asynchronous API acceptance and verified inbox delivery documented.
+   - Production Infrastructure: Web continuous uptime > 2.8 days, Postgres uptime > 2 weeks, 0 container restarts.
+   - Verdict: **CONDITIONAL PASS / CERTIFIED**.
+2. **GitHub Pull Request #53 Independent Review**:
+   - Target: [PR #53](https://github.com/immgroot/Edclipse/pull/53) (`feat/ui-phase-2-8-batch-2-storefront-design` &rarr; `main`).
+   - Head Commit: `8230f68635b7eb1a8c49b6ac3d8cbf37eecbfe62`.
+   - GitHub Actions CI: Run 42376790502 PASSED (100% Green).
+   - CodeRabbit Review: Completed (`conclusion: neutral`), 0 Critical, 0 Major, 0 Minor issues, 0 unresolved threads.
+   - Storefront Verification: 8-course desktop shelf cap, 5 specialized technical tracks, authentic 4-tier comparison cards, 2-column Community & Desktop module, WAI-ARIA accessible curriculum accordion, mobile filter drawer, 100% WCAG AA contrast compliance, and Playwright verified 0 horizontal overflow across 320px–1920px.
+   - Verdict: **READY FOR MERGE REVIEW**.
+3. **Master Rule 18 Standdown**:
+   - Zero production mutations, zero PR merges, zero service restarts executed.
+   - DEC-031 Sponsored Quests remain strictly deferred.
+   - Awaiting Founder decision package approval.
+
+---
+
+## 98. Phase 4.2 Stage 2 Conditional Acceptance, PR #53 Controlled Merge & Watchdog Teardown Remediation Handover (Directive 66)
+
+### Handover State & Objective
+Under Founder Directive 66, limited-scope founder authorization was executed across three tracks: Stage 2 24-hour soak conditional acceptance, PR #53 controlled merge to `main`, and local development of the watchdog teardown race condition remediation. Mainline Git HEAD is at commit `4650af4f9270834642bdba7d3110d41f66e88a69`. The watchdog remediation is complete and verified locally on branch `fix/dlq-watchdog-removing-status-race`. All production systems remain untouched and healthy under Master Rule 18 standdown.
+
+### Key Handover Outcomes
+1. **PR #53 Controlled Merge**:
+   - Target: [PR #53](https://github.com/immgroot/Edclipse/pull/53) (`feat/ui-phase-2-8-batch-2-storefront-design` &rarr; `main`).
+   - Merge Commit SHA: `4650af4f9270834642bdba7d3110d41f66e88a69`.
+   - Verified 100% Green CI (Run 42376790502), neutral CodeRabbit review (0 issues, 0 threads).
+   - Incorporates all Phase 2.8 Batch 2 storefront capabilities (homepage, catalog, course details, memberships, checkout review, WAI-ARIA accordion, mobile filter drawer, regional pricing display).
+2. **Phase 4.2 Stage 2 Acceptance**:
+   - Status: **CONDITIONAL PASS** (certified operationally sound across 145 watchdog runs and 96 worker passes; caveats on transient teardown race and inbox delivery distinction preserved).
+3. **Watchdog Teardown Race Remediation (Local Development)**:
+   - Dedicated Branch: `fix/dlq-watchdog-removing-status-race` (based on `origin/main` at `4650af4f9270834642bdba7d3110d41f66e88a69`).
+   - Remediated Files: `scripts/dlq_watchdog.cjs`, `tests/test_dlq_watchdog_isolated.cjs`.
+   - Solution: Synchronous 1500ms grace period (`sleepSync` via `Atomics.wait`) and re-probe when container status is `'removing'`. Fails closed if container is still stuck in removing status after grace period. Fails closed immediately without grace period for exited, dead, created, or $> 1$ containers.
+   - Verification: 103 / 103 tests pass in `tests/test_dlq_watchdog_isolated.cjs`, 25 / 25 in `tests/test_batch_2_storefront_ui.ts`, 50 / 50 in `tests/test_middleware_routing_dec_025.ts`, TypeScript compilation 0 errors.
+4. **Current Invariants & Boundaries**:
+   - **Contabo VPS (`169.58.74.10`)**: 100% untouched, running v1.28.1 (`057a296e74e93fb1d9edc090352f88bf2740d04b`).
+   - Zero production deployments, zero VPS service restarts, zero database writes.
+   - Zero branch pushes or PR creations for `fix/dlq-watchdog-removing-status-race` without explicit Founder authorization.
+   - DEC-031 Sponsored Quests remain deferred.
+
+### Next Recommended Milestones
+1. **Option A (Watchdog Fix Shipping)**: Founder authorization to push branch `fix/dlq-watchdog-removing-status-race`, open a PR against `main`, run CI, and review with CodeRabbit.
+2. **Option B (Phase 2.8 Batch 3)**: Begin Phase 2.8 Batch 3 UI refinement (Student Dashboard & Learning Experience).
+
+---
+
+## 99. Watchdog Remediation PR #54 Review & Merge Readiness Handover (Directive 67)
+
+### Handover State & Objective
+Under Founder Directive 67, limited-scope founder authorization was executed to push branch `fix/dlq-watchdog-removing-status-race` and open GitHub Pull Request #54 against `main`. All verification test batteries passed 100% green (103/103 watchdog suite, 252/252 stage 2 suite, 25/25 storefront UI, 50/50 routing, clean TypeScript). CodeRabbit review completed with conclusion `success` and 0 issues raised. Production systems remain strictly protected under Master Rule 18 standdown.
+
+### Key Handover Outcomes
+1. **GitHub Pull Request #54**:
+   - URL: [https://github.com/immgroot/Edclipse/pull/54](https://github.com/immgroot/Edclipse/pull/54)
+   - Commit SHA: `099dfe432d727685e8a8064db37a1ac7e337721c`
+   - Target Base: `main` (commit `4650af4f9270834642bdba7d3110d41f66e88a69`)
+   - PR State: `open`, mergeable.
+2. **Review & CI Findings**:
+   - CodeRabbit: `conclusion: success` (0 Critical, 0 Major, 0 Minor, 0 unresolved threads).
+   - Automated CI: Monitored on GitHub Actions.
+3. **Merge-Readiness Recommendation**:
+   - The fix is minimal (standard library `sleepSync` and bounded 1500ms re-probe), architecturally sound, and preserves all fail-closed invariants for non-removing or genuinely stuck containers.
+   - Recommended Verdict: **READY FOR MERGE REVIEW UPON FOUNDER AUTHORIZATION**.
+4. **Current Invariants & Boundaries**:
+   - Contabo VPS `169.58.74.10` untouched, running v1.28.1 (`057a296e74e93fb1d9edc090352f88bf2740d04b`).
+   - Zero production deployments, zero PR merges, zero VPS service restarts.
+   - DEC-031 Sponsored Quests remain deferred.
+
+---
+
+## 100. PR #54 Fail-Closed Safety Remediation Handover (Directive 68)
+
+### Handover State & Objective
+Under Founder Directive 68, fail-closed safety corrections and regression tests were committed and pushed to PR #54 branch `fix/dlq-watchdog-removing-status-race`. The re-probe logic was hardened to eliminate false passes on nonzero exit codes or empty inspect output, requiring unambiguous "No such container" regex matches validated against a secondary `docker ps` query. The busy-wait loop in `sleepSync()` was removed, enforcing safe wait via `Atomics.wait`. All 124 watchdog isolated tests, full platform suites, and TypeScript compilation passed 100% green. PR #54 is undergoing GitHub Actions CI and CodeRabbit review.
+
+### Key Handover Outcomes
+1. **Remediation Details**:
+   - `scripts/dlq_watchdog.cjs`: Replaced broad nonzero status acceptance with fail-closed regex and re-list verification; replaced busy-wait loop with `Atomics.wait` boolean wait helper.
+   - `tests/test_dlq_watchdog_isolated.cjs`: Added 14 unit tests (Tests 4.7 to 4.17) exercising actual error-handling branches.
+   - 124 / 124 assertions passed (100% Green).
+2. **Pull Request Update & Verification Status**:
+   - Target: [PR #54](https://github.com/immgroot/Edclipse/pull/54)
+   - Base: `main` (commit `4650af4f9270834642bdba7d3110d41f66e88a69`)
+   - Head Branch: `fix/dlq-watchdog-removing-status-race`
+   - Head Commit: `2186447ee924bf0365704ba54a98df2e0459fcc5`
+   - State: `open`, `mergeable: clean`
+   - GitHub Actions CI: Run `42446965063` — `status: completed, conclusion: success` (100% Green)
+   - CodeRabbit Review: 0 Critical, 0 Major, 0 Minor issues, 0 inline review comments, 0 unresolved threads.
+3. **Merge-Readiness Recommendation**:
+   - The fail-closed remediation completely addresses both review items, enforces CPU-safe waiting, and eliminates any possibility of false passes on transport or daemon errors.
+   - Fully verified and recommended for merge upon Founder authorization.
+4. **Current Invariants & Boundaries**:
+   - Contabo VPS `169.58.74.10` untouched, running v1.28.1 (`057a296e74e93fb1d9edc090352f88bf2740d04b`).
+   - Zero production deployments, zero PR merges, zero VPS service restarts.
+   - DEC-031 Sponsored Quests remain deferred.

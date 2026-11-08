@@ -259,12 +259,174 @@ async function runTestSuite() {
   assert('Multiple worker containers FAILS CLOSED (passed: false)', cleanupRes.passed === false);
   assert('Details flag violation of single-worker limit', cleanupRes.details.includes('single-worker limit'));
 
-  // Clean up mock env
+  // Clean up mock env from previous tests
   delete process.env.MOCK_ACTIVE_WORKER_CONTAINER;
   delete process.env.MOCK_ACTIVE_WORKER_STATUS;
   delete process.env.MOCK_ACTIVE_WORKER_RUNNING_SEC;
   delete process.env.MOCK_ACTIVE_WORKER_COUNT;
   delete process.env.MOCK_ACTIVE_WORKER_SERVICE_STATE;
+  delete process.env.MOCK_RESIDUAL_CONTAINERS;
+
+  // --------------------------------------------------------------------------
+  // Directive 68 Fail-Closed Safety & Re-probe Regression Tests (Tests 4.7 to 4.17)
+  // These tests directly invoke the real command execution path via global.__mockRunCmd
+  // exercising actual string parsing, regex matching, transport error checks,
+  // daemon error checks, wait mechanism failure, and fail-closed branching.
+  // --------------------------------------------------------------------------
+
+  // Helper to configure a sequence of responses for global.__mockRunCmd
+  function setupMockCmdSequence(responses) {
+    let callCount = 0;
+    global.__mockRunCmd = (cmd, args) => {
+      const idx = callCount++;
+      return responses[idx] || responses[responses.length - 1];
+    };
+  }
+
+  // Test 4.7: Successful transient teardown & confirmed container disappearance
+  setupMockCmdSequence([
+    { status: 0, stdout: 'worker_c1', stderr: '' }, // initial list
+    { status: 0, stdout: 'removing|false|2026-11-08T04:00:00Z|edclipse_dlq_worker_1', stderr: '' }, // initial inspect
+    { status: 1, stdout: '', stderr: 'Error: No such container: worker_c1' }, // reprobe inspect: unambiguous No such container
+    { status: 0, stdout: '', stderr: '' } // confirmation relist: 0 containers
+  ]);
+  cleanupRes = checkContainerCleanup();
+  assert('Transient removing container with confirmed disappearance PASSES (passed: true, inFlight: false)', cleanupRes.passed === true && cleanupRes.inFlight === false && cleanupRes.residualCount === 0);
+  assert('Details report confirmed container disappearance', cleanupRes.details.includes('confirmed container disappearance'));
+
+  // Test 4.8: Confirmed container disappearance via "No such object" variant
+  setupMockCmdSequence([
+    { status: 0, stdout: 'worker_c1', stderr: '' },
+    { status: 0, stdout: 'removing|false|2026-11-08T04:00:00Z|edclipse_dlq_worker_1', stderr: '' },
+    { status: 1, stdout: '', stderr: 'Error: No such object: worker_c1' }, // unambiguous No such object
+    { status: 0, stdout: '', stderr: '' }
+  ]);
+  cleanupRes = checkContainerCleanup();
+  assert('Container disappearance via "No such object" PASSES', cleanupRes.passed === true && cleanupRes.residualCount === 0);
+
+  // Test 4.9: SSH transport failure during re-probe fails closed
+  setupMockCmdSequence([
+    { status: 0, stdout: 'worker_c1', stderr: '' },
+    { status: 0, stdout: 'removing|false|2026-11-08T04:00:00Z|edclipse_dlq_worker_1', stderr: '' },
+    { status: 255, stdout: '', stderr: 'ssh: connect to host 169.58.74.10 port 22: Connection refused' }
+  ]);
+  cleanupRes = checkContainerCleanup();
+  assert('SSH transport failure during re-probe FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details report SSH transport failure', cleanupRes.details.includes('SSH transport') || cleanupRes.details.includes('Connection refused'));
+
+  // Test 4.10: Docker daemon failure during re-probe fails closed
+  setupMockCmdSequence([
+    { status: 0, stdout: 'worker_c1', stderr: '' },
+    { status: 0, stdout: 'removing|false|2026-11-08T04:00:00Z|edclipse_dlq_worker_1', stderr: '' },
+    { status: 1, stdout: '', stderr: 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?' }
+  ]);
+  cleanupRes = checkContainerCleanup();
+  assert('Docker daemon failure during re-probe FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details report Docker daemon unavailable', cleanupRes.details.includes('Docker daemon unavailable'));
+
+  // Test 4.11a: Empty inspect output during re-probe fails closed
+  setupMockCmdSequence([
+    { status: 0, stdout: 'worker_c1', stderr: '' },
+    { status: 0, stdout: 'removing|false|2026-11-08T04:00:00Z|edclipse_dlq_worker_1', stderr: '' },
+    { status: 0, stdout: '', stderr: '' } // exit 0 with empty stdout
+  ]);
+  cleanupRes = checkContainerCleanup();
+  assert('Empty inspect output during re-probe FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details report empty inspect output', cleanupRes.details.includes('Empty inspect output'));
+
+  // Test 4.11b: Malformed inspect output (no delimiter pipes) during re-probe fails closed
+  setupMockCmdSequence([
+    { status: 0, stdout: 'worker_c1', stderr: '' },
+    { status: 0, stdout: 'removing|false|2026-11-08T04:00:00Z|edclipse_dlq_worker_1', stderr: '' },
+    { status: 0, stdout: 'corrupted_output_without_delimiter', stderr: '' }
+  ]);
+  cleanupRes = checkContainerCleanup();
+  assert('Malformed inspect output during re-probe FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details report malformed inspect output', cleanupRes.details.includes('Malformed inspect output'));
+
+  // Test 4.12: Persistent 'removing' state after grace period fails closed
+  setupMockCmdSequence([
+    { status: 0, stdout: 'worker_c1', stderr: '' },
+    { status: 0, stdout: 'removing|false|2026-11-08T04:00:00Z|edclipse_dlq_worker_1', stderr: '' },
+    { status: 0, stdout: 'removing|false|2026-11-08T04:00:00Z|edclipse_dlq_worker_1', stderr: '' }
+  ]);
+  cleanupRes = checkContainerCleanup();
+  assert('Persistent removing state after grace period FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details report container genuinely stuck in removing state', cleanupRes.details.includes("stuck in 'removing' state"));
+
+  // Test 4.13a: Transition to 'exited' during grace period fails closed
+  setupMockCmdSequence([
+    { status: 0, stdout: 'worker_c1', stderr: '' },
+    { status: 0, stdout: 'removing|false|2026-11-08T04:00:00Z|edclipse_dlq_worker_1', stderr: '' },
+    { status: 0, stdout: 'exited|false|2026-11-08T04:00:00Z|edclipse_dlq_worker_1', stderr: '' }
+  ]);
+  cleanupRes = checkContainerCleanup();
+  assert('Transition to exited state during re-probe FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details report stopped/dead residual container (status: exited)', cleanupRes.details.includes('stopped/dead residual') && cleanupRes.details.includes('exited'));
+
+  // Test 4.13b: Transition to 'dead' during grace period fails closed
+  setupMockCmdSequence([
+    { status: 0, stdout: 'worker_c1', stderr: '' },
+    { status: 0, stdout: 'removing|false|2026-11-08T04:00:00Z|edclipse_dlq_worker_1', stderr: '' },
+    { status: 0, stdout: 'dead|false|2026-11-08T04:00:00Z|edclipse_dlq_worker_1', stderr: '' }
+  ]);
+  cleanupRes = checkContainerCleanup();
+  assert('Transition to dead state during re-probe FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details report stopped/dead residual container (status: dead)', cleanupRes.details.includes('stopped/dead residual') && cleanupRes.details.includes('dead'));
+
+  // Test 4.14a: Multiple residual containers initially fails closed
+  setupMockCmdSequence([
+    { status: 0, stdout: 'worker_c1\nworker_c2', stderr: '' }
+  ]);
+  cleanupRes = checkContainerCleanup();
+  assert('Multiple residual containers initially FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details report violation of single-worker limit', cleanupRes.details.includes('single-worker limit'));
+
+  // Test 4.14b: Multiple residual containers on confirmation relist fails closed
+  setupMockCmdSequence([
+    { status: 0, stdout: 'worker_c1', stderr: '' },
+    { status: 0, stdout: 'removing|false|2026-11-08T04:00:00Z|edclipse_dlq_worker_1', stderr: '' },
+    { status: 1, stdout: '', stderr: 'Error: No such container: worker_c1' },
+    { status: 0, stdout: 'worker_c2\nworker_c3', stderr: '' } // 2 residual containers on confirmation relist!
+  ]);
+  cleanupRes = checkContainerCleanup();
+  assert('Multiple containers present on confirmation relist FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details report worker containers still present after teardown re-probe', cleanupRes.details.includes('still present after teardown'));
+
+  // Test 4.15: Failed wait mechanism fails closed
+  process.env.MOCK_WAIT_FAIL = '1';
+  setupMockCmdSequence([
+    { status: 0, stdout: 'worker_c1', stderr: '' },
+    { status: 0, stdout: 'removing|false|2026-11-08T04:00:00Z|edclipse_dlq_worker_1', stderr: '' }
+  ]);
+  cleanupRes = checkContainerCleanup();
+  assert('Failed wait mechanism FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details report safe wait mechanism unavailable', cleanupRes.details.includes('safe wait mechanism unavailable'));
+  delete process.env.MOCK_WAIT_FAIL;
+
+  // Test 4.16: Unexpected nonzero exit code (e.g. exit 2 with ambiguous stderr) fails closed
+  setupMockCmdSequence([
+    { status: 0, stdout: 'worker_c1', stderr: '' },
+    { status: 0, stdout: 'removing|false|2026-11-08T04:00:00Z|edclipse_dlq_worker_1', stderr: '' },
+    { status: 2, stdout: '', stderr: 'unknown shorthand flag: -z in -z' }
+  ]);
+  cleanupRes = checkContainerCleanup();
+  assert('Unexpected nonzero exit code with ambiguous stderr FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details report unexpected docker inspect failure', cleanupRes.details.includes('Unexpected docker inspect failure'));
+
+  // Test 4.17: Re-list command failure during confirmation fails closed
+  setupMockCmdSequence([
+    { status: 0, stdout: 'worker_c1', stderr: '' },
+    { status: 0, stdout: 'removing|false|2026-11-08T04:00:00Z|edclipse_dlq_worker_1', stderr: '' },
+    { status: 1, stdout: '', stderr: 'Error: No such container: worker_c1' },
+    { status: 1, stdout: '', stderr: 'docker ps error' } // list command fails
+  ]);
+  cleanupRes = checkContainerCleanup();
+  assert('Confirmation re-list command failure FAILS CLOSED (passed: false)', cleanupRes.passed === false);
+  assert('Details report failure to confirm container disappearance via docker ps', cleanupRes.details.includes('Failed to confirm container disappearance'));
+
+  // Clean up global mock
+  delete global.__mockRunCmd;
 
   process.env.MOCK_RESIDUAL_CONTAINERS = '0';
   cleanupRes = checkContainerCleanup();
