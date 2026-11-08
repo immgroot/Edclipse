@@ -4051,3 +4051,24 @@ All requirements for SEC-07 and Directive 77 were fulfilled and verified:
 6. **Release Candidate Status**: Frozen release candidate `v1.29.0-rc.1` (`803c4956e30efb86e0d0246a6d72c27d6a28a1a8`) remains untouched.
 7. **Staging VPS Provisioning Approval Package Prepared**: Ready for Founder Directive 78 (Hetzner CX33 specification, firewall rules, DNS records, credentials matrix, and 10-workstream rehearsal plan).
 8. **Master Rule 18 Boundaries**: Zero VPS purchases, zero DNS mutations, zero staging deployments, zero production mutations. Contabo production VPS `169.58.74.10` running `v1.28.1` in healthy soak mode. DEC-031 Sponsored Quests strictly remain DEFERRED.
+
+
+---
+
+## 112. Contabo VPS Capacity Assessment & Shared-Host Staging Feasibility (Directive 78A)
+
+### Handover State & Objective
+Under Founder Directive 78A, a read-only empirical infrastructure audit of the live Contabo production VPS `169.58.74.10` was conducted to assess whether staging could safely co-locate on the same host as production `v1.28.1`.
+
+### Key Findings & Verdict
+1. **Empirical Specifications**: 4 vCPUs AMD EPYC (load average 0.12), 7.8 GiB RAM (6.3 GiB avail, **0 B swap**), 96 GiB disk (**77 GiB used / 81% full**, only 20 GiB available; 65.26 GiB build cache), Ubuntu 24.04.5 LTS, Docker 29.8.1.
+2. **Current Production Footprint**: 385.35 MiB total container memory (`edclipse_web` 217.5 MiB, `edclipse_postgres` 121.6 MiB, `edclipse_caddy` 46.25 MiB).
+3. **Capacity Modeling**: Idle (~1.9 GiB total), Normal (~3.2 GiB total), Peak (~6.4 GiB total, saturates all 4 CPU cores, consumes >82% of physical RAM with 0 swap, leaving < 6 GiB free disk).
+4. **Core Technical Blockers**:
+   - Host ports 80 and 443 are exclusively bound by production Caddy. Staging Caddy cannot start without modifying and restarting production Caddy.
+   - Zero swap memory means peak staging memory spikes will invoke kernel `oom-killer`, endangering production processes.
+   - Available disk headroom of 20 GiB is severely constricted by historical Docker build cache (65.26 GiB).
+   - Co-location breaches the SEC-07 production IP destination interlock.
+5. **Operational Verdict**: **NO-GO FOR SHARED HOSTING — STRONG GO FOR DEDICATED HETZNER CX33 VPS (OPTION B)**.
+6. **Cost Reconcilation**: Hetzner CX33 (€8.99/mo, hourly billed, €0 setup) costs **< €0.15 for a 6–8 hour staging rehearsal**, completely eliminating production blast radius.
+7. **Strict Master Rule 18 Boundaries**: Zero production modifications, zero container restarts, zero package installs. Contabo VPS `169.58.74.10` remains untouched in healthy soak mode. Standdown re-engaged awaiting Founder Directive 78B.

@@ -3537,3 +3537,31 @@ Tested and 100% verified against `src/app/learn/[slug]/[lectureId]/LearnPlayerCl
 - Zero release tagging, zero production deployments. Production Contabo host `169.58.74.10` untouched in healthy soak mode.
 - Staging VPS provisioning approval package prepared for Founder Directive 78.
 - DEC-031 Sponsored Quests strictly remain **DEFERRED**.
+
+
+---
+
+## 104. Existing Contabo VPS Capacity Assessment & Shared-Host Staging Feasibility (Founder Directive 78A)
+
+### 1. Empirical Hardware & Resource Audit (`169.58.74.10`)
+- **CPU**: 4 vCPUs AMD EPYC (with IBPB), 1 socket, 4 cores, 1 thread/core, load average 0.12 (idle).
+- **RAM**: 7.8 GiB physical RAM, 1.5 GiB used, 6.3 GiB available, **`0 B` swap memory allocated**.
+- **Disk**: `/dev/sda1` (96 GiB capacity), **77 GiB used (81%)**, **20 GiB available (19% free)**.
+- **Docker Storage Breakdown**: Images: 8.03 GiB; Containers: 39.19 MiB; Volumes: 2.79 GiB; **Build Cache: 65.26 GiB** (60.5 GiB reclaimable).
+- **Production Stack Footprint**: Total 385.35 MiB RAM across `edclipse_web` (217.5 MiB), `edclipse_postgres` (121.6 MiB), `edclipse_caddy` (46.25 MiB).
+
+### 2. Capacity Modeling Across Three Scenarios
+- **Scenario 1 (Idle Staging)**: ~385 MiB RAM, < 0.05 CPU, ~3.5 GiB disk. Feasible only in static state.
+- **Scenario 2 (Normal Staging)**: ~1.2–1.5 GiB RAM, ~1.2–1.8 CPU, ~5.5 GiB disk. Marginally feasible, but disk I/O contention begins on shared NVMe.
+- **Scenario 3 (Peak Staging)**: ~2.7–4.5 GiB RAM, 3.0–4.0 CPU, ~10–14 GiB disk. Peak memory consumes > 82% of RAM; CPU saturates 90–100% of all 4 cores; disk headroom falls to < 6 GiB (< 6% free). **Infeasible and dangerous**.
+
+### 3. Core Technical & Architectural Blockers Identified
+1. **CRITICAL — Ingress Port Collision (80 & 443)**: Production Caddy exclusively binds host ports 80 and 443. Staging Caddy cannot start without port errors. Routing staging traffic would require editing live production Caddy and restarting it, directly violating Master Rule 18 and coupling production availability to staging.
+2. **CRITICAL — Zero Swap & Kernel OOM Killer Hazard**: Without swap, peak memory pressure during test suites immediately triggers `oom-killer`, endangering production Next.js and PostgreSQL processes.
+3. **HIGH — Severe Disk Constriction**: Only 20 GiB available. Staging footprint consumes 10–15 GiB, pushing disk usage above 92% and risking PostgreSQL WAL write panics.
+4. **HIGH — SEC-07 Interlock Violation**: Direct violation of the production host destination interlock (`169.58.74.10`) established in Directive 77.
+
+### 4. Operational Verdict & Strategic Decision
+- **Operational Verdict**: **NO-GO FOR SHARED CONTABO HOSTING — STRONG GO FOR DEDICATED HETZNER CX33 VPS (OPTION B)**.
+- **Cost Reconciliation**: Hetzner Cloud CX33 (€8.99/mo, hourly billed, €0 setup) costs **< €0.15 for a 6–8 hour staging rehearsal**, completely eliminating production downtime risk, port collisions, and database corruption hazards.
+- **Governance**: Master Rules 17 and 18 strictly enforced. Zero production modifications. Contabo VPS `169.58.74.10` untouched in healthy soak mode. Standdown re-engaged awaiting Founder Directive 78B.

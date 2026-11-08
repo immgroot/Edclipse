@@ -7427,3 +7427,38 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `feat/staging-infrastructure-and-rehearsal-runbook` -> merged to `main`
 - **Base Commit**: `210c2c35792c3da27f5bd029fcdef056ac5c397b`
 - **Status**: **PR #56 MERGED TO MAIN — BOOTSTRAP TRUST BOUNDARY (SEC-07) & PRIVILEGE ISOLATION VERIFIED — ALL TEST SUITES 100% PASS — STAGING VPS PROVISIONING PACKAGE READY — AWAITING FOUNDER DIRECTIVE 78 FOR VPS PURCHASE & PROVISIONING — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 2.8 Motion 114: Existing Contabo VPS Capacity Assessment & Shared-Host Staging Feasibility Audit (Founder Directive 78A)
+- **Scope & Objectives**: Fulfill Founder Directive 78A under explicit Founder authorization for read-only infrastructure inspection, resource utilization audit, three-scenario capacity planning, and shared-host staging feasibility assessment on live Contabo production VPS `169.58.74.10` under Master Rules 17 and 18:
+  1. Live Server Baseline & Hardware Specifications (Empirical):
+     - **CPU**: 4 vCPUs, AMD EPYC Processor (with IBPB), 1 socket, 4 cores, 1 thread/core, 5,599.99 BogoMIPS. Load average: `0.12` (1m), `0.11` (5m), `0.09` (15m).
+     - **Memory**: 7.8 GiB total physical RAM, 1.5 GiB used (18.6%), 5.0 GiB free, 1.7 GiB buff/cache, 6.3 GiB available. **`0 B` of swap memory allocated (Zero Swap Invariant)**.
+     - **Disk Storage**: `/dev/sda1` on 100 GB NVMe block device `sda`: 96 GiB capacity, **77 GiB used (81%)**, **20 GiB available (19% headroom)**.
+     - **Docker Storage Breakdown (`docker system df`)**: Images: 8.03 GiB (36 images, 3 active); Containers: 39.19 MiB; Volumes: 2.79 GiB; **Build Cache: 65.26 GiB** (255 items, 60.5 GiB reclaimable from prior candidate builds). Zero pruning executed in compliance with Directive 78A non-modification boundary.
+     - **Operating System & Runtime**: Ubuntu 24.04.5 LTS (Noble Numbat), Linux kernel 6.8.0-147-generic, Docker Engine 29.8.1, Docker Compose v5.5.1, Uptime: 20 days, 20 hours.
+  2. Production Containers & Workload Profiling:
+     - `edclipse_web`: 217.5 MiB RSS / 2.5 GiB limit (8.49%), 0.00% CPU, 14 PIDs, healthy.
+     - `edclipse_postgres`: 121.6 MiB RSS / 2.5 GiB limit (4.75%), 0.01% CPU, 21 PIDs, healthy.
+     - `edclipse_caddy`: 46.25 MiB RSS / 512 MiB limit (9.03%), 0.00% CPU, 9 PIDs, healthy.
+     - Total Production Container Utilization: **385.35 MiB RAM / 5.5 GiB configured limits**, 0.01% CPU.
+  3. Capacity Forecast Across Three Scenarios:
+     - **Scenario 1 (Idle Staging)**: ~385 MiB RAM, < 0.05 CPU, ~3.5 GiB disk. Combined RAM ~1.9 GiB / 7.8 GiB. Feasible in static state.
+     - **Scenario 2 (Normal Staging)**: ~1.2–1.5 GiB RAM, ~1.2–1.8 CPU, ~5.5 GiB disk. Combined RAM ~3.2 GiB / 7.8 GiB. Marginally feasible, but database concurrency begins to contend on single SSD.
+     - **Scenario 3 (Peak Staging)**: ~2.7–4.5 GiB RAM, 3.0–4.0 CPU, ~10–14 GiB disk. Combined RAM: 5.9–6.4 GiB (82% of physical RAM; configured container limits reach 10.4 GiB exceeding total RAM). Peak CPU saturates 90–100% of all 4 cores. Available disk drops below 6 GiB (< 6% free). **Extremely dangerous**.
+  4. Core Feasibility Blockers Identified:
+     - **Blocker 1 (Host Ingress Port Collision)**: Production Caddy exclusively binds to `0.0.0.0:80` and `0.0.0.0:443`. A second staging Caddy cannot bind to these ports. Serving `staging.edclipse.com` over HTTPS would mandate modifying the production Caddyfile and reloading production Caddy, violating Master Rule 18 and creating shared-fate blast radius.
+     - **Blocker 2 (Zero Swap & Kernel OOM Killer Hazard)**: With 0 B swap, physical memory exhaustion during peak test runs (Playwright headless tests, Next.js build spikes) immediately invokes the Linux kernel OOM killer, which threatens termination of `edclipse_web` or `edclipse_postgres`.
+     - **Blocker 3 (Disk Exhaustion)**: Only 20 GiB available. Staging footprint consumes 10–15 GiB, pushing disk usage above 92%, risking WAL write freezes and PostgreSQL database crashes.
+     - **Blocker 4 (SEC-07 Interlock Violation)**: Co-locating staging violates the production IP interlock (`169.58.74.10`) established in Directive 77.
+  5. Operational Verdict & Strategic Decision Matrix:
+     - **Verdict: NO-GO FOR SHARED CONTABO HOSTING; STRONG RECOMMENDATION FOR OPTION B (DEDICATED HETZNER CX33 VPS)**.
+     - **Cost Reconciliation**: Hetzner CX33 costs €8.99/mo (~$9.80), €0 setup, hourly billed (~€0.013/hr). A 6–8 hour staging rehearsal costs **< €0.15 total**, delivering 100% hardware, network, port, memory, and database isolation with zero risk to production.
+  6. Documentation & Safety Compliance:
+     - Authored authoritative report: `EDCLIPSE_DIRECTIVE_78A_CONTABO_CAPACITY_AND_STAGING_FEASIBILITY_REPORT.md`.
+     - Master Rules 17 and 18 strictly enforced: Zero production modifications, zero container restarts, zero package installs, zero database writes. Contabo production VPS `169.58.74.10` untouched in healthy soak mode. DEC-031 Sponsored Quests strictly deferred.
+- **Target Surfaces**: Contabo VPS `169.58.74.10`, `EDCLIPSE_DIRECTIVE_78A_CONTABO_CAPACITY_AND_STAGING_FEASIBILITY_REPORT.md`, `brain/`.
+- **Git Branch**: `main`
+- **Mainline HEAD Commit**: `ae9c1a33232e6e78af726b5ead67a68aa3202cb1`
+- **Status**: **CONTABO VPS READ-ONLY CAPACITY AUDIT COMPLETE — THREE CORE BLOCKERS IDENTIFIED (PORTS 80/443, ZERO SWAP OOM RISK, 20GB DISK LIMIT) — OPERATIONAL VERDICT: NO-GO FOR SHARED HOSTING / STRONG GO FOR DEDICATED HETZNER CX33 (OPTION B, < €0.15 REHEARSAL COST) — MASTER RULE 18 STANDDOWN RE-ENGAGED AWAITING FOUNDER DIRECTIVE 78B**
