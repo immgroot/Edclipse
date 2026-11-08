@@ -7252,3 +7252,56 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Mainline HEAD Commit SHA**: `8fd69a15c6bd4757cd9d077794dea26cfcb3f6a2`
 - **Candidate Release Version**: `v1.29.0-rc.1`
 - **Status**: **DEDICATED STAGING ARCHITECTURE SPECIFIED — SIZING & PRICING AUDITED (HETZNER CX33 €8.99/mo / CONTABO VPS 1 ~$6/mo) — ISOLATION MATRIX ESTABLISHED — 10-WORKSTREAM RUNBOOK PREPARED — PRE-EXECUTION SAFETY GATES DEFINED — AWAITING FOUNDER PROVISIONING DIRECTIVE (DIRECTIVE 76) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 2.8 Motion 110: Staging Artifact Verification, Runbook Corrections & Scoped PR Preparation (Founder Directive 76A)
+- **Scope & Objectives**: Fulfill Founder Directive 76A under explicit Founder authorization for local audit, targeted staging artifact corrections, testing, and scoped staging-infrastructure PR preparation:
+  1. Staging Artifact Tracking & Filesystem Audit:
+     - Verified actual filesystem presence and git tracking across all staging artifacts:
+       * `docker-compose.staging.yml`: Present on disk (Untracked).
+       * `docker-compose.staging.rollback.yml`: Present on disk (Untracked).
+       * `Caddyfile.staging`: Present on disk (Untracked).
+       * `.env.staging.template`: Present on disk (previously Ignored by `.gitignore: .env.staging*`; resolved by adding whitelisting rule `!.env.staging.template` to `.gitignore`).
+       * `scripts/seed_staging_data.cjs`: Present on disk (Untracked).
+       * `scripts/dlq_watchdog_staging.cjs`: Present on disk (Untracked).
+       * `scripts/rollback_staging.sh`: Present on disk (Untracked).
+       * `scripts/validate_staging_offline.cjs`: Present on disk (Untracked).
+       * `EDCLIPSE_V1_29_0_STAGING_ARCHITECTURE_AND_REHEARSAL_RUNBOOK.md`: Present on disk in workspace root, `brain/`, and artifact directory (Untracked).
+  2. Rollback Procedure Hardening:
+     - Corrected generic compose restart to an explicit, immutable rollback mechanism.
+     - Parameterized `staging_web` service in `docker-compose.staging.yml` via `${STAGING_WEB_IMAGE}`.
+     - Authored `docker-compose.staging.rollback.yml` explicitly pinning `${STAGING_ROLLBACK_IMAGE:-edclipse-web:candidate-v1.28.1-057a296}`.
+     - Authored `scripts/rollback_staging.sh` which executes explicit rollback, validates running container image ID against `baseline_image_digest.txt`, polls `/api/health`, verifies database compatibility (`prisma migrate status`), and measures millisecond-precision switchover duration without pre-assuming any duration.
+  3. Timestamp Parser Test Correction (8-Vector Suite):
+     - Corrected staging runbook to test complete 8-vector matrix for `parseSeekTimestamp`:
+       * Vector 1: Valid positive integer (`?t=124`) -> Accepted (124s).
+       * Vector 2: Valid zero (`?t=0`) -> Accepted (0s).
+       * Vector 3: Decimal (`?t=124.5`) -> Strictly rejected (`null`, defaults to start).
+       * Vector 4: Negative integer (`?t=-5`) -> Strictly rejected (`null`).
+       * Vector 5: Alphabetic string (`?t=abc`) -> Strictly rejected (`null`).
+       * Vector 6: Trailing alphanumeric (`?t=12a`) -> Strictly rejected (`null`).
+       * Vector 7: Ceiling exceeded (`?t=999999`) -> Strictly rejected (`null`, >86,400s).
+       * Vector 8: Duration clamping (`?t=500` on 360s lecture) -> Clamped to 360s.
+     - All 8 vectors tested locally via `tsx` execution and 100% verified.
+  4. Offline Infrastructure Validation Battery (100% PASS):
+     - Authored and executed `scripts/validate_staging_offline.cjs`:
+       * Docker Compose: Caddy, Web, DB services present; healthcheck chain validated; internal network isolated (`internal: true`); DB excluded from public network; zero WAN ports exposed.
+       * Caddy: Domain `staging.edclipse.com`, proxy target `staging_web:3000`, HSTS, nosniff, SAMEORIGIN, noindex, `X-Environment: staging`.
+       * Environment Template: Zero production IP (`169.58.74.10`) references; zero production DB references; Lemon Squeezy test mode; Resend sandbox sender; unique proof HMAC secret.
+       * Synthetic Seeder: Production safety interlock present (trips if DB matches prod); synthetic accounts only; DEC-030 tier allowances seeded.
+       * Staging Watchdog: Targets staging containers; isolated staging alert sink; zero production SSH commands.
+  5. Provider Pricing & Sizing Confirmation:
+     - Confirmed Hetzner Cloud CX33: 4 vCPU, 8 GB RAM, 80 GB NVMe, 20 TB traffic, bundled IPv4, €8.99/mo, €0 setup fee, hourly billing (~€0.013/hr, <€1.00 for rehearsal window). Maximum initial cost: €8.99.
+     - Alternative Contabo Cloud VPS 1: 4 vCPU, 8 GB RAM, 100 GB NVMe, ~$6.00/mo.
+  6. Scoped Staging Infrastructure PR Prepared:
+     - Created branch `feat/staging-infrastructure-and-rehearsal-runbook`.
+     - Staged and committed only approved non-secret files, scripts, and documentation.
+     - Pushed to `origin` and opened PR against `main`.
+     - PR merge strictly locked pending separate Founder authorization.
+  7. Governance & Invariants:
+     - Master Rules 17 and 18 strictly enforced. Zero VPS purchases, zero DNS mutations, zero staging deployments, zero production operations. Contabo host `169.58.74.10` untouched in healthy soak mode.
+- **Target Surfaces**: `docker-compose.staging.yml`, `docker-compose.staging.rollback.yml`, `Caddyfile.staging`, `.env.staging.template`, `.gitignore`, `scripts/seed_staging_data.cjs`, `scripts/dlq_watchdog_staging.cjs`, `scripts/rollback_staging.sh`, `scripts/validate_staging_offline.cjs`, `EDCLIPSE_V1_29_0_STAGING_ARCHITECTURE_AND_REHEARSAL_RUNBOOK.md`, `brain/`.
+- **Git Branch**: `feat/staging-infrastructure-and-rehearsal-runbook`
+- **Base Commit**: `210c2c35792c3da27f5bd029fcdef056ac5c397b`
+- **Status**: **STAGING ARTIFACTS VERIFIED & AUDITED — ROLLBACK PROCEDURE HARDENED VIA IMMUTABLE DIGESTS — TIMESTAMP 8-VECTOR SUITE 100% TESTED — OFFLINE VALIDATION BATTERY 100% GREEN — PROVIDER SIZING & PRICING CONFIRMED — SCOPED PR PREPARED — AWAITING FOUNDER DIRECTIVE 76B FOR PROVISIONING — MASTER RULE 18 STANDDOWN RE-ENGAGED**

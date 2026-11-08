@@ -3394,3 +3394,52 @@ Comprehensive executable procedures formulated for WS1 through WS10 in `EDCLIPSE
 - DNS mutations, staging deployments, and production migrations: NOT AUTHORIZED.
 - DEC-031 Sponsored Quests strictly remain deferred.
 - Strict operational standdown re-engaged awaiting Founder Directive 76.
+
+---
+
+## 100. Staging Artifact Verification, Runbook Corrections & Scoped PR Preparation (Founder Directive 76A)
+
+### 1. Artifact Verification & Git Tracking Matrix
+- `docker-compose.staging.yml`: Verified on disk; staged for scoped staging PR.
+- `docker-compose.staging.rollback.yml`: Verified on disk; staged for scoped staging PR.
+- `Caddyfile.staging`: Verified on disk; staged for scoped staging PR.
+- `.env.staging.template`: Verified on disk; whitelisted in `.gitignore` via `!.env.staging.template`; staged for scoped staging PR. Populated `.env.staging` remains 100% ignored.
+- `scripts/seed_staging_data.cjs`: Verified on disk; staged for scoped staging PR.
+- `scripts/dlq_watchdog_staging.cjs`: Verified on disk; staged for scoped staging PR.
+- `scripts/rollback_staging.sh`: Verified on disk; staged for scoped staging PR.
+- `scripts/validate_staging_offline.cjs`: Verified on disk; staged for scoped staging PR.
+- `EDCLIPSE_V1_29_0_STAGING_ARCHITECTURE_AND_REHEARSAL_RUNBOOK.md`: Verified on disk in workspace root and `brain/`; staged for scoped staging PR.
+
+### 2. Hardened Immutable Rollback Mechanism
+- Parameterized image tag in `docker-compose.staging.yml`: `${STAGING_WEB_IMAGE:-edclipse-web:staging-v1.29.0-rc.1-803c495}`.
+- Dedicated rollback compose override: `docker-compose.staging.rollback.yml` pinning `${STAGING_ROLLBACK_IMAGE:-edclipse-web:candidate-v1.28.1-057a296}`.
+- Automated script `scripts/rollback_staging.sh`: Reads exact baseline digest from `baseline_image_digest.txt`, recreates container with explicit override, asserts container image ID via `docker inspect`, polls `/api/health`, verifies database schema compatibility (`prisma migrate status`), and measures exact millisecond-precision switchover duration without pre-assumed numbers.
+
+### 3. Strict Numeric ?t= Timestamp Seeker Verification (8-Vector Suite)
+Tested and 100% verified against `src/app/learn/[slug]/[lectureId]/LearnPlayerClient.tsx`:
+- Vector 1: Valid integer `?t=124` -> `124` (PASS).
+- Vector 2: Valid zero `?t=0` -> `0` (PASS).
+- Vector 3: Decimal `?t=124.5` -> `null` (STRICTLY REJECTED, PASS).
+- Vector 4: Negative integer `?t=-5` -> `null` (STRICTLY REJECTED, PASS).
+- Vector 5: Malformed string `?t=abc` -> `null` (STRICTLY REJECTED, PASS).
+- Vector 6: Trailing alphanumeric `?t=12a` -> `null` (STRICTLY REJECTED, PASS).
+- Vector 7: Exceeding 24h ceiling `?t=999999` -> `null` (STRICTLY REJECTED, PASS).
+- Vector 8: Duration clamping `?t=500` on 360s lecture -> `360` (CLAMPED, PASS).
+
+### 4. Offline Infrastructure Validation Battery (100% GREEN)
+`scripts/validate_staging_offline.cjs` passed across all 5 dimensions:
+- `[COMPOSE]`: Caddy, Web, DB services present; healthcheck chain validated; internal network isolated (`internal: true`); DB excluded from public network; zero WAN ports exposed.
+- `[CADDY]`: Domain `staging.edclipse.com`, proxy target `staging_web:3000`, HSTS, nosniff, SAMEORIGIN, noindex, `X-Environment: staging`.
+- `[ENVTEMPLATE]`: Zero production IP references; zero production DB references; Lemon Squeezy test mode; Resend sandbox sender; unique proof HMAC secret.
+- `[SEEDER]`: Safety interlock trips if DB points to production; synthetic test accounts only; DEC-030 allowances seeded.
+- `[WATCHDOG]`: Targets staging containers; isolated staging alert sink; zero production SSH commands.
+
+### 5. Provider Sizing & Pricing Confirmation
+- **Hetzner Cloud CX33 (Recommended):** 4 vCPU, 8 GB RAM, 80 GB NVMe, 20 TB traffic, bundled IPv4. Cost: **€8.99/mo** (~$9.70/mo). €0 setup fee. Hourly billing (~€0.013/hr, <€1.00 for 72h rehearsal). Maximum initial cost: €8.99.
+- **Contabo Cloud VPS 1 (Alternative):** 4 vCPU, 8 GB RAM, 100 GB NVMe, 32 TB traffic. Cost: ~$5.28–$6.50/mo.
+
+### 6. Scoped Staging Infrastructure PR Prepared
+- Branch: `feat/staging-infrastructure-and-rehearsal-runbook`.
+- Staged and committed only approved non-secret configuration, scripts, and documentation.
+- Pushed to `origin` and opened PR against `main`.
+- Merge strictly locked pending separate Founder authorization.

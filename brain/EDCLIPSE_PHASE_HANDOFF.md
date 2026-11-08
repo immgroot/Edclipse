@@ -3969,3 +3969,21 @@ Staging configurations were authored and staged: `docker-compose.staging.yml`, `
    - VPS purchasing, DNS modifications, staging deployments, and production changes remain strictly locked.
    - Contabo VPS `169.58.74.10` untouched, running `v1.28.1` in healthy soak mode.
    - DEC-031 Sponsored Quests deferred.
+
+---
+
+## 108. Staging Artifact Verification, Runbook Corrections & Scoped PR Preparation (Directive 76A)
+
+### Handover State & Objective
+Under Founder Directive 76A, local audit, targeted staging artifact corrections, offline configuration testing, and scoped staging-infrastructure PR preparation were executed under strict Master Rules 17 and 18 governance.
+
+All staging artifacts were audited on disk and verified. The rollback procedure was hardened from a generic restart to an explicit, immutable rollback mechanism (`docker-compose.staging.rollback.yml` and `scripts/rollback_staging.sh`) utilizing exact image digests and container ID assertions. The strict numeric timestamp seeker suite was corrected to test an 8-vector battery (valid integers `124` and `0`, rejected decimal `124.5`, negatives, strings, ceiling overflows, and duration clamping), passing 100% locally. The offline validation battery (`scripts/validate_staging_offline.cjs`) passed across all 5 dimensions.
+
+### Key Handover Outcomes
+1. **Artifact Verification Matrix**: All 9 staging configuration files, scripts, and runbooks verified on disk; non-secret template whitelisted via `!.env.staging.template` in `.gitignore`.
+2. **Hardened Rollback Mechanism**: Dedicated rollback compose override and automated script pinning baseline image digest, verifying container image ID, polling health, and measuring duration without pre-assumed figures.
+3. **8-Vector Timestamp Seeker Verified**: Complete test suite executed locally via `tsx`, confirming strict rejection of `?t=124.5`.
+4. **Offline Validation Battery**: 100% Green across Compose, Caddy, Env Template, Seeder, and Watchdog.
+5. **Provider Sizing & Pricing**: Confirmed Hetzner Cloud CX33 at €8.99/mo (€0 setup fee, ~€0.013/hr, maximum initial cost €8.99).
+6. **Scoped PR Prepared**: Branch `feat/staging-infrastructure-and-rehearsal-runbook` prepared with approved non-secret files and documentation. PR merge locked pending separate Founder authorization.
+7. **Strict Master Rule 18 Boundaries**: Zero VPS purchases, zero DNS mutations, zero staging deployments, zero production operations.

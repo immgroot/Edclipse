@@ -7,6 +7,7 @@
 .env.production
 .env.staging
 .env.staging*
+!.env.staging.template
 config/dlq_watchdog.env
 *.watchdog.env
 
