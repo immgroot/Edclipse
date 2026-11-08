@@ -6921,3 +6921,46 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `fix/dlq-watchdog-removing-status-race`
 - **Mainline Merge SHA**: `4650af4f9270834642bdba7d3110d41f66e88a69`
 - **Status**: **PR #53 MERGED TO MAIN (`4650af4f9270834642bdba7d3110d41f66e88a69`) — STAGE 2 CONDITIONAL PASS ACCEPTED — WATCHDOG REMEDIATION 103/103 PASS (LOCAL BRANCH) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 4.2 Motion 101: Watchdog Remediation Branch Push, PR #54 Submission & Code Review (Founder Directive 67)
+- **Scope & Objectives**: Fulfill Founder Directive 67 under limited Founder authorization for git push, PR creation, and independent code review under Master Rules 17 and 18:
+  1. Local Fix Inspection: Verified commit `099dfe432d727685e8a8064db37a1ac7e337721c` on branch `fix/dlq-watchdog-removing-status-race` based cleanly on latest `origin/main` (`4650af4f9270834642bdba7d3110d41f66e88a69`). Verified branch contains only the approved watchdog remediation in `scripts/dlq_watchdog.cjs`, isolated regression tests in `tests/test_dlq_watchdog_isolated.cjs`, and synchronized `brain/` living documentation.
+  2. Regression Battery: Executed comprehensive test battery:
+     - Watchdog isolated regression suite (`tests/test_dlq_watchdog_isolated.cjs`): 103 / 103 PASS (100% Green across all 13 vectors, including tests 4.7, 4.8, and 4.9 covering transient `removing` clean verification, genuinely stuck `removing` fail-closed, and `exited` fail-closed).
+     - Alert Dispatcher Stage 2 Suite (`tests/test_dlq_alert_dispatcher_stage2.cjs`): 252 / 252 PASS (100% Green).
+     - Activation Credential Validation (`tests/test_dlq_activation_credential_validation.cjs`): 67 / 67 PASS (100% Green).
+     - Alert Dispatcher Isolated Tests (`tests/test_alert_dispatcher.cjs`): PASS (100% Green).
+     - Storefront UI Suite (`tests/test_batch_2_storefront_ui.ts`): 25 / 25 PASS (100% Green).
+     - Middleware & Entitlements Suite (`tests/test_middleware_routing_dec_025.ts`): 50 / 50 PASS (100% Green).
+     - TypeScript Compilation (`tsc --noEmit`): 0 Errors (100% Clean).
+  3. Remote Branch Push: Pushed `fix/dlq-watchdog-removing-status-race` to `origin` (`https://github.com/immgroot/Edclipse.git`) and established upstream tracking.
+  4. Pull Request Submission: Submitted [Pull Request #54](https://github.com/immgroot/Edclipse/pull/54) targeting `main` with exhaustive root cause analysis, implementation details, test evidence, rollback plan, and operational risk matrix.
+  5. CodeRabbit Review: Automated review completed with conclusion `success`, 0 Critical, 0 Major, 0 Minor issues, and 0 inline review comments.
+  6. GitHub Actions CI: Tracked Run `42445611663` (`Payments CI & PostgreSQL 16 Integration`).
+  7. Master Rule 18 Standdown: Strict non-destructive invariant maintained. Zero PR merges, zero production deployments, zero VPS mutations, zero service/timer restarts.
+- **Target Surfaces**: `scripts/dlq_watchdog.cjs`, `tests/test_dlq_watchdog_isolated.cjs`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/01_UNIFIED_MASTER_ROADMAP.md`.
+- **Git Branch**: `fix/dlq-watchdog-removing-status-race` (tracked with `origin/fix/dlq-watchdog-removing-status-race`)
+- **Head Commit**: `099dfe432d727685e8a8064db37a1ac7e337721c`
+- **Pull Request**: [PR #54](https://github.com/immgroot/Edclipse/pull/54)
+- **Status**: **PR #54 SUBMITTED & UNDER REVIEW — 103/103 WATCHDOG GREEN — 252/252 STAGE 2 GREEN — CODERABBIT SUCCESS (0 ISSUES) — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+---
+
+### Phase 4.2 Motion 102: PR #54 Fail-Closed Safety Remediation (Founder Directive 68)
+- **Scope & Objectives**: Fulfill Founder Directive 68 under limited authorization for branch remediation on PR #54 (`fix/dlq-watchdog-removing-status-race`):
+  1. Correct Container Re-Probe Handling: Remediated `checkContainerCleanup()` in `scripts/dlq_watchdog.cjs`. Replaced broad nonzero status / empty stdout acceptance with rigorous fail-closed validation:
+     - Unambiguous Docker "No such container" / "No such object" pattern (`/no such (container|object)/i`) verified against stderr.
+     - Confirmed container disappearance via secondary `docker ps` list command showing 0 active worker containers.
+     - Unexpected nonzero exit codes, empty inspect responses, transport errors (SSH status 255, connection refused), and Docker daemon failures fail closed (`passed: false`).
+     - Persistent `removing`, `exited`, `dead`, and `created` states fail closed (`passed: false`).
+     - Running containers continue to be verified against `systemd` service state and the 120s execution ceiling.
+  2. Safe Wait Mechanism: Replaced unbounded CPU-spinning busy-wait fallback in `sleepSync()` with standard `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)`. If the wait mechanism fails or is unavailable, `sleepSync()` returns `false`, causing `checkContainerCleanup()` to fail closed immediately.
+  3. Comprehensive Regression Battery: Expanded `tests/test_dlq_watchdog_isolated.cjs` Vector 4 with 14 focused tests (124 / 124 assertions passed, 100% Green) exercising actual command execution paths via `global.__mockRunCmd` (transient teardown, disappearance, SSH transport failure, Docker daemon failure, empty/malformed output, persistent removing, transition to exited/dead, multiple residual containers, failed wait mechanism, unexpected exit codes, and confirmation re-list failure).
+  4. Full Test Suite & Typecheck: Verified 67/67 activation validation tests, 252/252 stage 2 alert tests, 25/25 storefront UI tests, 50/50 routing tests, and clean `tsc --noEmit` (0 errors).
+  5. Governance & Master Rule 18 Standdown: Remediation committed and pushed to PR #54 branch `fix/dlq-watchdog-removing-status-race`. Zero production deployments, zero VPS service restarts, zero database mutations.
+- **Target Surfaces**: `scripts/dlq_watchdog.cjs`, `tests/test_dlq_watchdog_isolated.cjs`, `brain/00_DEVELOPMENT_MOTION_LOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, `brain/01_UNIFIED_MASTER_ROADMAP.md`.
+- **Git Branch**: `fix/dlq-watchdog-removing-status-race` (tracked with `origin/fix/dlq-watchdog-removing-status-race`)
+- **Pull Request**: [PR #54](https://github.com/immgroot/Edclipse/pull/54)
+- **Status**: **PR #54 FAIL-CLOSED SAFETY REMEDIATION VERIFIED (124/124 WATCHDOG PASS) — PUSH & REVIEW UPDATE IN PROGRESS — MASTER RULE 18 STANDDOWN RE-ENGAGED**

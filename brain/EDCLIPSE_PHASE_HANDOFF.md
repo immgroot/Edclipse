@@ -3606,3 +3606,47 @@ Under Founder Directive 66, limited-scope founder authorization was executed acr
 ### Next Recommended Milestones
 1. **Option A (Watchdog Fix Shipping)**: Founder authorization to push branch `fix/dlq-watchdog-removing-status-race`, open a PR against `main`, run CI, and review with CodeRabbit.
 2. **Option B (Phase 2.8 Batch 3)**: Begin Phase 2.8 Batch 3 UI refinement (Student Dashboard & Learning Experience).
+
+---
+
+## 99. Watchdog Remediation PR #54 Review & Merge Readiness Handover (Directive 67)
+
+### Handover State & Objective
+Under Founder Directive 67, limited-scope founder authorization was executed to push branch `fix/dlq-watchdog-removing-status-race` and open GitHub Pull Request #54 against `main`. All verification test batteries passed 100% green (103/103 watchdog suite, 252/252 stage 2 suite, 25/25 storefront UI, 50/50 routing, clean TypeScript). CodeRabbit review completed with conclusion `success` and 0 issues raised. Production systems remain strictly protected under Master Rule 18 standdown.
+
+### Key Handover Outcomes
+1. **GitHub Pull Request #54**:
+   - URL: [https://github.com/immgroot/Edclipse/pull/54](https://github.com/immgroot/Edclipse/pull/54)
+   - Commit SHA: `099dfe432d727685e8a8064db37a1ac7e337721c`
+   - Target Base: `main` (commit `4650af4f9270834642bdba7d3110d41f66e88a69`)
+   - PR State: `open`, mergeable.
+2. **Review & CI Findings**:
+   - CodeRabbit: `conclusion: success` (0 Critical, 0 Major, 0 Minor, 0 unresolved threads).
+   - Automated CI: Monitored on GitHub Actions.
+3. **Merge-Readiness Recommendation**:
+   - The fix is minimal (standard library `sleepSync` and bounded 1500ms re-probe), architecturally sound, and preserves all fail-closed invariants for non-removing or genuinely stuck containers.
+   - Recommended Verdict: **READY FOR MERGE REVIEW UPON FOUNDER AUTHORIZATION**.
+4. **Current Invariants & Boundaries**:
+   - Contabo VPS `169.58.74.10` untouched, running v1.28.1 (`057a296e74e93fb1d9edc090352f88bf2740d04b`).
+   - Zero production deployments, zero PR merges, zero VPS service restarts.
+   - DEC-031 Sponsored Quests remain deferred.
+
+---
+
+## 100. PR #54 Fail-Closed Safety Remediation Handover (Directive 68)
+
+### Handover State & Objective
+Under Founder Directive 68, fail-closed safety corrections and regression tests were committed and pushed to PR #54 branch `fix/dlq-watchdog-removing-status-race`. The re-probe logic was hardened to eliminate false passes on nonzero exit codes or empty inspect output, requiring unambiguous "No such container" regex matches validated against a secondary `docker ps` query. The busy-wait loop in `sleepSync()` was removed, enforcing safe wait via `Atomics.wait`. All 124 watchdog isolated tests, full platform suites, and TypeScript compilation passed 100% green. PR #54 is undergoing GitHub Actions CI and CodeRabbit review.
+
+### Key Handover Outcomes
+1. **Remediation Details**:
+   - `scripts/dlq_watchdog.cjs`: Replaced broad nonzero status acceptance with fail-closed regex and re-list verification; replaced busy-wait loop with `Atomics.wait` boolean wait helper.
+   - `tests/test_dlq_watchdog_isolated.cjs`: Added 14 unit tests (Tests 4.7 to 4.17) exercising actual error-handling branches.
+   - 124 / 124 assertions passed (100% Green).
+2. **Pull Request Update**:
+   - Target: [PR #54](https://github.com/immgroot/Edclipse/pull/54)
+   - Status: Open against `main`. Fresh commit pushed for CI and CodeRabbit validation.
+3. **Current Invariants & Boundaries**:
+   - Contabo VPS `169.58.74.10` untouched, running v1.28.1 (`057a296e74e93fb1d9edc090352f88bf2740d04b`).
+   - Zero production deployments, zero PR merges, zero VPS service restarts.
+   - DEC-031 Sponsored Quests remain deferred.

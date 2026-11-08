@@ -47,11 +47,19 @@ const MAX_AGE_SEC = parseInt(process.env.DLQ_MAX_EXECUTION_AGE_SEC || '1200', 10
 const SSH_TARGET = process.env.DLQ_SSH_TARGET || 'edclipse@169.58.74.10';
 
 function sleepSync(ms) {
+  if (process.env.MOCK_WAIT_FAIL === '1') {
+    return false;
+  }
   try {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+    if (typeof SharedArrayBuffer !== 'function' || typeof Atomics !== 'object' || typeof Atomics.wait !== 'function') {
+      return false;
+    }
+    const sab = new SharedArrayBuffer(4);
+    const int32 = new Int32Array(sab);
+    const res = Atomics.wait(int32, 0, 0, ms);
+    return res === 'timed-out' || res === 'ok';
   } catch {
-    const start = Date.now();
-    while (Date.now() - start < ms) { /* busy wait fallback */ }
+    return false;
   }
 }
 
@@ -69,6 +77,17 @@ const COMPLETION_MARKERS = [
 
 // 2. Helper for executing shell/system commands
 function runCmd(cmd, args, options = {}) {
+  if (typeof global.__mockRunCmd === 'function') {
+    const mockRes = global.__mockRunCmd(cmd, args, options);
+    if (mockRes !== undefined) {
+      return {
+        status: mockRes.status !== undefined ? mockRes.status : 0,
+        stdout: mockRes.stdout ? mockRes.stdout.trim() : '',
+        stderr: mockRes.stderr ? mockRes.stderr.trim() : '',
+        error: mockRes.error || null
+      };
+    }
+  }
   const res = spawnSync(cmd, args, { encoding: 'utf-8', timeout: 15000, ...options });
   return {
     status: res.status,
@@ -592,35 +611,6 @@ function checkContainerCleanup() {
       };
     }
 
-    if (rawStatus === 'removing') {
-      const reprobeStatus = process.env.MOCK_REPROBE_STATUS || 'clean';
-      if (reprobeStatus === 'clean') {
-        return {
-          dimension: 'CONTAINER_CLEANUP',
-          passed: true,
-          residualCount: 0,
-          inFlight: false,
-          details: 'Worker container completed teardown during verification (transient removing state verified clean)'
-        };
-      }
-      if (reprobeStatus === 'stuck') {
-        return {
-          dimension: 'CONTAINER_CLEANUP',
-          passed: false,
-          residualCount: 1,
-          containerStatus: 'removing',
-          details: "1 worker container genuinely stuck in 'removing' state after grace period; failing closed"
-        };
-      }
-      return {
-        dimension: 'CONTAINER_CLEANUP',
-        passed: false,
-        residualCount: 1,
-        containerStatus: reprobeStatus,
-        details: `1 stopped/dead residual worker container detected (status: ${reprobeStatus}); failing closed`
-      };
-    }
-
     if (!isRunning) {
       return {
         dimension: 'CONTAINER_CLEANUP',
@@ -737,26 +727,156 @@ function checkContainerCleanup() {
   // To avoid false-positive alerts on sub-second teardowns without masking genuinely stuck containers,
   // we perform a bounded re-inspection after a brief grace period (1500ms).
   if (containerStatus === 'removing') {
-    const sysProps = getSystemdServiceProperties();
-    // Bounded re-inspection after grace period
-    sleepSync(1500);
+    // 1. Safe bounded wait mechanism: bounded pause, fail closed if wait mechanism fails or is unavailable
+    if (!sleepSync(1500)) {
+      return {
+        dimension: 'CONTAINER_CLEANUP',
+        passed: false,
+        residualCount: 1,
+        containerName,
+        containerStatus: 'removing',
+        details: 'Failed to safely execute bounded pause for container teardown re-inspection (safe wait mechanism unavailable); failing closed'
+      };
+    }
+
+    // 2. Perform re-probe inspect
     const reprobeRes = runCmd(cmd, inspectArgs);
 
-    // If container no longer exists or inspect fails with 'No such container', removal completed cleanly
-    if (reprobeRes.status !== 0 || !reprobeRes.stdout || (reprobeRes.stderr && (reprobeRes.stderr.includes('No such') || reprobeRes.stderr.includes('not found')))) {
+    // 3. Transport, execution, or spawn errors MUST fail closed
+    if (reprobeRes.error) {
+      return {
+        dimension: 'CONTAINER_CLEANUP',
+        passed: false,
+        residualCount: 1,
+        containerName,
+        containerStatus: 'removing',
+        details: `Re-inspection command execution failed: ${reprobeRes.error.message || 'spawn error'}; failing closed`
+      };
+    }
+
+    if (reprobeRes.status === 255) {
+      return {
+        dimension: 'CONTAINER_CLEANUP',
+        passed: false,
+        residualCount: 1,
+        containerName,
+        containerStatus: 'removing',
+        details: `SSH transport failure during container teardown re-probe (status 255): ${reprobeRes.stderr || 'connection error'}; failing closed`
+      };
+    }
+
+    const reprobeStderr = (reprobeRes.stderr || '').toLowerCase();
+
+    // Check for SSH transport errors in stderr
+    if (reprobeStderr.includes('connection refused') ||
+        reprobeStderr.includes('could not resolve hostname') ||
+        reprobeStderr.includes('permission denied (publickey') ||
+        reprobeStderr.includes('host key verification failed') ||
+        reprobeStderr.includes('connection timed out')) {
+      return {
+        dimension: 'CONTAINER_CLEANUP',
+        passed: false,
+        residualCount: 1,
+        containerName,
+        containerStatus: 'removing',
+        details: `SSH transport error during container teardown re-probe: ${reprobeRes.stderr}; failing closed`
+      };
+    }
+
+    // Check for Docker daemon errors in stderr
+    if (reprobeStderr.includes('cannot connect to the docker daemon') ||
+        reprobeStderr.includes('is the docker daemon running') ||
+        reprobeStderr.includes('docker.sock') ||
+        reprobeStderr.includes('daemon is not running')) {
+      return {
+        dimension: 'CONTAINER_CLEANUP',
+        passed: false,
+        residualCount: 1,
+        containerName,
+        containerStatus: 'removing',
+        details: `Docker daemon unavailable during container teardown re-probe: ${reprobeRes.stderr}; failing closed`
+      };
+    }
+
+    // 4. Handle nonzero exit code: check for UNAMBIGUOUS "No such container" / "No such object"
+    if (reprobeRes.status !== 0) {
+      const isNoSuchContainer = /no such (container|object)/i.test(reprobeRes.stderr);
+
+      if (!isNoSuchContainer) {
+        // Unexpected nonzero exit code or ambiguous error MUST fail closed
+        return {
+          dimension: 'CONTAINER_CLEANUP',
+          passed: false,
+          residualCount: 1,
+          containerName,
+          containerStatus: 'unknown',
+          details: `Unexpected docker inspect failure during teardown re-probe (status ${reprobeRes.status}): ${reprobeRes.stderr || 'empty or ambiguous response'}; failing closed`
+        };
+      }
+
+      // Unambiguous "No such container" result: explicitly verify container disappearance via list command
+      const relistRes = runCmd(cmd, listArgs);
+      if (relistRes.status !== 0 || relistRes.error) {
+        return {
+          dimension: 'CONTAINER_CLEANUP',
+          passed: false,
+          residualCount: 1,
+          containerName,
+          containerStatus: 'unknown',
+          details: `Failed to confirm container disappearance via docker ps (status ${relistRes.status}): ${relistRes.stderr || relistRes.error?.message || 'command error'}; failing closed`
+        };
+      }
+
+      const activeContainers = relistRes.stdout ? relistRes.stdout.split('\n').map(s => s.trim()).filter(Boolean) : [];
+      if (activeContainers.length > 0) {
+        return {
+          dimension: 'CONTAINER_CLEANUP',
+          passed: false,
+          residualCount: activeContainers.length,
+          containerName,
+          details: `${activeContainers.length} worker container(s) still present after teardown re-probe; failing closed`
+        };
+      }
+
+      // Explicitly verified container disappearance: PASS
       return {
         dimension: 'CONTAINER_CLEANUP',
         passed: true,
         residualCount: 0,
         inFlight: false,
         containerName,
-        details: `Worker container ${containerName} completed teardown during verification (transient removing state verified clean)`
+        details: `Worker container ${containerName} completed teardown during verification (confirmed container disappearance)`
+      };
+    }
+
+    // 5. If status === 0, inspect output MUST be non-empty and well-formed
+    if (!reprobeRes.stdout || reprobeRes.stdout.trim() === '') {
+      return {
+        dimension: 'CONTAINER_CLEANUP',
+        passed: false,
+        residualCount: 1,
+        containerName,
+        containerStatus: 'unknown',
+        details: 'Empty inspect output during container teardown re-probe; failing closed'
       };
     }
 
     const reprobeParts = reprobeRes.stdout.trim().split('|');
-    const reprobeStatus = reprobeParts[0] || 'unknown';
+    if (reprobeParts.length < 2) {
+      return {
+        dimension: 'CONTAINER_CLEANUP',
+        passed: false,
+        residualCount: 1,
+        containerName,
+        containerStatus: 'unknown',
+        details: `Malformed inspect output during container teardown re-probe: '${reprobeRes.stdout.trim()}'; failing closed`
+      };
+    }
 
+    const reprobeStatus = reprobeParts[0] || 'unknown';
+    const reprobeRunning = reprobeParts[1] === 'true';
+
+    // 6. Persistent 'removing' state fails closed
     if (reprobeStatus === 'removing') {
       return {
         dimension: 'CONTAINER_CLEANUP',
@@ -765,6 +885,18 @@ function checkContainerCleanup() {
         containerName,
         containerStatus: 'removing',
         details: `1 worker container genuinely stuck in 'removing' state after grace period (${containerName}); failing closed`
+      };
+    }
+
+    // 7. Transition to 'exited', 'dead', 'created', or other unrunning states fails closed
+    if (!reprobeRunning || reprobeStatus === 'exited' || reprobeStatus === 'dead' || reprobeStatus === 'created') {
+      return {
+        dimension: 'CONTAINER_CLEANUP',
+        passed: false,
+        residualCount: 1,
+        containerName,
+        containerStatus: reprobeStatus,
+        details: `1 stopped/dead residual worker container detected after grace period (status: ${reprobeStatus}); failing closed`
       };
     }
 
@@ -1163,5 +1295,7 @@ module.exports = {
   checkFinancialIntegrity,
   getSystemdServiceProperties,
   getProjectDir,
-  getLogFile
+  getLogFile,
+  sleepSync,
+  runCmd
 };
