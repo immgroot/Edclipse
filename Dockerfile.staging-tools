@@ -19,6 +19,9 @@ RUN addgroup --system --gid 1002 stagingtools && \
 COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml* package-lock.json* ./
 COPY prisma ./prisma/
 
+# Append _edclipse_environment_marker model to schema.prisma so Prisma db push recognizes the SEC-07 marker table
+RUN printf '\nmodel edclipse_environment_marker {\n  marker_key     String    @id @db.VarChar(64)\n  environment    String    @db.VarChar(32)\n  database_name  String    @db.VarChar(64)\n  initialized_at DateTime? @default(now()) @db.Timestamptz(6)\n  initialized_by String    @db.VarChar(64)\n\n  @@map("_edclipse_environment_marker")\n}\n' >> prisma/schema.prisma
+
 # Install dependencies deterministically (including Prisma CLI and pg driver)
 RUN if [ -f pnpm-lock.yaml ]; then \
       corepack enable && pnpm install --no-frozen-lockfile; \
