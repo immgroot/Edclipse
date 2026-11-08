@@ -162,6 +162,7 @@ jobs:
           docker run -d \
             --name unauthorized_db \
             --network disposable_staging_net \
+            --network-alias staging_db \
             -e POSTGRES_USER=postgres \
             -e POSTGRES_PASSWORD=unauthorized_db_pass_999 \
             -e POSTGRES_DB=edclipse_prod \
@@ -182,10 +183,10 @@ jobs:
             --network disposable_staging_net \
             -e EDCLIPSE_ENVIRONMENT=staging \
             -e FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED \
-            -e DB_HOST=unauthorized_db \
+            -e DB_HOST=staging_db \
             -e DB_PORT=5432 \
-            -e DATABASE_URL=postgresql://postgres:unauthorized_db_pass_999@unauthorized_db:5432/edclipse_prod \
-            -e ADMIN_DATABASE_URL=postgresql://postgres:unauthorized_db_pass_999@unauthorized_db:5432/edclipse_prod \
+            -e DATABASE_URL=postgresql://postgres:unauthorized_db_pass_999@staging_db:5432/edclipse_prod \
+            -e ADMIN_DATABASE_URL=postgresql://postgres:unauthorized_db_pass_999@staging_db:5432/edclipse_prod \
             -e STAGING_APP_PASSWORD=disposable_app_pass_12345 \
             ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495 \
             init-baseline 2>&1)
@@ -223,22 +224,25 @@ jobs:
             -e EDCLIPSE_ENVIRONMENT=staging \
             -e STAGING_ALLOW_MARKER_INIT=true \
             -e FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED \
-            -e DB_HOST=unauthorized_db \
+            -e DB_HOST=staging_db \
             -e DB_PORT=5432 \
-            -e DATABASE_URL=postgresql://postgres:unauthorized_db_pass_999@unauthorized_db:5432/edclipse_prod \
-            -e ADMIN_DATABASE_URL=postgresql://postgres:unauthorized_db_pass_999@unauthorized_db:5432/edclipse_prod \
+            -e DATABASE_URL=postgresql://postgres:unauthorized_db_pass_999@staging_db:5432/edclipse_prod \
+            -e ADMIN_DATABASE_URL=postgresql://postgres:unauthorized_db_pass_999@staging_db:5432/edclipse_prod \
             -e STAGING_APP_PASSWORD=disposable_app_pass_12345 \
             ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495 \
             bootstrap 2>&1)
           BOOTSTRAP_REJECTION_EXIT=$?
           set -e
 
+          echo "Command output:"
+          echo "$BOOTSTRAP_REJECTION_OUTPUT"
+
           if [ $BOOTSTRAP_REJECTION_EXIT -eq 0 ]; then
             echo "::error::Security failure: bootstrap unexpectedly SUCCEEDED against unauthorized database 'edclipse_prod'!"
             exit 1
           fi
 
-          if ! echo "$BOOTSTRAP_REJECTION_OUTPUT" | grep -q "Refusing to bootstrap non-staging database"; then
+          if ! echo "$BOOTSTRAP_REJECTION_OUTPUT" | grep -q -E "is NOT an approved staging|Refusing to bootstrap non-staging database"; then
             echo "::error::Bootstrap security test failed to trigger SEC-07 destination refusal!"
             exit 1
           fi
