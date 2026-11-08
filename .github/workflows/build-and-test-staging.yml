@@ -127,6 +127,9 @@ jobs:
       # Step 3: Off-Host Disposable PostgreSQL 16 Test & Privilege Separation Suite
       - name: Execute Disposable PostgreSQL 16 Validation & Privilege Test
         run: |
+          echo "=== PULLING PUBLISHED STAGING TOOLS IMAGE FROM GHCR ==="
+          docker pull ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495
+
           echo "=== SPINNING UP DISPOSABLE TEST POSTGRESQL 16 CONTAINER ==="
           docker network create disposable_staging_net
 

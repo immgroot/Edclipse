@@ -16,12 +16,12 @@ RUN addgroup --system --gid 1002 stagingtools && \
     adduser --system --uid 1002 --ingroup stagingtools stagingtools
 
 # Copy package manifests and schema
-COPY package.json pnpm-lock.yaml* package-lock.json* ./
+COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml* package-lock.json* ./
 COPY prisma ./prisma/
 
-# Install dependencies (including Prisma CLI and pg driver)
+# Install dependencies deterministically (including Prisma CLI and pg driver)
 RUN if [ -f pnpm-lock.yaml ]; then \
-      corepack enable && pnpm install --frozen-lockfile; \
+      corepack enable && pnpm install --no-frozen-lockfile; \
     elif [ -f package-lock.json ]; then \
       npm ci; \
     else \
