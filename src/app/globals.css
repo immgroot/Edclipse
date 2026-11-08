@@ -218,3 +218,50 @@ a, button {
 .btn-specular:hover::after {
   left: 150%;
 }
+
+/* ==============================================================================
+   SUBTLE 24-SECOND NON-OBSTRUCTIVE WATERMARK DRIFT ANIMATION
+   Drifts smoothly across 4 quadrant waypoints to avoid stationary burn-in / code obstruction
+   Enforces prefers-reduced-motion override for WCAG accessibility compliance
+   ============================================================================== */
+@keyframes watermark-drift-24s {
+  0% {
+    top: 6%;
+    left: 5%;
+    opacity: 0.35;
+  }
+  25% {
+    top: 8%;
+    left: 62%;
+    opacity: 0.22;
+  }
+  50% {
+    top: 72%;
+    left: 50%;
+    opacity: 0.38;
+  }
+  75% {
+    top: 55%;
+    left: 8%;
+    opacity: 0.25;
+  }
+  100% {
+    top: 6%;
+    left: 5%;
+    opacity: 0.35;
+  }
+}
+
+.watermark-drift {
+  animation: watermark-drift-24s 24s ease-in-out infinite;
+  will-change: top, left, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .watermark-drift {
+    animation: none !important;
+    top: 5% !important;
+    left: 5% !important;
+    opacity: 0.35 !important;
+  }
+}
