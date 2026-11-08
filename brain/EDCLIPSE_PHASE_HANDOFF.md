@@ -3969,3 +3969,85 @@ Staging configurations were authored and staged: `docker-compose.staging.yml`, `
    - VPS purchasing, DNS modifications, staging deployments, and production changes remain strictly locked.
    - Contabo VPS `169.58.74.10` untouched, running `v1.28.1` in healthy soak mode.
    - DEC-031 Sponsored Quests deferred.
+
+---
+
+## 108. Staging Artifact Verification, Runbook Corrections & Scoped PR Preparation (Directive 76A)
+
+### Handover State & Objective
+Under Founder Directive 76A, local audit, targeted staging artifact corrections, offline configuration testing, and scoped staging-infrastructure PR preparation were executed under strict Master Rules 17 and 18 governance.
+
+All staging artifacts were audited on disk and verified. The rollback procedure was hardened from a generic restart to an explicit, immutable rollback mechanism (`docker-compose.staging.rollback.yml` and `scripts/rollback_staging.sh`) utilizing exact image digests and container ID assertions. The strict numeric timestamp seeker suite was corrected to test an 8-vector battery (valid integers `124` and `0`, rejected decimal `124.5`, negatives, strings, ceiling overflows, and duration clamping), passing 100% locally. The offline validation battery (`scripts/validate_staging_offline.cjs`) passed across all 5 dimensions.
+
+### Key Handover Outcomes
+1. **Artifact Verification Matrix**: All 9 staging configuration files, scripts, and runbooks verified on disk; non-secret template whitelisted via `!.env.staging.template` in `.gitignore`.
+2. **Hardened Rollback Mechanism**: Dedicated rollback compose override and automated script pinning baseline image digest, verifying container image ID, polling health, and measuring duration without pre-assumed figures.
+3. **8-Vector Timestamp Seeker Verified**: Complete test suite executed locally via `tsx`, confirming strict rejection of `?t=124.5`.
+4. **Offline Validation Battery**: 100% Green across Compose, Caddy, Env Template, Seeder, and Watchdog.
+5. **Provider Sizing & Pricing**: Confirmed Hetzner Cloud CX33 at €8.99/mo (€0 setup fee, ~€0.013/hr, maximum initial cost €8.99).
+6. **Scoped PR Prepared**: Branch `feat/staging-infrastructure-and-rehearsal-runbook` prepared with approved non-secret files and documentation. PR merge locked pending separate Founder authorization.
+7. **Strict Master Rule 18 Boundaries**: Zero VPS purchases, zero DNS mutations, zero staging deployments, zero production operations.
+
+---
+
+## 109. PR #56 Staging Infrastructure Security Remediation & Final Merge Readiness (Directive 76B)
+
+### Handover State & Objective
+Under Founder Directive 76B, targeted security remediations (SEC-01 through SEC-04), independent review validation, monotonic timer accounting, and living documentation updates were executed on branch `feat/staging-infrastructure-and-rehearsal-runbook` for PR #56 under strict Master Rules 17 and 18 governance.
+
+All 4 security issues identified in Directive 76B were remediated and verified locally:
+1. Rollback digest verification implemented via immutable `sha256:[a-f0-9]{64}` Docker Image IDs, with pre-check in daemon cache and post-check on running container image ID.
+2. Mutable fallback tags removed; missing baseline artifacts fail closed; rollback compose override enforces mandatory image parameter.
+3. Seeder hardened with 6-layer positive staging identity verification; 12/12 negative and positive vectors tested and passing.
+4. Compose environment handling unified with `env_file` on `staging_db` and mandatory `--env-file .env.staging` flag on all CLI commands.
+5. Monotonic wall-clock timer implemented for rollback 45-second timeout with millisecond-precision measurement.
+6. Offline validator updated to dynamically probe binaries and report `NOT EXECUTED` for missing host tools with exact Linux commands.
+
+### Key Handover Outcomes
+1. **Target PR:** [PR #56](https://github.com/immgroot/Edclipse/pull/56) on `immgroot/Edclipse`.
+2. **Local Regression Suite:** 12/12 seeder safety tests, 30/30 learner space UI tests, and 0 TypeScript errors.
+3. **Master Rule 18 Boundaries:** PR #56 merge, VPS purchasing, staging deployment, and production mutations remain strictly LOCKED pending Founder Directive 77.
+4. **Live Production Status:** Contabo host `169.58.74.10` running `v1.28.1` in healthy soak mode.
+
+---
+
+## 110. PR #56 Final Database Identity Hardening (SEC-05) & Rollback Consistency (SEC-06) (Directive 76C)
+
+### Handover State & Objective
+Under Founder Directive 76C, final database identity hardening (SEC-05), rollback configuration consistency (SEC-06), standalone administrative bootstrap tooling, 21-vector seeder safety tests, 8-vector rollback safety tests, and living documentation updates were executed on branch `feat/staging-infrastructure-and-rehearsal-runbook` for PR #56 under strict Master Rules 17 and 18 governance.
+
+All requirements for SEC-05 and SEC-06 were remediated and verified locally:
+1. Automatic marker creation removed from `scripts/seed_staging_data.cjs`; marker table must exist before seeding; fails closed on missing, malformed, or contradictory markers; zero DDL from seeder.
+2. Standalone administrative bootstrap script authored (`scripts/init_staging_db_marker.cjs`) requiring deliberate `STAGING_ALLOW_MARKER_INIT=true` authorization flag.
+3. Rollback script hardened with unified Compose command (`COMPOSE_BASE_CMD`) ensuring deployment, health check, and database compatibility checks run inside the baseline container environment.
+4. Comprehensive test suites passing with 100% Green: 21 seeder safety vectors, 8 rollback safety vectors, 30 learner space UI tests, and 0 TypeScript errors.
+
+### Key Handover Outcomes
+1. **Target PR:** [PR #56](https://github.com/immgroot/Edclipse/pull/56) on `immgroot/Edclipse`.
+2. **Local Regression Suite:** 21/21 seeder safety tests, 8/8 rollback safety tests, 30/30 learner space UI tests, and 0 TypeScript errors.
+3. **Master Rule 18 Boundaries:** PR #56 merge, VPS purchasing, staging deployment, and production mutations remain strictly LOCKED pending Founder Directive 77.
+4. **Live Production Status:** Contabo host `169.58.74.10` running `v1.28.1` in healthy soak mode.
+
+---
+
+## 111. PR #56 Final Bootstrap Trust Verification (SEC-07), Privilege Isolation & Controlled PR Merge (Directive 77)
+
+### Handover State & Objective
+Under Founder Directive 77, administrative bootstrap trust hardening (SEC-07), database marker consistency and no-silent-repair enforcement, database privilege isolation, comprehensive test suites, independent fallback security review, conditional PR #56 merge execution, staging VPS provisioning approval package preparation, and living documentation updates were completed under strict Master Rules 17 and 18 governance.
+
+All requirements for SEC-07 and Directive 77 were fulfilled and verified:
+1. **Administrative Bootstrap Trust Boundary (SEC-07 Part A)**: `scripts/init_staging_db_marker.cjs` strictly requires `FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH='DIRECTIVE_77_APPROVED'` (or `STAGING_FOUNDER_BOOTSTRAP_APPROVED='true'`), queries live server destination properties (`SELECT current_database(), current_user, inet_server_addr()::text, inet_server_port()`), trips an interlock and halts immediately if server matches production host `169.58.74.10`, and requires an authentic 32+ character `STAGING_INFRASTRUCTURE_ATTESTATION_TOKEN` for any localhost loopback connection.
+2. **Marker Consistency & No Silent Repair (Part B)**: Both seeder and bootstrap utilize shared `validateCanonicalMarker`. Valid canonical markers (`system_environment = 'staging'`, `database_name = currentDb`) are verified idempotently. Malformed, non-staging, or contradictory markers trigger immediate fail-closed termination with zero silent repair and zero overwrites.
+3. **Database Privilege Isolation (Part C)**: Identity marker table is owned by administrative role (`edclipse_staging_admin`). All privileges revoked from `PUBLIC`. The application/seeder runtime role (`edclipse_staging_user`) is granted strictly `SELECT` only; engine-level permissions deny `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, and `DROP`.
+4. **Comprehensive Test Batteries (100% Green)**:
+   - `test_bootstrap_safety.cjs`: 15 / 15 PASS.
+   - `test_seeder_safety.cjs`: 22 / 22 PASS.
+   - `test_database_privilege_isolation.cjs`: 11 / 11 PASS.
+   - `test_rollback_safety.cjs`: 8 / 8 PASS.
+   - `test_batch_3_learner_space_ui.ts`: 30 / 30 PASS.
+   - `validate_staging_offline.cjs`: 100% Executable Checks PASS.
+   - TypeScript `tsc --noEmit`: 0 static errors.
+5. **Conditional PR #56 Merge**: Merged into `main` via squash-free merge commit under explicit Directive 77 authorization.
+6. **Release Candidate Status**: Frozen release candidate `v1.29.0-rc.1` (`803c4956e30efb86e0d0246a6d72c27d6a28a1a8`) remains untouched.
+7. **Staging VPS Provisioning Approval Package Prepared**: Ready for Founder Directive 78 (Hetzner CX33 specification, firewall rules, DNS records, credentials matrix, and 10-workstream rehearsal plan).
+8. **Master Rule 18 Boundaries**: Zero VPS purchases, zero DNS mutations, zero staging deployments, zero production mutations. Contabo production VPS `169.58.74.10` running `v1.28.1` in healthy soak mode. DEC-031 Sponsored Quests strictly remain DEFERRED.

@@ -1,0 +1,59 @@
+# ==============================================================================
+# EDCLIPSE — DEDICATED STAGING CADDY CONFIGURATION
+# Hostname: staging.edclipse.com
+# Automatic HTTPS via Let's Encrypt / ZeroSSL with modern security headers
+# Governance: Master Rules 17 & 18 (Strict Staging Isolation)
+# ==============================================================================
+
+{
+    admin off
+    email admin@edclipse.com
+}
+
+# Dedicated Staging Domain: staging.edclipse.com
+staging.edclipse.com {
+    # 1. Reverse Proxy to Next.js Staging Container
+    reverse_proxy staging_web:3000 {
+        # Real client IP forwarding
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+
+        # WebSocket support
+        header_up Connection {>Connection}
+        header_up Upgrade {>Upgrade}
+
+        # Staging indicator header for clear diagnostic traceability
+        header_down X-Environment "staging"
+
+        # Buffer & streaming timeouts
+        transport http {
+            response_header_timeout 60s
+            read_timeout 60s
+        }
+    }
+
+    # 2. Modern Compression
+    encode zstd gzip
+
+    # 3. Security Headers
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        X-Robots-Tag "noindex, nofollow, noarchive"
+        -Server
+    }
+
+    # 4. Isolated Staging Access & Error Logging
+    log {
+        output file /var/log/caddy/staging_access.log {
+            roll_size 25mb
+            roll_keep 3
+            roll_keep_for 7d
+        }
+        format json
+    }
+}

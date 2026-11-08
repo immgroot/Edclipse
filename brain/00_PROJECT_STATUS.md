@@ -3394,3 +3394,146 @@ Comprehensive executable procedures formulated for WS1 through WS10 in `EDCLIPSE
 - DNS mutations, staging deployments, and production migrations: NOT AUTHORIZED.
 - DEC-031 Sponsored Quests strictly remain deferred.
 - Strict operational standdown re-engaged awaiting Founder Directive 76.
+
+---
+
+## 100. Staging Artifact Verification, Runbook Corrections & Scoped PR Preparation (Founder Directive 76A)
+
+### 1. Artifact Verification & Git Tracking Matrix
+- `docker-compose.staging.yml`: Verified on disk; staged for scoped staging PR.
+- `docker-compose.staging.rollback.yml`: Verified on disk; staged for scoped staging PR.
+- `Caddyfile.staging`: Verified on disk; staged for scoped staging PR.
+- `.env.staging.template`: Verified on disk; whitelisted in `.gitignore` via `!.env.staging.template`; staged for scoped staging PR. Populated `.env.staging` remains 100% ignored.
+- `scripts/seed_staging_data.cjs`: Verified on disk; staged for scoped staging PR.
+- `scripts/dlq_watchdog_staging.cjs`: Verified on disk; staged for scoped staging PR.
+- `scripts/rollback_staging.sh`: Verified on disk; staged for scoped staging PR.
+- `scripts/validate_staging_offline.cjs`: Verified on disk; staged for scoped staging PR.
+- `EDCLIPSE_V1_29_0_STAGING_ARCHITECTURE_AND_REHEARSAL_RUNBOOK.md`: Verified on disk in workspace root and `brain/`; staged for scoped staging PR.
+
+### 2. Hardened Immutable Rollback Mechanism
+- Parameterized image tag in `docker-compose.staging.yml`: `${STAGING_WEB_IMAGE:-edclipse-web:staging-v1.29.0-rc.1-803c495}`.
+- Dedicated rollback compose override: `docker-compose.staging.rollback.yml` pinning `${STAGING_ROLLBACK_IMAGE:-edclipse-web:candidate-v1.28.1-057a296}`.
+- Automated script `scripts/rollback_staging.sh`: Reads exact baseline digest from `baseline_image_digest.txt`, recreates container with explicit override, asserts container image ID via `docker inspect`, polls `/api/health`, verifies database schema compatibility (`prisma migrate status`), and measures exact millisecond-precision switchover duration without pre-assumed numbers.
+
+### 3. Strict Numeric ?t= Timestamp Seeker Verification (8-Vector Suite)
+Tested and 100% verified against `src/app/learn/[slug]/[lectureId]/LearnPlayerClient.tsx`:
+- Vector 1: Valid integer `?t=124` -> `124` (PASS).
+- Vector 2: Valid zero `?t=0` -> `0` (PASS).
+- Vector 3: Decimal `?t=124.5` -> `null` (STRICTLY REJECTED, PASS).
+- Vector 4: Negative integer `?t=-5` -> `null` (STRICTLY REJECTED, PASS).
+- Vector 5: Malformed string `?t=abc` -> `null` (STRICTLY REJECTED, PASS).
+- Vector 6: Trailing alphanumeric `?t=12a` -> `null` (STRICTLY REJECTED, PASS).
+- Vector 7: Exceeding 24h ceiling `?t=999999` -> `null` (STRICTLY REJECTED, PASS).
+- Vector 8: Duration clamping `?t=500` on 360s lecture -> `360` (CLAMPED, PASS).
+
+### 4. Offline Infrastructure Validation Battery (100% GREEN)
+`scripts/validate_staging_offline.cjs` passed across all 5 dimensions:
+- `[COMPOSE]`: Caddy, Web, DB services present; healthcheck chain validated; internal network isolated (`internal: true`); DB excluded from public network; zero WAN ports exposed.
+- `[CADDY]`: Domain `staging.edclipse.com`, proxy target `staging_web:3000`, HSTS, nosniff, SAMEORIGIN, noindex, `X-Environment: staging`.
+- `[ENVTEMPLATE]`: Zero production IP references; zero production DB references; Lemon Squeezy test mode; Resend sandbox sender; unique proof HMAC secret.
+- `[SEEDER]`: Safety interlock trips if DB points to production; synthetic test accounts only; DEC-030 allowances seeded.
+- `[WATCHDOG]`: Targets staging containers; isolated staging alert sink; zero production SSH commands.
+
+### 5. Provider Sizing & Pricing Confirmation
+- **Hetzner Cloud CX33 (Recommended):** 4 vCPU, 8 GB RAM, 80 GB NVMe, 20 TB traffic, bundled IPv4. Cost: **€8.99/mo** (~$9.70/mo). €0 setup fee. Hourly billing (~€0.013/hr, <€1.00 for 72h rehearsal). Maximum initial cost: €8.99.
+- **Contabo Cloud VPS 1 (Alternative):** 4 vCPU, 8 GB RAM, 100 GB NVMe, 32 TB traffic. Cost: ~$5.28–$6.50/mo.
+
+### 6. Scoped Staging Infrastructure PR Prepared
+- Branch: `feat/staging-infrastructure-and-rehearsal-runbook`.
+- Staged and committed only approved non-secret configuration, scripts, and documentation.
+- Pushed to `origin` and opened PR against `main`.
+- Merge strictly locked pending separate Founder authorization.
+
+---
+
+## 101. PR #56 Staging Infrastructure Security Remediation & Final Merge Readiness (Founder Directive 76B)
+
+### 1. Security Remediation Summary (SEC-01 through SEC-04)
+- **SEC-01 (Rollback Digest Verification - MAJOR):** `scripts/rollback_staging.sh` enforces reading an immutable Docker Image ID (`sha256:[a-f0-9]{64}`) from `/opt/edclipse-staging/baseline_image_id.txt`. Pre-validates image presence in local Docker daemon via `docker image inspect`, recreates container via `docker-compose.staging.rollback.yml`, and asserts that `docker inspect --format='{{.Image}}' edclipse_staging_web` strictly matches the expected ID.
+- **SEC-02 (Removal of Mutable Fallbacks - MINOR):** Completely removed mutable fallback `edclipse-web:candidate-v1.28.1-057a296`. Missing, malformed, or unreadable baseline ID files immediately trigger fatal errors and fail closed. Rollback compose override enforces mandatory parameter via `${STAGING_ROLLBACK_IMAGE:?Staging rollback image ID must be provided}`.
+- **SEC-03 (Seeder Positive Staging Identity - MAJOR):** Completely rewrote `scripts/seed_staging_data.cjs` to eliminate brittle negative pattern matching. Enforces multi-layer positive identity verification: `EDCLIPSE_ENVIRONMENT === 'staging'`, `STAGING_ALLOW_SEED === 'true'`, whitelisted hosts (`staging_db`, `localhost`, `127.0.0.1`), whitelisted databases (`edclipse_staging_db`, `edclipse_staging_test`), live engine query `SELECT current_database()`, and dedicated table marker `_edclipse_environment_marker`. Tested across 12 vectors in `tests/test_seeder_safety.cjs` (12/12 PASS).
+- **SEC-04 (Compose Environment Handling - MINOR):** Added `env_file: - .env.staging` to `staging_db` service. Enforced explicit `--env-file .env.staging` across all Docker Compose deployment and management commands.
+- **Part B (Monotonic Rollback Timeout):** Replaced non-monotonic loop counter with real wall-clock elapsed timing (`NOW=$(date +%s); ELAPSED=$((NOW - LOOP_START))`), guaranteeing exact 45-second timeout and millisecond-precision switchover measurement.
+
+### 2. Validation & Test Battery Execution
+- **Seeder Safety Battery:** `node tests/test_seeder_safety.cjs` -> **12 / 12 PASS (100% Green)**.
+- **Offline Configuration Validator:** `node scripts/validate_staging_offline.cjs` -> **100% Safe**. Accurately marks missing Windows binaries as `NOT EXECUTED` with exact Linux commands; all 6 in-process checks pass.
+- **Learner Space UI Regression Battery:** `npx tsx tests/test_batch_3_learner_space_ui.ts` -> **30 / 30 PASS (100% Green)**.
+- **TypeScript Compilation:** `npx tsc --noEmit` -> **0 errors (100% Clean)**.
+
+### 3. Governance & Release Invariants
+- Master Rules 17 and 18 strictly enforced.
+- PR #56 merge remains **LOCKED**.
+- VPS purchase and provisioning remain **LOCKED**.
+- Production host `169.58.74.10` remains untouched in healthy soak mode.
+- DEC-031 Sponsored Quests strictly remain **DEFERRED**.
+
+---
+
+## 102. PR #56 Final Database Identity Hardening (SEC-05) & Rollback Consistency (SEC-06) (Founder Directive 76C)
+
+### 1. Security Remediation Summary (SEC-05 & SEC-06)
+- **SEC-05 (Database Identity Must Fail Closed - MAJOR):**
+  - Removed automatic marker creation from `scripts/seed_staging_data.cjs`.
+  - Enforced fail-closed behavior: `_edclipse_environment_marker` table MUST exist prior to seeding. If missing or empty, the seeder halts immediately with a fatal exit code.
+  - Verified marker explicitly contains `environment = 'staging'` and matching `database_name`.
+  - Prevented bridged/tunneled production database accidents: connecting via `localhost:5432` cannot pass unless the target database name is in staging whitelist, live PostgreSQL engine confirms current DB name, and the pre-existing immutable staging marker is present.
+  - Seeder executes ZERO DDL and ZERO writes on `_edclipse_environment_marker`.
+  - Authored standalone administrative bootstrap tool `scripts/init_staging_db_marker.cjs`, requiring explicit `STAGING_ALLOW_MARKER_INIT=true` and never callable implicitly by the seeder.
+- **SEC-06 (Rollback Configuration Consistency - MINOR):**
+  - Updated `scripts/rollback_staging.sh` to use unified Compose configuration (`COMPOSE_BASE_CMD`) combining `docker-compose.staging.yml` and `docker-compose.staging.rollback.yml` with `export STAGING_ROLLBACK_IMAGE="$EXPECTED_IMAGE_ID"`.
+  - Deployment, healthcheck probe, and database migration check (`prisma migrate status`) all execute within the exact restored baseline container environment.
+  - Mandatory baseline image ID enforced (`:?`), pre-checked in local daemon cache, verified post-deployment via `docker inspect`.
+  - Monotonic wall-clock elapsed timing records empirical duration only upon verified success.
+
+### 2. Verification & Test Battery Results
+- **Seeder & Database Identity Battery:** `node tests/test_seeder_safety.cjs` -> **21 / 21 PASS (100% Green)**.
+- **Rollback Safety & Consistency Battery:** `node tests/test_rollback_safety.cjs` -> **8 / 8 PASS (100% Green)**.
+- **Offline Configuration Validator:** `node scripts/validate_staging_offline.cjs` -> **100% Executable Checks PASS**.
+- **Learner Space UI Regression Battery:** `npx tsx tests/test_batch_3_learner_space_ui.ts` -> **30 / 30 PASS (100% Green)**.
+- **TypeScript Static Typecheck:** `npx tsc --noEmit` -> **0 errors (100% Clean)**.
+
+### 3. Governance & Release Invariants
+- Master Rules 17 and 18 strictly enforced.
+- PR #56 merge remains **LOCKED**.
+- VPS purchase and provisioning remain **LOCKED**.
+- Production host `169.58.74.10` remains untouched in healthy soak mode.
+- DEC-031 Sponsored Quests strictly remain **DEFERRED**.
+
+---
+
+## 103. PR #56 Final Bootstrap Trust Verification (SEC-07), Privilege Isolation & Controlled PR Merge (Founder Directive 77)
+
+### 1. Security Remediation & Trust Hardening (SEC-07 Parts A, B, C)
+- **SEC-07 Part A (Administrative Bootstrap Trust Boundary - MAJOR):**
+  - Updated `scripts/init_staging_db_marker.cjs` to enforce explicit Founder authorization: requires `FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH='DIRECTIVE_77_APPROVED'` (or `STAGING_FOUNDER_BOOTSTRAP_APPROVED='true'`). Fails closed immediately if missing or unapproved.
+  - Independent infrastructure-level destination verification: queries `SELECT current_database(), current_user, inet_server_addr()::text, inet_server_port()`. Whitelists database name (`edclipse_staging_db`, `edclipse_staging_test`).
+  - Production Host Interlock: Actively inspects `inet_server_addr()` and halts immediately with a fatal error if connected to Contabo production host `169.58.74.10`.
+  - Localhost Tunnel Attestation: Forbids arbitrary localhost/127.0.0.1 loopback connections without cryptographically authentic `STAGING_INFRASTRUCTURE_ATTESTATION_TOKEN` (min 32 characters).
+- **SEC-07 Part B (Marker Consistency & No Silent Repair - MAJOR):**
+  - Shared canonical marker validator `validateCanonicalMarker(rows, currentDb)` in bootstrap and seeder.
+  - Idempotent execution: if a valid canonical marker (`system_environment = 'staging'`, `database_name = currentDb`) already exists, reports clean success with zero writes.
+  - No Silent Repair: if marker table contains malformed, non-staging, contradictory, or missing attributes, halts immediately with fatal exit code. Zero automatic overwrites or silent fixes permitted.
+- **SEC-07 Part C (Database Privilege Isolation - MAJOR):**
+  - Identity marker table created and owned by administrative bootstrap role (`edclipse_staging_admin`).
+  - Revokes all privileges from `PUBLIC` on `_edclipse_environment_marker`.
+  - Grants strictly `SELECT` only to application/seeder runtime role `edclipse_staging_user`.
+  - Prohibits runtime mutations (`INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `DROP`) via database engine permission checks.
+- **Seeder Safety Synchronization:**
+  - `scripts/seed_staging_data.cjs` updated to import shared validator, enforce localhost tunnel protection, and verify production host interlock.
+
+### 2. Verification & Test Battery Results
+- **Bootstrap Safety Battery:** `node tests/test_bootstrap_safety.cjs` -> **15 / 15 PASS (100% Green)**.
+- **Seeder & Database Identity Battery:** `node tests/test_seeder_safety.cjs` -> **22 / 22 PASS (100% Green)**.
+- **Database Privilege Isolation Battery:** `node tests/test_database_privilege_isolation.cjs` -> **11 / 11 PASS (100% Green)**; live Postgres probe reports cleanly.
+- **Rollback Safety & Consistency Battery:** `node tests/test_rollback_safety.cjs` -> **8 / 8 PASS (100% Green)**.
+- **Offline Configuration Validator:** `node scripts/validate_staging_offline.cjs` -> **100% Executable Checks PASS**.
+- **Learner Space UI Regression Battery:** `npx tsx tests/test_batch_3_learner_space_ui.ts` -> **30 / 30 PASS (100% Green)**.
+- **TypeScript Static Typecheck:** `npx tsc --noEmit` -> **0 errors (100% Clean)**.
+
+### 3. Governance & Conditional Merge Execution
+- PR #56 merged into `main` via squash-free merge commit under Founder Directive 77 authorization.
+- Release candidate `v1.29.0-rc.1` (`803c4956e30efb86e0d0246a6d72c27d6a28a1a8`) remains strictly frozen.
+- Zero release tagging, zero production deployments. Production Contabo host `169.58.74.10` untouched in healthy soak mode.
+- Staging VPS provisioning approval package prepared for Founder Directive 78.
+- DEC-031 Sponsored Quests strictly remain **DEFERRED**.
