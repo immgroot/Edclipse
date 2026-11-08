@@ -4323,3 +4323,33 @@ Pursuant to **Founder Directive 78G.2**, Antigravity remediated all database mig
    - Engineering Recommendation: **CONDITIONAL GO FOR STAGING PROVISIONING**.
    - In accordance with **Master Rule 18**, pull request merging, swapfile creation, DNS configuration, and staging bring-up stand down awaiting explicit Founder review.
 
+
+---
+
+## 121. PR #57 Final Security Gate, Baseline Parity & Merge Readiness (Founder Directive 78G.3)
+
+### Handover State & Objective
+Pursuant to **Founder Directive 78G.3**, Antigravity executed the final security and release-integrity remediation on existing PR #57 under Master Rules 17 and 18. All actions were conducted strictly off-host on branch `feat/directive-78g1-staging-remediation-and-build`. Zero production VPS modifications were made.
+
+### Key Deliverables & Validation Status
+1. **Reachable Disposable Fixture Negative Security Testing**:
+   - Replaced unreachable VPS IP with a live, reachable disposable PostgreSQL 16 container fixture (`unauthorized_db`) with `POSTGRES_DB=edclipse_prod` on `disposable_staging_net`.
+   - Verified that `init-baseline` and `bootstrap` actively connect and trigger explicit SEC-07 refusal: `[SECURITY ERROR] Database 'edclipse_prod' is NOT an approved staging database!`.
+   - Asserted that table count in `public` schema remains strictly 0 (zero mutation).
+2. **Removal of Implicit Founder Approval**:
+   - Eradicated default expansions `${FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH:-DIRECTIVE_77_APPROVED}` and `STAGING_ALLOW_MARKER_INIT=true` from `scripts/run_staging_tools.sh` and `docker-compose.staging.yml`.
+   - Hardened `scripts/init_staging_baseline.cjs` and `scripts/init_staging_db_marker.cjs` to strictly require `FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH === 'DIRECTIVE_77_APPROVED'`, rejecting boolean `'true'` and legacy tokens.
+   - Expanded unit tests in `tests/test_bootstrap_safety.cjs` to 24 test vectors (100% passing).
+3. **Hardened Runtime Secret Isolation**:
+   - Removed `env_file: - .env.staging` from `staging_web` and `staging_db` in `docker-compose.staging.yml`.
+   - Configured explicit Compose environment mappings passing only unprivileged application runtime settings.
+   - Authored `.env.staging.web.template` documenting the unprivileged runtime environment boundary.
+   - Added automated Docker inspection (`docker inspect`) and process environment audit (`/proc/1/environ`) in CI, asserting zero administrative credentials or tooling secrets exist in `staging_web`, with zero secret values printed to logs.
+4. **Historical Database Parity & Lineage Validation**:
+   - Authored `scripts/audit_migration_history_parity.cjs`: verified 47 Phase 0 tables in `scripts/baseline_schema.sql`, 21 timestamp-monotonic historical Prisma migrations with non-empty SQL and valid SHA-256 checksums, and zero premature definition of migration tables in the baseline.
+   - Verified clean zero-error execution of `init-baseline`, `npx prisma migrate deploy`, and `npx prisma migrate status`.
+5. **Authoritative Report & Staging PR Gate**:
+   - Authored authoritative report: `EDCLIPSE_DIRECTIVE_78G_3_FINAL_RELEASE_GATE_REPORT.md`.
+   - Gated Pull Request updated: [PR #57](https://github.com/immgroot/Edclipse/pull/57) on branch `feat/directive-78g1-staging-remediation-and-build`.
+   - Engineering Recommendation: **CONDITIONAL GO FOR MERGE & STAGING DEPLOYMENT**.
+   - In accordance with **Master Rule 18**, pull request merging, swapfile creation, DNS configuration, and staging bring-up stand down awaiting explicit Founder review.

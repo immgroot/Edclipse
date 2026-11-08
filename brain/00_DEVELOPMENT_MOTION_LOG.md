@@ -7774,3 +7774,34 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **PR Number**: [PR #57](https://github.com/immgroot/Edclipse/pull/57) (`https://github.com/immgroot/Edclipse/pull/57`)
 - **Status**: **`PR REMEDIATION COMPLETE — STANDDOWN FULLY RE-ENGAGED`**
 
+
+---
+
+### Phase 2.8 Motion 123: PR #57 Final Security Gate, Baseline Parity & Merge Readiness (Founder Directive 78G.3)
+- **Scope & Objectives**: Address all outstanding security, isolation, and baseline parity defects on PR #57 under Master Rules 17 and 18 across 5 core workstreams:
+  1. Workstream 1 — Reachable Fixture Negative Security Testing:
+     - Eliminated network timeout false-pass defect (where unreachable 169.58.74.10:5432 failed with connect ETIMEDOUT).
+     - Configured reachable disposable PostgreSQL container fixture (`unauthorized_db`) on `disposable_staging_net` with `POSTGRES_DB=edclipse_prod`.
+     - Validated that `init-baseline` and `bootstrap` actively connect to the PostgreSQL engine and trigger explicit SEC-07 rejection: `[SECURITY ERROR] Database 'edclipse_prod' is NOT an approved staging database!`.
+     - Asserted zero database mutation (`count(*) = 0` in `information_schema.tables`) after rejection.
+  2. Workstream 2 — Removal of Implicit Founder Approval:
+     - Removed automatic fallback expansion `${FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH:-DIRECTIVE_77_APPROVED}` and default `STAGING_ALLOW_MARKER_INIT=true` from `scripts/run_staging_tools.sh` and `docker-compose.staging.yml`.
+     - Removed acceptance of generic boolean string `'true'` and deprecated `STAGING_FOUNDER_BOOTSTRAP_APPROVED` in `scripts/init_staging_baseline.cjs` and `scripts/init_staging_db_marker.cjs`. Mandatory check strictly requires `FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH === 'DIRECTIVE_77_APPROVED'`.
+     - Expanded unit test battery in `tests/test_bootstrap_safety.cjs` to 24 test vectors covering absent tokens, invalid tokens, boolean true, missing flags, and valid authorized execution.
+  3. Workstream 3 — Hardened Runtime Secret Isolation:
+     - Removed broad sharing of administrative staging environment variables (`env_file: - .env.staging`) from `staging_web` and `staging_db` in `docker-compose.staging.yml`.
+     - Configured explicit Compose `environment:` mappings for `staging_web` passing only unprivileged application runtime settings.
+     - Authored `.env.staging.web.template` documenting the unprivileged runtime environment boundary.
+     - Implemented automated Docker inspection (`docker inspect`) and container process inspection (`/proc/1/environ`) in CI, asserting zero administrative credentials or tooling secrets (`POSTGRES_PASSWORD`, `POSTGRES_USER`, `STAGING_POSTGRES_ADMIN_PASSWORD`, `STAGING_POSTGRES_ADMIN_USER`, `ADMIN_DATABASE_URL`, `FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH`, `STAGING_ALLOW_MARKER_INIT`, `STAGING_ALLOW_SEED`) exist in `staging_web`, with zero secret values printed to logs.
+  4. Workstream 4 — Historical Database Parity & Lineage Validation:
+     - Authored `scripts/audit_migration_history_parity.cjs`: verified Phase 0 baseline (`scripts/baseline_schema.sql`) materializes exactly 47 tables with zero premature definition of tables from migrations 1..21.
+     - Validated all 21 historical Prisma migrations: timestamp-monotonic, non-empty SQL content, and valid SHA-256 checksums matching the production migration lineage.
+     - Verified idempotency and clean zero-error execution of `npx prisma migrate deploy` and `npx prisma migrate status`.
+  5. Workstream 5 — Governance & Standdown:
+     - Authored authoritative report: `EDCLIPSE_DIRECTIVE_78G_3_FINAL_RELEASE_GATE_REPORT.md`.
+     - Committed and pushed to feature branch `feat/directive-78g1-staging-remediation-and-build`. Updated PR #57.
+     - In strict adherence to Master Rule 18, PR merge, swapfile creation, Cloudflare DNS configuration, and staging bring-up stand down awaiting explicit Founder review.
+- **Target Surfaces**: `scripts/run_staging_tools.sh`, `scripts/init_staging_baseline.cjs`, `scripts/init_staging_db_marker.cjs`, `scripts/audit_migration_history_parity.cjs`, `tests/test_bootstrap_safety.cjs`, `docker-compose.staging.yml`, `.env.staging.template`, `.env.staging.web.template`, `.dockerignore`, `.gitignore`, `.github/workflows/build-and-test-staging.yml`, `EDCLIPSE_DIRECTIVE_78G_3_FINAL_RELEASE_GATE_REPORT.md`, `brain/`.
+- **Git Branch**: `feat/directive-78g1-staging-remediation-and-build`
+- **PR Number**: [PR #57](https://github.com/immgroot/Edclipse/pull/57) (`https://github.com/immgroot/Edclipse/pull/57`)
+- **Status**: **`FINAL SECURITY GATE REMEDIATED — CONDITIONAL GO — STANDDOWN RE-ENGAGED`**

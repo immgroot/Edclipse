@@ -43,8 +43,9 @@ function validateBootstrapPreflight(dbUrl, env = process.env) {
   }
 
   // 3. Explicit Founder Authorization Token Check (Master Rule 18 Invariant)
-  const founderAuth = env.FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH || env.STAGING_FOUNDER_BOOTSTRAP_APPROVED;
-  if (!founderAuth || (founderAuth !== 'DIRECTIVE_77_APPROVED' && founderAuth !== 'true')) {
+  // Rejects missing tokens, invalid tokens, boolean 'true', and unapproved execution contexts.
+  const founderAuth = env.FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH;
+  if (!founderAuth || founderAuth !== 'DIRECTIVE_77_APPROVED') {
     throw new Error(
       `[CRITICAL SECURITY REFUSAL] Founder bootstrap approval token missing or invalid! ` +
       `First-time database marker bootstrap requires explicit Founder authorization under Master Rule 18. ` +

@@ -1,4 +1,4 @@
-name: Build, Test & Publish Staging Docker Stack (Directive 78G.2)
+name: Build, Test & Publish Staging Docker Stack (Directive 78G.3)
 
 on:
   workflow_dispatch:
@@ -10,16 +10,19 @@ on:
       - ".github/workflows/build-and-test-staging.yml"
       - ".dockerignore"
       - ".env.staging.template"
+      - ".env.staging.web.template"
       - "Dockerfile.staging-tools"
       - "docker-compose.staging.yml"
       - "Caddyfile.staging"
       - "scripts/baseline_schema.sql"
+      - "scripts/audit_migration_history_parity.cjs"
       - "scripts/init_staging_baseline.cjs"
       - "scripts/run_staging_tools.sh"
       - "scripts/setup_staging_database_roles.cjs"
       - "scripts/test_staging_privilege_separation.cjs"
       - "scripts/init_staging_db_marker.cjs"
       - "scripts/seed_staging_data.cjs"
+      - "tests/test_bootstrap_safety.cjs"
 
 permissions:
   contents: read
@@ -59,7 +62,7 @@ jobs:
         run: |
           echo "Auditing workspaces for secret leaks and credentials..."
           cd tooling-repo
-          for secret_file in .env .env.local .env.production .env.staging; do
+          for secret_file in .env .env.local .env.production .env.staging .env.staging.web; do
             if [ -f "$secret_file" ]; then
               echo "::error::Uncommitted secret file $secret_file detected in workspace!"
               exit 1
@@ -85,6 +88,16 @@ jobs:
           fi
 
           echo "[VERIFIED] Automated secret audit passed 100% clean."
+
+      - name: Validate Historical Database & Migration Lineage Parity
+        run: |
+          echo "Auditing historical Prisma migrations (1..21) and Phase 0 baseline schema parity..."
+          cd tooling-repo
+          node scripts/audit_migration_history_parity.cjs
+          node tests/test_bootstrap_safety.cjs
+          node tests/test_rollback_safety.cjs
+          node tests/test_seeder_safety.cjs
+          echo "[VERIFIED] Preflight parity and safety suites completed cleanly."
 
       - name: Set Lowercase Repository Owner
         run: |
@@ -138,9 +151,179 @@ jobs:
           echo "=== PULLING PUBLISHED STAGING TOOLS IMAGE FROM GHCR ==="
           docker pull ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495
 
-          echo "=== SPINNING UP DISPOSABLE TEST POSTGRESQL 16 CONTAINER ==="
+          echo "=== CREATING DISPOSABLE DOCKER INTERNAL NETWORK ==="
           docker network create disposable_staging_net
 
+          # ============================================================================
+          # WORKSTREAM 1: REACHABLE UNAUTHORIZED DESTINATION REJECTION FIXTURE
+          # Tests SEC-07 interlock when destination PostgreSQL server is fully reachable
+          # ============================================================================
+          echo "=== SPINNING UP REACHABLE UNAUTHORIZED POSTGRESQL FIXTURE (edclipse_prod) ==="
+          docker run -d \
+            --name unauthorized_db \
+            --network disposable_staging_net \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD=unauthorized_db_pass_999 \
+            -e POSTGRES_DB=edclipse_prod \
+            postgres:16-alpine
+
+          echo "Awaiting reachable unauthorized fixture readiness..."
+          for i in $(seq 1 30); do
+            if docker exec unauthorized_db pg_isready -U postgres -d edclipse_prod >/dev/null 2>&1; then
+              echo "[OK] Unauthorized destination fixture ready on attempt $i."
+              break
+            fi
+            sleep 1
+          done
+
+          echo "=== NEGATIVE SECURITY TEST 1: REJECTION OF REACHABLE NON-STAGING DATABASE (init-baseline) ==="
+          set +e
+          REJECTION_OUTPUT=$(docker run --rm \
+            --network disposable_staging_net \
+            -e EDCLIPSE_ENVIRONMENT=staging \
+            -e FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED \
+            -e DB_HOST=unauthorized_db \
+            -e DB_PORT=5432 \
+            -e DATABASE_URL=postgresql://postgres:unauthorized_db_pass_999@unauthorized_db:5432/edclipse_prod \
+            -e ADMIN_DATABASE_URL=postgresql://postgres:unauthorized_db_pass_999@unauthorized_db:5432/edclipse_prod \
+            -e STAGING_APP_PASSWORD=disposable_app_pass_12345 \
+            ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495 \
+            init-baseline 2>&1)
+          REJECTION_EXIT=$?
+          set -e
+
+          echo "Command output:"
+          echo "$REJECTION_OUTPUT"
+
+          if [ $REJECTION_EXIT -eq 0 ]; then
+            echo "::error::Security failure: init-baseline unexpectedly SUCCEEDED against unauthorized database 'edclipse_prod'!"
+            exit 1
+          fi
+
+          EXPECTED_ERR="[SECURITY ERROR] Database 'edclipse_prod' is NOT an approved staging database!"
+          if ! echo "$REJECTION_OUTPUT" | grep -Fq "$EXPECTED_ERR"; then
+            echo "::error::Security test failed to trigger exact SEC-07 interlock! Expected: '$EXPECTED_ERR'"
+            exit 1
+          fi
+          echo "[PASS] Reachable unauthorized database connected and rejected by SEC-07 before any mutation."
+
+          # Assert zero database writes (table count strictly 0 in unauthorized fixture)
+          TABLE_COUNT=$(docker exec unauthorized_db psql -U postgres -d edclipse_prod -t -A -c "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';")
+          echo "Public table count in unauthorized fixture: $TABLE_COUNT"
+          if [ "$TABLE_COUNT" != "0" ]; then
+            echo "::error::Security violation: unauthorized database suffered mutation! Table count: $TABLE_COUNT"
+            exit 1
+          fi
+          echo "[PASS] Zero mutation verified: public table count is strictly 0."
+
+          echo "=== NEGATIVE SECURITY TEST 2: REJECTION OF REACHABLE NON-STAGING DATABASE (bootstrap) ==="
+          set +e
+          BOOTSTRAP_REJECTION_OUTPUT=$(docker run --rm \
+            --network disposable_staging_net \
+            -e EDCLIPSE_ENVIRONMENT=staging \
+            -e STAGING_ALLOW_MARKER_INIT=true \
+            -e FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED \
+            -e DB_HOST=unauthorized_db \
+            -e DB_PORT=5432 \
+            -e DATABASE_URL=postgresql://postgres:unauthorized_db_pass_999@unauthorized_db:5432/edclipse_prod \
+            -e ADMIN_DATABASE_URL=postgresql://postgres:unauthorized_db_pass_999@unauthorized_db:5432/edclipse_prod \
+            -e STAGING_APP_PASSWORD=disposable_app_pass_12345 \
+            ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495 \
+            bootstrap 2>&1)
+          BOOTSTRAP_REJECTION_EXIT=$?
+          set -e
+
+          if [ $BOOTSTRAP_REJECTION_EXIT -eq 0 ]; then
+            echo "::error::Security failure: bootstrap unexpectedly SUCCEEDED against unauthorized database 'edclipse_prod'!"
+            exit 1
+          fi
+
+          if ! echo "$BOOTSTRAP_REJECTION_OUTPUT" | grep -q "Refusing to bootstrap non-staging database"; then
+            echo "::error::Bootstrap security test failed to trigger SEC-07 destination refusal!"
+            exit 1
+          fi
+          echo "[PASS] Marker bootstrap connected and rejected unauthorized database 'edclipse_prod' before marker creation."
+
+          TABLE_COUNT_POST=$(docker exec unauthorized_db psql -U postgres -d edclipse_prod -t -A -c "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';")
+          if [ "$TABLE_COUNT_POST" != "0" ]; then
+            echo "::error::Security violation: unauthorized database suffered mutation after bootstrap attempt! Count: $TABLE_COUNT_POST"
+            exit 1
+          fi
+          echo "[PASS] Zero mutation verified after bootstrap attempt: public table count remains strictly 0."
+
+          # Clean up unauthorized fixture
+          docker rm -f unauthorized_db
+
+          # ============================================================================
+          # WORKSTREAM 2: NEGATIVE TESTS FOR EXPLICIT FOUNDER APPROVAL ENFORCEMENT
+          # ============================================================================
+          echo "=== NEGATIVE SECURITY TEST 3: REJECTION OF MISSING FOUNDER APPROVAL TOKEN ==="
+          set +e
+          NO_AUTH_OUT=$(docker run --rm \
+            -e EDCLIPSE_ENVIRONMENT=staging \
+            -e DB_HOST=staging_db \
+            -e DB_PORT=5432 \
+            -e DATABASE_URL=postgresql://postgres:pass@staging_db:5432/edclipse_staging_test \
+            -e ADMIN_DATABASE_URL=postgresql://postgres:pass@staging_db:5432/edclipse_staging_test \
+            ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495 \
+            init-baseline 2>&1)
+          NO_AUTH_EXIT=$?
+          set -e
+
+          if [ $NO_AUTH_EXIT -eq 0 ]; then
+            echo "::error::Security failure: init-baseline succeeded without FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH!"
+            exit 1
+          fi
+          if ! echo "$NO_AUTH_OUT" | grep -Fq "FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH"; then
+            echo "::error::Expected FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH refusal message not found!"
+            exit 1
+          fi
+          echo "[PASS] Missing Founder approval token rejected fail-closed."
+
+          echo "=== NEGATIVE SECURITY TEST 4: REJECTION OF INVALID FOUNDER APPROVAL TOKEN ==="
+          set +e
+          BAD_AUTH_OUT=$(docker run --rm \
+            -e EDCLIPSE_ENVIRONMENT=staging \
+            -e FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=UNAUTHORIZED_RANDOM_TOKEN \
+            -e DB_HOST=staging_db \
+            -e DB_PORT=5432 \
+            -e DATABASE_URL=postgresql://postgres:pass@staging_db:5432/edclipse_staging_test \
+            -e ADMIN_DATABASE_URL=postgresql://postgres:pass@staging_db:5432/edclipse_staging_test \
+            ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495 \
+            init-baseline 2>&1)
+          BAD_AUTH_EXIT=$?
+          set -e
+
+          if [ $BAD_AUTH_EXIT -eq 0 ]; then
+            echo "::error::Security failure: init-baseline succeeded with invalid Founder token!"
+            exit 1
+          fi
+          echo "[PASS] Invalid Founder approval token rejected fail-closed."
+
+          echo "=== NEGATIVE SECURITY TEST 5: REJECTION OF MISSING STAGING_ALLOW_MARKER_INIT ==="
+          set +e
+          NO_MARKER_OUT=$(docker run --rm \
+            -e EDCLIPSE_ENVIRONMENT=staging \
+            -e FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED \
+            -e DB_HOST=staging_db \
+            -e DB_PORT=5432 \
+            -e DATABASE_URL=postgresql://postgres:pass@staging_db:5432/edclipse_staging_test \
+            -e ADMIN_DATABASE_URL=postgresql://postgres:pass@staging_db:5432/edclipse_staging_test \
+            ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495 \
+            bootstrap 2>&1)
+          NO_MARKER_EXIT=$?
+          set -e
+
+          if [ $NO_MARKER_EXIT -eq 0 ]; then
+            echo "::error::Security failure: bootstrap succeeded without STAGING_ALLOW_MARKER_INIT!"
+            exit 1
+          fi
+          echo "[PASS] Missing STAGING_ALLOW_MARKER_INIT rejected fail-closed."
+
+          # ============================================================================
+          # SPIN UP GENUINE DISPOSABLE TEST POSTGRESQL 16 CONTAINER
+          # ============================================================================
+          echo "=== SPINNING UP APPROVED DISPOSABLE TEST POSTGRESQL 16 CONTAINER ==="
           docker run -d \
             --name staging_db \
             --network disposable_staging_net \
@@ -150,25 +333,15 @@ jobs:
             postgres:16-alpine
 
           echo "Awaiting disposable PostgreSQL readiness..."
-          sleep 5
+          for i in $(seq 1 30); do
+            if docker exec staging_db pg_isready -U postgres -d edclipse_staging_test >/dev/null 2>&1; then
+              echo "[OK] Staging test database ready on attempt $i."
+              break
+            fi
+            sleep 1
+          done
 
-          echo "=== NEGATIVE SECURITY TEST: REJECTION OF UNAUTHORIZED PRODUCTION DESTINATION ==="
-          if docker run --rm \
-            --network disposable_staging_net \
-            -e EDCLIPSE_ENVIRONMENT=staging \
-            -e FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED \
-            -e DATABASE_URL=postgresql://postgres:pass@169.58.74.10:5432/edclipse_prod \
-            -e ADMIN_DATABASE_URL=postgresql://postgres:pass@169.58.74.10:5432/edclipse_prod \
-            -e STAGING_APP_PASSWORD=disposable_app_pass_12345 \
-            ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495 \
-            init-baseline; then
-              echo "::error::Unauthorized production destination was NOT rejected!"
-              exit 1
-          else
-              echo "[PASS] Unauthorized production destination rejected with fail-closed security error."
-          fi
-
-          echo "=== RUNNING STAGING TOOLS FULL PROVISION AGAINST DISPOSABLE CONTAINER ==="
+          echo "=== RUNNING STAGING TOOLS FULL PROVISION WITH EXPLICIT FOUNDER AUTHORIZATION ==="
           docker run --rm \
             --network disposable_staging_net \
             -e EDCLIPSE_ENVIRONMENT=staging \
@@ -185,7 +358,10 @@ jobs:
             ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495 \
             full-provision
 
-          echo "=== TESTING FROZEN WEB APPLICATION CONTAINER CONNECTIVITY (UNPRIVILEGED ROLE) ==="
+          # ============================================================================
+          # WORKSTREAM 3: AUDIT RUNTIME APPLICATION SECRET ISOLATION
+          # ============================================================================
+          echo "=== TESTING FROZEN WEB APPLICATION CONTAINER CONNECTIVITY (UNPRIVILEGED ROLE ONLY) ==="
           docker run -d \
             --name staging_web \
             --network disposable_staging_net \
@@ -193,11 +369,11 @@ jobs:
             -e NODE_ENV=production \
             -e EDCLIPSE_ENVIRONMENT=staging \
             -e PORT=3000 \
+            -e APP_URL=http://localhost:3000 \
             -e DATABASE_URL=postgresql://edclipse_staging_app:disposable_app_pass_12345@staging_db:5432/edclipse_staging_test?schema=public \
             -e SESSION_SECRET=ci_synthetic_session_secret_32_bytes_long_random \
             -e NEXTAUTH_SECRET=ci_synthetic_nextauth_secret_32_bytes_long_random \
             -e NEXTAUTH_URL=http://localhost:3000 \
-            -e APP_URL=http://localhost:3000 \
             ghcr.io/${{ env.REPO_OWNER }}/edclipse-web:staging-v1.29.0-rc.1-803c495
 
           echo "Awaiting web container readiness..."
@@ -213,6 +389,27 @@ jobs:
             sleep 1
           done
 
+          echo "=== AUDITING RUNTIME CONTAINER ENVIRONMENT FOR SECRET ISOLATION (ZERO VALUE PRINTING) ==="
+          WEB_INSPECT_ENV=$(docker inspect staging_web --format '{{range .Config.Env}}{{println .}}{{end}}' | cut -d= -f1)
+          FORBIDDEN_ADMIN_KEYS="POSTGRES_PASSWORD POSTGRES_USER STAGING_POSTGRES_ADMIN_PASSWORD STAGING_POSTGRES_ADMIN_USER ADMIN_DATABASE_URL FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH STAGING_ALLOW_MARKER_INIT STAGING_ALLOW_SEED"
+
+          for forbidden_key in $FORBIDDEN_ADMIN_KEYS; do
+            if echo "$WEB_INSPECT_ENV" | grep -w -q "$forbidden_key"; then
+              echo "::error::Security violation: Forbidden administrative key '$forbidden_key' detected in staging_web Config.Env!"
+              exit 1
+            fi
+          done
+          echo "[PASS] staging_web Config.Env verified: zero administrative credentials or tooling secrets present."
+
+          PROC_ENV_KEYS=$(docker exec staging_web sh -c "cat /proc/1/environ | tr '\0' '\n'" | cut -d= -f1)
+          for forbidden_key in $FORBIDDEN_ADMIN_KEYS; do
+            if echo "$PROC_ENV_KEYS" | grep -w -q "$forbidden_key"; then
+              echo "::error::Security violation: Forbidden administrative key '$forbidden_key' detected in staging_web /proc/1/environ!"
+              exit 1
+            fi
+          done
+          echo "[PASS] staging_web /proc/1/environ verified: zero administrative credentials or tooling secrets present."
+
           echo "=== CLEANING UP DISPOSABLE TEST INFRASTRUCTURE ==="
           docker stop staging_web || true
           docker rm staging_web || true
@@ -225,12 +422,30 @@ jobs:
         run: |
           cd tooling-repo
           cat << 'EOF' > .env.staging
+          STAGING_POSTGRES_ADMIN_USER=postgres
           STAGING_POSTGRES_ADMIN_PASSWORD=ci_mock_pass_123456789
+          STAGING_POSTGRES_DB=edclipse_staging_db
+          STAGING_APP_USER=edclipse_staging_app
           STAGING_APP_PASSWORD=ci_mock_app_pass_123456789
+          SESSION_SECRET=ci_mock_session_secret_64_bytes_hex_random_key_here
+          NEXTAUTH_SECRET=ci_mock_nextauth_secret_64_bytes_hex_random_key_here
           EOF
-          docker compose -f docker-compose.staging.yml --env-file .env.staging config
+
+          echo "Rendering docker compose config..."
+          COMPOSE_RENDER=$(docker compose -f docker-compose.staging.yml --env-file .env.staging config)
           rm -f .env.staging
+
           echo "[OK] Docker compose configuration rendered cleanly."
+
+          # Verify that staging_web in the rendered compose does NOT contain admin keys
+          FORBIDDEN_ADMIN_KEYS="STAGING_POSTGRES_ADMIN_PASSWORD ADMIN_DATABASE_URL"
+          for key in $FORBIDDEN_ADMIN_KEYS; do
+            if echo "$COMPOSE_RENDER" | grep -A 40 "container_name: edclipse_staging_web" | grep -w -q "$key"; then
+              echo "::error::Rendered compose contains forbidden key '$key' under edclipse_staging_web!"
+              exit 1
+            fi
+          done
+          echo "[PASS] Rendered compose verified: staging_web is completely isolated from admin keys."
 
       - name: Record and Output Immutable Build Receipt
         run: |

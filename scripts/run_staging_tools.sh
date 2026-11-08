@@ -40,48 +40,66 @@ wait_for_db() {
   exit 1
 }
 
+audit_parity() {
+  echo "[STEP 2] Auditing Historical Migration Lineage & Baseline Schema Parity..."
+  node scripts/audit_migration_history_parity.cjs
+  echo "[OK] Historical migration lineage and baseline parity verified."
+}
+
 init_baseline() {
-  echo "[STEP 2] Asserting Target & Initializing Phase 0 Baseline Schema..."
-  export FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH="${FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH:-DIRECTIVE_77_APPROVED}"
+  echo "[STEP 3] Asserting Target & Initializing Phase 0 Baseline Schema..."
+  if [ "${FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH:-}" != "DIRECTIVE_77_APPROVED" ]; then
+    echo "FATAL: Explicit FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED is required to initialize baseline schema." >&2
+    exit 1
+  fi
   node scripts/init_staging_baseline.cjs
   echo "[OK] Target verified and Phase 0 baseline schema materialized."
 }
 
 apply_migrations() {
-  echo "[STEP 3] Applying Historical Prisma Migrations (1..21)..."
+  echo "[STEP 4] Applying Historical Prisma Migrations (1..21)..."
   npx prisma migrate deploy
   echo "[OK] All 21 Prisma migrations deployed cleanly."
 }
 
 verify_migration_status() {
-  echo "[STEP 4] Verifying Prisma Migration Parity & Checksums..."
+  echo "[STEP 5] Verifying Prisma Migration Parity & Checksums..."
   npx prisma migrate status
   echo "[OK] Prisma migration status synchronized (0 pending, 0 failed)."
 }
 
 bootstrap_marker() {
-  echo "[STEP 5] Running SEC-07 Identity Marker Bootstrap..."
-  export STAGING_ALLOW_MARKER_INIT=true
-  export FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH="${FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH:-DIRECTIVE_77_APPROVED}"
+  echo "[STEP 6] Running SEC-07 Identity Marker Bootstrap..."
+  if [ "${STAGING_ALLOW_MARKER_INIT:-}" != "true" ]; then
+    echo "FATAL: Explicit STAGING_ALLOW_MARKER_INIT=true is required to bootstrap identity marker." >&2
+    exit 1
+  fi
+  if [ "${FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH:-}" != "DIRECTIVE_77_APPROVED" ]; then
+    echo "FATAL: Explicit FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED is required to bootstrap identity marker." >&2
+    exit 1
+  fi
   node scripts/init_staging_db_marker.cjs
   echo "[OK] Identity marker established and verified."
 }
 
 configure_privileges() {
-  echo "[STEP 6] Configuring Database Role Privilege Boundaries..."
+  echo "[STEP 7] Configuring Database Role Privilege Boundaries..."
   node scripts/setup_staging_database_roles.cjs
   echo "[OK] Database roles and privilege boundaries configured."
 }
 
 test_privileges() {
-  echo "[STEP 7] Executing Negative & Positive Privilege Separation Tests..."
+  echo "[STEP 8] Executing Negative & Positive Privilege Separation Tests..."
   node scripts/test_staging_privilege_separation.cjs
   echo "[OK] Privilege separation verified via empirical negative tests."
 }
 
 seed_data() {
-  echo "[STEP 8] Seeding Synthetic Data (Zero PII Invariant)..."
-  export STAGING_ALLOW_SEED=true
+  echo "[STEP 9] Seeding Synthetic Data (Zero PII Invariant)..."
+  if [ "${STAGING_ALLOW_SEED:-}" != "true" ]; then
+    echo "FATAL: Explicit STAGING_ALLOW_SEED=true is required to run synthetic data seeder." >&2
+    exit 1
+  fi
   node scripts/seed_staging_data.cjs
   echo "[OK] Synthetic staging data populated successfully."
 }
@@ -89,6 +107,9 @@ seed_data() {
 case "$CMD" in
   wait-db)
     wait_for_db
+    ;;
+  audit-parity)
+    audit_parity
     ;;
   init-baseline)
     init_baseline
@@ -113,6 +134,7 @@ case "$CMD" in
     ;;
   full-provision)
     wait_for_db
+    audit_parity
     init_baseline
     apply_migrations
     verify_migration_status
@@ -124,7 +146,7 @@ case "$CMD" in
     ;;
   *)
     echo "Unknown command: $CMD" >&2
-    echo "Usage: $0 {wait-db|init-baseline|migrate|status|bootstrap|setup-roles|test-privileges|seed|full-provision}" >&2
+    echo "Usage: $0 {wait-db|audit-parity|init-baseline|migrate|status|bootstrap|setup-roles|test-privileges|seed|full-provision}" >&2
     exit 1
     ;;
 esac

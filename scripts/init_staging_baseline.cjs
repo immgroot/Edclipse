@@ -13,23 +13,32 @@ const { Client } = require('pg');
 const APPROVED_STAGING_DB_NAMES = ['edclipse_staging_db', 'edclipse_staging_test'];
 const PRODUCTION_IP = '169.58.74.10';
 
-async function initStagingBaseline() {
-  console.log('=== EDCLIPSE STAGING BASELINE SCHEMA INITIALIZATION ===');
-
-  // 1. Preflight Invariants
-  if (process.env.EDCLIPSE_ENVIRONMENT !== 'staging') {
-    throw new Error(`[SECURITY ERROR] EDCLIPSE_ENVIRONMENT must be 'staging'. Got: '${process.env.EDCLIPSE_ENVIRONMENT || ''}'`);
+/**
+ * Validates preflight environment configuration and strict Founder authorization token.
+ * Rejects missing tokens, invalid tokens, boolean 'true', and unapproved execution contexts.
+ */
+function validateBaselinePreflight(env = process.env) {
+  if (env.EDCLIPSE_ENVIRONMENT !== 'staging') {
+    throw new Error(`[SECURITY ERROR] EDCLIPSE_ENVIRONMENT must be 'staging'. Got: '${env.EDCLIPSE_ENVIRONMENT || ''}'`);
   }
 
-  const founderAuth = process.env.FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH || process.env.STAGING_FOUNDER_BOOTSTRAP_APPROVED;
-  if (!founderAuth || (founderAuth !== 'DIRECTIVE_77_APPROVED' && founderAuth !== 'true')) {
-    throw new Error('[CRITICAL SECURITY ERROR] Founder authorization missing. Expected FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED');
+  const founderAuth = env.FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH;
+  if (!founderAuth || founderAuth !== 'DIRECTIVE_77_APPROVED') {
+    throw new Error('[CRITICAL SECURITY ERROR] Founder authorization missing or invalid. Expected FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED');
   }
 
-  const adminUrl = process.env.ADMIN_DATABASE_URL || process.env.DATABASE_URL;
+  const adminUrl = env.ADMIN_DATABASE_URL || env.DATABASE_URL;
   if (!adminUrl) {
     throw new Error('[SECURITY ERROR] ADMIN_DATABASE_URL or DATABASE_URL is required.');
   }
+
+  return { verified: true, adminUrl };
+}
+
+async function initStagingBaseline() {
+  console.log('=== EDCLIPSE STAGING BASELINE SCHEMA INITIALIZATION ===');
+
+  const { adminUrl } = validateBaselinePreflight(process.env);
 
   const client = new Client({ connectionString: adminUrl });
   await client.connect();
@@ -97,4 +106,9 @@ if (require.main === module) {
   });
 }
 
-module.exports = { initStagingBaseline };
+module.exports = {
+  initStagingBaseline,
+  validateBaselinePreflight,
+  APPROVED_STAGING_DB_NAMES,
+  PRODUCTION_IP
+};

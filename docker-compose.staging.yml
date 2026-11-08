@@ -3,11 +3,14 @@
 # Target Hostname: staging.edclipse.com
 # Project Namespace: edclipse-staging (Strictly isolated from 'edclipse' production stack)
 # Frozen Release Candidate: v1.29.0-rc.1 (Commit 803c4956e30efb86e0d0246a6d72c27d6a28a1a8)
-# Governance: Master Rules 17 & 18 (SEC-07 Interlock, Dual-Internal Network Isolation)
+# Governance: Master Rules 17 & 18 (SEC-07 Interlock, Dual-Internal Network Isolation,
+# Strict Unprivileged Runtime Secret Boundary - Directive 78G.3).
 # ==============================================================================
 
 services:
   # 1. Staging Next.js 15 Standalone Web Application
+  # Hardened isolation: env_file: .env.staging is REMOVED.
+  # The web application receives ZERO database admin credentials or tooling tokens.
   staging_web:
     image: ${STAGING_WEB_IMAGE:-ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.1-803c495}
     container_name: edclipse_staging_web
@@ -15,17 +18,47 @@ services:
     expose:
       - "3000"
     env_file:
-      - .env.staging
+      - path: .env.staging.web
+        required: false
     environment:
       - NODE_ENV=production
       - EDCLIPSE_ENVIRONMENT=staging
       - PORT=3000
+      - APP_URL=${APP_URL:-https://staging.edclipse.com}
+      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-https://staging.edclipse.com}
+      - NEXT_PUBLIC_APP_NAME=${NEXT_PUBLIC_APP_NAME:-EDCLIPSE (Staging)}
       # Connect strictly via unprivileged runtime role (edclipse_staging_app)
       - DATABASE_URL=postgresql://${STAGING_APP_USER:-edclipse_staging_app}:${STAGING_APP_PASSWORD}@staging_db:5432/${STAGING_POSTGRES_DB:-edclipse_staging_db}?schema=public
-      # Strip administrative credentials from web application runtime container
-      - POSTGRES_PASSWORD=
-      - STAGING_POSTGRES_ADMIN_PASSWORD=
-      - ADMIN_DATABASE_URL=
+      - SESSION_SECRET=${SESSION_SECRET}
+      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
+      - NEXTAUTH_URL=${NEXTAUTH_URL:-https://staging.edclipse.com}
+      - STUDENT_PASSCODE=${STUDENT_PASSCODE}
+      - STUDENT_PASSCODE_2=${STUDENT_PASSCODE_2}
+      - ADMIN_PASSCODE=${ADMIN_PASSCODE}
+      - PAYMENT_INTERNAL_PROOF_SECRET=${PAYMENT_INTERNAL_PROOF_SECRET}
+      - PAYMENT_PROOF_HMAC_SECRET=${PAYMENT_PROOF_HMAC_SECRET}
+      - BUNNY_STREAM_LIBRARY_ID=${BUNNY_STREAM_LIBRARY_ID:-}
+      - NEXT_PUBLIC_BUNNY_STREAM_LIBRARY_ID=${NEXT_PUBLIC_BUNNY_STREAM_LIBRARY_ID:-}
+      - BUNNY_STREAM_API_KEY=${BUNNY_STREAM_API_KEY:-}
+      - BUNNY_STREAM_READ_ONLY_API_KEY=${BUNNY_STREAM_READ_ONLY_API_KEY:-}
+      - BUNNY_STREAM_TOKEN_AUTH_KEY=${BUNNY_STREAM_TOKEN_AUTH_KEY:-}
+      - BUNNY_STREAM_SECURITY_KEY=${BUNNY_STREAM_SECURITY_KEY:-}
+      - BUNNY_STREAM_CDN_HOSTNAME=${BUNNY_STREAM_CDN_HOSTNAME:-}
+      - BUNNY_STREAM_WEBHOOK_SECRET=${BUNNY_STREAM_WEBHOOK_SECRET:-}
+      - BUNNY_STAGING_PREVIEW_GUID=${BUNNY_STAGING_PREVIEW_GUID:-}
+      - BUNNY_STAGING_PROTECTED_GUID=${BUNNY_STAGING_PROTECTED_GUID:-}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - RESEND_WEBHOOK_SECRET=${RESEND_WEBHOOK_SECRET:-}
+      - EMAIL_FROM=${EMAIL_FROM:-}
+      - SUPPORT_EMAIL=${SUPPORT_EMAIL:-}
+      - LEMON_SQUEEZY_TEST_MODE=${LEMON_SQUEEZY_TEST_MODE:-true}
+      - LEMON_SQUEEZY_STORE_ID=${LEMON_SQUEEZY_STORE_ID:-}
+      - LEMON_SQUEEZY_API_KEY=${LEMON_SQUEEZY_API_KEY:-}
+      - LEMON_SQUEEZY_WEBHOOK_SECRET=${LEMON_SQUEEZY_WEBHOOK_SECRET:-}
+      - MFA_ENCRYPTION_KEY=${MFA_ENCRYPTION_KEY:-}
+      - MFA_HMAC_SECRET=${MFA_HMAC_SECRET:-}
+      - DLQ_ALERT_WEBHOOK_URL=${DLQ_ALERT_WEBHOOK_URL:-}
+      - DLQ_ALERT_SINK_FILE=${DLQ_ALERT_SINK_FILE:-}
     depends_on:
       staging_db:
         condition: service_healthy
@@ -55,8 +88,6 @@ services:
     image: postgres:16-alpine
     container_name: edclipse_staging_postgres
     restart: unless-stopped
-    env_file:
-      - .env.staging
     environment:
       POSTGRES_USER: ${STAGING_POSTGRES_ADMIN_USER:-postgres}
       POSTGRES_PASSWORD: ${STAGING_POSTGRES_ADMIN_PASSWORD:?Staging DB admin password required}
@@ -114,7 +145,9 @@ services:
       - APP_DATABASE_URL=postgresql://${STAGING_APP_USER:-edclipse_staging_app}:${STAGING_APP_PASSWORD}@staging_db:5432/${STAGING_POSTGRES_DB:-edclipse_staging_db}?schema=public
       - STAGING_APP_USER=${STAGING_APP_USER:-edclipse_staging_app}
       - STAGING_APP_PASSWORD=${STAGING_APP_PASSWORD}
-      - FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED
+      - FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=${FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH:-}
+      - STAGING_ALLOW_MARKER_INIT=${STAGING_ALLOW_MARKER_INIT:-}
+      - STAGING_ALLOW_SEED=${STAGING_ALLOW_SEED:-}
     depends_on:
       staging_db:
         condition: service_healthy

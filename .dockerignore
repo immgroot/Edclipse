@@ -47,4 +47,5 @@ scripts/*
 !scripts/setup_staging_database_roles.cjs
 !scripts/test_staging_privilege_separation.cjs
 !scripts/seed_staging_data.cjs
+!scripts/audit_migration_history_parity.cjs
 !scripts/run_staging_tools.sh
