@@ -4138,3 +4138,27 @@ Under Founder Directive 78A.2, a conservative, controlled Docker build cache cle
 5. **Governance Standdown**:
    - Authored authoritative report: `EDCLIPSE_DIRECTIVE_78A2_CONSERVATIVE_CACHE_CLEANUP_REPORT.md`.
    - Master Rule 18 standdown strictly re-engaged. Awaiting Founder Directive 78B.
+
+
+---
+
+## 115. Local Staging Environment Preflight, Hardware Audit & Software Readiness Report (Founder Directive 78D)
+
+### Handover State & Objective
+Under Founder Directive 78D, a comprehensive read-only empirical audit of the Founder's Windows development workstation was completed to evaluate local environment readiness for reproducing the production stack under Master Rules 17 and 18.
+
+### Key Audit Findings
+1. **Workstation Hardware**: AMD Ryzen 9 9950X3D (16 physical cores, 32 logical threads), 32 GB RAM, >922 GB aggregate free storage. Superb compute and memory capacity.
+2. **Local Runtimes Operational**: Node.js `v24.21.0`, pnpm `11.19.0`, Prisma `6.19.3`, TypeScript `5.9.3`, and Playwright `1.64.1` with Chromium `chromium-1248` are fully functional and ready.
+3. **Ports Available**: Ports `3000`, `5432`, `80`, `443`, and `8080` are completely free on `127.0.0.1`.
+4. **Missing Prerequisites (Directive 78D Section 2)**:
+   - WSL2 is not installed.
+   - Docker Desktop / Docker Compose is not installed.
+5. **Frozen Candidate Verified**:
+   - Release candidate `v1.29.0-rc.1` commit `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` confirmed present in local git history. Application source code is 100% pure relative to `803c495`.
+6. **Architectural Pathways Formulated for Founder Decision**:
+   - **Path A (Docker Desktop + WSL2)**: Requires Founder to run `wsl.exe --install --no-distribution` as Administrator, reboot PC, install Docker Desktop, and proceed with containerized Compose stack.
+   - **Path B (Native Local Staging — Zero Reboot)**: Requires Founder or agent to install PostgreSQL 16 via winget, run Next.js standalone production server on localhost:3000, and execute all 10 workstreams immediately without rebooting.
+7. **Production Isolation & Standdown**:
+   - Contabo production VPS `169.58.74.10` running `v1.28.1` remains completely untouched in healthy soak mode.
+   - Master Rule 18 standdown re-engaged awaiting Founder decision.

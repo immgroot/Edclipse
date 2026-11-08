@@ -3649,3 +3649,43 @@ Tested and 100% verified against `src/app/learn/[slug]/[lectureId]/LearnPlayerCl
 - **Capacity Verdict**: Server disk constraint is fully resolved with **48 GiB free space (49% free headroom)**. No immediate further cleanup required.
 - **Staging Verdict**: Shared Contabo staging remains **NO-GO** due to Caddy port collision (80/443), zero swap memory, and SEC-07 interlock. Dedicated Hetzner CX33 VPS (< €0.15 rehearsal cost) remains the approved staging architecture.
 - **Master Rule 18**: Standdown re-engaged. Standing by for Founder Directive 78B.
+
+
+---
+
+## 107. Local Staging Environment Preflight, Hardware Audit & Software Readiness Report (Founder Directive 78D)
+
+### 1. Workstation Hardware & Compute Capacity
+- **CPU**: AMD Ryzen 9 9950X3D (16 physical cores, 32 logical processors). Massive compute capacity for local compilation, high-concurrency database workloads, and parallel browser testing.
+- **RAM**: 32.0 GB physical RAM (DDR5). Completely eliminates memory pressure and OOM hazards.
+- **Storage**: Over **922 GB aggregate free space** across drives (C: 632.41 GB free, D: 176.08 GB free, E: 113.99 GB free).
+- **OS**: Windows 10 Pro (Version 2009 / Build 19045 / 64-bit).
+
+### 2. Runtime & Dependency Status
+- Node.js: `v24.21.0` (Installed at `D:\Node.js`).
+- pnpm: `11.19.0` (Operational via `pnpm.cmd`).
+- Prisma CLI/Client: `6.19.3` (Operational).
+- TypeScript: `5.9.3` (Operational).
+- Playwright: `1.64.1` (Operational; Chromium `chromium-1248` and headless shell pre-cached in `%LOCALAPPDATA%\ms-playwright`).
+- Ports: `3000`, `5432`, `80`, `443`, and `8080` verified **100% free and unbound** on `127.0.0.1`.
+
+### 3. Missing Prerequisites Identified (Directive 78D Section 2)
+- **WSL2**: Not installed (`wsl -l -v` reports Windows Subsystem for Linux is not installed).
+- **Docker Desktop**: Not installed (`docker` CLI command unrecognized).
+- **Docker Compose**: Not installed (depends on Docker Desktop).
+
+### 4. Installation Requirements & Architectural Pathways
+- **Path A (Docker Desktop + WSL2 — Directive 78D Full Container Vision)**:
+  1. Open elevated Administrator PowerShell: `wsl.exe --install --no-distribution`.
+  2. Reboot Windows PC.
+  3. Install Docker Desktop via elevated PowerShell: `winget install Docker.DockerDesktop --accept-package-agreements --accept-source-agreements` (or official installer).
+  4. Launch Docker Desktop and verify `docker version` and `docker compose version`.
+- **Path B (Native Local Staging — Zero Reboot / Immediate Execution)**:
+  1. Install Windows PostgreSQL 16 via `winget install PostgreSQL.PostgreSQL.16` or run portable PostgreSQL.
+  2. Run Next.js standalone production server on `http://127.0.0.1:3000`.
+  3. Execute all 10 Workstreams and Playwright browser tests immediately without reboot.
+
+### 5. Frozen Candidate Verification & Governance
+- Target Release Candidate `v1.29.0-rc.1` commit `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` verified pure.
+- Live production Contabo host `169.58.74.10` running `v1.28.1` remains completely untouched in healthy soak mode.
+- Master Rule 18 standdown re-engaged awaiting Founder authorization on Path A vs. Path B.

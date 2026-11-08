@@ -7533,3 +7533,42 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Mainline HEAD Commit**: `73eb2ca`
 - **Status**: **CONSERVATIVE DOCKER BUILD CACHE CLEANUP SUCCESSFULLY EXECUTED — 30.59 GB BUILDKIT CACHE PRUNED — FILESYSTEM UTILIZATION DROPPED FROM 81% (77 GIB USED) TO 51% (49 GIB USED) — FREE SPACE EXPANDED FROM 20 GIB TO 48 GIB (+140%) — 549,783 INODES FREED — ZERO CONTAINER RESTARTS — ZERO DOWNTIME — 100% CONTINUOUS HTTP 200 OK — POSTGRESQL 16 99.97% HIT RATIO INTACT — ALL ROLLBACK IMAGES & BACKUPS PRESERVED — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 2.8 Motion 117: Local Staging Environment Preflight, Hardware Audit & Software Readiness Report (Founder Directive 78D)
+- **Scope & Objectives**: Fulfill Section 2 of Founder Directive 78D under explicit Founder authorization for read-only local hardware, operating system, network port, runtime, container engine, and release candidate integrity audit on Founder Windows development PC under Master Rules 17 and 18:
+  1. Empirical Hardware & Host Specifications:
+     - Processor (CPU): **AMD Ryzen 9 9950X3D (16 physical cores, 32 logical threads)**.
+     - Physical Memory (RAM): **32.0 GB physical RAM** (DDR5).
+     - Storage Capacity: 1.23 TB C: drive (**632.41 GB free**), 300 GB D: drive (**176.08 GB free**), 124 GB E: workspace drive (**113.99 GB free**) &rarr; Aggregate free space: **>922 GB**.
+     - Operating System: Windows 10 Pro (Version 2009 / Build 19045 / 64-bit).
+  2. Local Runtime & Framework Inspection:
+     - Node.js: `v24.21.0` (installed at `D:\Node.js`).
+     - pnpm: `11.19.0` (installed and operational via `pnpm.cmd`).
+     - Prisma: `6.19.3` (installed and operational).
+     - TypeScript: `5.9.3` (installed and operational).
+     - Playwright: `1.64.1` with Chromium `chromium-1248` and headless shell pre-installed in `%LOCALAPPDATA%\ms-playwright`.
+  3. Missing Software Identified (Section 2 Gating Rule):
+     - **WSL2**: Not installed (`wsl -l -v` returned uninstalled notice).
+     - **Docker Desktop**: Not installed (`docker` and `docker compose` CLI binaries absent).
+     - **Native PostgreSQL**: No background service running on port 5432.
+  4. Network Port Audit:
+     - Evaluated all proposed staging ports via `Get-NetTCPConnection`:
+     - Ports `3000`, `5432`, `80`, `443`, and `8080` are **100% free and unbound** on `127.0.0.1`.
+  5. Frozen Release Candidate Verification:
+     - Target Candidate: `v1.29.0-rc.1`.
+     - Target Commit SHA: `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` confirmed present in git history.
+     - Diff between `803c495` and `main` confirmed to consist exclusively of living docs, reports, and PR #56 staging scripts; zero application source code has changed. Candidate is 100% pure.
+  6. Architectural Options & Installation Requirements Formulated:
+     - **Path A (Full Docker Desktop + WSL2 Stack)**: Outlined exact setup sequence requiring elevated Administrator execution (`wsl --install --no-distribution`, `winget install Docker.DockerDesktop`, system reboot).
+     - **Path B (Native Local Staging Stack — Zero Reboot)**: Outlined alternative native execution using Windows PostgreSQL 16 + Next.js Standalone Production server for immediate testing without reboot.
+  7. Governance & Master Rule 18 Compliance:
+     - Authored authoritative report: `EDCLIPSE_DIRECTIVE_78D_LOCAL_STAGING_PREFLIGHT_AND_ENVIRONMENT_REPORT.md`.
+     - Production Contabo host `169.58.74.10` running `v1.28.1` remains completely untouched in healthy soak mode.
+     - Standdown strictly engaged awaiting Founder decision on Path A vs. Path B.
+- **Target Surfaces**: Local PC, `EDCLIPSE_DIRECTIVE_78D_LOCAL_STAGING_PREFLIGHT_AND_ENVIRONMENT_REPORT.md`, `brain/`.
+- **Git Branch**: `main`
+- **Mainline HEAD Commit**: `72de761`
+- **Status**: **LOCAL STAGING ENVIRONMENT PREFLIGHT & HARDWARE AUDIT COMPLETE — WORKSTATION PERFORMANCE EXCEPTIONAL (RYZEN 9 9950X3D 32-THREAD, 32GB RAM, 922GB FREE DISK) — RUNTIMES READY (NODE 24, PNPM 11, PLAYWRIGHT CHROMIUM 1248) — PORTS 3000/5432/80/443 UNBOUND — MISSING PREREQUISITES IDENTIFIED (WSL2 & DOCKER DESKTOP) — EXACT INSTALLATION REQUIREMENTS (PATH A) AND ZERO-REBOOT NATIVE ALTERNATIVE (PATH B) DOCUMENTED — MASTER RULE 18 STANDDOWN RE-ENGAGED AWAITING FOUNDER DIRECTION**
