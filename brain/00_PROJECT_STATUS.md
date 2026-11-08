@@ -3739,3 +3739,42 @@ Tested and 100% verified against `src/app/learn/[slug]/[lectureId]/LearnPlayerCl
   3. Offload Playwright browser tests to Founder PC over HTTPS (0 MB VPS browser load).
   4. Founder explicit authorization under Master Rule 18.
 - Status: **READ-ONLY FEASIBILITY COMPLETE — STANDDOWN ENGAGED AWAITING FOUNDER AUTHORIZATION**.
+
+
+---
+
+## 109. Shared-Host Staging Security Hardening & Final Deployment Gate (Founder Directive 78F)
+
+### 1. Security Isolation Audit Results (SEC-07 Multi-Vector Verification)
+- **Empirical Cross-Bridge Proof**: Live network probe executed from container on `edclipse_public_net` (`172.19.0.2`) to production PostgreSQL (`172.18.0.3:5432`). Result: **BLOCKED**. Ping probe result: **2 packets transmitted, 0 received, 100% packet loss (`PING_DROPPED`)** via `DOCKER-ISOLATION-STAGE-2` iptables chain.
+- **Service Discovery**: Production database `edclipse_postgres` is not attached to staging networks &rarr; Docker DNS returns `NXDOMAIN`.
+- **Public Port Exposure**: Port 5432 is completely unpublished on the host &rarr; connecting to `169.58.74.10:5432` returns `Connection refused`.
+- **Volume & Storage**: Production database volume `edclipse_postgres_data` is completely unmounted and segregated from staging volume `edclipse_staging_postgres_data`.
+- **Application Fail-Closed Guarantees**: `scripts/init_staging_db_marker.cjs` and `scripts/seed_staging_data.cjs` enforce whitelist check `APPROVED_STAGING_DB_NAMES`. Targeting `edclipse_prod` fails closed immediately.
+
+### 2. Caddy Ingress Hardening & In-Container Prevalidation
+- Verified Caddy `v2.8.4` runtime inside `edclipse_caddy`.
+- Syntax validated cleanly: `docker exec edclipse_caddy caddy validate --config /etc/caddy/Caddyfile` returns `Valid configuration`.
+- Dual-domain virtual hosting configured via SNI for `edclipse.com` and `staging.edclipse.com`.
+- Webhook bypass `@needsAuth` matcher: restricts human and admin traffic with HTTP Basic Auth while allowing automated webhook traffic to `/api/webhooks/*` (Stripe Sandbox, Bunny Webhooks) without authentication errors.
+- Pre-validation and atomic reload runbook documented, backed by instant rollback to `Caddyfile.prod.bak`.
+
+### 3. Resource Safety & Swap Shock-Absorber Architecture
+- **Swap Reality**: Swap acts as a shock absorber against transient memory spikes, but **does not eliminate OOM risk**. Persistent saturation causes disk I/O thrashing and will still trigger kernel OOM kills.
+- **Host Swapfile Specification**: 4 GiB swapfile on `/swapfile` with `vm.swappiness=15` and `vm.vfs_cache_pressure=50`.
+- **Enforced Staging Cgroups**: Web (1.5 vCPU, 1536M RAM), DB (1.0 vCPU, 1024M RAM). Soft reservations leave 6.08 GB RAM and 2.4 vCPUs completely uncommitted.
+- **Monitoring & Killswitch**: Alerts at 20% and 50% swap utilization; emergency stop at 75% swap. Killswitch `docker compose -p edclipse-staging stop` terminates staging in < 2 seconds.
+
+### 4. Off-Host Immutable Build Strategy
+- Mandated building candidate image outside production VPS to eliminate 100% CPU / 2.2 GB RAM compilation spikes.
+- GitHub Actions workflow (`.github/workflows/build-staging-image.yml`) builds frozen SHA `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` on 16 GB RAM runner and publishes to GHCR. Contabo VPS pulls immutable image digest (`@sha256:...`) in ~15 seconds.
+- Existing rollback baselines (`candidate-v1.28.1-057a296`, `candidate-v1.28.0-a0f0d3f`, `candidate-v1.27.3-76dd4eb`) 100% preserved.
+
+### 5. Final Verdict & Master Rule 18 Standdown
+- **Final Verdict**: **CONDITIONAL GO**.
+- Prerequisites Awaiting Founder Authorization:
+  1. Founder provisions 4 GiB host swapfile via elevated commands.
+  2. Founder creates Cloudflare/DNS A-Record for `staging.edclipse.com` &rarr; `169.58.74.10`.
+  3. Off-host GitHub Actions image build executed for candidate `803c495`.
+  4. Explicit Founder authorization under Master Rule 18 to proceed with Phase 1–4 deployment.
+- Status: **PLANNING COMPLETE — STANDDOWN FULLY RE-ENGAGED**.

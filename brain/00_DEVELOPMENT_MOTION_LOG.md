@@ -7617,3 +7617,44 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Mainline HEAD Commit**: `8248688`
 - **Status**: **EXISTING CONTABO VPS DUAL-ENVIRONMENT STAGING ARCHITECTURE & FEASIBILITY REPORT COMPLETE — HOST CAPACITY VERIFIED LEAN (6.3 GIB FREE RAM, 48 GIB FREE DISK, 0.08 LOAD AVG) — SHARED-HOST STAGING COMPOSE ARCHITECTURE DESIGNED (ISOLATED NETWORKS & VOLUMES) — SEC-07 COMPATIBILITY VERIFIED 100% INTACT WITHOUT BYPASS — DUAL-DOMAIN CADDY INGRESS WITH ATOMIC RELOAD FORMULATED — 10 OPERATIONAL SAFEGUARDS & EMERGENCY KILLSWITCH SPECIFIED — CONDITIONAL GO RECOMMENDATION DELIVERED — MASTER RULE 18 STANDDOWN RE-ENGAGED**
+
+
+---
+
+### Phase 2.8 Motion 119: Shared-Host Staging Security Hardening & Final Deployment Gate (Founder Directive 78F)
+- **Scope & Objectives**: Fulfill Founder Directive 78F under explicit Founder authorization for read-only security analysis, empirical network isolation verification, Caddy 2.8 ingress hardening with webhook bypass, resource safety limits with swap reality analysis, off-host immutable build strategy, access control architecture, and final CONDITIONAL GO gate under Master Rules 17 and 18:
+  1. Section 1 — SEC-07 Multi-Vector Database Isolation Audit:
+     - Rigorously evaluated all 6 theoretical attack vectors:
+       - 1. Docker DNS Service Discovery: Production DB `edclipse_postgres` is not attached to staging networks &rarr; Docker DNS returns `NXDOMAIN`.
+       - 2. Shared Public Network: Production DB has 0 interface on `edclipse_public_net` &rarr; unreachable.
+       - 3. Direct Container IP Routing: Executed live network probe from container on `edclipse_public_net` (`172.19.0.2`) to `172.18.0.3:5432`. Result: **BLOCKED**. Ping probe result: **2 packets transmitted, 0 received, 100% packet loss (`PING_DROPPED`)** via `DOCKER-ISOLATION-STAGE-2` iptables chain.
+       - 4. Host-Published Ports: Port 5432 is completely unpublished on host &rarr; returns `Connection refused`.
+       - 5. Host Gateway Routes: No listener on bridge gateways; kernel iptables drops forwarded packets.
+       - 6. Filesystem Volume Sharing: Volumes `edclipse_postgres_data` and `edclipse_staging_postgres_data` are completely separate NVMe allocations.
+     - Application-Layer Invariants: Whitelists in `scripts/init_staging_db_marker.cjs` and `scripts/seed_staging_data.cjs` enforce fail-closed rejection if `edclipse_prod` is targeted; credentials disjoint (`edclipse_admin` vs `edclipse_staging_user`).
+  2. Section 2 — Caddy Ingress Hardening & Zero-Downtime Rollback:
+     - Verified installed Caddy version `v2.8.4` and validated existing configuration (`Valid configuration`).
+     - Formulated dual-domain Caddyfile routing `edclipse.com` and `staging.edclipse.com` via SNI.
+     - Architected `@needsAuth` matcher: applies HTTP Basic Auth to all human pages/admin routes while explicitly bypassing `/api/webhooks/*` so automated external webhook tests (Stripe Test Mode, Bunny Webhooks) function smoothly.
+     - Documented atomic validation (`caddy validate`), graceful reload (`caddy reload`), and emergency rollback (`Caddyfile.prod.bak`).
+  3. Section 3 — Resource Safety & Swap Reality Analysis:
+     - Clarified that swap does **not** eliminate OOM risk; it acts as a shock absorber for transient pressure. Persistent saturation causes disk I/O thrashing and will still trigger the kernel OOM killer.
+     - Specified 4 GiB swapfile provisioning commands (`fallocate -l 4G /swapfile`, `vm.swappiness=15`, `vm.vfs_cache_pressure=50`).
+     - Specified Docker cgroups v2 limits: Web (1.5 vCPU, 1536M RAM), DB (1.0 vCPU, 1024M RAM). Soft reservations leave 6.08 GB RAM and 2.4 vCPUs uncommitted.
+     - Established swap alerts (>20% warn, >50% critical, >75% emergency shutdown) and emergency killswitch (`docker compose -p edclipse-staging stop`).
+  4. Section 4 — Off-Host Immutable Build Strategy:
+     - Mandated building candidate image outside the production VPS to prevent 100% CPU / 2.2 GB RAM compilation spikes.
+     - Specified GitHub Actions workflow (`.github/workflows/build-staging-image.yml`) building frozen SHA `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` on 16 GB RAM runner and pushing to GHCR (`ghcr.io/immgroot/edclipse-web:staging-803c495@sha256:...`). VPS only pulls immutable layers.
+     - Audited `.dockerignore` to guarantee zero secrets in build layers; existing rollback images preserved.
+  5. Section 5 — Staging Access Security & Sandbox Boundaries:
+     - Dedicated `/home/edclipse/staging/` (`chmod 700`) and `.env.staging` (`chmod 600`).
+     - Purely synthetic test accounts (Zero PII), Stripe Sandbox (`sk_test_...`), Resend Mock logger, Bunny Sandbox, synthetic bank transfers.
+  6. Section 6 — Governance & Verdict:
+     - Final Verdict: **CONDITIONAL GO**.
+     - Documented exact 4-phase implementation sequence requiring explicit Founder authorization.
+     - Authored authoritative report: `EDCLIPSE_DIRECTIVE_78F_SHARED_HOST_STAGING_FINAL_SECURITY_GATE.md`.
+     - Master Rule 18 standdown strictly engaged.
+- **Target Surfaces**: Contabo VPS `169.58.74.10`, `EDCLIPSE_DIRECTIVE_78F_SHARED_HOST_STAGING_FINAL_SECURITY_GATE.md`, `brain/`.
+- **Git Branch**: `main`
+- **Mainline HEAD Commit**: `911ae4d`
+- **Status**: **SHARED-HOST STAGING FINAL SECURITY GATE AUDIT COMPLETE — CROSS-BRIDGE ISOLATION EMPIRICALLY PROVEN (100% PACKET LOSS / TCP BLOCKED) — CADDY 2.8 DUAL-DOMAIN ROUTING WITH WEBHOOK BYPASS ARCHITECTED — RESOURCE SAFETY BOUNDARIES & SWAP REALITY ESTABLISHED — OFF-HOST GITHUB ACTIONS BUILD STRATEGY FORMULATED — CONDITIONAL GO VERDICT DELIVERED — MASTER RULE 18 STANDDOWN RE-ENGAGED AWAITING FOUNDER AUTHORIZATION**

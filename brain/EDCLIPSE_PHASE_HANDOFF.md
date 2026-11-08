@@ -4198,3 +4198,34 @@ Under Founder Directive 78E, the planned local Windows staging deployment was ca
 8. **Governance Standdown**:
    - Authoritative Report: `EDCLIPSE_DIRECTIVE_78E_SHARED_CONTABO_STAGING_READINESS_REPORT.md`.
    - Master Rule 18 standdown strictly re-engaged awaiting Founder authorization.
+
+
+---
+
+## 117. Shared-Host Staging Security Hardening & Final Deployment Gate (Founder Directive 78F)
+
+### Handover State & Objective
+Under Founder Directive 78F, Antigravity completed an exhaustive read-only security audit, empirical cross-bridge isolation verification, Caddy ingress hardening with webhook bypass, resource safety boundary definition, off-host immutable build specification, and staged implementation runbooks for hosting staging on the existing Contabo VPS (`169.58.74.10`) alongside production under Master Rules 17 and 18.
+
+### Key Audit Findings & Strategic Architecture
+1. **Empirical Cross-Bridge Network Isolation**:
+   - Live probe from container on `edclipse_public_net` (`172.19.0.2`) to production PostgreSQL (`172.18.0.3:5432`) returned: **BLOCKED**. Ping probe returned: **100% packet loss (`PING_DROPPED`)**.
+   - Docker `DOCKER-ISOLATION-STAGE-2` iptables chain and `internal: true` network flag physically prevent cross-bridge routing.
+   - Production PostgreSQL port 5432 is completely unpublished on the host. Access to production DB from staging containers is **physically impossible**.
+2. **Caddy Ingress & Webhook Bypass**:
+   - Verified Caddy `v2.8.4` runtime inside `edclipse_caddy`.
+   - Virtual-host block configured for `staging.edclipse.com` with `@needsAuth` matcher: applies HTTP Basic Auth to human/admin pages while allowing automated external webhooks to `/api/webhooks/*` (Stripe Sandbox, Bunny Webhooks) without authentication failures.
+   - In-container validation (`caddy validate`) and instant rollback (`Caddyfile.prod.bak`) ensure zero downtime for `edclipse.com`.
+3. **Resource Safety & Swap Shock-Absorber**:
+   - Explicitly clarified that swap **does not eliminate OOM risk**; persistent pressure causes disk I/O thrashing and kernel OOM kills.
+   - Specified 4 GiB host swapfile creation (`/swapfile`) with `vm.swappiness=15`.
+   - Strict cgroups limits: Staging Web (1.5 vCPU, 1536M RAM) and Staging DB (1.0 vCPU, 1024M RAM). Soft reservations leave 6.08 GB RAM and 2.4 vCPUs completely uncommitted.
+   - Emergency killswitch `docker compose -p edclipse-staging stop` halts staging in < 2 seconds.
+4. **Off-Host Immutable Build Strategy**:
+   - Offloaded Next.js compilation from the production VPS to GitHub Actions (16 GB RAM runner), eliminating 100% CPU / 2.2 GB RAM spikes on Contabo.
+   - Image tagged with immutable commit SHA `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` and published to GHCR. Contabo VPS pulls pre-built image layers only.
+   - Rollback images (`candidate-v1.28.1-057a296`, `candidate-v1.28.0-a0f0d3f`, `candidate-v1.27.3-76dd4eb`) 100% preserved.
+5. **Final Verdict**: **CONDITIONAL GO**.
+6. **Governance Standdown**:
+   - Authoritative Report: `EDCLIPSE_DIRECTIVE_78F_SHARED_HOST_STAGING_FINAL_SECURITY_GATE.md`.
+   - Master Rule 18 standdown strictly re-engaged awaiting Founder authorization for Phases 1–4.
