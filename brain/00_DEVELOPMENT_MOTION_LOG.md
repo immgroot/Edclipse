@@ -7462,3 +7462,40 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `main`
 - **Mainline HEAD Commit**: `ae9c1a33232e6e78af726b5ead67a68aa3202cb1`
 - **Status**: **CONTABO VPS READ-ONLY CAPACITY AUDIT COMPLETE — THREE CORE BLOCKERS IDENTIFIED (PORTS 80/443, ZERO SWAP OOM RISK, 20GB DISK LIMIT) — OPERATIONAL VERDICT: NO-GO FOR SHARED HOSTING / STRONG GO FOR DEDICATED HETZNER CX33 (OPTION B, < €0.15 REHEARSAL COST) — MASTER RULE 18 STANDDOWN RE-ENGAGED AWAITING FOUNDER DIRECTIVE 78B**
+
+
+---
+
+### Phase 2.8 Motion 115: Production VPS Disk Forensics, Docker Cache Audit & Zero-Downtime Cleanup Planning (Founder Directive 78A.1)
+- **Scope & Objectives**: Fulfill Founder Directive 78A.1 under explicit Founder authorization for read-only empirical disk forensics, Docker storage analysis, candidate categorization, and zero-downtime cleanup planning on live Contabo production VPS `169.58.74.10` running `v1.28.1` under Master Rules 17 and 18:
+  1. Filesystem & Inode Forensics (Empirical):
+     - Total capacity: 96 GiB (`/dev/sda1` on 100 GB NVMe device).
+     - Storage used: **77 GiB (81% utilization)**; Storage available: **20 GiB (19% headroom)**.
+     - Inodes: 12,976,128 total, 1,869,858 used (15%), 11,106,270 free (85%). Confirmed zero inode exhaustion.
+     - Top filesystem consumers: `/var/lib/docker` consumes **76.12 GiB (98.8% of all used disk space)**; `/usr` consumes 2.9 GiB; `/var/log` consumes 1.7 GiB; `/home/edclipse` consumes 1.3 GiB.
+  2. Docker Storage Forensics (`docker system df -v`, `buildx du`):
+     - **Build Cache**: **65.26 GiB** across 255 build records (61.95 GiB private, 3.305 GiB shared; **60.50 GiB to 63.75 GiB reclaimable**). Identified as multistage Next.js compilation, pnpm installation, and source diffs accumulated over 5 weeks of candidate builds.
+     - **Images**: **8.031 GiB** across 36 images (3 active, 33 inactive; **6.975 GB reclaimable**). Identified 3 obsolete migration runner images consuming **4.12 GB** (`edclipse-prisma-migrate:5.2` at 1.72 GB, `edclipse-migrate:latest` at 1.71 GB, `edclipse-prisma-runner:latest` at 689 MB).
+     - **Local Volumes**: **2.786 GiB** across 55 volumes (4 active, 51 orphaned anonymous volumes with `Links: 0` consuming **2.697 GB**). Identified origin as PostgreSQL containers run without explicit volume bindings during historical migration rehearsals.
+     - **Containers**: **39.19 MiB** across 3 active containers (`edclipse_web`: 954 KiB; `edclipse_postgres`: 53.2 KiB; `edclipse_caddy`: 38.2 MiB). 0 stopped containers. Container logs are negligible (< 5 MiB total: Web 171 lines, PG 2,670 lines, Caddy 21,119 lines).
+  3. Host Logs & Obsolete Files:
+     - `/var/log/journal/`: 1.4 GiB across 30 rotated systemd journals dating back to September.
+     - `/var/log/btmp.1`: 171 MiB rotated failed login attempt log.
+     - `/home/edclipse/candidate-ui-build`: 468 MiB unreferenced build clone from Oct 27.
+     - Database backups (`/home/edclipse/edclipse-backups` and `backups`): 21 MiB total (45+ snapshots). Strictly **PROTECTED**.
+  4. Candidate Classification Matrix:
+     - **SAFE CANDIDATES (~67.49 GB reclaimable)**: Docker build cache older than 7 days (~60.50 GB), 51 orphaned anonymous volumes (2.697 GB), obsolete migration images `edclipse-prisma-migrate:5.2`, `edclipse-migrate:latest`, `edclipse-prisma-runner:latest` (3.89 GB unique), obsolete clone `/home/edclipse/candidate-ui-build` (468 MB), legacy base images `node:20-alpine` (194 MB) and `alpine:3.20` (12.2 MB), rotated log `btmp.1` (171 MB).
+     - **CONDITIONAL CANDIDATES (~6.95 GB reclaimable)**: Systemd journals older than 14 days (~1.00 GB), Phase 0–2.11 historical rollback images (~2.45 GB unique), NPM cache (255 MB), recent build cache (< 7 days, ~3.25 GB).
+     - **PROTECTED ASSETS (ZERO DELETION)**: Active production containers and images (`candidate-v1.28.1-057a296`, `postgres:16-alpine`, `caddy:2.8-alpine`), immediate rollback image (`candidate-v1.28.0-a0f0d3f`), verified baseline (`candidate-v1.27.3-76dd4eb`), base build image `node:22-alpine`, health probe `curlimages/curl`, active volumes (`edclipse_postgres_data`, `edclipse_caddy_data`, `edclipse_caddy_config`, `edclipse_storage_data`), all 45+ database backups, and active production Git repo.
+  5. Capacity Forecast Across Three Scenarios:
+     - **Scenario 1 (Conservative)**: Prune build cache older than 7 days &rarr; **60.50 GiB reclaimed** &rarr; Disk used: **16.5 GiB (17.2% utilization)**, Free: **80.5 GiB** (Risk: ZERO).
+     - **Scenario 2 (Moderate)**: Conservative + orphaned volumes + obsolete migration images + obsolete clone &rarr; **67.56 GiB reclaimed** &rarr; Disk used: **9.44 GiB (9.8% utilization)**, Free: **87.56 GiB** (Risk: NEGLIGIBLE).
+     - **Scenario 3 (Maximum Safe)**: Moderate + Phase 0-2.11 historical images + legacy base images + journal vacuum (>14d) + btmp.1 + npm cache &rarr; **71.64 GiB reclaimed** &rarr; Disk used: **5.36 GiB (5.6% utilization)**, Free: **91.64 GiB** (Risk: LOW/MANAGED; v1.28.0 rollback and DB backups 100% preserved).
+  6. Governance & Master Rules Compliance:
+     - Authored authoritative report: `EDCLIPSE_DIRECTIVE_78A1_PRODUCTION_DISK_FORENSICS_REPORT.md`.
+     - Zero files deleted, zero Docker prunes executed, zero container restarts, zero database mutations.
+     - Production Contabo host `169.58.74.10` untouched in healthy soak mode.
+- **Target Surfaces**: Contabo VPS `169.58.74.10`, `EDCLIPSE_DIRECTIVE_78A1_PRODUCTION_DISK_FORENSICS_REPORT.md`, `brain/`.
+- **Git Branch**: `main`
+- **Mainline HEAD Commit**: `00b9dcd`
+- **Status**: **PRODUCTION VPS DISK FORENSICS COMPLETE — 76.12 GB OF 77 GB CONFIRMED DOCKER STORAGE — 65.26 GB BUILD CACHE IDENTIFIED (60.50–63.75 GB RECLAIMABLE) — 51 ORPHANED VOLUMES (2.7 GB) & 3 OBSOLETE MIGRATION IMAGES (4.1 GB) CATALOGED — THREE CLEANUP FORECAST SCENARIOS PREPARED (CONSERVATIVE 17.2%, MODERATE 9.8%, MAXIMUM SAFE 5.6%) — ZERO PRODUCTION MUTATIONS (MASTER RULE 18 STRICTLY ENFORCED) — STANDDOWN AWAITING FOUNDER AUTHORIZATION**
