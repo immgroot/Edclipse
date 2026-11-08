@@ -41,6 +41,8 @@ apps/
 
 # Scripts: ignore development scripts, whitelist staging tooling scripts
 scripts/*
+!scripts/baseline_schema.sql
+!scripts/init_staging_baseline.cjs
 !scripts/init_staging_db_marker.cjs
 !scripts/setup_staging_database_roles.cjs
 !scripts/test_staging_privilege_separation.cjs
