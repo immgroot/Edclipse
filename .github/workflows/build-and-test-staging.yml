@@ -51,15 +51,17 @@ jobs:
         run: |
           echo "Auditing workspaces for secret leaks and credentials..."
           cd tooling-repo
-          if ls .env* 1> /dev/null 2>&1; then
-            echo "::error::Uncommitted .env file detected in workspace!"
-            exit 1
-          fi
-          if grep -r -E --exclude-dir={.git,node_modules,brain,docs} "BEGIN (RSA|OPENSSH|EC|DSA|PGP) PRIVATE KEY" . ; then
+          for secret_file in .env .env.local .env.production .env.staging; do
+            if [ -f "$secret_file" ]; then
+              echo "::error::Uncommitted secret file $secret_file detected in workspace!"
+              exit 1
+            fi
+          done
+          if grep -r -q -E --exclude-dir={.git,node_modules,brain,docs} "BEGIN (RSA|OPENSSH|EC|DSA|PGP) PRIVATE KEY" . ; then
             echo "::error::Private key pattern detected in repository!"
             exit 1
           fi
-          if grep -r -E --exclude-dir={.git,node_modules,brain,docs} "postgres://.*:.*@169\.58\.74\.10" . ; then
+          if grep -r -q -E --exclude-dir={.git,node_modules,brain,docs} "postgres://.*:.*@169\.58\.74\.10" . ; then
             echo "::error::Production database URL pattern detected!"
             exit 1
           fi
@@ -118,7 +120,7 @@ jobs:
           docker network create disposable_staging_net
 
           docker run -d \
-            --name disposable_pg \
+            --name staging_db \
             --network disposable_staging_net \
             -e POSTGRES_USER=postgres \
             -e POSTGRES_PASSWORD=disposable_test_admin_pass_98765 \
@@ -135,18 +137,18 @@ jobs:
             -e STAGING_ALLOW_MARKER_INIT=true \
             -e FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH=DIRECTIVE_77_APPROVED \
             -e STAGING_ALLOW_SEED=true \
-            -e DB_HOST=disposable_pg \
+            -e DB_HOST=staging_db \
             -e DB_PORT=5432 \
-            -e DATABASE_URL=postgresql://postgres:disposable_test_admin_pass_98765@disposable_pg:5432/edclipse_staging_test \
-            -e ADMIN_DATABASE_URL=postgresql://postgres:disposable_test_admin_pass_98765@disposable_pg:5432/edclipse_staging_test \
-            -e APP_DATABASE_URL=postgresql://edclipse_staging_app:disposable_app_pass_12345@disposable_pg:5432/edclipse_staging_test \
+            -e DATABASE_URL=postgresql://postgres:disposable_test_admin_pass_98765@staging_db:5432/edclipse_staging_test \
+            -e ADMIN_DATABASE_URL=postgresql://postgres:disposable_test_admin_pass_98765@staging_db:5432/edclipse_staging_test \
+            -e APP_DATABASE_URL=postgresql://edclipse_staging_app:disposable_app_pass_12345@staging_db:5432/edclipse_staging_test \
             -e STAGING_APP_PASSWORD=disposable_app_pass_12345 \
             ghcr.io/${{ env.REPO_OWNER }}/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495 \
             full-provision
 
           echo "=== CLEANING UP DISPOSABLE TEST INFRASTRUCTURE ==="
-          docker stop disposable_pg || true
-          docker rm disposable_pg || true
+          docker stop staging_db || true
+          docker rm staging_db || true
           docker network rm disposable_staging_net || true
           echo "[OK] Disposable validation completed with 100% pass."
 

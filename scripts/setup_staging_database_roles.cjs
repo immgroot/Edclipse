@@ -46,7 +46,7 @@ async function setupDatabaseRoles() {
     `);
 
     // 2. Grant connection and schema usage
-    await client.query(`GRANT CONNECT ON DATABASE ${current_database} TO ${appUser};`);
+    await client.query(`GRANT CONNECT ON DATABASE "${current_database}" TO ${appUser};`);
     await client.query(`GRANT USAGE ON SCHEMA public TO ${appUser};`);
 
     // 3. Grant CRUD on normal application tables
