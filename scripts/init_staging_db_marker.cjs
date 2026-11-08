@@ -187,7 +187,7 @@ async function initStagingMarker() {
 
     // 2. Inspect Existing Marker Table (Part B: Consistency & No Silent Repair)
     const tableCheck = await prisma.$queryRawUnsafe(`
-      SELECT to_regclass('public._edclipse_environment_marker') as table_exists;
+      SELECT to_regclass('public._edclipse_environment_marker')::text as table_exists;
     `);
     const tableExists = tableCheck && tableCheck[0] && tableCheck[0].table_exists !== null;
 
