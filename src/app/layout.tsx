@@ -18,7 +18,6 @@ export const metadata: Metadata = {
       { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
     ],
   },
-  manifest: "/site.webmanifest",
   openGraph: {
     title: "Edclipse — Sovereign Learning Platform",
     description: "Private, modern, high-quality learning platform with offline-first AI studio.",
@@ -51,6 +50,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark" style={{ colorScheme: "dark" }} suppressHydrationWarning>
       <head>
+        <link rel="manifest" href="/site.webmanifest" crossOrigin="use-credentials" />
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){

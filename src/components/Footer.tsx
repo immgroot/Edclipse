@@ -70,6 +70,7 @@ export function Footer() {
               <li>
                 <Link
                   href="/subscribe"
+                  prefetch={false}
                   className="hover:text-zinc-100 transition-colors inline-block py-0.5"
                 >
                   Membership &amp; Passes
@@ -78,6 +79,7 @@ export function Footer() {
               <li>
                 <Link
                   href="/rewards"
+                  prefetch={false}
                   className="hover:text-zinc-100 transition-colors inline-block py-0.5"
                 >
                   Loyalty &amp; Rewards
@@ -86,6 +88,7 @@ export function Footer() {
               <li>
                 <Link
                   href="/account"
+                  prefetch={false}
                   className="hover:text-zinc-100 transition-colors inline-block py-0.5"
                 >
                   Account &amp; Billing
@@ -103,6 +106,7 @@ export function Footer() {
               <li>
                 <Link
                   href="/support"
+                  prefetch={false}
                   className="hover:text-zinc-100 transition-colors inline-block py-0.5"
                 >
                   Support Desk

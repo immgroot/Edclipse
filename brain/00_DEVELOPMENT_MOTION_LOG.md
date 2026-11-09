@@ -8103,3 +8103,21 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Target Surfaces**: `Caddyfile.staging`, `src/middleware.ts`, `src/components/support/FloatingSupportWidget.tsx`, `brain/`.
 - **Engineering Verdict**: **GO FOR PHASE 1 REMEDIATION OF STAGING AUTH LOOP PENDING FOUNDER DIRECTIVE**
 - **Status**: **`INVESTIGATION & ARCHITECTURAL SPECIFICATION COMPLETE — PRODUCTION UNTOUCHED — STANDDOWN FULLY RE-ENGAGED`**
+
+
+---
+
+### Phase 2.8 Motion 134: Phase 1 Authentication Loop Remediation & Private Platform Foundation (Founder Directive 78O)
+- **Scope & Objectives**: Execute offline remediation and comprehensive isolated testing for the staging HTTP Basic Auth loop and prepare private platform architecture under Founder Directive 78O and Master Rules 17 & 18:
+  1. Validated Root-Cause Forensics (Gate 1): Conclusively distinguished Caddy-generated HTTP 401 challenges (`Www-Authenticate: Basic realm="restricted"`) from Next.js application-generated 401 JSON responses (`{"error":"Unauthorized"}`). Proved that application 401 responses never trigger browser auth popups or cache purges. Re-analyzed exact access logs confirming browser auth invalidation triggered by manifest `credentials: "omit"` and WHATWG Fetch subresource 307 redirect authorization header stripping.
+  2. Minimal-Risk Code Remediation (Gate 2):
+     - PWA Manifest: Configured `<link rel="manifest" href="/site.webmanifest" crossOrigin="use-credentials" />` in `<head>` in `src/app/layout.tsx`. Manifest loads fully authenticated behind Caddy Basic Auth with zero unauthenticated Caddy route exceptions.
+     - Next.js Background Prefetch: Set `prefetch={false}` on protected links in `Navbar.tsx` and `Footer.tsx` for unauthenticated visitors. Hardened `src/middleware.ts` to return `HTTP 204 No Content` for background prefetch requests on protected routes when `!session`, completely eliminating the 307 redirect loop while preserving route protection and top-level document redirects.
+     - Support Widget: Gated polling in `FloatingSupportWidget.tsx` on active user session (`const { user } = useSession()`), eliminating 15s background polling for anonymous visitors.
+     - Public Settings Audit: Audited `src/app/api/settings/route.ts`, `src/lib/site-settings.ts`, and `src/lib/features/service.ts`, verifying only public UI metadata and feature flags are returned. Reconciled with DEC-025 business rules.
+  3. Automated Regression Testing (Gate 3): Built and executed `tests/test_directive_78o_regression.ts` with 33/33 tests passing (100%). Re-verified `tests/test_middleware_routing_dec_025.ts` with 50/50 tests passing (100%). Verified full production build `next build` (39/39 routes compiled cleanly, 0 errors).
+  4. Private Access Foundation (Gate 4): Prepared Phase 2 architecture blueprint utilizing existing `User.status` lifecycle, `EmailVerificationToken` table, and Admin Console approval workflows without schema migrations.
+  5. Governance Deliverables (Gate 5): Authored `EDCLIPSE_DIRECTIVE_78O_AUTH_LOOP_REMEDIATION_AND_FOUNDATION_REPORT.md` and updated all 4 ledgers.
+- **Target Surfaces**: `src/app/layout.tsx`, `src/components/Footer.tsx`, `src/components/Navbar.tsx`, `src/components/support/FloatingSupportWidget.tsx`, `src/middleware.ts`, `tests/test_directive_78o_regression.ts`, `brain/`.
+- **Engineering Verdict**: **GO — PHASE 1 REMEDIATION FULLY VERIFIED IN ISOLATION (STAGING DEPLOYMENT ON HOLD PENDING FOUNDER DIRECTIVE)**
+- **Status**: **`REMEDIATION TESTED 100% PASS — ZERO HOST/PRODUCTION/STAGING MUTATIONS — STANDDOWN FULLY RE-ENGAGED UNDER MASTER RULE 18`**

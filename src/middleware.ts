@@ -221,6 +221,18 @@ export async function middleware(req: NextRequest) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    // Safety Gate: Next.js background prefetch requests must never trigger an HTTP 307 redirect
+    // for unauthenticated guests, as following cross-origin or ambient-credential redirects can
+    // strip Authorization headers and destabilize HTTP Basic Auth gateways.
+    const isPrefetch =
+      req.headers.get("next-router-prefetch") === "1" ||
+      req.headers.get("purpose") === "prefetch";
+
+    if (isPrefetch) {
+      return new NextResponse(null, { status: 204 });
+    }
+
     const loginUrl = new URL("/login", req.url);
     if (pathname !== "/") {
       loginUrl.searchParams.set("from", pathname);

@@ -4282,3 +4282,38 @@ Pursuant to **Founder Directive 78N**, forensic analysis of Caddy access logs on
 - Authoritative Specification: `EDCLIPSE_DIRECTIVE_78N_AUTH_LOOP_INVESTIGATION_AND_PRIVATE_ACCESS_SPECIFICATION.md`.
 - **Engineering Verdict**: **GO FOR PHASE 1 REMEDIATION OF STAGING AUTH LOOP PENDING FOUNDER DIRECTIVE**.
 - Status: **INVESTIGATION & ARCHITECTURAL SPECIFICATION COMPLETE — PRODUCTION UNTOUCHED — STANDDOWN FULLY RE-ENGAGED**.
+
+
+---
+
+## 124. Phase 1 Authentication Loop Remediation & Private Platform Foundation (Founder Directive 78O)
+
+### 1. Root-Cause Validation & Distinctions (Gate 1)
+Pursuant to **Founder Directive 78O**, Antigravity validated and refined the forensic investigation before applying code changes:
+1. **Challenge vs. Response Invariant**: Conclusively established that application-level HTTP 401 JSON responses (`{"error":"Unauthorized"}` from `/api/auth/me`, `/api/settings`, etc.) **never trigger browser authentication popups** because they lack `Www-Authenticate: Basic`. Only Caddy-generated HTTP 401 challenges containing `Www-Authenticate: Basic realm="restricted"` trigger the browser dialog.
+2. **PWA Manifest Credential Mode**: Verified per W3C specification that `<link rel="manifest">` without `crossorigin` fetches with `credentials: "omit"`. Adding `crossOrigin="use-credentials"` in `<head>` ensures the browser sends ambient Basic Auth headers, eliminating the need for unauthenticated Caddy exceptions.
+3. **Subresource Redirect Header Stripping**: Confirmed from Caddy access logs that when Next.js middleware returned HTTP 307 redirects for background RSC prefetch requests (`/subscribe`, `/faq`), Chromium followed the redirect while stripping `Authorization` per WHATWG Fetch rules, triggering Caddy's 401 challenge and invalidating the browser auth cache.
+
+### 2. Implemented Code Remediation (Gate 2)
+1. **PWA Manifest**: Configured `<link rel="manifest" href="/site.webmanifest" crossOrigin="use-credentials" />` in `<head>` in `src/app/layout.tsx`.
+2. **Next.js Prefetch Gating**: Set `prefetch={false}` on protected links in `Navbar.tsx` and `Footer.tsx` for guests. Hardened `src/middleware.ts` to return `HTTP 204 No Content` for background prefetch requests on protected routes when `!session`, completely eliminating the 307 redirect while preserving route security and top-level document redirects.
+3. **Support Widget Session Gating**: Updated `FloatingSupportWidget.tsx` to read `user` from `useSession()` and short-circuit polling when `!user`.
+4. **Settings Audit**: Audited `src/app/api/settings/route.ts`, `src/lib/site-settings.ts`, and `src/lib/features/service.ts`. Confirmed only public UI metadata and feature flags are returned, with zero secrets or PII. Reconciled with DEC-025 business rules.
+
+### 3. Isolated Regression Verification Matrix (Gate 3)
+- **Directive 78O Suite (`tests/test_directive_78o_regression.ts`)**: 33/33 tests PASSED (100% green).
+- **DEC-025 Entitlement Suite (`tests/test_middleware_routing_dec_025.ts`)**: 50/50 tests PASSED (100% green).
+- **Type Checking**: `npx tsc --noEmit` passed with 0 errors.
+- **Production Build**: `next build` compiled 39/39 routes cleanly in 11.8s.
+
+### 4. Phase 2 Private Access Architecture Readiness (Gate 4)
+- Audit confirmed zero database schema migrations are needed.
+- `User.status` enum (`"UNVERIFIED"`, `"PENDING"`, `"ACTIVE"`, `"REJECTED"`), `EmailVerificationToken` table, and Admin Console approval actions are already present in the codebase.
+- Next phase will implement `PrivateAcademyWelcome.tsx` at `/`, `/request-access` submission form, and one-time password setup view.
+
+### 5. Deployment Readiness & Strict Standdown (Gate 5)
+- Authoritative Report: `EDCLIPSE_DIRECTIVE_78O_AUTH_LOOP_REMEDIATION_AND_FOUNDATION_REPORT.md`.
+- Staging Deployment Plan: Docker container rebuild (`edclipse-web:v1.29.0-rc.2`) and isolated container swap with instant rollback runbook.
+- **Master Rule 18 Invariant**: Staging deployment is **STRICTLY ON HOLD** awaiting explicit Founder review and authorization. Zero host mutations performed.
+- **Engineering Verdict**: **GO — PHASE 1 REMEDIATION COMPLETE & 100% TESTED IN ISOLATION (AWAITING FOUNDER DEPLOYMENT DIRECTIVE)**.
+- Status: **REMEDIATION TESTED 100% PASS — ZERO HOST/PRODUCTION/STAGING MUTATIONS — STANDDOWN FULLY RE-ENGAGED UNDER MASTER RULE 18**.

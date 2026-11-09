@@ -4672,3 +4672,33 @@ Pursuant to **Founder Directive 78N**, Antigravity completed an in-depth forensi
    - Synchronized all 4 living governance ledgers.
    - Master Rule 18 standdown re-engaged; awaiting Founder instruction for Phase 1 remediation.
 - **Engineering Verdict**: **GO FOR PHASE 1 STAGING AUTH LOOP REMEDIATION PENDING FOUNDER DIRECTIVE**.
+
+
+---
+
+## 132. Phase 1 Authentication Loop Remediation & Private Platform Foundation (Founder Directive 78O)
+
+### Handover State & Objective
+Pursuant to **Founder Directive 78O**, Antigravity completed the root-cause validation, source remediation, and comprehensive isolated testing for the staging HTTP Basic Auth loop, while preparing the architectural foundation for Phase 2 private platform access. Production `v1.28.1` remains online, healthy, and untouched (>351,000s uptime). Staging deployment is on strict hold under Master Rule 18 awaiting Founder approval.
+
+### Key Deliverables & Validation Status
+1. **Gate 1 (Corrected Root-Cause Analysis)**:
+   - Established that application-level HTTP 401 JSON responses do not provoke browser Basic Auth modals. Only Caddy-generated HTTP 401 challenges containing `Www-Authenticate: Basic` trigger dialogs.
+   - Traced cascading failure: `<link rel="manifest">` (`credentials: "omit"`) and WHATWG Fetch subresource 307 redirect authorization header stripping resulted in uncredentialed requests hitting Caddy, triggering 401 challenges that invalidated Chromium's `HttpAuthCache`.
+2. **Gate 2 (Minimal-Risk Fixes Implemented)**:
+   - Configured `<link rel="manifest" href="/site.webmanifest" crossOrigin="use-credentials" />` in `<head>` in `src/app/layout.tsx`. Manifest loads authenticated through Basic Auth; zero unauthenticated Caddy exceptions required.
+   - Gated background RSC prefetch in `src/middleware.ts` to return `HTTP 204 No Content` when `!session`, completely eliminating 307 redirects while preserving route protection and document redirects. Added `prefetch={false}` on protected links in `Navbar.tsx` and `Footer.tsx`.
+   - Gated polling in `FloatingSupportWidget.tsx` on active user session.
+   - Audited `/api/settings` and confirmed zero secrets or PII. Reconciled with DEC-025 gating rules.
+3. **Gate 3 (Automated Regression Testing)**:
+   - `tests/test_directive_78o_regression.ts`: 33/33 tests PASS (100%).
+   - `tests/test_middleware_routing_dec_025.ts`: 50/50 tests PASS (100%).
+   - `npx tsc --noEmit`: 0 errors.
+   - `next build`: 39/39 routes compiled, 0 errors.
+4. **Gate 4 (Private Access Architecture Foundation)**:
+   - Phase 2 blueprint verified against existing `User.status`, `EmailVerificationToken`, and Admin Console approval workflows without database migrations.
+5. **Gate 5 (Reporting & Standdown)**:
+   - Published `EDCLIPSE_DIRECTIVE_78O_AUTH_LOOP_REMEDIATION_AND_FOUNDATION_REPORT.md`.
+   - All four living governance ledgers synchronized.
+   - Strict Master Rule 18 standdown re-engaged awaiting Founder authorization for staging container deployment (`v1.29.0-rc.2`).
+- **Engineering Verdict**: **GO — PHASE 1 REMEDIATION COMPLETE & 100% TESTED IN ISOLATION (AWAITING FOUNDER STAGING DEPLOYMENT DIRECTIVE)**.

@@ -150,6 +150,7 @@ export function Navbar({ user: propUser }: NavbarProps) {
                   <Link
                     key={link.href}
                     href={link.href}
+                    prefetch={link.href === "/subscribe" && !user ? false : undefined}
                     className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
                       isActive
                         ? "bg-stone-100 dark:bg-[#181824] text-violet-700 dark:text-violet-400 border border-stone-200 dark:border-[#2d2b42]"
@@ -325,6 +326,7 @@ export function Navbar({ user: propUser }: NavbarProps) {
               <Link
                 key={link.href}
                 href={link.href}
+                prefetch={link.href === "/subscribe" && !user ? false : undefined}
                 onClick={() => setMobileMenuOpen(false)}
                 className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium ${
                   isActive

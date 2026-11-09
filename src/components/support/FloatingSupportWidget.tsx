@@ -13,16 +13,23 @@ import {
   Headphones,
 } from "lucide-react";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { useSession } from "@/components/auth/SessionContext";
 
 export function FloatingSupportWidget() {
   const pathname = usePathname();
   const { settings, isLoading } = useSiteSettings();
+  const { user } = useSession();
   const [isOpen, setIsOpen] = useState(false);
   const [hasUnreadReply, setHasUnreadReply] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
   // Poll for active ticket status to alert student if staff replied
   useEffect(() => {
+    if (!user) {
+      setHasUnreadReply(false);
+      return;
+    }
+
     let active = true;
     const checkSupportStatus = async () => {
       try {
@@ -50,7 +57,7 @@ export function FloatingSupportWidget() {
       active = false;
       clearInterval(interval);
     };
-  }, [pathname]);
+  }, [pathname, user]);
 
   // Close widget when clicking outside
   useEffect(() => {
@@ -123,6 +130,7 @@ export function FloatingSupportWidget() {
             {/* 1. Chat with Support */}
             <Link
               href="/support"
+              prefetch={Boolean(user)}
               onClick={() => setIsOpen(false)}
               className="flex items-center justify-between p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800/80 text-zinc-800 dark:text-zinc-200 transition-colors group"
             >
