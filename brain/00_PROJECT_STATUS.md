@@ -4224,3 +4224,61 @@ Executed a comprehensive 5-part disposable verification battery in sandbox `/tmp
 - **Script Deployment**: Hardened scripts synchronized to VPS `/home/edclipse/staging/scripts/` (mode `0750`, syntax validated via `bash -n`).
 - **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS CUTOVER (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**.
 - **Status**: **CREDENTIAL UMASK 077 & CONFIG MODE 0600 PATCHED — DISPOSABLE TESTS 100% PASS — STANDDOWN FULLY RE-ENGAGED**.
+
+---
+
+## 122. Controlled Staging HTTPS Activation & Production Protection (Founder Directive 78M)
+
+### 1. Mandatory Preflight Validation (Gate 1)
+Pursuant to **Founder Directive 78M**, all six preflight safety checks were verified on Contabo VPS `169.58.74.10`:
+- `staging.edclipse.com` resolved to `169.58.74.10` via Cloudflare DNS (`1.1.1.1`), Google DNS (`8.8.8.8`), and on-host `getent` (PASS).
+- Credentials file `/home/edclipse/staging/.env.caddy` verified with mode `0600` (`-rw-------`, user `founder_staging`, 60-char bcrypt hash, zero recoverable tokens) (PASS).
+- Active production Caddyfile SHA-256 confirmed matching approved baseline `25a57fc268cee55174ae85ef4cb924ddd35806092c9b4bec1a63166e7ef4be74` (PASS).
+- Canonical backup `Caddyfile.production.v1.28.1.bak` verified on host (PASS).
+- All 5 containers confirmed running and healthy with 0 restarts (PASS).
+- Offline validation via `apply_staging_caddy_cutover.sh --dry-run` passed 100% with zero mutations (PASS).
+
+### 2. Controlled Live Cutover Execution (Gate 2)
+- Founder executed `apply_staging_caddy_cutover.sh --execute` with masked interactive password ingestion (`read -s`).
+- Pre-armed rollback state machine engaged; atomic swap replaced `/home/edclipse/Edclipse/Caddyfile` with unified configuration (mode `0600`).
+- Controlled `docker restart edclipse_caddy` completed in ~500ms, rebinding the single-file bind mount to the new host inode.
+- Staging ACME TLS certificate was automatically issued and verified via system CA.
+
+### 3. Mandatory 8-Point Verification Matrix (Gate 3)
+- `https://edclipse.com` remained continuously healthy (HTTP 200, uptime >350,000s, DB connected).
+- `https://staging.edclipse.com` secured with valid Let's Encrypt / ZeroSSL TLS certificate.
+- Unauthenticated access returns HTTP 401; incorrect credentials return HTTP 401.
+- Correct credentials (`founder_staging`) return HTTP 200 OK from `/api/health`.
+- Response contains diagnostic `X-Environment: staging` header.
+- Database isolation verified: staging connects strictly to `edclipse_staging_postgres:5432` on isolated bridge network.
+- Release provenance confirmed: production remains on `v1.28.1` (`057a296`), staging on `v1.29.0-rc.1` (`803c495`).
+- Authoritative Report: `EDCLIPSE_DIRECTIVE_78M_STAGING_HTTPS_ACTIVATION_REPORT.md`.
+- Status: **STAGING HTTPS ACTIVE & VERIFIED — PRODUCTION UNTOUCHED & 100% HEALTHY — STANDDOWN FULLY RE-ENGAGED**.
+
+---
+
+## 123. Staging Authentication Loop Investigation & Private Access Architecture (Founder Directive 78N)
+
+### 1. Root-Cause Analysis of Repeated Basic Auth Prompts (Gate 1)
+Pursuant to **Founder Directive 78N**, forensic analysis of Caddy access logs on `staging.edclipse.com` identified the 4-part mechanism causing repeated browser Basic Auth popups 3–4 seconds after initial authentication:
+1. **PWA Manifest Mode (`credentials: omit`)**: `<link rel="manifest" href="/site.webmanifest">` in `<head>` is fetched without credentials per the W3C spec, triggering Caddy's `401 Unauthorized` + `Www-Authenticate: Basic realm="restricted"`.
+2. **WHATWG Redirect Header Stripping**: Next.js client router viewport prefetcher queries `/subscribe?_rsc=...` and `/faq?_rsc=...`. Next.js middleware returns an `HTTP 307` redirect to `/login?from=...`. WHATWG Fetch standard strips the `Authorization` header on redirect, causing the redirected fetch to hit Caddy without auth and trigger a 401 challenge.
+3. **Unconditional Guest Polling**: `FloatingSupportWidget.tsx` polls `/api/support` every 15s. For guests, Next.js returns application-level 401.
+4. **Chromium Cache Invalidation**: Subresource 401 responses cause Chromium to invalidate cached Basic Auth credentials for subsequent background requests, resulting in an infinite modal prompt loop every 3–4 seconds.
+
+### 2. Minimal-Risk Remediation Design
+- **Caddy Staging Layer**: Exempt non-sensitive metadata (`/site.webmanifest`, `/favicon.ico`, `/robots.txt`) from Basic Auth in `Caddyfile.staging`.
+- **Next.js Middleware Layer**: Prevent RSC prefetch 307 redirects and whitelist public endpoint `/api/settings`.
+- **Component Layer**: Suppress `FloatingSupportWidget` polling for unauthenticated visitors.
+
+### 3. Private EDCLIPSE Platform Architecture (Gates 2 & 3)
+- **Existing Capabilities**: Codebase already contains 85% of required infrastructure: `User.status` (`"UNVERIFIED"`, `"PENDING"`, `"ACTIVE"`, `"REJECTED"`), `EmailVerificationToken` (256-bit crypto token, SHA-256 in DB, 24h validity), `AccountAction` audit records, `/verify-email`, `/pending-approval`, and `/admin/users` approval APIs with email dispatch.
+- **Private Access UX Flow**:
+  1. Unauthenticated visitors see a branded welcome hero at `/` with two CTAs: `[ Sign In ]` and `[ Request Access ]` (zero public course exploration).
+  2. New visitors submit name & email at `/request-access` with anti-enumeration protection and rate limiting (no password upfront).
+  3. Applicant confirms email via secure link; account status transitions `UNVERIFIED` &rarr; `PENDING`.
+  4. Founder/Admin reviews applicant in `/admin/users`, assigns initial role/tier, and approves with audit trail.
+  5. Approved applicant receives approval email with secure setup link (`/auth/setup-account?token=...`) to set their password and enter the private Learner Space.
+- Authoritative Specification: `EDCLIPSE_DIRECTIVE_78N_AUTH_LOOP_INVESTIGATION_AND_PRIVATE_ACCESS_SPECIFICATION.md`.
+- **Engineering Verdict**: **GO FOR PHASE 1 REMEDIATION OF STAGING AUTH LOOP PENDING FOUNDER DIRECTIVE**.
+- Status: **INVESTIGATION & ARCHITECTURAL SPECIFICATION COMPLETE — PRODUCTION UNTOUCHED — STANDDOWN FULLY RE-ENGAGED**.

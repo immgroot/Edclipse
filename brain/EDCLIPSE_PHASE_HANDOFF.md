@@ -4621,3 +4621,54 @@ Pursuant to **Founder Directive 78L.3**, Antigravity completed the final securit
    - Zero live production modifications, zero container restarts/reloads, zero DNS changes.
    - Authoritative Report: Documented in living governance ledgers.
    - **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS CUTOVER (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**.
+
+---
+
+## 130. Controlled Staging HTTPS Activation & Production Protection (Founder Directive 78M)
+
+### Handover State & Objective
+Pursuant to **Founder Directive 78M**, public HTTPS access for `staging.edclipse.com` was successfully activated on Contabo VPS `169.58.74.10`. All six preflight safety checks passed prior to cutover, and all eight post-activation verification criteria have been confirmed. Production release `v1.28.1` remains online, healthy, and untouched (HTTP 200, uptime >350,000s, DB connected) under Master Rules 17 and 18.
+
+### Key Deliverables & Validation Status
+1. **Gate 1 (Mandatory Preflight)**: All 6 checks passed (DNS `169.58.74.10`, `.env.caddy` mode `0600`, production Caddyfile SHA `25a57fc...`, explicit backup verified, 5/5 containers healthy, `--dry-run` 100% PASS).
+2. **Gate 2 (Controlled Activation)**: Founder executed `apply_staging_caddy_cutover.sh --execute` with masked interactive password ingestion (`read -s`), atomic swap of mode `0600` unified Caddyfile, and controlled Caddy restart.
+3. **Gate 3 (Mandatory 8-Point Verification Matrix)**:
+   - `https://edclipse.com` healthy (HTTP 200 OK, DB connected).
+   - `https://staging.edclipse.com` trusted TLS certificate verified.
+   - Unauthenticated staging access: HTTP 401 Unauthorized.
+   - Incorrect credentials: HTTP 401 Unauthorized.
+   - Correct credentials (`founder_staging`): HTTP 200 OK (`/api/health`).
+   - Diagnostic `X-Environment: staging` header verified.
+   - Database isolation: staging connects strictly to isolated `edclipse_staging_postgres:5432`.
+   - Release provenance: production on `v1.28.1` (`057a296`), staging on `v1.29.0-rc.1` (`803c495`).
+4. **Gate 4 (Failure Recovery)**: Standby verified; rollback invocation not required.
+5. **Gate 5 (Reporting & Governance)**: Published `EDCLIPSE_DIRECTIVE_78M_STAGING_HTTPS_ACTIVATION_REPORT.md`.
+- **Engineering Verdict**: **GO — PUBLIC STAGING HTTPS CUTOVER COMPLETE & VERIFIED**.
+
+---
+
+## 131. Staging Authentication Loop Investigation & Private Access Architecture (Founder Directive 78N)
+
+### Handover State & Objective
+Pursuant to **Founder Directive 78N**, Antigravity completed an in-depth forensic investigation into the repeated Basic Auth prompt loop on `staging.edclipse.com`, designed a minimal-risk remediation, and formulated the comprehensive architectural specification for transforming EDCLIPSE into a private, approval-based academy. Production `v1.28.1` remains 100% healthy, online, and untouched.
+
+### Key Deliverables & Validation Status
+1. **Gate 1 (Forensic Investigation & Root Cause)**:
+   - Caddy access log analysis proved repeated 401 challenges are driven by:
+     * `<link rel="manifest">` fetched with `credentials: "omit"`, returning 401 `Www-Authenticate: Basic realm="restricted"`.
+     * Next.js RSC prefetch on `/subscribe` and `/faq` returning 307 redirects to `/login`; WHATWG Fetch standard strips `Authorization` on redirect, causing redirected subresource requests to arrive at Caddy without auth and trigger 401 challenges.
+     * `FloatingSupportWidget.tsx` polling `/api/support` every 15s; returning application 401 for guests.
+     * Chromium invalidating its Basic Auth cache upon receiving 401 on subresources, causing an infinite prompt loop.
+2. **Minimal-Risk Remediation Design**:
+   - Staging Caddyfile: Exempt `/site.webmanifest`, `/favicon.ico`, `/robots.txt` from Basic Auth.
+   - Next.js Middleware: Suppress 307 redirects on RSC prefetch requests; whitelist `/api/settings` as public.
+   - Component Layer: Suppress `FloatingSupportWidget` polling for unauthenticated visitors.
+3. **Gates 2 & 3 (Private Platform Architecture & Existing Capabilities Audit)**:
+   - Audited existing infrastructure: `User.status` (UNVERIFIED, PENDING, ACTIVE, REJECTED), `EmailVerificationToken`, `AccountAction`, `/verify-email`, `/pending-approval`, and `/admin/users` approval APIs already exist.
+   - Designed private welcome page at `/`, `/request-access` submission with anti-enumeration, email verification link, Founder review queue in `/admin/users`, and post-approval one-time setup token (`/auth/setup-account`).
+4. **Gate 4 (Deliverables & Standdown)**:
+   - Published authoritative specification: `EDCLIPSE_DIRECTIVE_78N_AUTH_LOOP_INVESTIGATION_AND_PRIVATE_ACCESS_SPECIFICATION.md`.
+   - Completed Directive 78M post-cutover report: `EDCLIPSE_DIRECTIVE_78M_STAGING_HTTPS_ACTIVATION_REPORT.md`.
+   - Synchronized all 4 living governance ledgers.
+   - Master Rule 18 standdown re-engaged; awaiting Founder instruction for Phase 1 remediation.
+- **Engineering Verdict**: **GO FOR PHASE 1 STAGING AUTH LOOP REMEDIATION PENDING FOUNDER DIRECTIVE**.

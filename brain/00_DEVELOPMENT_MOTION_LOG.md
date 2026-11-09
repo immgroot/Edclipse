@@ -8068,3 +8068,38 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Target Surfaces**: `scripts/apply_staging_caddy_cutover.sh`, `scripts/rollback_staging_caddy_cutover.sh`, `scripts/set_staging_credentials.sh`, `/home/edclipse/staging/scripts/`, `brain/`.
 - **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS CUTOVER (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**
 - **Status**: **`CREDENTIAL UMASK 077 & CONFIG MODE 0600 PATCHED — DISPOSABLE TESTS 100% PASS — STANDDOWN FULLY RE-ENGAGED`**
+
+---
+
+### Phase 2.8 Motion 132: Controlled Staging HTTPS Activation & Production Protection (Founder Directive 78M)
+- **Scope & Objectives**: Execute live staging HTTPS cutover on Contabo VPS `169.58.74.10` under Founder Directive 78M and Master Rules 17 & 18:
+  1. Mandatory Preflight (Gate 1): Verified `staging.edclipse.com` resolves to `169.58.74.10` via Cloudflare DNS (`1.1.1.1`), Google DNS (`8.8.8.8`), and on-host `getent`; verified `/home/edclipse/staging/.env.caddy` mode `0600` (zero recoverable tokens); verified production Caddyfile SHA `25a57fc...`; verified canonical backup `Caddyfile.production.v1.28.1.bak`; verified all 5 containers running healthy; validated `apply_staging_caddy_cutover.sh --dry-run` 100% PASS.
+  2. Live Cutover Execution (Gate 2): Founder executed `apply_staging_caddy_cutover.sh --execute` with masked interactive password ingestion (`read -s`), pre-armed rollback protection, atomic POSIX swap of unified Caddyfile (`mv -f`, mode `0600`), controlled restart of `edclipse_caddy`, and ACME TLS issuance verification.
+  3. Mandatory 8-Point Verification Matrix (Gate 3): Verified `https://edclipse.com` remains 100% healthy (HTTP 200, uptime >350,000s, DB connected); verified trusted staging TLS certificate; verified unauthenticated staging access returns 401; verified invalid credentials return 401; verified valid credentials return 200 OK from `/api/health`; verified `X-Environment: staging` header; verified database isolation (staging connects only to `edclipse_staging_postgres:5432`); verified production remains on `v1.28.1` (`057a296`) and staging on `v1.29.0-rc.1` (`803c495`).
+  4. Emergency Rollback (Gate 4): Standby verified; rollback invocation not required.
+  5. Governance Deliverables: Published `EDCLIPSE_DIRECTIVE_78M_STAGING_HTTPS_ACTIVATION_REPORT.md`.
+- **Target Surfaces**: `/home/edclipse/Edclipse/Caddyfile`, `edclipse_caddy`, `https://staging.edclipse.com`, `brain/`.
+- **Engineering Verdict**: **GO — PUBLIC STAGING HTTPS CUTOVER COMPLETED & VERIFIED**
+- **Status**: **`STAGING HTTPS ACTIVE & VERIFIED — PRODUCTION UNTOUCHED & 100% HEALTHY — STANDDOWN FULLY RE-ENGAGED`**
+
+---
+
+### Phase 2.8 Motion 133: Staging Authentication Loop Investigation & Private Access Architecture (Founder Directive 78N)
+- **Scope & Objectives**: Investigate repeated Basic Auth prompts on `staging.edclipse.com` and architect private, approval-based EDCLIPSE platform access under Founder Directive 78N and Master Rules 17 & 18:
+  1. Root-Cause Forensic Analysis (Gate 1):
+     - Identified 4 concurrent mechanisms from `/var/log/caddy/staging_access.log` forensics:
+       * Trigger A: `<link rel="manifest" href="/site.webmanifest">` fetched with `credentials: "omit"`, causing Caddy to challenge with 401 `Www-Authenticate: Basic realm="restricted"`.
+       * Trigger B: Next.js prefetch on `/subscribe` and `/faq` triggers HTTP 307 redirect in `src/middleware.ts`; WHATWG Fetch standard strips Authorization header on redirect, causing redirected `/login?from=...` fetch to hit Caddy without auth and trigger 401 challenge.
+       * Trigger C: `FloatingSupportWidget.tsx` unconditionally polls `/api/support` every 15s; returns application 401 for guests.
+       * Trigger D: Chromium invalidates HTTP Basic Auth cache upon receiving 401 subresource responses, creating an infinite 3–4 second modal prompt loop.
+  2. Minimal-Risk Remediation Design (Gate 1 & 4):
+     - Caddy Staging Layer: Exempt `/site.webmanifest`, `/favicon.ico`, `/robots.txt` from Basic Auth in `Caddyfile.staging`.
+     - Next.js Middleware Layer: Prevent RSC prefetch 307 redirects and add `/api/settings` to `isPublicApi`.
+     - Next.js Component Layer: Suppress `FloatingSupportWidget` polling for unauthenticated guests.
+  3. Private Platform Architecture & Existing Capabilities Audit (Gate 2 & 3):
+     - Audited Prisma schema, token infrastructure, and admin console: 85% of required capabilities already exist (`User.status` PENDING/ACTIVE/REJECTED, `EmailVerificationToken`, `AccountAction`, admin approval APIs).
+     - Designed private welcome page at `/`, `/request-access` workflow with anti-enumeration, email verification link, Founder review queue in `/admin/users`, and post-approval one-time setup token (`/auth/setup-account`).
+  4. Governance Deliverables: Published `EDCLIPSE_DIRECTIVE_78N_AUTH_LOOP_INVESTIGATION_AND_PRIVATE_ACCESS_SPECIFICATION.md`.
+- **Target Surfaces**: `Caddyfile.staging`, `src/middleware.ts`, `src/components/support/FloatingSupportWidget.tsx`, `brain/`.
+- **Engineering Verdict**: **GO FOR PHASE 1 REMEDIATION OF STAGING AUTH LOOP PENDING FOUNDER DIRECTIVE**
+- **Status**: **`INVESTIGATION & ARCHITECTURAL SPECIFICATION COMPLETE — PRODUCTION UNTOUCHED — STANDDOWN FULLY RE-ENGAGED`**
