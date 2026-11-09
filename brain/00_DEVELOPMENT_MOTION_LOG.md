@@ -8162,3 +8162,41 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Target Surfaces**: `/home/edclipse/staging`, `brain/`.
 - **Engineering Verdict**: **PREFLIGHT AUDITED — DEPLOYMENT HALTED AT ITEM 2 UNDER DIRECTIVE SAFETY INTERLOCK — AWAITING FOUNDER RESOLUTION CHOICE**
 - **Status**: **`GATE 1 INTERLOCK ENGAGED — ZERO PRODUCTION/STAGING MUTATIONS — STANDDOWN FULLY RE-ENGAGED UNDER MASTER RULE 18`**
+
+---
+
+### Phase 2.8 Motion 138: Complete Staging Decommission, VPS Storage Optimization & Restoration of Original Private Academy Access (Founder Directive 79)
+- **Scope & Objectives**: Execute complete removal of staging infrastructure from Contabo VPS `169.58.74.10`, optimize VPS disk storage, and restore the original private, approval-based academy access architecture on dedicated branch `feat/restore-private-academy-access` under Founder Directive 79 and Master Rules 17 & 18:
+  1. VPS Staging Infrastructure Decommission (Part 2 & 3):
+     - Stopped and removed containers: `edclipse_staging_web` and `edclipse_staging_postgres`.
+     - Removed Docker volume: `edclipse_staging_postgres_data`.
+     - Removed Docker internal network: `edclipse_staging_internal_net`.
+     - Restored pure production Caddyfile from approved baseline backup (`/home/edclipse/Edclipse/Caddyfile.production.v1.28.1.bak`, SHA-256 `25a57fc268cee55174ae85ef4cb924ddd35806092c9b4bec1a63166e7ef4be74`).
+     - Validated and gracefully reloaded Caddy without downtime: `docker exec edclipse_caddy caddy reload`.
+     - Removed `/home/edclipse/staging` directory from VPS.
+     - Verified production continuous health: `https://edclipse.com/api/health` returned `HTTP/2 200 OK` (continuous uptime >355,000s, 0 restarts).
+     - Verified staging ingress terminated; confirmed no Cloudflare credentials on VPS/local and documented exact `A` record (`staging.edclipse.com` -> `169.58.74.10`) for manual Founder deletion.
+  2. VPS Storage Optimization (Part 4):
+     - Removed obsolete staging images: `0a3476e6937a` (`edclipse-staging-tools`, 2.83 GB), `45a1241fea24` (`edclipse-web:staging-v1.29.0-rc.2`, 386 MB), `efcb21757d68` (`edclipse-web:staging-v1.29.0-rc.1`, 388 MB).
+     - Pruned Docker Buildx build cache: `docker builder prune -a -f` freed **35.96 GB**.
+     - Disk utilization dropped from **58 GB (61%) down to 23 GB (24%)**, expanding free available space from **38 GB to 74 GB** (**+95% free headroom expansion**).
+     - Confirmed exactly 3 running containers on VPS: `edclipse_web`, `edclipse_postgres`, `edclipse_caddy`.
+  3. Restoration of Original Private Academy Access (Part 1, 5, 6):
+     - Reverted PR #32 (DEC-025) ingress whitelists: removed `/`, `/courses`, and `/courses/*` from `isPublicPage`, and removed `isCourseOverviewApi` from `isPublicApi` in `src/middleware.ts`.
+     - Hardened `src/lib/auth-server.ts`: added `ACCOUNT_UNVERIFIED` error code and check to `requireActiveUser()`.
+     - Hardened page components with defense-in-depth: restored `if (!session) redirect('/login');` and account status checks in `src/app/page.tsx`, `src/app/courses/page.tsx`, and `src/app/courses/[slug]/page.tsx`.
+     - Hardened data APIs: `GET /api/courses` and `GET /api/courses/[slug]` strictly return `HTTP 401 Unauthorized` for guests and `HTTP 403 Forbidden` for non-active accounts. Pruned guest fallback catalog emission.
+     - Account status and approval workflow verified 100% intact: `/register` -> `UNVERIFIED` -> email token click -> `PENDING` -> `/account-status` -> admin approval in `/admin/users` -> `ACTIVE`.
+  4. Repository Staging Scaffolding Cleanup:
+     - Pruned 23 obsolete staging scripts, docker-compose files, caddyfiles, and GitHub workflows from git tracking on `feat/restore-private-academy-access`.
+  5. Automated Verification & Build:
+     - Built and passed `tests/test_directive_79_private_access.ts` (26/26 PASS).
+     - Updated and passed `tests/test_middleware_routing_dec_025.ts` (50/50 PASS).
+     - Re-verified `tests/test_directive_78o_regression.ts` (33/33 PASS).
+     - Total automated tests: **109/109 PASS (100%)**.
+     - Verified production build: `next build` compiled cleanly with zero errors (39/39 routes generated).
+  6. Deliverables Mirrored (Part 9):
+     - Authored and mirrored Deliverables 1–5 in root, `brain/`, and artifact directory.
+- **Target Surfaces**: VPS `169.58.74.10`, `src/middleware.ts`, `src/lib/auth-server.ts`, `src/app/page.tsx`, `src/app/courses/page.tsx`, `src/app/courses/[slug]/page.tsx`, `src/app/api/courses/route.ts`, `src/app/api/courses/[slug]/route.ts`, `packages/contracts/src/auth/index.ts`, `tests/`, `brain/`.
+- **Engineering Verdict**: **GO — DIRECTIVE 79 FULLY EXECUTED & VERIFIED — STAGING PURGED — HEADROOM 74 GB — PRIVATE ACADEMY RESTORED ON FEATURE BRANCH**
+- **Status**: **`STAGING PURGED — 35 GB RECLAIMED — PRIVATE ACADEMY RESTORED & TESTED (109/109 GREEN) — PRODUCTION v1.28.1 UNTOUCHED (UPTIME >355,000s) — STANDDOWN FULLY RE-ENGAGED UNDER MASTER RULE 18`**

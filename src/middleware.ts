@@ -104,32 +104,22 @@ export async function middleware(req: NextRequest) {
   }
 
   // 4. PRIORITY 3: Public API Endpoints
-  // Explicit whitelist for unauthenticated platform access (auth, health, desktop auth, webhooks, owner claim, course discovery)
-  // Note: Only GET /api/courses (catalog) and GET /api/courses/[slug] (course overview) are public.
-  // Sensitive course sub-routes (/trial, /enroll, /manage, /admin-edit, /reviews, /purchase) strictly require authentication.
-  const coursePathParts = pathname.split("/").filter(Boolean);
-  const isCourseOverviewApi =
-    req.method === "GET" &&
-    (pathname === "/api/courses" ||
-      (coursePathParts.length === 3 && coursePathParts[0] === "api" && coursePathParts[1] === "courses"));
-
+  // Explicit whitelist for unauthenticated platform access (auth, health, desktop auth, webhooks, contact, owner claim)
+  // In the Private Academy (Founder Directive 79), course catalogs and overviews strictly require authentication.
   const isPublicApi =
     pathname === "/api/health" ||
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/desktop/") ||
     pathname === "/api/contact" ||
-    pathname.startsWith("/api/admin/owner-claim") ||
-    isCourseOverviewApi;
+    pathname.startsWith("/api/admin/owner-claim");
 
   if (isPublicApi) {
     return NextResponse.next();
   }
 
-  // 5. PRIORITY 4: Public Pages (Storefront, Catalog, Course Overview, Auth, Status, Legal)
+  // 5. PRIORITY 4: Public Pages (Legal, Contact, Claim, Auth Redirection, Invites)
+  // In the Private Academy (Founder Directive 79), /, /courses, and /courses/* require active authentication.
   const isPublicPage =
-    pathname === "/" ||
-    pathname === "/courses" ||
-    pathname.startsWith("/courses/") ||
     pathname === "/terms" ||
     pathname === "/privacy" ||
     pathname === "/copyright" ||

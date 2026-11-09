@@ -650,17 +650,15 @@ async function main() {
   );
   assert(guestVideoRes.status === 401, "Guest /api/video/[lectureId] returns HTTP 401 Unauthorized");
 
-  // Verify course detail masking for guest
+  // Verify course detail for guest strictly returns HTTP 401 in Private Academy (Directive 79)
   const guestCourseRes = await getCourseBySlugRoute(
     new NextRequest("http://localhost:3000/api/courses/secure-cloud-architecture"),
     { params: Promise.resolve({ slug: "secure-cloud-architecture" }) }
   );
+  assert(guestCourseRes.status === 401, "Guest /api/courses/[slug] returns HTTP 401 Unauthorized in Private Academy");
   const guestCourseJson = await guestCourseRes.json();
-  const guestLec = guestCourseJson.course.sections[0].lectures[0];
-  assert(guestLec.bunnyVideoId === null, "Guest course API strictly masks bunnyVideoId: null");
-  assert(guestLec.videoUrl === "", "Guest course API strictly masks videoUrl: ''");
-  assert(guestLec.embedUrl === "", "Guest course API strictly masks embedUrl: ''");
-  assert(guestLec.attachments.length === 0, "Guest course API strictly returns attachments: []");
+  assert(guestCourseJson.error === "Authentication required", "Guest course API strictly returns error 'Authentication required'");
+  assert(guestCourseJson.course === undefined, "Guest course API strictly returns zero course payload");
 
   // 2.2 Persona: Authenticated but Unenrolled Student
   const unenrolledAuth = await resolveSecurePlaybackAuth(studentUnenrolled, "lec-pub-1");

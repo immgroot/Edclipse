@@ -38,11 +38,8 @@ async function testMiddlewareRouting() {
     }
   }
 
-  // 1. Anonymous public storefront access
+  // 1. Anonymous public legal and contact pages (Directive 79)
   const publicStorefrontPages = [
-    "/",
-    "/courses",
-    "/courses/foundations-of-software-security",
     "/terms",
     "/privacy",
     "/copyright",
@@ -50,7 +47,7 @@ async function testMiddlewareRouting() {
   ];
   for (const page of publicStorefrontPages) {
     const res = await simulateMiddleware(page, "GET");
-    test(`Anonymous public storefront access permitted to ${page}`, res.status === 200 && !res.headers.get("location"));
+    test(`Anonymous public access permitted to legal/contact page ${page}`, res.status === 200 && !res.headers.get("location"));
   }
 
   // 2. Unauthenticated access to payment webhooks (Priority 1)
@@ -60,8 +57,8 @@ async function testMiddlewareRouting() {
     test(`Unauthenticated payment webhook access permitted to ${wh}`, res.status === 200 && !res.headers.get("location"));
   }
 
-  // 3. Unauthenticated guest access to gated pages
-  const gatedPages = ["/subscribe", "/faq", "/wallet", "/admin", "/account", "/my-learning"];
+  // 3. Unauthenticated guest access to gated academy pages (Directive 79 Private Academy Invariant)
+  const gatedPages = ["/", "/courses", "/courses/foundations-of-software-security", "/subscribe", "/faq", "/wallet", "/admin", "/account", "/my-learning"];
   for (const page of gatedPages) {
     const res = await simulateMiddleware(page, "GET");
     const loc = res.headers.get("location") || "";
@@ -72,12 +69,10 @@ async function testMiddlewareRouting() {
     );
   }
 
-  // 4. Public catalog GET APIs (DEC-025)
+  // 4. Public platform utility APIs
   const publicApis = [
     "/api/health",
     "/api/contact",
-    "/api/courses",
-    "/api/courses/foundations-of-software-security",
     "/api/admin/owner-claim/status",
     "/api/desktop/capabilities",
   ];
@@ -86,8 +81,10 @@ async function testMiddlewareRouting() {
     test(`Guest access permitted to public API ${api}`, res.status === 200 && !res.headers.get("location"));
   }
 
-  // 5. Protected course sub-routes & APIs (require authentication -> 401)
+  // 5. Protected course catalog, sub-routes & APIs (require authentication -> 401)
   const protectedApis = [
+    { path: "/api/courses", method: "GET" },
+    { path: "/api/courses/foundations-of-software-security", method: "GET" },
     { path: "/api/courses/foundations-of-software-security/enroll", method: "POST" },
     { path: "/api/courses/foundations-of-software-security/enroll", method: "GET" },
     { path: "/api/courses/foundations-of-software-security/purchase", method: "POST" },

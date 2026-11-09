@@ -15,8 +15,13 @@ export const dynamic = "force-dynamic";
 export default async function DiscoveryHomePage() {
   const session = await getSession();
 
-  // 1. Account Status Check: Non-active students (PENDING, UNVERIFIED, SUSPENDED, REJECTED) redirected to /account-status
-  if (session && !isPlatformStaffRole(session.role)) {
+  // 1. Private Platform Invariant: Unauthenticated guests strictly redirected to /login
+  if (!session) {
+    redirect("/login");
+  }
+
+  // 2. Account Status Check: Non-active students (PENDING, UNVERIFIED, SUSPENDED, REJECTED) redirected to /account-status
+  if (!isPlatformStaffRole(session.role)) {
     if (session.status !== "ACTIVE") {
       redirect("/account-status");
     }

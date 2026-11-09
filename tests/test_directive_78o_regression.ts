@@ -132,10 +132,14 @@ async function runRegressionSuite() {
   // ---------------------------------------------------------------------------
   console.log("\n--- TEST GROUP 3: Public Whitelist & API Invariants ---");
 
-  // 3.1: Public storefront home page allowed
+  // 3.1: Private platform invariant (Directive 79): unauthenticated visitor to / is redirected to /login
   const homeReq = new NextRequest("https://staging.edclipse.com/");
   const homeRes = await middleware(homeReq);
-  assert(homeRes?.status === 200, "3.1: Public storefront home page (/) allowed without session");
+  assert(
+    homeRes?.status === 307 && homeRes?.headers.get("location")?.includes("/login"),
+    "3.1: Unauthenticated visitor to (/) redirected to /login (Directive 79 Private Platform Invariant)",
+    `Status: ${homeRes?.status}, loc: ${homeRes?.headers.get("location")}`
+  );
 
   // 3.2: Public contact page allowed
   const contactReq = new NextRequest("https://staging.edclipse.com/contact");
@@ -273,21 +277,21 @@ async function runRegressionSuite() {
     `Status: ${adminPageRes?.status}, Location: ${adminPageRes?.headers.get("location")}`
   );
 
-  // 5.8: Public course catalog API remains accessible
+  // 5.8: Course catalog /api/courses requires authentication (Directive 79)
   const coursesApiReq = new NextRequest("https://staging.edclipse.com/api/courses");
   const coursesApiRes = await middleware(coursesApiReq);
   assert(
-    coursesApiRes?.status === 200,
-    "5.8: Public course catalog /api/courses remains accessible (HTTP 200)",
+    coursesApiRes?.status === 401,
+    "5.8: Course catalog /api/courses returns HTTP 401 for unauthenticated guests (Directive 79)",
     `Status: ${coursesApiRes?.status}`
   );
 
-  // 5.9: Public course overview GET /api/courses/[slug] remains accessible
+  // 5.9: Course overview GET /api/courses/[slug] requires authentication (Directive 79)
   const courseOverviewApiReq = new NextRequest("https://staging.edclipse.com/api/courses/staging-course");
   const courseOverviewApiRes = await middleware(courseOverviewApiReq);
   assert(
-    courseOverviewApiRes?.status === 200,
-    "5.9: Public course overview GET /api/courses/[slug] remains accessible (HTTP 200)",
+    courseOverviewApiRes?.status === 401,
+    "5.9: Course overview GET /api/courses/[slug] returns HTTP 401 for unauthenticated guests (Directive 79)",
     `Status: ${courseOverviewApiRes?.status}`
   );
 
