@@ -3,18 +3,14 @@
 # Target Domain: staging.edclipse.com
 # Integrates into /home/edclipse/Edclipse/Caddyfile on Contabo VPS (169.58.74.10)
 # Reverse Proxies to 'edclipse_staging_web:3000' on 'edclipse_public_net'
-# Governance: Master Rules 17 & 18 (Founder Directives 78G & 78G.1)
+# Governance: Master Rules 17 & 18 (Founder Directives 78G, 78G.1, 78K)
 # ==============================================================================
 
 staging.edclipse.com {
-	# 1. Access Control: HTTP Basic Authentication for Founder & QA
-	# Webhook endpoints are explicitly bypassed so external test webhooks
-	# (Safepay Sandbox, NOWPayments Sandbox, Bunny Stream, Resend) deliver successfully.
-	# Webhook security is strictly enforced via HMAC payload signature verification.
-	@needsAuth {
-		not path /api/webhooks/*
-	}
-	basic_auth @needsAuth {
+	# 1. Access Control: HTTP Basic Authentication for Founder & Staging QA
+	# Hardened Invariant: 100% of endpoints (including /api/webhooks/*) require authentication.
+	# Zero unauthenticated perimeter exposure while external sandbox integrations are disabled.
+	basic_auth {
 		# Credentials supplied dynamically at deployment time via environment variables
 		# or secure host snippet. Zero plaintext passwords or reusable hashes in version control.
 		{$STAGING_AUTH_USER:founder_staging} {$STAGING_AUTH_HASH}
@@ -61,4 +57,3 @@ staging.edclipse.com {
 		format json
 	}
 }
-

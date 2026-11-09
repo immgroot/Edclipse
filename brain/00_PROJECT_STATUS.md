@@ -4029,3 +4029,53 @@ Pursuant to **Founder Directive 78J** and the subsequent Founder Authorization, 
 - Authoritative Report: `EDCLIPSE_DIRECTIVE_78J_PRIVATE_STAGING_DEPLOYMENT_REPORT.md`.
 - **Engineering Verdict**: **GO FOR PUBLIC INGRESS & HTTPS ACTIVATION (PENDING FOUNDER CLOUDFLARE DNS & CADDY AUTHORIZATION)**.
 - Status: **PRIVATE STAGING DEPLOYMENT COMPLETE — GATES 1–5 PASSED (100%) — STANDDOWN FULLY RE-ENGAGED**.
+
+
+---
+
+## 117. Public HTTPS Activation — Security Preflight & Cutover Preparation (Founder Directive 78K)
+
+### 1. Production & Staging Live Reverification (Gate 1)
+Pursuant to **Founder Directive 78K**, Antigravity executed the comprehensive read-only security audit and offline cutover preparation for exposing `staging.edclipse.com` via public HTTPS while strictly preserving production integrity under Master Rules 17 and 18:
+- **Container Health & Zero-Restart Invariant**: Verified all 5 running containers on Contabo VPS `169.58.74.10`:
+  * `edclipse_web` (healthy, 0 restarts, uptime >333,000s)
+  * `edclipse_postgres` (healthy, 0 restarts)
+  * `edclipse_caddy` (0 restarts)
+  * `edclipse_staging_web` (healthy, 0 restarts)
+  * `edclipse_staging_postgres` (healthy, 0 restarts)
+- **Port Isolation**: Confirmed `edclipse_caddy` is strictly the ONLY container with published host ports (`0.0.0.0:80`, `0.0.0.0:443`). All 4 database and web containers have exactly 0 published host ports.
+- **SEC-07 Marker Verification**: Verified immutable attestation table `_edclipse_environment_marker` intact in `edclipse_staging_db` with `environment = 'staging'`.
+- **Host Resource Headroom**: 6.0 GiB available physical RAM (77% free), 4.0 GiB swap (0 B used), 41 GB disk space free (58% used).
+- **Production Endpoint Health**: Live `https://edclipse.com/api/health` returned HTTP 200 OK (0.061s).
+
+### 2. Caddy Integration, Reload Mechanics & Rollback Architecture (Gate 2)
+- **Active Caddyfile Discovery**: Discovered `{ admin off }` in active production Caddyfile (`/home/edclipse/Edclipse/Caddyfile`), which disables Caddy's administration API on `localhost:2019`.
+- **Empirical Reload Verification**: Tested in disposable Caddy container; proved `caddy reload` fails with `connect: connection refused` when `admin off` is active. Verified that Caddy v2 does NOT reload on `SIGHUP` without the admin API.
+- **Controlled Restart Requirement**: Cutover to enable staging requires transitioning to `{ admin localhost:2019 }`, necessitating a single controlled container restart (`docker restart edclipse_caddy`, ~500ms duration). Once restarted with admin API active, all future staging configuration reloads will be 100% zero-downtime graceful reloads.
+- **Rollback Runbook**: Prepared automated rollback runbook restoring timestamped pre-cutover Caddyfile and restarting Caddy in <1 second.
+
+### 3. Staging Authentication & Webhook Elimination (Gates 3 & 4)
+- **Authentication Hardening**: Generated and validated 60-character bcrypt hash via `caddy hash-password`. Verified dynamic credential injection via `/home/edclipse/staging/.env.caddy` (mode `0600`) with fail-closed behavior on missing or invalid credentials. Zero plaintext passwords or reusable hashes in Git or public reports.
+- **Webhook Attack Surface Audit**: Audited all 4 webhook endpoints (`/api/webhooks/resend`, `/api/webhooks/bunny`, `/api/webhooks/nowpayments`, `/api/webhooks/safepay`). Confirmed third-party sandbox keys are unset on staging and all endpoints fail closed (HTTP 500/401) on unsigned requests.
+- **Wildcard Bypass Elimination**: Completely eliminated webhook wildcard bypass (`not path /api/webhooks/*`) from `Caddyfile.staging`. 100% of staging endpoints are now gated behind HTTP Basic Auth.
+
+### 4. Cloudflare DNS & Let's Encrypt TLS Architecture (Gate 5)
+- **DNS-Only / Gray Cloud Verification**: Confirmed `edclipse.com` resolves directly to VPS IP `169.58.74.10` (Cloudflare DNS-only / gray cloud). Caddy completes native Let's Encrypt ACME HTTP-01 challenges on port 80.
+- **HSTS Inheritance Analysis**: Production serves `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`. Because of `includeSubDomains`, modern browsers strictly require valid HTTPS on `staging.edclipse.com` from initial request; plain HTTP will be rejected by browsers.
+- **Cloudflare DNS Specification**: Prepared exact DNS `A` record requirement: `staging` -> `169.58.74.10` (DNS-only / gray cloud) to permit automatic ACME certificate issuance.
+
+### 5. Offline Validation & Live Routing in Disposable Container (Gate 6)
+- **Syntax Validation**: Proposed unified Caddyfile validated cleanly via disposable Caddy container (`caddy validate`: `Valid configuration`, exit code 0; `caddy adapt`: 2,983 bytes valid JSON).
+- **Empirical Routing & Auth Test Battery**: Tested live against `edclipse_staging_web:3000` via disposable container on `edclipse_public_net`:
+  * Unauthenticated request -> HTTP 401 Unauthorized (`WWW-Authenticate: Basic realm="Edclipse Classic Staging (v1.29.0-rc.1)"`).
+  * Unauthenticated webhook request (`/api/webhooks/resend`) -> HTTP 401 Unauthorized.
+  * Invalid password -> HTTP 401 Unauthorized.
+  * Valid credentials to `/api/health` -> HTTP 200 OK (`{"status":"healthy","database":"connected"}`, `X-Environment: staging`).
+
+### 6. Production Invariants & Master Rule 18 Standdown
+- Exactly **0 modifications** were made to the active production `/home/edclipse/Edclipse/Caddyfile`.
+- Zero Caddy reloads, zero Caddy container restarts, zero DNS modifications, zero public staging exposure.
+- Active production release `v1.28.1` remains 100% untouched and healthy.
+- Authoritative Report: `EDCLIPSE_DIRECTIVE_78K_PUBLIC_ACTIVATION_PREFLIGHT_REPORT.md`.
+- **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC HTTPS ACTIVATION (PENDING FOUNDER CLOUDFLARE DNS & CADDY AUTHORIZATION)**.
+- Status: **PREFLIGHT SECURITY AUDIT COMPLETE — OFFLINE VALIDATION 100% PASS — STANDDOWN FULLY RE-ENGAGED**.
