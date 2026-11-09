@@ -7805,3 +7805,36 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Git Branch**: `feat/directive-78g1-staging-remediation-and-build`
 - **PR Number**: [PR #57](https://github.com/immgroot/Edclipse/pull/57) (`https://github.com/immgroot/Edclipse/pull/57`)
 - **Status**: **`FINAL SECURITY GATE REMEDIATED — CONDITIONAL GO — STANDDOWN RE-ENGAGED`**
+
+
+---
+
+### Phase 2.8 Motion 124: PR #57 Squash Merge & Shared-Host Staging Handoff (Founder Directive 78H)
+- **Scope & Objectives**: Execute the controlled squash merge of PR #57 into `main` and formalize the shared-host staging deployment handoff under Founder Directive 78H and Master Rules 17 & 18:
+  1. Pre-Merge Verification Gate Checks (All 5 Checks Satisfied):
+     - **Check 1 (Mergeability & Head SHA)**: Verified via GitHub REST API `pulls/57`. Mergeable state was `clean`, and reviewed Head SHA was confirmed strictly matching `01c2814f65a3c7fde2a4db26e1c42068f2c3f11c`.
+     - **Check 2 (Staging CI Run)**: Staging CI run `42506031612` completed with status `success` (all 21 workflow steps green across build, lint, secrets audit, migrations, privilege tests, seeder, and health probe).
+     - **Check 3 (Payments CI Run)**: Payments CI run `42506036706` completed with status `success` (all 24 test suites green).
+     - **Check 4 (Security Findings)**: Zero unresolved critical or major security findings. Reachable fixture rejection verified, implicit auth removed, runtime secrets isolated (`docker inspect` & `/proc/1/environ`), fail-closed passwords (>= 16 chars) and sanitized SQL identifiers verified, and historical migration parity verified across all 21 migrations.
+     - **Check 5 (Frozen Candidate)**: Application source code confirmed frozen at `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` (`v1.29.0-rc.1`).
+  2. Squash Merge Execution:
+     - Executed squash merge via GitHub REST API with commit title `feat(directive-78h): squash-merge PR #57 staging infrastructure and security gates`.
+     - Squash merge commit SHA on `main`: `c25dd0ca7b535b9a1af7e5046c4f4df7d064d52f`.
+     - Pull request #57 successfully merged and closed.
+     - Local `main` synchronized via fast-forward pull from `origin/main`.
+  3. Staging Infrastructure File Verification on `main`:
+     - Verified presence and file size of 15 staging components on `main`: `docker-compose.staging.yml` (7,384 bytes), `.env.staging.template` (4,852 bytes), `.env.staging.web.template` (3,670 bytes), `Dockerfile.staging-tools` (2,149 bytes), `scripts/run_staging_tools.sh` (4,779 bytes), `scripts/baseline_schema.sql` (50,350 bytes), `scripts/init_staging_baseline.cjs` (4,616 bytes), `scripts/init_staging_db_marker.cjs` (12,294 bytes), `scripts/setup_staging_database_roles.cjs` (5,894 bytes), `scripts/test_staging_privilege_separation.cjs` (8,459 bytes), `scripts/seed_staging_data.cjs` (16,486 bytes), `scripts/audit_migration_history_parity.cjs` (4,458 bytes), `tests/test_bootstrap_safety.cjs` (14,049 bytes), `.github/workflows/build-and-test-staging.yml` (23,429 bytes), and `EDCLIPSE_DIRECTIVE_78G_3_FINAL_RELEASE_GATE_REPORT.md` (18,474 bytes).
+  4. Immutable Pinned Off-Host Container Images (GHCR):
+     - Web Application Image: `ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.1-803c495` (`sha256:efcb21757d68ee17a9cac073d2b0667fd79ac2b07c29d147a7ddd947a68bcaa5`).
+     - Staging Tools Image: `ghcr.io/immgroot/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495` (`sha256:0a3476e6937adf9ad0e789aa95d8805f72860304520ac64cbd5119a06e9e7da1`).
+  5. Shared-Host Staging Deployment Handoff Runbook:
+     - Formulated 9-step deployment execution runbook for the next directive: environment configuration, read-only migration metadata parity, host swapfile provisioning (2 GiB), staging Docker compose bring-up, database provisioning via ephemeral staging tools container, web bring-up, Caddy reverse proxy integration, post-deployment verification, and emergency shutdown/rollback runbooks.
+  6. Production VPS Preservation & Master Rule 18 Standdown:
+     - Live production Contabo VPS `169.58.74.10` running `v1.28.1` (commit `057a296`) remained 100% untouched throughout Directive 78H.
+     - Production rollback files, backup keys, live databases, and Caddy configurations preserved intact.
+     - In strict adherence to Master Rule 18, all VPS provisioning, swapfile creation, DNS configuration, and container creation stand down awaiting separate Founder authorization.
+- **Target Surfaces**: GitHub Pull Request #57, `main` branch, `docker-compose.staging.yml`, `brain/`, `EDCLIPSE_DIRECTIVE_78H_PR57_MERGE_AND_STAGING_HANDOFF_REPORT.md`.
+- **Git Branch**: `main`
+- **Squash Merge Commit**: `c25dd0ca7b535b9a1af7e5046c4f4df7d064d52f`
+- **PR Number**: [PR #57](https://github.com/immgroot/Edclipse/pull/57) (`MERGED`)
+- **Status**: **`PR #57 SQUASH-MERGED TO MAIN — SHARED-HOST STAGING HANDOFF COMPLETE — STANDDOWN FULLY RE-ENGAGED`**
