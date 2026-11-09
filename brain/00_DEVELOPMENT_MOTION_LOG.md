@@ -8135,3 +8135,17 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Target Surfaces**: `/home/edclipse/staging/docker-compose.staging.yml`, `brain/`.
 - **Engineering Verdict**: **GO FOR CANDIDATE IMAGE BUILD & STAGING COMPOSE UPGRADE (PENDING FOUNDER AUTHORIZATION)**
 - **Status**: **`STAGING RUNBOOK CORRECTED & AUDITED — ZERO VPS HOST MUTATIONS — STANDDOWN FULLY RE-ENGAGED UNDER MASTER RULE 18`**
+
+
+---
+
+### Phase 2.8 Motion 136: GHCR Publishing Interlock Recovery & Candidate Web Image Publication (Founder Directive 78P.1)
+- **Scope & Objectives**: Recover the GHCR publishing pipeline for candidate release `v1.29.0-rc.2` (commit `98f141ea42cc1b0584e1128656094636bf2a85e7`) without interactive Founder PAT by engineering and executing a dedicated GitHub Actions publishing workflow under Master Rules 17 & 18:
+  1. Dedicated Pipeline (Gate 1 & Gate 3): Authored `.github/workflows/publish-staging-web-candidate.yml` with scoped `GITHUB_TOKEN` (`packages: write`, `contents: read`). Historical `build-and-test-staging.yml` left completely untouched. Zero automated deployments configured.
+  2. Exact Source & Test Verification (Gate 2): Checked out candidate commit `98f141ea42cc1b0584e1128656094636bf2a85e7`, verified exact SHA match, ran automated secret scan (0 leaks), generated Prisma client, and executed 83/83 unit, entitlement, and regression tests (`test_directive_78o_regression.ts` 33/33 PASS, `test_middleware_routing_dec_025.ts` 50/50 PASS).
+  3. Immutable Release Publishing (Gate 2 & Gate 4): Published candidate image `ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.2-98f141e` under immutable registry digest `sha256:b43330b7026db5696b76a257cd1befa9f8a2664673f5577213ffaf1014c44f78` in GitHub Actions Run #42613428118. Verified pull by digest in CI. Verified frozen `rc.1` image preservation (`ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.1-803c495` untouched).
+  4. Authorization Boundary & Invariants (Gate 4): Zero modifications to `edclipse_staging_web`, VPS environment files, databases, Caddy configuration, or production containers (`edclipse.com` uptime >354,000s).
+  5. Governance Deliverables (Gate 5): Authored `EDCLIPSE_DIRECTIVE_78P1_GHCR_PUBLISHING_COMPLETION_REPORT.md` and synchronized all 4 living governance ledgers.
+- **Target Surfaces**: `.github/workflows/publish-staging-web-candidate.yml`, `brain/`.
+- **Engineering Verdict**: **GO FOR CONTROLLED STAGING COMPOSE UPGRADE (PENDING FOUNDER DEPLOYMENT AUTHORIZATION)**
+- **Status**: **`CANDIDATE PUBLISHED TO GHCR — ZERO HOST/STAGING/PROD MUTATIONS — STANDDOWN FULLY RE-ENGAGED UNDER MASTER RULE 18`**

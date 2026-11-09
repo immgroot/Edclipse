@@ -4357,3 +4357,36 @@ Explicitly recorded that the current public storefront (`/`) and public course c
 - **Master Rule 18 Invariant**: Staging deployment is **STRICTLY ON HOLD** awaiting explicit Founder review and authorization. Zero host mutations performed.
 - **Engineering Verdict**: **GO FOR CANDIDATE IMAGE BUILD & STAGING COMPOSE UPGRADE (PENDING FOUNDER AUTHORIZATION)**.
 - **Status**: **STAGING RUNBOOK CORRECTED & AUDITED — ZERO VPS HOST MUTATIONS — STANDDOWN FULLY RE-ENGAGED UNDER MASTER RULE 18**.
+
+
+---
+
+## 126. GHCR Publishing Interlock Recovery & Candidate Web Image Publication (Founder Directive 78P.1)
+
+### 1. Dedicated Staging Web Publishing Pipeline (Gate 1 & Gate 3)
+Pursuant to **Founder Directive 78P.1**, Antigravity resolved the GHCR publishing permission barrier off-host using GitHub Actions without requiring an interactive Founder Personal Access Token:
+1. **Pipeline Architecture**: Authored `.github/workflows/publish-staging-web-candidate.yml` with scoped `GITHUB_TOKEN` permissions (`contents: read`, `packages: write`).
+2. **Preservation Invariant**: Left the historical `build-and-test-staging.yml` completely untouched.
+3. **Security Invariant**: Strictly prohibited automated deployments or host mutations from CI.
+
+### 2. Exact Source & Test Verification (Gate 2)
+1. **Source Checking**: Enforced exact candidate checkout of commit `98f141ea42cc1b0584e1128656094636bf2a85e7` and asserted exact SHA match in CI.
+2. **Automated Secret Audit**: Audited workspace for private key headers and uncommitted `.env*` files (passed 100% clean).
+3. **Regression Test Battery**: Executed 83/83 unit, entitlement, and regression tests in CI:
+   - `tests/test_directive_78o_regression.ts` &rarr; 33/33 assertions PASSED.
+   - `tests/test_middleware_routing_dec_025.ts` &rarr; 50/50 assertions PASSED.
+4. **Scope Isolation**: Built only the staging web application container image (`edclipse-web`), completely excluding the staging tools image (`edclipse-staging-tools`).
+
+### 3. Immutable Release Publishing & Verification (Gate 2 & Gate 4)
+1. **Publish Receipt**: Successfully built and published candidate image in GitHub Actions Run #42613428118:
+   - Tag: `ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.2-98f141e`
+   - Immutable Digest: `sha256:b43330b7026db5696b76a257cd1befa9f8a2664673f5577213ffaf1014c44f78`
+2. **Package Access Verification**: Verified published package accessibility in CI by pulling image by digest (`docker pull ghcr.io/immgroot/edclipse-web@sha256:b43330b...`).
+3. **Historical Preservation**: Verified that frozen release `v1.29.0-rc.1` (`ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.1-803c495`) remains completely intact and unmodified.
+
+### 4. Host Stability & Standdown Under Master Rule 18 (Gate 4 & Gate 5)
+- **Zero VPS Mutations**: `edclipse_staging_web` container, VPS environment files, databases, Caddy configuration, and DNS remain 100% untouched.
+- **Production Uptime**: Production `edclipse.com` continuous uptime exceeds 354,000s with 0 restarts.
+- **Authoritative Report**: `EDCLIPSE_DIRECTIVE_78P1_GHCR_PUBLISHING_COMPLETION_REPORT.md` (committed to root, `brain/`, and artifact directory).
+- **Engineering Verdict**: **GO FOR CONTROLLED STAGING COMPOSE UPGRADE (PENDING FOUNDER DEPLOYMENT AUTHORIZATION)**.
+- **Status**: **CANDIDATE PUBLISHED TO GHCR — ZERO HOST/STAGING/PROD MUTATIONS — STANDDOWN FULLY RE-ENGAGED UNDER MASTER RULE 18**.
