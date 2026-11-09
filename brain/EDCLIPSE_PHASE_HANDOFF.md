@@ -4493,3 +4493,37 @@ Pursuant to **Founder Directive 78K**, Antigravity completed the read-only secur
    - Zero modifications made to active production Caddyfile, zero Caddy reloads, zero Caddy container restarts, zero DNS modifications, zero public staging exposure.
    - Authoritative Report: `EDCLIPSE_DIRECTIVE_78K_PUBLIC_ACTIVATION_PREFLIGHT_REPORT.md`.
    - **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC HTTPS ACTIVATION (PENDING FOUNDER CLOUDFLARE DNS & CADDY AUTHORIZATION)**.
+
+
+---
+
+## 126. Controlled Staging HTTPS Activation — Preparation & Final Execution Gate (Founder Directive 78L)
+
+### Handover State & Objective
+Pursuant to **Founder Directive 78L**, Antigravity completed all cutover preparation, documentation security remediation, credential handling architecture verification, and disposable rollback lifecycle validation for exposing `staging.edclipse.com` via public HTTPS while strictly preserving production integrity under Master Rules 17 and 18. Both production (`v1.28.1`, commit `057a296`, uptime >338,000s) and private staging (`v1.29.0-rc.1`, frozen candidate `803c495`) remain running, healthy, and isolated on Contabo VPS `169.58.74.10`. All cutover mechanics have been verified offline with zero live production mutations.
+
+### Key Deliverables & Validation Status
+1. **Gate 1 (Documentation Security Remediation)**:
+   - Sanitized Directive 78K report across repository root and artifact directory; removed literal test password and replaced with generic placeholders.
+   - Formally prohibited reuse of the disclosed string across all environments; confirmed zero production secrets altered.
+2. **Gate 2 (Dedicated Staging Credentials & Admin API Isolation)**:
+   - Authored `/home/edclipse/staging/scripts/set_staging_credentials.sh` for silent password prompt and Caddy bcrypt hashing into mode `0600` file `/home/edclipse/staging/.env.caddy`.
+   - Verified that `.env.caddy` alone is insufficient because `edclipse_caddy` lacks `env_file:` in Compose. Selected Mechanism A (protected host-side pre-compilation into unified Caddyfile) preventing secret exposure in process arguments (`ps aux`).
+   - Empirically proved Caddy admin API isolation via disposable container probe: `admin localhost:2019` binds strictly to container loopback (`127.0.0.1` inside container); host loopback (`curl http://127.0.0.1:2019`) and public IP (`curl http://169.58.74.10:2019`) are strictly refused with zero published host ports (`docker port` empty).
+3. **Gate 3 (Production Baseline & Rollback Verification)**:
+   - Audited live Caddyfile baseline: Path `/home/edclipse/Edclipse/Caddyfile`, SHA-256 `25a57fc268cee55174ae85ef4cb924ddd35806092c9b4bec1a63166e7ef4be74`, 1,584 bytes, mode `0664`.
+   - Established canonical explicit backup at `/home/edclipse/Edclipse/Caddyfile.production.v1.28.1.bak` with verified SHA match.
+   - Verified proposed unified Caddyfile in disposable Caddy container (`Valid configuration`).
+   - Verified complete rollback lifecycle on disposable container: restored SHA matches original baseline 100%. Verified single explicit file target with zero wildcards.
+4. **Gate 4 (DNS Readiness & Certificate Persistence)**:
+   - Queried public DNS (`1.1.1.1` and `8.8.8.8`): Confirmed zero conflicting `A`, `AAAA`, or `CNAME` records for `staging.edclipse.com` (`ENOTFOUND`).
+   - Verified host ports 80 and 443 listening on `0.0.0.0` and `[::]`.
+   - Inspected volume `edclipse_caddy_data`: Verified production certificates for `edclipse.com` and `www.edclipse.com` persist across container restarts. Verified ACME HTTP-01 challenge reachability on port 80.
+5. **Gate 5 (Final Cutover Runbook & Operational Mechanics)**:
+   - Authored automated runbook scripts: `/home/edclipse/staging/scripts/apply_staging_caddy_cutover.sh` and `/home/edclipse/staging/scripts/rollback_staging_caddy_cutover.sh` (mode `0750`, syntax verified with Linux `bash -n`).
+   - Dry-run validation passed on live VPS (`apply_staging_caddy_cutover.sh --dry-run`: 100% PASS, zero mutations).
+   - Formulated 10-step cutover execution plan with trusted CA verification (eliminated `-k`), bounded certificate polling (up to 60s), and container health monitoring.
+6. **Master Rule 18 Standdown**:
+   - Exactly zero modifications made to active production Caddyfile, zero Caddy reloads, zero Caddy container restarts, zero DNS modifications, zero public staging exposure.
+   - Authoritative Report: `EDCLIPSE_DIRECTIVE_78L_CUTOVER_READINESS_REPORT.md`.
+   - **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS ACTIVATION (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**.

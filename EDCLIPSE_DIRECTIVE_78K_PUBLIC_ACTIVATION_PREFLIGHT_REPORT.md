@@ -338,11 +338,11 @@ Test 4: Unauthenticated HTTPS to /api/webhooks/resend
   Result: HTTP 401 Unauthorized (Wildcard bypass confirmed eliminated)
 
 Test 5: Authenticated HTTPS with Invalid Password
-  Command: curl -k -s -o /dev/null -w "%{http_code}" -u founder_staging:WrongPassword! https://staging.edclipse.com/
+  Command: curl -k -s -o /dev/null -w "%{http_code}" -u founder_staging:<INVALID_PASSWORD> https://staging.edclipse.com/
   Result: HTTP 401 Unauthorized
 
 Test 6: Authenticated HTTPS with Valid Password to /api/health
-  Command: curl -k -s -u founder_staging:ValidationSecretPassword2026! https://staging.edclipse.com/api/health
+  Command: curl -k -s -u founder_staging:<STAGING_PASSWORD> https://staging.edclipse.com/api/health
   Result: HTTP 200 OK
   Payload: {"status":"healthy","database":"connected","uptime":1915}
   Header: X-Environment: staging

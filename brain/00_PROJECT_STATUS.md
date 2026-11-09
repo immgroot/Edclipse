@@ -4079,3 +4079,39 @@ Pursuant to **Founder Directive 78K**, Antigravity executed the comprehensive re
 - Authoritative Report: `EDCLIPSE_DIRECTIVE_78K_PUBLIC_ACTIVATION_PREFLIGHT_REPORT.md`.
 - **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC HTTPS ACTIVATION (PENDING FOUNDER CLOUDFLARE DNS & CADDY AUTHORIZATION)**.
 - Status: **PREFLIGHT SECURITY AUDIT COMPLETE — OFFLINE VALIDATION 100% PASS — STANDDOWN FULLY RE-ENGAGED**.
+
+
+---
+
+## 118. Controlled Staging HTTPS Activation — Preparation & Final Execution Gate (Founder Directive 78L)
+
+### 1. Documentation Security Remediation (Gate 1)
+Pursuant to **Founder Directive 78L**, Antigravity completed the security remediation of prior documentation:
+- Reviewed Directive 78K preflight report; identified literal validation password in Test 6 command.
+- Sanitized `EDCLIPSE_DIRECTIVE_78K_PUBLIC_ACTIVATION_PREFLIGHT_REPORT.md` across repository root and artifact directory, replacing literals with generic placeholders.
+- Formally prohibited reuse of the disclosed string across all environments.
+- Confirmed zero production credentials, secrets, or database tokens were modified or exposed.
+
+### 2. Dedicated Staging Credentials Architecture & Admin API Isolation (Gate 2)
+- Formulated secure password generation script (`scripts/set_staging_credentials.sh`) for silent interactive entry and Caddy bcrypt hashing with mode `0600` storage in `/home/edclipse/staging/.env.caddy`.
+- Invariant verification: Proved that `.env.caddy` alone is insufficient because `edclipse_caddy` lacks `env_file:` in Compose. Selected Mechanism A (protected host-side pre-compilation into unified Caddyfile) preventing secret exposure in process arguments (`ps aux`).
+- Empirical isolation probe: Verified on disposable Caddy container that `{ admin localhost:2019 }` binds strictly to container loopback (`127.0.0.1` inside container). Proved that host loopback (`curl http://127.0.0.1:2019`) and public IP (`curl http://169.58.74.10:2019`) are strictly refused with 0 published host ports (`docker port` empty).
+
+### 3. Production Caddyfile Baseline & Rollback Verification (Gate 3)
+- Live Production Baseline: Path `/home/edclipse/Edclipse/Caddyfile`, SHA-256 `25a57fc268cee55174ae85ef4cb924ddd35806092c9b4bec1a63166e7ef4be74`, 1,584 bytes, mode `0664`.
+- Canonical explicit backup established at `/home/edclipse/Edclipse/Caddyfile.production.v1.28.1.bak` with verified SHA-256 match.
+- Disposable container test: Loaded unified Caddyfile upon container restart (`Valid configuration`). Executed explicit rollback restoring `/home/edclipse/Edclipse/Caddyfile.production.v1.28.1.bak` and verified restored file SHA-256 matches baseline 100%. Zero wildcards used.
+
+### 4. DNS Readiness & Certificate Persistence (Gate 4)
+- Public DNS query via Cloudflare (`1.1.1.1`) and Google (`8.8.8.8`): Confirmed zero conflicting `A`, `AAAA`, or `CNAME` records for `staging.edclipse.com` (`ENOTFOUND`).
+- Verified host ports 80 and 443 listening on `0.0.0.0` and `[::]`.
+- Inspected volume `edclipse_caddy_data`: Verified production certificates for `edclipse.com` and `www.edclipse.com` persist across container restarts. Verified ACME HTTP-01 challenge path reachability on port 80.
+
+### 5. Final Cutover Runbook & Production Health (Gates 5 & 6)
+- Authored automated runbook scripts: `scripts/apply_staging_caddy_cutover.sh` and `scripts/rollback_staging_caddy_cutover.sh` (mode `0750`, syntax verified with Linux `bash -n`).
+- Dry-run validation passed on live VPS (`apply_staging_caddy_cutover.sh --dry-run`: 100% PASS, zero mutations).
+- Enforced trusted system CA verification (eliminated `-k`), bounded certificate polling (up to 60s), and container health monitoring.
+- In accordance with **Master Rule 18**, zero live Caddyfile changes, zero container restarts/reloads, zero DNS mutations executed. Active production release `v1.28.1` remains 100% healthy (HTTP 200, uptime >338,000s).
+- Authoritative Report: `EDCLIPSE_DIRECTIVE_78L_CUTOVER_READINESS_REPORT.md`.
+- **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS ACTIVATION (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**.
+- Status: **CUTOVER PREPARATION COMPLETE — ALL 6 GATES 100% PASS — STANDDOWN FULLY RE-ENGAGED**.
