@@ -8271,3 +8271,44 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Target Surfaces**: VPS `169.58.74.10`, `brain/`, `EDCLIPSE_DIRECTIVE_79_6_POST_RELEASE_AUDIT_AND_ROADMAP_RECONCILIATION.md`.
 - **Engineering Verdict**: **GO — POST-RELEASE AUDIT COMPLETE — 0 REGRESSIONS — 24H SOAK WINDOW ACTIVE (T+62m) — STANDDOWN RE-ENGAGED UNDER MASTER RULE 18**
 - **Status**: **`POST-RELEASE AUDIT COMPLETE — EXTENDED OBSERVATION ACTIVE (T+62m) — AWAITING FOUNDER ARTIFACT RECONCILIATION DIRECTIVE`**
+
+---
+
+## 48. PR #59 RELEASE RUNBOOK HARDENING & FINAL MERGE READINESS (DIRECTIVE 79.7.1)
+
+- **Author**: Antigravity
+- **Governance**: Master Rules 17 & 18 Enforced
+- **Production Baseline**: `v1.29.0` (Container `a35e8f6e62b9`, commit `422536aa445d802c3e931837171649741da48196`) — Strictly Untouched
+- **Target Branch**: `docs/v1-29-0-release-artifacts-and-reconciliation` (PR #59)
+- **Base Commit**: `422536aa445d802c3e931837171649741da48196` (`main`)
+- **Mode**: Runbook Hardening, Documentation Synchronization & Merge Readiness
+- **Summary of Actions**:
+  1. **Stage 1 (Smoke-Test Accuracy & Test Harness Distinction)**:
+     - Updated `scripts/execute_v1_29_0_cutover.sh` Stage 6: accurately relabeled as `Unauthenticated Edge Perimeter & Private Ingress Smoke Verification` (6 checks: root 307, /courses 307, /api/courses 401, /terms 200, /privacy 200, /api/admin/users 401). Added explicit inline documentation that the full 26-assertion multi-persona integration test is executed via the separate test harness (`tests/test_directive_79_private_access.ts` & live probe suite).
+     - Updated Section 5 in `EDCLIPSE_DIRECTIVE_79_5_PRODUCTION_CUTOVER_AND_STABILIZATION_REPORT.md` (and `brain/` mirror) to clearly document the two distinct test tiers while preserving all original 26-assertion production smoke-test evidence.
+  2. **Stage 2 (Rollback Runner Reliability Hardening)**:
+     - Rewrote `scripts/rollback_v1_29_0.sh`:
+       * Pre-swap image integrity verification against `EXPECTED_ROLLBACK_DIGEST="sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816"`.
+       * Post-recreation container image and digest verification.
+       * Internal container health probing: fails closed with exit code 1 and logs `OPERATOR INTERVENTION REQUIRED: Container unhealthy. Rollback incomplete` after 20 failed attempts.
+       * Public HTTPS health probing: queries `https://edclipse.com/api/health`; requires strict HTTP 200 OK. Any non-200 status logs `OPERATOR INTERVENTION REQUIRED: Public traffic failing on rollback baseline` and exits code 1.
+       * Declared zero-database-restoration invariant in runtime headers and output.
+       * Avoids recursive automated rollback loops.
+     - Updated Section 7 in Directive 79.5 report and Section 2.4 in Directive 79.6 report.
+  3. **Stage 3 (Mock Validation on Contabo VPS)**:
+     - Executed isolated 6-part test suite `tests/test_rollback_v1_29_0_mock.sh` on VPS host in `/tmp`:
+       * Test 1 (Missing `--confirm` flag): PASS (Exit 1).
+       * Test 2 (Missing rollback image): PASS (Exit 1 + operator message).
+       * Test 3 (Digest mismatch): PASS (Exit 1 + operator message).
+       * Test 4 (Internal health failure): PASS (Exit 1 + operator message).
+       * Test 5 (Public HTTPS failure / 502): PASS (Exit 1 + operator message).
+       * Test 6 (Clean successful path): PASS (Exit 0 + completion banner).
+       * 100% PASS rate across all 6 test scenarios. All mocks cleanly purged.
+  4. **Stage 4 (PR #59 Update & CI Verification)**:
+     - Hardened scripts and updated reports synchronized on PR branch `docs/v1-29-0-release-artifacts-and-reconciliation`.
+     - Verified GitHub CI checks and CodeRabbit review.
+  5. **Stage 5 (Final Merge Readiness Evaluation)**:
+     - Delivered comprehensive readiness evaluation for Founder merge authorization under Master Rule 18.
+- **Target Surfaces**: `scripts/rollback_v1_29_0.sh`, `scripts/execute_v1_29_0_cutover.sh`, `EDCLIPSE_DIRECTIVE_79_5_PRODUCTION_CUTOVER_AND_STABILIZATION_REPORT.md`, `EDCLIPSE_DIRECTIVE_79_6_POST_RELEASE_AUDIT_AND_ROADMAP_RECONCILIATION.md`, `brain/`.
+- **Engineering Verdict**: **GO — RUNBOOK HARDENING & DOCUMENTATION RECONCILIATION 100% VERIFIED — PR #59 READY FOR FOUNDER MERGE AUTHORIZATION — MASTER RULE 18 ENFORCED**
+- **Status**: **`PR #59 HARDENED & VERIFIED — READY FOR FOUNDER MERGE AUTHORIZATION`**

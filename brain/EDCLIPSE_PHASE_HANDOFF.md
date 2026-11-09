@@ -4916,3 +4916,34 @@ The platform is in production operating state under release `v1.29.0`. Staging i
 
 ### Operational Invariant
 Master Rule 18 standdown re-engaged. No production changes, database mutations, git tags, or code changes permitted without explicit Founder Directive.
+
+---
+
+## Section 140: PR #59 Release Runbook Hardening & Final Merge Readiness (Founder Directive 79.7.1)
+
+**Date**: November 9, 2026  
+**Governance**: Master Rules 17 & 18 Enforced  
+**Production Baseline**: `v1.29.0` (Container `a35e8f6e62b9`, commit `422536aa445d802c3e931837171649741da48196`) — Strictly Untouched  
+**Target PR**: #59 (`docs/v1-29-0-release-artifacts-and-reconciliation`)  
+**Base Commit**: `422536aa445d802c3e931837171649741da48196` (`main`)  
+**Status**: COMPLETE — RUNBOOKS HARDENED — MOCKS 6/6 PASS — PR #59 READY FOR FOUNDER MERGE AUTHORIZATION
+
+### Summary of Completed Hardening & Verification
+1. **Smoke-Test Accuracy & Test Harness Clarification**:
+   - Refactored Stage 6 of `scripts/execute_v1_29_0_cutover.sh` to explicitly identify its scope as unauthenticated edge perimeter verification (6 checks: root 307, /courses 307, /api/courses 401, /terms 200, /privacy 200, /api/admin/users 401).
+   - Added explanatory documentation clarifying that the multi-persona authenticated verification (testing unverified applicants, pending applicants, members, and administrators) was executed via the dedicated test harness (`tests/test_directive_79_private_access.ts` & live probe suite).
+   - Synchronized Section 5 in Directive 79.5 report to detail the multi-tier verification architecture while preserving the 26-assertion production test evidence.
+2. **Rollback Runner Reliability**:
+   - Hardened `scripts/rollback_v1_29_0.sh` with:
+     - Pre-rollback image presence and digest checks (`sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`).
+     - Post-swap container image and digest verification.
+     - Fail-closed internal healthcheck exiting with code 1 and logging `OPERATOR INTERVENTION REQUIRED` after 20 attempts.
+     - Strict public HTTPS healthcheck requiring HTTP 200 OK or failing closed with exit code 1.
+     - Explicit runtime banners enforcing zero database restoration to preserve post-cutover transactions.
+3. **VPS Mock Verification**:
+   - Executed 6-part mock test suite on VPS host in `/tmp` covering all error vectors and the success path. 6/6 tests passed (100%).
+4. **Governance Invariant**:
+   - In accordance with Master Rule 18, PR #59 has NOT been merged autonomously. It is staged, tested, and awaiting explicit Founder merge authorization.
+
+### Operational Invariant & Next Action
+Production remains 100% stable on `v1.29.0`. Standdown is fully re-engaged under Master Rule 18. Founder merge authorization for PR #59 is recommended.

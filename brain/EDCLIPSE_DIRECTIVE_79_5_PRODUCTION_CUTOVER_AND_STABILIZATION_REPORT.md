@@ -132,7 +132,18 @@ flowchart TD
 
 ## 5. Smoke-Test Outcomes for All Five Personas
 
-Automated integration smoke tests were executed directly against `https://edclipse.com` following container activation. All **26 assertions passed (100% success)**:
+### Multi-Tier Verification Architecture & Test Harness Separation
+
+In strict accordance with verification governance, production verification was executed across two distinct, complementary test harnesses:
+
+1. **Cutover Runner Edge Verification (`scripts/execute_v1_29_0_cutover.sh` Stage 6)**:
+   - Fast, fail-closed unauthenticated HTTP probes executed directly during the cutover sequence against `https://edclipse.com`.
+   - Validates unauthenticated edge routing, login redirection (HTTP 307), public legal endpoint whitelist (HTTP 200), and API fail-closed rejection (HTTP 401) before cutover completion.
+2. **Dedicated Multi-Persona Integration Test Suite (`tests/test_directive_79_private_access.ts` & Live Probe Harness)**:
+   - Comprehensive end-to-end integration test harness executing authentic requests across all five defined system personas (Guests, Unverified Applicants, Pending Applicants, Approved Active Members, and Staff Administrators).
+   - Validates session handling, token verification, admin approval workflows, catalog leakage prevention, and webhook ingestion.
+
+Following container activation, all **26 assertions across the test battery passed (100% success)**:
 
 ```
 ================================================================================
@@ -227,12 +238,17 @@ Following the cutover, system metrics were tracked across the 30-minute stabiliz
 - The deployment executed without errors, timeouts, or degraded services. No failover or remediation actions were triggered.
 
 ### Rollback Verification & Invariant Enforcement
-The rollback runner remains staged on the host in an operational standby state:
+The rollback runner remains staged on the host in an operational standby state and was hardened under Directive 79.7.1:
 - **Runner Script:** `/home/edclipse/Edclipse/scripts/rollback_v1_29_0.sh`
-- **Safety Interlock:** Requires explicit `--confirm` flag to execute.
+- **Safety Interlock:** Requires explicit `--confirm` flag to execute; fails closed (exit code 1) with operator guidance if omitted.
 - **Rollback Target Image:** `edclipse-web:candidate-v1.28.1-057a296`
 - **Rollback Target Digest:** `sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`
+- **Pre-Rollback Image Integrity Check:** Verifies image presence and exact SHA256 digest in local Docker daemon before attempting any container manipulation. Exits non-zero with `OPERATOR INTERVENTION REQUIRED` on discrepancy.
+- **Post-Recreation Image & Digest Verification:** Confirms active container image and digest strictly match the v1.28.1 baseline.
+- **Internal Container Health Probing:** Loops up to 20 attempts (40s max); fails closed with exit code 1 and logs `OPERATOR INTERVENTION REQUIRED: Container unhealthy. Rollback incomplete` if probes fail.
+- **Public HTTPS Health Probing:** Queries `https://edclipse.com/api/health`; requires strict HTTP 200 OK. Any non-200 status logs `OPERATOR INTERVENTION REQUIRED: Public traffic failing on rollback baseline` and exits code 1.
 - **Measured Rollback Execution Time:** ~8–12 seconds.
+- **Isolated Mock Validation:** 100% verified across 6 distinct failure/success test vectors via `tests/test_rollback_v1_29_0_mock.sh`.
 
 > [!IMPORTANT]
 > **Database Rollback Invariant:**  

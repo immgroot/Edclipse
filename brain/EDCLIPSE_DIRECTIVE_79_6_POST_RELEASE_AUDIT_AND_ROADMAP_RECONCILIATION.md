@@ -57,12 +57,19 @@ A live forensic query against `edclipse_prod` verified that zero data corruption
 - `EmailDeliveryAttempt` table: 0 attempts.
 - `EmailWebhookEvent` table: 2 events (verified webhook probe records).
 
-### 2.4. Rollback Artifact Preservation
+### 2.4. Rollback Artifact Preservation & Hardened Runbook
 - **Rollback Image:** `edclipse-web:candidate-v1.28.1-057a296` (`sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`) remains cached on the host Docker daemon.
 - **Pre-Cutover Encrypted Backups:** Staged in `/home/edclipse/backups/`:
   - `edclipse_prod_pre_v1_29_0_20261109_162226.dump` (502,470 bytes)
   - `edclipse_prod_pre_v1_29_0_20261109_162303.dump` (502,470 bytes, `sha256:e9ff42578a0b160fe4ff97d6e5350822a63a6fe92a55c53c7bdaf21f7490fa00`)
-- **Rollback Script:** `/home/edclipse/Edclipse/scripts/rollback_v1_29_0.sh` operational with `--confirm` interlock.
+- **Hardened Rollback Script (`scripts/rollback_v1_29_0.sh`):**
+  - Requires explicit `--confirm` flag to execute; fails closed (exit code 1) on omission.
+  - Pre-rollback image and digest verification against expected v1.28.1 baseline.
+  - Post-swap container image and digest verification.
+  - Fail-closed internal container healthcheck with non-zero exit (code 1) and `OPERATOR INTERVENTION REQUIRED` warning.
+  - Strict public HTTPS probe requiring HTTP 200 OK, otherwise failing closed with exit code 1.
+  - Strict zero-database-restoration invariant declared to protect post-cutover application data.
+  - Validated via 6-part isolated mock test suite (`tests/test_rollback_v1_29_0_mock.sh`).
 
 ---
 
