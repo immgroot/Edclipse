@@ -3,9 +3,11 @@
 # EDCLIPSE CLASSIC — SET STAGING BASIC AUTH CREDENTIALS (REMEDIATED)
 # Securely generates and records bcrypt hash into /home/edclipse/staging/.env.caddy
 # Zero plaintext passwords in git, logs, command arguments, or governance documents.
-# Governance: Master Rules 17 & 18 (Founder Directives 78L & 78L.1)
+# Governance: Master Rules 17 & 18 (Founder Directives 78L, 78L.1, 78L.2, 78L.3)
+# Directive 78L.3: umask 077 enforced; zero recoverable credential tokens
 # ==============================================================================
 set -euo pipefail
+umask 077
 
 ENV_FILE="/home/edclipse/staging/.env.caddy"
 RAW_USERNAME="${1:-founder_staging}"

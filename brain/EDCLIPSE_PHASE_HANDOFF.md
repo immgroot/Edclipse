@@ -4594,3 +4594,30 @@ Pursuant to **Founder Directive 78L.2**, Antigravity remediated the final three 
    - Zero live production modifications, zero container restarts/reloads, zero DNS modifications.
    - Authoritative Report: `EDCLIPSE_DIRECTIVE_78L2_FINAL_CUTOVER_SAFETY_REPORT.md`.
    - **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS CUTOVER (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**.
+
+
+---
+
+## 129. Final Security Patch — Temporary Credential File umask 077 & Caddyfile Mode 0600 (Founder Directive 78L.3)
+
+### Handover State & Objective
+Pursuant to **Founder Directive 78L.3**, Antigravity completed the final security patch eliminating the temporary credential-file permission race condition and enforcing mode `0600` on generated Caddy configuration files containing bcrypt hashes under Master Rules 17 and 18. All changes were empirically verified via a 5-test disposable battery on Contabo VPS `169.58.74.10`. Live production `v1.28.1` remains 100% healthy (HTTP 200, uptime >344,000s, 0 restarts) and untouched.
+
+### Key Deliverables & Validation Status
+1. **Enforced `umask 077` on Temporary Credential Files**:
+   - Hardened `scripts/apply_staging_caddy_cutover.sh` by applying `umask 077` at initialization and explicitly wrapping credential creation blocks (`$RUN_CURL_INV`, `$RUN_CURL_VAL`, `$RUN_CURL_HDRS`).
+   - Hardened `scripts/rollback_staging_caddy_cutover.sh` and `scripts/set_staging_credentials.sh` with `umask 077`.
+   - Verified that temporary credential files are born with mode `0600` (`-rw-------`), completely eliminating the momentary world-readable window before `chmod`.
+2. **Restricted Generated Caddy Configuration Permissions (Mode `0600`)**:
+   - Tightened `$UNIFIED_TMP`, `$STAGED_PROD`, and `$PROD_CADDYFILE` permissions from world-readable `0644` to owner-only restricted `0600` (`-rw-------`).
+   - Restricted rollback temporary files to mode `0640`.
+3. **Empirical Disposable Verification Battery on VPS (5/5 PASS)**:
+   - Test 1: Verified temporary curl configs created under `umask 077` have mode `0600` (`-rw-------`). (PASS)
+   - Test 2: Verified generated Caddyfile containing bcrypt hash has mode `0600`. (PASS)
+   - Test 3: Verified `caddy validate` accepts mode `0600` configuration cleanly (`Valid configuration`). (PASS)
+   - Test 4: Verified live Caddy container in `edclipse_public_net` reads mode `0600` configuration without issue (Unauth 401, Auth 200 `PROTECTED_STAGING_OK`). (PASS)
+   - Test 5: Verified `apply_staging_caddy_cutover.sh --dry-run` completes 100% successfully on VPS with mode `0600` file. (PASS)
+4. **Master Rule 18 Standdown**:
+   - Zero live production modifications, zero container restarts/reloads, zero DNS changes.
+   - Authoritative Report: Documented in living governance ledgers.
+   - **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS CUTOVER (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**.

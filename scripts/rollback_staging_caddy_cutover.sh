@@ -3,9 +3,11 @@
 # EDCLIPSE CLASSIC — EMERGENCY STAGING CADDY ROLLBACK RUNBOOK (REMEDIATED)
 # Atomically restores original production Caddyfile from explicit backup and restarts Caddy
 # Zero wildcards used. Single explicit backup path. Atomic file replacement.
-# Governance: Master Rules 17 & 18 (Founder Directives 78K, 78L, 78L.1)
+# Governance: Master Rules 17 & 18 (Founder Directives 78K, 78L, 78L.1, 78L.2, 78L.3)
+# Directive 78L.3: umask 077 enforced; configuration permissions restricted
 # ==============================================================================
 set -euo pipefail
+umask 077
 
 PROD_CADDYFILE="/home/edclipse/Edclipse/Caddyfile"
 EXPLICIT_BACKUP="/home/edclipse/Edclipse/Caddyfile.production.v1.28.1.bak"
@@ -44,12 +46,15 @@ echo "[+] Backup integrity verified."
 
 # 3. Atomic File Restoration (Staged on same filesystem + mv -f)
 echo "[+] Restoring $PROD_CADDYFILE atomically..."
-cp -p "$EXPLICIT_BACKUP" "$ROLLBACK_TMP"
-chmod 0644 "$ROLLBACK_TMP"
+(
+    umask 077
+    cp -p "$EXPLICIT_BACKUP" "$ROLLBACK_TMP"
+    chmod 0640 "$ROLLBACK_TMP"
+)
 
 # Atomic swap on same filesystem
 mv -f "$ROLLBACK_TMP" "$PROD_CADDYFILE"
-chmod 0644 "$PROD_CADDYFILE"
+chmod 0640 "$PROD_CADDYFILE"
 
 RESTORED_SHA=$(sha256sum "$PROD_CADDYFILE" | awk '{print $1}')
 if [ "$RESTORED_SHA" != "$EXPECTED_ORIG_SHA" ]; then

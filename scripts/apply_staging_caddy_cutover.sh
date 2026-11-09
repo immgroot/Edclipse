@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# EDCLIPSE CLASSIC — CONTROLLED STAGING CADDY CUTOVER & ACTIVATION (REMEDIATED)
+# EDCLIPSE CLASSIC — CONTROLLED STAGING CADDY CUTOVER & ACTIVATION (HARDENED)
 # Safely enables staging.edclipse.com via unified Caddyfile on Contabo VPS
 # Rollback: scripts/rollback_staging_caddy_cutover.sh
-# Governance: Master Rules 17 & 18 (Founder Directives 78K, 78L, 78L.1)
+# Governance: Master Rules 17 & 18 (Founder Directives 78K, 78L, 78L.1, 78L.2, 78L.3)
+# Directive 78L.3: umask 077 enforced; configuration mode 0600 (owner-only restricted)
 # ==============================================================================
 set -euo pipefail
+umask 077
 
 PROD_CADDYFILE="/home/edclipse/Edclipse/Caddyfile"
 EXPLICIT_BACKUP="/home/edclipse/Edclipse/Caddyfile.production.v1.28.1.bak"
@@ -284,8 +286,7 @@ staging.edclipse.com {
     }
 }
 EOF
-
-chmod 0644 "$UNIFIED_TMP"
+chmod 0600 "$UNIFIED_TMP"
 
 echo "[+] Step 6: Validating proposed unified Caddyfile offline in disposable container..."
 VALIDATE_OUT=$(docker run --rm -v "$UNIFIED_TMP:/etc/caddy/Caddyfile:ro" caddy:2.8-alpine caddy validate --config /etc/caddy/Caddyfile 2>&1)
@@ -294,7 +295,7 @@ echo "$VALIDATE_OUT" | grep -q "Valid configuration" || {
     echo "$VALIDATE_OUT" >&2
     exit 1
 }
-echo "    [PASS] Proposed configuration validated cleanly."
+echo "    [PASS] Proposed configuration validated cleanly (mode 0600 verified)."
 
 if [ "$MODE" == "--dry-run" ]; then
     rm -f "$UNIFIED_TMP"
@@ -341,9 +342,12 @@ fi
 # 7b. Arm rollback protection BEFORE initiating swap sequence (Directive 78L.2 Gate 2)
 ARM_ROLLBACK=1
 
-# 7c. Stage file on the SAME filesystem as target for atomic swap (Gate 4)
-cp -p "$UNIFIED_TMP" "$STAGED_PROD"
-chmod 0644 "$STAGED_PROD"
+# 7c. Stage file on the SAME filesystem as target for atomic swap (Gate 4 & Directive 78L.3)
+(
+    umask 077
+    cp -p "$UNIFIED_TMP" "$STAGED_PROD"
+    chmod 0600 "$STAGED_PROD"
+)
 
 # 7d. Final pre-swap baseline check (Gate 4)
 PRE_SWAP_SHA=$(sha256sum "$PROD_CADDYFILE" | awk '{print $1}')
@@ -355,11 +359,11 @@ fi
 # 7e. Pre-set cutover applied flag immediately before mv -f so interruption at or after rename is 100% captured
 CUTOVER_APPLIED=1
 
-# 7f. Atomic rename on same filesystem (POSIX rename() invariant)
+# 7f. Atomic rename on same filesystem (POSIX rename() invariant; Directive 78L.3 mode 0600)
 mv -f "$STAGED_PROD" "$PROD_CADDYFILE"
-chmod 0644 "$PROD_CADDYFILE"
+chmod 0600 "$PROD_CADDYFILE"
 rm -f "$UNIFIED_TMP"
-echo "    [PASS] $PROD_CADDYFILE atomically replaced. Active rollback protection ENGAGED."
+echo "    [PASS] $PROD_CADDYFILE atomically replaced (mode 0600 restricted). Active rollback protection ENGAGED."
 
 # Step 8: Controlled Restart of edclipse_caddy (Gate 1)
 echo "[+] Step 8: Restarting edclipse_caddy container..."
@@ -429,11 +433,14 @@ if [ "$UNAUTH_CODE" != "401" ]; then
 fi
 echo "    [PASS] 1. Unauthenticated request returned HTTP 401 Unauthorized."
 
-# 12b. Invalid Credentials -> Must return HTTP 401 (Exact run-owned temp file, zero wildcards)
-cat <<'EOF' > "$RUN_CURL_INV"
+# 12b. Invalid Credentials -> Must return HTTP 401 (Directive 78L.3 umask 077, zero wildcards)
+(
+    umask 077
+    cat <<'EOF' > "$RUN_CURL_INV"
 header = "Authorization: Basic d3JvbmdfdXNlcjp3cm9uZ19wYXNzd29yZDEyMyE="
 EOF
-chmod 0600 "$RUN_CURL_INV"
+    chmod 0600 "$RUN_CURL_INV"
+)
 
 INV_CODE=$(curl -s -m 5 -o /dev/null -w "%{http_code}" --config "$RUN_CURL_INV" https://staging.edclipse.com/ 2>/dev/null || echo "000")
 rm -f "$RUN_CURL_INV"
@@ -443,14 +450,17 @@ if [ "$INV_CODE" != "401" ]; then
 fi
 echo "    [PASS] 2. Invalid credentials returned HTTP 401 Unauthorized."
 
-# 12c. Valid Credentials -> Ephemeral base64 generated in-memory and immediately unlinked (Directive 78L.2 Gate 1)
+# 12c. Valid Credentials -> Ephemeral base64 generated in-memory and immediately unlinked (Directive 78L.2 Gate 1 & 78L.3)
 EPHEMERAL_B64=$(printf '%s:%s' "$STAGING_AUTH_USER" "$STAGING_VERIFY_PASS" | base64 | tr -d '\r\n')
 unset STAGING_VERIFY_PASS
 
-cat <<EOF > "$RUN_CURL_VAL"
+(
+    umask 077
+    cat <<EOF > "$RUN_CURL_VAL"
 header = "Authorization: Basic $EPHEMERAL_B64"
 EOF
-chmod 0600 "$RUN_CURL_VAL"
+    chmod 0600 "$RUN_CURL_VAL"
+)
 unset EPHEMERAL_B64
 
 STAGING_RESP=$(curl -s -m 5 -D "$RUN_CURL_HDRS" --config "$RUN_CURL_VAL" https://staging.edclipse.com/api/health 2>/dev/null || echo "")

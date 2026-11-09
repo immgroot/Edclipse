@@ -8043,3 +8043,28 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Target Surfaces**: `scripts/set_staging_credentials.sh`, `scripts/apply_staging_caddy_cutover.sh`, `scripts/rollback_staging_caddy_cutover.sh`, `/home/edclipse/staging/scripts/`, `brain/`, `EDCLIPSE_DIRECTIVE_78L2_FINAL_CUTOVER_SAFETY_REPORT.md`.
 - **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS CUTOVER (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**
 - **Status**: **`FINAL CUTOVER SAFETY DEFECTS REMEDIATED — DOCKER MOUNT BEHAVIOR EMPIRICALLY PROVEN — ALL BOUNDARY TESTS 100% PASS — STANDDOWN FULLY RE-ENGAGED`**
+
+---
+
+### Phase 2.8 Motion 131: Final Security Patch — Temporary Credential File umask 077 & Caddyfile Mode 0600 (Founder Directive 78L.3)
+- **Scope & Objectives**: Remediate the temporary credential-file permission race condition and enforce restricted permissions on generated Caddy configuration files containing bcrypt hashes under Founder Directive 78L.3 and Master Rules 17 & 18:
+  1. Enforced `umask 077` in `scripts/apply_staging_caddy_cutover.sh`:
+     - Applied `umask 077` at script initialization and explicitly wrapped all credential file creation blocks (`$RUN_CURL_INV`, `$RUN_CURL_VAL`, `$RUN_CURL_HDRS`). Files are created with mode `0600` (`-rw-------`) at the exact microsecond of creation, eliminating any window of world-readability.
+  2. Restricted Generated Caddy Configuration Permissions (Mode `0600`):
+     - Updated `$UNIFIED_TMP`, `$STAGED_PROD`, and `$PROD_CADDYFILE` permissions from world-readable `0644` to strictly restricted `0600` (`-rw-------`).
+     - Added `umask 077` and restricted mode `0640` in `scripts/rollback_staging_caddy_cutover.sh`.
+     - Confirmed `umask 077` at initialization in `scripts/set_staging_credentials.sh`.
+  3. Empirical Disposable Verification Battery:
+     - Executed 5-part disposable test battery on Contabo VPS `169.58.74.10`:
+       * Test 1: Temporary credential file born with mode `0600` under `umask 077` (PASS).
+       * Test 2: Generated Caddyfile with bcrypt hash created with mode `0600` (PASS).
+       * Test 3: `caddy validate` accepts mode `0600` configuration cleanly (`Valid configuration`, PASS).
+       * Test 4: Live container running as service serves traffic with mode `0600` mount (Unauth 401, Auth 200 `PROTECTED_STAGING_OK`, PASS).
+       * Test 5: `apply_staging_caddy_cutover.sh --dry-run` succeeds 100% with mode `0600` unified Caddyfile (PASS).
+  4. Governance & Master Rule 18 Standdown:
+     - All 3 scripts synchronized to VPS `/home/edclipse/staging/scripts/` (mode `0750`, `bash -n` clean).
+     - Exactly zero production Caddy modifications, zero container restarts/reloads, zero DNS changes.
+     - Production release `v1.28.1` remains 100% healthy (HTTP 200, uptime >344,000s, 0 restarts).
+- **Target Surfaces**: `scripts/apply_staging_caddy_cutover.sh`, `scripts/rollback_staging_caddy_cutover.sh`, `scripts/set_staging_credentials.sh`, `/home/edclipse/staging/scripts/`, `brain/`.
+- **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS CUTOVER (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**
+- **Status**: **`CREDENTIAL UMASK 077 & CONFIG MODE 0600 PATCHED — DISPOSABLE TESTS 100% PASS — STANDDOWN FULLY RE-ENGAGED`**

@@ -4197,3 +4197,30 @@ Pursuant to **Founder Directive 78L.2**, Antigravity audited and remediated cred
 - Authoritative Report: `EDCLIPSE_DIRECTIVE_78L2_FINAL_CUTOVER_SAFETY_REPORT.md`.
 - **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS CUTOVER (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**.
 - Status: **FINAL CUTOVER SAFETY DEFECTS REMEDIATED — DOCKER MOUNT BEHAVIOR EMPIRICALLY PROVEN — ALL BOUNDARY TESTS 100% PASS — STANDDOWN FULLY RE-ENGAGED**.
+
+
+---
+
+## 121. Final Security Patch — Temporary Credential File umask 077 & Caddyfile Mode 0600 (Founder Directive 78L.3)
+
+### 1. Security Vulnerability Remediation & Scope
+Pursuant to **Founder Directive 78L.3**, Antigravity remediated the temporary credential-file creation permission race condition and restricted configuration visibility across all cutover automation scripts under Master Rules 17 and 18:
+- **Root Cause Eliminated**: Shell redirection (`cat <<EOF > file`) creates files with mode `0666 & ~umask`. Under standard default umasks (`0022`), files are briefly created with mode `0644` (world-readable) before `chmod 0600` executes.
+- **Microsecond-Level Restriction (`umask 077`)**: Applied `umask 077` at initialization and wrapped subshells across `scripts/apply_staging_caddy_cutover.sh`, `scripts/rollback_staging_caddy_cutover.sh`, and `scripts/set_staging_credentials.sh`. All temporary curl credential files (`$RUN_CURL_INV`, `$RUN_CURL_VAL`, `$RUN_CURL_HDRS`) are now created directly with mode `0600` (`-rw-------`) at the exact microsecond of creation, completely closing the world-readable race window.
+- **Caddy Configuration Restricted (Mode `0600`)**: Generated unified Caddy configuration files containing bcrypt authentication hashes (`$UNIFIED_TMP`, `$STAGED_PROD`, `$PROD_CADDYFILE`) were tightened from mode `0644` to strictly restricted mode `0600` (`-rw-------`). Rollback temporary files were restricted to mode `0640`.
+
+### 2. Empirical Disposable Verification Battery on Contabo VPS (5/5 PASS)
+Executed a comprehensive 5-part disposable verification battery in sandbox `/tmp/edclipse_sandbox_test_78l3_*` on Contabo VPS `169.58.74.10`:
+- **Test 1 (Credential File Creation Mode)**: Verified that temporary curl configs created under `umask 077` are created directly with mode `0600` (`-rw-------`) with zero group or other read/write permissions. (PASS)
+- **Test 2 (Generated Caddyfile Mode)**: Verified that generated Caddyfiles containing bcrypt hashes are created with mode `0600`. (PASS)
+- **Test 3 (Caddy Offline Validation)**: Ran `docker run --rm -v ... caddy:2.8-alpine caddy validate` against the mode `0600` configuration; verified clean exit code 0 (`Valid configuration`). (PASS)
+- **Test 4 (Live Caddy Service Container Execution)**: Launched disposable Caddy container bind-mounting mode `0600` configuration into `edclipse_public_net`; verified container process (UID 0) reads mode `0600` configuration flawlessly, correctly denying unauthenticated requests (HTTP 401) and passing authenticated requests (HTTP 200 `PROTECTED_STAGING_OK`). (PASS)
+- **Test 5 (`apply_staging_caddy_cutover.sh --dry-run`)**: Verified dry-run execution on VPS succeeds 100% with mode `0600` unified Caddyfile and zero mutations. (PASS)
+
+### 3. Production Invariants & Master Rule 18 Standdown
+- **Zero Production Mutations**: Exactly 0 modifications were made to the active production `/home/edclipse/Edclipse/Caddyfile` (`25a57fc268cee55174ae85ef4cb924ddd35806092c9b4bec1a63166e7ef4be74` intact).
+- **Container & Database Health**: All 5 production and staging containers remain 100% healthy; zero restarts, zero downtime, zero DNS mutations, zero database writes.
+- **Live Health**: `https://edclipse.com/api/health` returns HTTP 200 OK, database `connected`, uptime >344,000s.
+- **Script Deployment**: Hardened scripts synchronized to VPS `/home/edclipse/staging/scripts/` (mode `0750`, syntax validated via `bash -n`).
+- **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS CUTOVER (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**.
+- **Status**: **CREDENTIAL UMASK 077 & CONFIG MODE 0600 PATCHED — DISPOSABLE TESTS 100% PASS — STANDDOWN FULLY RE-ENGAGED**.
