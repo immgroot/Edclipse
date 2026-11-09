@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# EDCLIPSE CLASSIC — EMERGENCY STAGING CADDY ROLLBACK RUNBOOK
-# Restores original production Caddyfile from explicit backup and restarts Caddy
-# Zero wildcards used. Single explicit backup path.
-# Governance: Master Rules 17 & 18 (Founder Directives 78K & 78L)
+# EDCLIPSE CLASSIC — EMERGENCY STAGING CADDY ROLLBACK RUNBOOK (REMEDIATED)
+# Atomically restores original production Caddyfile from explicit backup and restarts Caddy
+# Zero wildcards used. Single explicit backup path. Atomic file replacement.
+# Governance: Master Rules 17 & 18 (Founder Directives 78K, 78L, 78L.1)
 # ==============================================================================
 set -euo pipefail
 
@@ -19,7 +19,7 @@ echo "================================================================="
 
 # 1. Verify Explicit Backup Exists
 if [ ! -f "$EXPLICIT_BACKUP" ]; then
-    echo "[-] FATAL: Backup file $EXPLICIT_BACKUP does not exist!" >&2
+    echo "[-] FATAL: Explicit backup file $EXPLICIT_BACKUP does not exist!" >&2
     exit 1
 fi
 
@@ -35,9 +35,16 @@ if [ "$BACKUP_SHA" != "$EXPECTED_ORIG_SHA" ]; then
 fi
 echo "[+] Backup integrity verified."
 
-# 3. Restore File
-echo "[+] Restoring $PROD_CADDYFILE from explicit backup..."
-cp -p "$EXPLICIT_BACKUP" "$PROD_CADDYFILE"
+# 3. Atomic File Restoration (Staged on same filesystem + mv -f)
+echo "[+] Restoring $PROD_CADDYFILE atomically..."
+PROD_DIR="$(dirname "$PROD_CADDYFILE")"
+ROLLBACK_TMP="${PROD_DIR}/.Caddyfile.rollback.$$"
+
+cp -p "$EXPLICIT_BACKUP" "$ROLLBACK_TMP"
+chmod 0644 "$ROLLBACK_TMP"
+
+# Atomic swap on same filesystem
+mv -f "$ROLLBACK_TMP" "$PROD_CADDYFILE"
 chmod 0644 "$PROD_CADDYFILE"
 
 RESTORED_SHA=$(sha256sum "$PROD_CADDYFILE" | awk '{print $1}')
@@ -54,6 +61,7 @@ docker restart edclipse_caddy
 # 5. Wait for Container Health
 echo "[+] Verifying container state..."
 ATTEMPTS=0
+STATE="stopped"
 while [ $ATTEMPTS -lt 15 ]; do
     STATE=$(docker inspect edclipse_caddy --format '{{.State.Status}}' 2>/dev/null || echo "stopped")
     if [ "$STATE" == "running" ]; then
@@ -65,18 +73,19 @@ while [ $ATTEMPTS -lt 15 ]; do
 done
 
 if [ "$STATE" != "running" ]; then
-    echo "[-] ERROR: Container failed to restart into running state!" >&2
+    echo "[-] FATAL: Container failed to restart into running state (state: $STATE)!" >&2
     exit 1
 fi
 
-# 6. Verify Production Health (Trusted CA, no -k)
+# 6. Verify Production Health (Trusted CA, no -k, HTTP 200 + database: connected)
 echo "[+] Verifying production application health (https://edclipse.com/api/health)..."
-PROD_STATUS=$(curl -s -m 10 -o /dev/null -w "%{http_code}" https://edclipse.com/api/health || echo "000")
-if [ "$PROD_STATUS" != "200" ]; then
-    echo "[-] ERROR: Production health endpoint returned HTTP $PROD_STATUS!" >&2
+PROD_RESP=$(curl -s -m 10 https://edclipse.com/api/health 2>/dev/null || echo "")
+if [[ ! "$PROD_RESP" =~ \"status\":\"healthy\" ]] || [[ ! "$PROD_RESP" =~ \"database\":\"connected\" ]]; then
+    echo "[-] FATAL: Production health check failed after rollback!" >&2
+    echo "    Response: $PROD_RESP" >&2
     exit 1
 fi
-echo "[+] Production health confirmed: HTTP 200 OK."
+echo "[+] Production health confirmed: healthy & database connected."
 
 echo "================================================================="
 echo " [SUCCESS] EMERGENCY ROLLBACK COMPLETE"

@@ -4115,3 +4115,52 @@ Pursuant to **Founder Directive 78L**, Antigravity completed the security remedi
 - Authoritative Report: `EDCLIPSE_DIRECTIVE_78L_CUTOVER_READINESS_REPORT.md`.
 - **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS ACTIVATION (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**.
 - Status: **CUTOVER PREPARATION COMPLETE — ALL 6 GATES 100% PASS — STANDDOWN FULLY RE-ENGAGED**.
+
+
+---
+
+## 119. Mandatory Cutover Script Remediation & Failure Injection Recovery Verification (Founder Directive 78L.1)
+
+### 1. Correct Failure Handling & Automatic Rollback (Gate 1)
+Pursuant to **Founder Directive 78L.1**, Antigravity audited and remediated `apply_staging_caddy_cutover.sh`:
+- Implemented a central signal and error trap (`trap 'cleanup_and_rollback $LINENO' EXIT ERR INT TERM`) that guarantees automatic rollback for all failures occurring after active configuration modification.
+- Automated rollback triggers cover: Caddy restart failure, production health failure, staging TLS issuance timeout (bounded 60s), staging authentication failure, staging application health failure, and unexpected interruption (`SIGINT`/`SIGTERM`).
+- Added recursion prevention guard (`IN_ROLLBACK=1`). Documented that 60s ACME bounded wait is an engineering fail-safe timeout, not a guarantee of CA issuance speed.
+
+### 2. Complete Authentication Validation Matrix (Gate 2)
+- Implemented complete 6-point verification in `apply_staging_caddy_cutover.sh`:
+  * 1. Unauthenticated request &rarr; HTTP 401 Unauthorized.
+  * 2. Invalid credentials &rarr; HTTP 401 Unauthorized.
+  * 3. Valid credentials &rarr; HTTP 200 OK from `/api/health`.
+  * 4. Diagnostic `X-Environment: staging` header verified.
+  * 5. Database connectivity confirmed (`"status":"healthy"`, `"database":"connected"`).
+  * 6. Production health re-verified (`https://edclipse.com/api/health` HTTP 200, DB connected).
+- Credentials passed via ephemeral mode `0600` curl config files; zero plaintext credentials in `ps aux` or command history.
+
+### 3. Credential Security Hardening (Gate 3)
+- Enforced strict username allowlist (`^[a-zA-Z][a-zA-Z0-9_]{2,31}$`) and rejected reserved system names (`root`, `admin`, `caddy`, etc.) in `set_staging_credentials.sh`.
+- Eliminated shell sourcing (`source "$ENV_CADDY"`); implemented strict regex key-value parsing. Enforced mode `0600` on `.env.caddy` and mode `0644` on generated Caddyfile.
+
+### 4. Configuration Atomicity & Baseline Integrity (Gate 4)
+- Replaced non-atomic cross-directory copy with atomic POSIX `rename()` swap (`mv -f`) on the same filesystem (`/home/edclipse/Edclipse/`).
+- Added pre-swap baseline SHA-256 verification (`25a57fc268cee55174ae85ef4cb924ddd35806092c9b4bec1a63166e7ef4be74`) immediately prior to file replacement.
+- Rollback restores single explicit backup `/home/edclipse/Edclipse/Caddyfile.production.v1.28.1.bak` atomically with zero wildcards.
+
+### 5. Empirical Failure Injection & Recovery Testing (Gate 5)
+- Executed 7-scenario failure injection battery in an isolated disposable sandbox on VPS without touching production:
+  * Scenario 1 (Invalid Caddy Config): Pre-cutover reject; baseline untouched. (PASS)
+  * Scenario 2 (Missing Credentials): Pre-cutover reject; baseline untouched. (PASS)
+  * Scenario 3 (Caddy Restart Failure): Post-cutover rollback; baseline SHA verified restored. (PASS)
+  * Scenario 4 (Production Health Failure): Post-cutover rollback; baseline SHA verified restored. (PASS)
+  * Scenario 5 (Staging HTTPS Timeout): Post-cutover rollback; baseline SHA verified restored. (PASS)
+  * Scenario 6 (Invalid Authentication Failure): Post-cutover rollback; baseline SHA verified restored. (PASS)
+  * Scenario 7 (Interrupted Execution / SIGINT): Post-cutover rollback; baseline SHA verified restored. (PASS)
+- **100% of scenarios passed (7/7)**. Restored SHA verified equal to baseline `25a57fc...` in every post-cutover case.
+
+### 6. Production Invariants & Master Rule 18 Standdown
+- Exactly **0 modifications** were made to the active production `/home/edclipse/Edclipse/Caddyfile`.
+- Zero Caddy container restarts or reloads, zero DNS mutations, zero database writes.
+- Active production release `v1.28.1` remains 100% healthy (HTTP 200, uptime >339,000s).
+- Authoritative Report: `EDCLIPSE_DIRECTIVE_78L1_CUTOVER_HARDENING_REPORT.md`.
+- **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS CUTOVER (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**.
+- Status: **CUTOVER AUTOMATION REMEDIATED & HARDENED — ALL 7 RECOVERY SCENARIOS 100% PASS — STANDDOWN FULLY RE-ENGAGED**.

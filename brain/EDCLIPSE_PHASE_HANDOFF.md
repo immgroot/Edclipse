@@ -4527,3 +4527,41 @@ Pursuant to **Founder Directive 78L**, Antigravity completed all cutover prepara
    - Exactly zero modifications made to active production Caddyfile, zero Caddy reloads, zero Caddy container restarts, zero DNS modifications, zero public staging exposure.
    - Authoritative Report: `EDCLIPSE_DIRECTIVE_78L_CUTOVER_READINESS_REPORT.md`.
    - **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS ACTIVATION (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**.
+
+
+---
+
+## 127. Mandatory Cutover Script Remediation & Failure Injection Recovery Verification (Founder Directive 78L.1)
+
+### Handover State & Objective
+Pursuant to **Founder Directive 78L.1**, Antigravity completed the mandatory cutover automation remediation, credential parsing hardening, atomic file-swap implementation, and empirical 7-scenario failure injection recovery testing for public staging HTTPS activation under Master Rules 17 and 18. Both production (`v1.28.1`, commit `057a296`, uptime >339,000s) and private staging (`v1.29.0-rc.1`, frozen candidate `803c495`) remain running, healthy, and isolated on Contabo VPS `169.58.74.10`. All cutover scripts have been validated offline and hardened against failure and interruption.
+
+### Key Deliverables & Validation Status
+1. **Gate 1 (Correct Failure Handling & Automatic Rollback)**:
+   - Central trap handler (`cleanup_and_rollback`) in `apply_staging_caddy_cutover.sh` intercepts all errors and signals (`EXIT`, `ERR`, `INT`, `TERM`).
+   - Automatic rollback triggered on: Caddy restart failure, production health failure, staging TLS timeout (bounded 60s), staging authentication failure, staging application health failure, and unexpected interruption (`SIGINT`/`SIGTERM`).
+   - Guarded against recursive rollback (`IN_ROLLBACK=1`). Documented that 60s ACME wait is a fail-safe timeout, not a guarantee.
+2. **Gate 2 (Complete Authentication Validation Matrix)**:
+   - Implemented 6-point assertion matrix: unauth 401, invalid 401, valid 200, `X-Environment: staging` header, connected DB status, production health re-verified.
+   - Credentials passed via ephemeral mode `0600` curl config files; zero plaintext credentials in `ps aux` or command history.
+3. **Gate 3 (Credential Security Hardening)**:
+   - Restrictive username allowlist (`^[a-zA-Z][a-zA-Z0-9_]{2,31}$`) with system/reserved name rejection in `set_staging_credentials.sh`.
+   - Eliminated shell sourcing (`source "$ENV_CADDY"`); implemented strict regex key-value extraction.
+4. **Gate 4 (Configuration Atomicity & Baseline Integrity)**:
+   - Atomic POSIX `rename()` swap (`mv -f`) on the same filesystem (`/home/edclipse/Edclipse/`).
+   - Pre-swap verification of active Caddyfile baseline SHA (`25a57fc268cee55174ae85ef4cb924ddd35806092c9b4bec1a63166e7ef4be74`).
+   - Single explicit rollback file `/home/edclipse/Edclipse/Caddyfile.production.v1.28.1.bak` without wildcards.
+5. **Gate 5 (Empirical Failure Injection & Recovery Testing)**:
+   - Executed 7-scenario failure injection battery in an isolated disposable sandbox on VPS without touching production:
+     * 1. Invalid Caddy config &rarr; pre-cutover reject; baseline untouched. (PASS)
+     * 2. Missing credentials &rarr; pre-cutover reject; baseline untouched. (PASS)
+     * 3. Caddy restart failure &rarr; post-cutover rollback; baseline SHA restored. (PASS)
+     * 4. Production health failure &rarr; post-cutover rollback; baseline SHA restored. (PASS)
+     * 5. Staging HTTPS timeout &rarr; post-cutover rollback; baseline SHA restored. (PASS)
+     * 6. Invalid auth failure &rarr; post-cutover rollback; baseline SHA restored. (PASS)
+     * 7. Interrupted execution (SIGINT) &rarr; post-cutover rollback; baseline SHA restored. (PASS)
+   - **7 of 7 scenarios passed (100%)**.
+6. **Master Rule 18 Standdown**:
+   - Exactly zero modifications made to active production Caddyfile, zero container restarts/reloads, zero DNS modifications.
+   - Authoritative Report: `EDCLIPSE_DIRECTIVE_78L1_CUTOVER_HARDENING_REPORT.md`.
+   - **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS CUTOVER (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**.

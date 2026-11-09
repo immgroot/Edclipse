@@ -7987,3 +7987,31 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Target Surfaces**: `scripts/set_staging_credentials.sh`, `scripts/apply_staging_caddy_cutover.sh`, `scripts/rollback_staging_caddy_cutover.sh`, `/home/edclipse/staging/scripts/`, `brain/`, `EDCLIPSE_DIRECTIVE_78L_CUTOVER_READINESS_REPORT.md`.
 - **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS ACTIVATION (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**
 - **Status**: **`CUTOVER PREPARATION COMPLETE — ALL 6 GATES 100% PASS — STANDDOWN FULLY RE-ENGAGED`**
+
+---
+
+### Phase 2.8 Motion 129: Mandatory Cutover Script Remediation — Pre-Activation Safety Gate & Recovery Verification (Founder Directive 78L.1)
+- **Scope & Objectives**: Remediate identified gaps in cutover automation suite (`scripts/apply_staging_caddy_cutover.sh`, `scripts/rollback_staging_caddy_cutover.sh`, `scripts/set_staging_credentials.sh`) under Founder Directive 78L.1 and Master Rules 17 & 18:
+  1. Gate 1 Correct Failure Handling & Automatic Rollback:
+     - Implemented unified signal and error trap (`trap 'cleanup_and_rollback $LINENO' EXIT ERR INT TERM`) in `apply_staging_caddy_cutover.sh`.
+     - Added robust rollback triggers for all 5 post-modification failure modes: Caddy restart failure, production health failure, staging TLS issuance timeout (bounded 60s), staging authentication failure, and staging application health failure.
+     - Handled unexpected process interruption (`SIGINT`/`SIGTERM`) with automatic rollback. Added recursion prevention guard (`IN_ROLLBACK=1`). Documented that 60s ACME wait is a fail-safe timeout, not a guarantee.
+  2. Gate 2 Complete Authentication Validation:
+     - Implemented complete 6-point verification in `apply_staging_caddy_cutover.sh`: 1. Unauthenticated request &rarr; HTTP 401; 2. Invalid credentials &rarr; HTTP 401; 3. Valid credentials &rarr; HTTP 200; 4. `X-Environment: staging` header verified; 5. Database connected status confirmed; 6. Production health re-verified.
+     - Protected credentials during verification via temporary mode `0600` curl config files; zero plaintext credentials in `ps aux` or command history.
+  3. Gate 3 Credential Security Hardening:
+     - Enforced strict username allowlist (`^[a-zA-Z][a-zA-Z0-9_]{2,31}$`) and rejected reserved system names (`root`, `admin`, `caddy`, etc.) in `set_staging_credentials.sh`.
+     - Eliminated shell sourcing (`source "$ENV_CADDY"`); implemented strict regex key-value parsing. Enforced mode `0600` on `.env.caddy` and mode `0644` on generated Caddyfile.
+  4. Gate 4 Configuration Atomicity & Baseline Integrity:
+     - Replaced non-atomic cross-directory copy with atomic POSIX `rename()` swap (`mv -f`) on the same filesystem (`/home/edclipse/Edclipse/`).
+     - Added pre-swap baseline SHA-256 verification (`25a57fc268cee55174ae85ef4cb924ddd35806092c9b4bec1a63166e7ef4be74`) immediately prior to file replacement.
+     - Enforced single explicit backup path `/home/edclipse/Edclipse/Caddyfile.production.v1.28.1.bak` without wildcards. Dry-run verified zero production mutations and clean temp file cleanup.
+  5. Gate 5 Empirical Failure Injection & Recovery Testing:
+     - Executed 7-scenario failure injection battery in an isolated disposable sandbox on VPS without touching production: 1. Invalid Caddy config &rarr; pre-cutover reject; 2. Missing credentials &rarr; pre-cutover reject; 3. Caddy restart failure &rarr; post-cutover rollback; 4. Production health failure &rarr; post-cutover rollback; 5. Staging HTTPS timeout &rarr; post-cutover rollback; 6. Invalid auth failure &rarr; post-cutover rollback; 7. Interrupted execution (SIGINT) &rarr; post-cutover rollback.
+     - **100% of scenarios passed (7/7)**. Baseline SHA verified restored in every post-cutover case.
+  6. Gate 6 Documentation & Master Rule 18 Standdown:
+     - Authored `EDCLIPSE_DIRECTIVE_78L1_CUTOVER_HARDENING_REPORT.md` and updated `EDCLIPSE_DIRECTIVE_78L_CUTOVER_READINESS_REPORT.md`.
+     - Production release `v1.28.1` remains 100% healthy (HTTP 200, uptime >339,000s).
+- **Target Surfaces**: `scripts/set_staging_credentials.sh`, `scripts/apply_staging_caddy_cutover.sh`, `scripts/rollback_staging_caddy_cutover.sh`, `/home/edclipse/staging/scripts/`, `brain/`, `EDCLIPSE_DIRECTIVE_78L1_CUTOVER_HARDENING_REPORT.md`.
+- **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS CUTOVER (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**
+- **Status**: **`CUTOVER AUTOMATION REMEDIATED & HARDENED — ALL 7 RECOVERY SCENARIOS 100% PASS — STANDDOWN FULLY RE-ENGAGED`**
