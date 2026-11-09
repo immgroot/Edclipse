@@ -56,16 +56,20 @@ jobs:
 
           echo "[VERIFIED] Secret scan passed clean."
 
-      - name: Setup Node.js 22 & Corepack
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: "pnpm"
 
       - name: Install Dependencies
         run: |
           cd candidate-app
-          corepack enable
-          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm install --frozen-lockfile
+          npm --prefix apps/edclipse-desktop ci
 
       - name: Run Prisma Client Generation
         run: |
@@ -75,9 +79,9 @@ jobs:
       - name: Run Directive 78O Regression & Middleware Entitlement Tests
         run: |
           cd candidate-app
-          npx tsx tests/test_directive_78o_regression.ts
-          npx tsx tests/test_middleware_routing_dec_025.ts
-          npx tsc --noEmit
+          pnpm exec tsx tests/test_directive_78o_regression.ts
+          pnpm exec tsx tests/test_middleware_routing_dec_025.ts
+          pnpm exec tsc --noEmit
           echo "[VERIFIED] All unit, entitlement, and regression tests passed 100%."
 
       - name: Set Lowercase Repository Owner
