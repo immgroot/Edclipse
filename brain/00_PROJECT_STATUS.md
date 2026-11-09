@@ -3966,3 +3966,29 @@ Pursuant to **Founder Directive 78H**, Antigravity executed the controlled squas
 - Authoritative Report: `EDCLIPSE_DIRECTIVE_78H_PR57_MERGE_AND_STAGING_HANDOFF_REPORT.md`.
 - In strict adherence to **Master Rule 18**, all VPS provisioning, swapfile creation, Cloudflare DNS configuration, and staging container creation stand down awaiting separate Founder authorization.
 - Status: **PR #57 SQUASH-MERGED TO MAIN — SHARED-HOST STAGING HANDOFF COMPLETE — STANDDOWN FULLY RE-ENGAGED**.
+
+
+---
+
+## 115. Contabo Shared-Host Staging — Phase 1 Controlled Infrastructure Activation (Founder Directive 78I)
+
+### 1. Preflight Production Verification & Migration Parity
+Pursuant to **Founder Directive 78I**, Antigravity completed the controlled host preparation on the live Contabo VPS (`169.58.74.10`) under Master Rules 17 and 18:
+- **Production Application Health**: `https://edclipse.com/api/health` returned HTTP 200 OK (0.031s). Internal web container returned HTTP 200 OK.
+- **Container Invariants**: `edclipse_web` (0 restarts, healthy), `edclipse_postgres` (0 restarts, healthy), `edclipse_caddy` (0 restarts).
+- **Host Headroom**: 6.3 GiB RAM available (79.6% free), 48 GiB disk free (49% free), 11.6M inodes free (89% free), CPU load 0.13.
+- **Backups**: 77 backup snapshots verified in `/home/edclipse/backups` and `/home/edclipse/edclipse-backups`.
+- **Database Parity**: Read-only inspection of `_prisma_migrations` confirmed exactly 21 applied migrations on `edclipse_prod` with zero failed or pending migrations.
+
+### 2. Staging Artifact & Secrets Provisioning on VPS
+- **Isolated Staging Directory**: `/home/edclipse/staging/` (mode `0750`) provisioned with `docker-compose.staging.yml`, `Caddyfile.staging`, and 11 staging scripts in `/home/edclipse/staging/scripts/`.
+- **Staging-Only Secrets**: Unique 32-char alphanumeric DB passwords and 64-char hex keys generated. Staged in `.env.staging` (mode `0600`) and `.env.staging.web` (mode `0600`). Verified zero admin tokens exist in web runtime environment.
+- **Immutable Container Digests**: Pinned to GHCR manifests (`edclipse-web@sha256:efcb2175...` and `edclipse-staging-tools@sha256:0a3476e6...`).
+- **Offline Caddy Validation**: Synthesized virtual-host validated cleanly via disposable Caddy 2.8 container (`Valid configuration`, exit code 0). Active Caddy configuration and container were untouched.
+
+### 3. Production Invariants & Standdown
+- Exactly **0 staging containers, databases, networks, or volumes** were created on the VPS.
+- Active production release `v1.28.1` remains 100% healthy and untouched.
+- Authoritative Report: `EDCLIPSE_DIRECTIVE_78I_HOST_PREPARATION_REPORT.md`.
+- **Engineering Verdict**: **CONDITIONAL GO FOR STAGING CONTAINER DEPLOYMENT**.
+- Status: **HOST PREPARATION COMPLETE — ARTIFACTS & SECRETS STAGED ON VPS — STANDDOWN FULLY RE-ENGAGED**.

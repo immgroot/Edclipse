@@ -7838,3 +7838,37 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Squash Merge Commit**: `c25dd0ca7b535b9a1af7e5046c4f4df7d064d52f`
 - **PR Number**: [PR #57](https://github.com/immgroot/Edclipse/pull/57) (`MERGED`)
 - **Status**: **`PR #57 SQUASH-MERGED TO MAIN — SHARED-HOST STAGING HANDOFF COMPLETE — STANDDOWN FULLY RE-ENGAGED`**
+
+
+---
+
+### Phase 2.8 Motion 125: Contabo Shared-Host Staging — Phase 1 Controlled Infrastructure Activation (Founder Directive 78I)
+- **Scope & Objectives**: Execute controlled host preparation of the existing Contabo VPS (`169.58.74.10`) for hosting `staging.edclipse.com` alongside production under Founder Directive 78I and Master Rules 17 & 18:
+  1. Production Health & Recovery Gate:
+     - Verified live production application health: `https://edclipse.com/api/health` returned HTTP 200 OK (0.031s). Internal web health returned HTTP 200 OK (`{"status":"healthy","database":"connected","uptime":326625}`).
+     - Verified production containers: `edclipse_web` (Up 3 days healthy, 0 restarts), `edclipse_postgres` (Up 3 weeks healthy, 0 restarts), `edclipse_caddy` (Up 3 weeks, 0 restarts).
+     - Recorded host resource headroom: 6.3 GiB RAM available (79.6% free), 48 GiB disk available (49% free), 11.6M inodes available (89% free), CPU load 0.13.
+     - Confirmed 77 backups in `/home/edclipse/backups` and `/home/edclipse/edclipse-backups` with encryption key intact (`0400`).
+  2. Read-Only Production Migration Parity Audit:
+     - Queried `_prisma_migrations` on `edclipse_prod`: confirmed exactly 21 applied migrations (0 failed, 0 rolled back).
+     - Confirmed 18 migrations have byte-for-byte SHA-256 match with canonical repository LF text; confirmed migrations 15–17 were deployed with explicit `BEGIN; ... COMMIT;` wrappers as documented in Gate 3 runbooks with identical SQL DDL. Zero database writes or mutations occurred.
+  3. Swapfile Provisioning Preflight:
+     - Confirmed zero active swap, 48 GiB disk headroom, baseline sysctl (`vm.swappiness=60`, `vm.vfs_cache_pressure=100`), recorded 3-entry `/etc/fstab`.
+     - Staged executable `scripts/provision_host_swapfile.sh` at `/home/edclipse/staging/scripts/provision_host_swapfile.sh`. Identified sudo password requirement for elevated execution.
+  4. Staging Artifact & Secrets Deployment:
+     - Provisioned isolated directory `/home/edclipse/staging/` (mode 0750) and `/home/edclipse/staging/scripts/` (mode 0775).
+     - Transferred `docker-compose.staging.yml`, `Caddyfile.staging`, and all 11 staging provisioning/maintenance scripts.
+     - Generated strong, cryptographically unique staging-only secrets (32-char alphanumeric DB passwords, 64-char hex application keys).
+     - Wrote restricted environment files `/home/edclipse/staging/.env.staging` (mode 0600) and `/home/edclipse/staging/.env.staging.web` (mode 0600). Verified zero administrative credentials exist in `.env.staging.web`.
+     - Disabled third-party sandboxes (Bunny, Lemon Squeezy, Resend) to prevent external webhook or billing cross-contamination.
+  5. Immutable GHCR Image & Offline Caddy Validation:
+     - Verified VPS -> GHCR connectivity (`HTTP/2 405`, registry API 2.0). Pinned immutable digest coordinates without pulling on host.
+     - Inspected active Caddy runtime: verified `edclipse_caddy` read-only mount intact.
+     - Executed offline Caddy validation in disposable container: discovered `basic_auth` token requirement (`STAGING_AUTH_HASH`); validated clean adaptation (`Valid configuration`, exit code 0).
+     - Verified DNS state: `staging.edclipse.com` returns `NXDOMAIN`. Documented required Cloudflare DNS A-record.
+  6. Non-Mutation Invariant & Master Rule 18 Standdown:
+     - Exactly 0 Docker containers, networks, volumes, or databases created.
+     - Standdown fully re-engaged awaiting Founder DNS A-record, swapfile activation, and Phase 2 container creation authorization.
+- **Target Surfaces**: Contabo VPS `169.58.74.10`, `/home/edclipse/staging/`, `brain/`, `EDCLIPSE_DIRECTIVE_78I_HOST_PREPARATION_REPORT.md`.
+- **Engineering Verdict**: **CONDITIONAL GO FOR STAGING CONTAINER DEPLOYMENT**
+- **Status**: **`HOST PREPARATION COMPLETE — ARTIFACTS & SECRETS STAGED ON VPS — STANDDOWN FULLY RE-ENGAGED`**

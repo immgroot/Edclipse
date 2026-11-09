@@ -480,7 +480,7 @@ flowchart TD
 | **Phase 2.5: Real-Time Session Telemetry (SSE)** | Sprint 2 (Historical) | Med | Phase 2.1, 2.3 | `MERGED` | No | Yes |
 | **Phase 2.6: Staff Access Matrix & Devices** | Sprint 2 (Historical) | Med–Large | Phase 2.3, 2.5 | `MERGED` | No | Yes |
 | **Phase 2.7: Security Audit Log Explorer** | Active Sprint | Med–Large | Phase 2.6 | `MERGED` | No | Yes |
-| **Phase 2.8: Universal Platform UI/UX Refinement & Brand Modernization** | Active Phase | Large | Phase 2.7 | `BATCHES 1-6, STOREFRONT & LEARNER SPACE MERGED TO MAIN; v1.29.0-rc.1 CANDIDATE FROZEN (803c495); PR #56 MERGED; CACHE CLEANUP COMPLETE (48GB FREE); SHARED-HOST STAGING PHASE 1 REMEDIATED & BUILT OFF-HOST; FINAL SECURITY GATE COMPLETE (PR #57 SQUASH-MERGED TO MAIN (COMMIT c25dd0c); SHARED-HOST STAGING INFRASTRUCTURE READY FOR DIRECTIVE 78I PROVISIONING)` | No | Yes |
+| **Phase 2.8: Universal Platform UI/UX Refinement & Brand Modernization** | Active Phase | Large | Phase 2.7 | `BATCHES 1-6, STOREFRONT & LEARNER SPACE MERGED TO MAIN; v1.29.0-rc.1 CANDIDATE FROZEN (803c495); PR #56 MERGED; CACHE CLEANUP COMPLETE (48GB FREE); SHARED-HOST STAGING PHASE 1 REMEDIATED & BUILT OFF-HOST; FINAL SECURITY GATE COMPLETE (DIRECTIVE 78I HOST PREPARATION COMPLETE; STAGING DIRECTORY & SECRETS STAGED ON VPS; AWAITING DNS & SWAP ACTIVATION (CONDITIONAL GO))` | No | Yes |
 | **Milestone: Roadmap & Docs Reconciliation** | Current Turn | Med | All Phases | `COMPLETED (DIRECTIVE 62)` | No | No |
 | **System 1: Course Access & 1-Credit Engine (Phase 2.10)** | Sprint 2.10 | Med | DEC-002, DEC-028 | `MERGED (PR #37)` | No | Yes |
 | **System 2: Starter 30-Day Free Tier (Phase 2.10)** | Sprint 2.10 | Med | DEC-004, DEC-027 | `MERGED (PR #37)` | No | Yes |

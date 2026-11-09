@@ -4381,3 +4381,31 @@ Pursuant to **Founder Directive 78H**, Antigravity executed the controlled squas
 5. **Authoritative Report & Governance**:
    - Report: `EDCLIPSE_DIRECTIVE_78H_PR57_MERGE_AND_STAGING_HANDOFF_REPORT.md`.
    - In accordance with **Master Rule 18**, zero VPS commands or network calls were issued. Standdown is fully re-engaged awaiting separate Founder authorization for staging provisioning.
+
+
+---
+
+## 123. Contabo Shared-Host Staging — Phase 1 Controlled Infrastructure Activation (Founder Directive 78I)
+
+### Handover State & Objective
+Pursuant to **Founder Directive 78I**, Antigravity completed the host preparation and artifact staging on the Contabo VPS (`169.58.74.10`) under Master Rules 17 and 18. All production services remain 100% healthy. Staging directory, deployment manifests, provisioning scripts, and unique secrets are staged in `/home/edclipse/staging/`. Zero staging containers or databases were created.
+
+### Key Deliverables & Validation Status
+1. **Production Health & Headroom**:
+   - `https://edclipse.com/api/health` HTTP 200 OK (0.031s).
+   - Containers: `edclipse_web` (0 restarts, healthy), `edclipse_postgres` (0 restarts, healthy), `edclipse_caddy` (0 restarts).
+   - Headroom: 6.3 GiB RAM available, 48 GiB disk free, 11.6M inodes free, CPU load 0.13.
+2. **Read-Only Migration Parity**:
+   - Confirmed 21 applied migrations in `_prisma_migrations` on `edclipse_prod` with zero failures and zero rollbacks.
+3. **Swapfile Preflight Status**:
+   - Zero active swap, 48 GiB disk space available, baseline sysctl preserved (`swappiness=60`, `vfs_cache_pressure=100`), recorded 3-entry `/etc/fstab`.
+   - Script staged at `/home/edclipse/staging/scripts/provision_host_swapfile.sh`. Sudo requires Founder password.
+4. **Staging Artifacts & Isolated Secrets**:
+   - `/home/edclipse/staging/` provisioned with `docker-compose.staging.yml`, `Caddyfile.staging`, 11 scripts, `.env.staging` (mode 0600), and `.env.staging.web` (mode 0600).
+   - High-entropy staging-only secrets generated. Web environment verified clean of admin tokens.
+5. **Caddy & DNS Readiness**:
+   - Combined Caddy configuration validated offline with test hash: `Valid configuration` (exit code 0). Active Caddy untouched.
+   - DNS: `staging.edclipse.com` returns `NXDOMAIN`. Awaiting Cloudflare A-record.
+6. **Authoritative Report & Standdown**:
+   - Report: `EDCLIPSE_DIRECTIVE_78I_HOST_PREPARATION_REPORT.md`.
+   - In accordance with **Master Rule 18**, zero staging containers or databases were launched. Standdown is fully re-engaged awaiting Founder prerequisites and Phase 2 authorization.
