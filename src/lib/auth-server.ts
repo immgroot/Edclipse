@@ -182,6 +182,7 @@ export async function requireActiveUser(): Promise<{
     | "UNAUTHENTICATED"
     | "SESSION_EXPIRED"
     | "SESSION_REVOKED"
+    | "ACCOUNT_UNVERIFIED"
     | "ACCOUNT_PENDING"
     | "ACCOUNT_SUSPENDED"
     | "ACCOUNT_REJECTED"
@@ -190,6 +191,10 @@ export async function requireActiveUser(): Promise<{
   const { user, error } = await requireAuthenticatedUser();
   if (error || !user) {
     return { user: null, error: error || "UNAUTHENTICATED" };
+  }
+
+  if (user.status === "UNVERIFIED") {
+    return { user: null, error: "ACCOUNT_UNVERIFIED" };
   }
 
   if (user.status === "PENDING") {
@@ -202,6 +207,10 @@ export async function requireActiveUser(): Promise<{
 
   if (user.status === "REJECTED") {
     return { user: null, error: "ACCOUNT_REJECTED" };
+  }
+
+  if (user.status !== "ACTIVE") {
+    return { user: null, error: "ACCOUNT_PENDING" };
   }
 
   return { user };

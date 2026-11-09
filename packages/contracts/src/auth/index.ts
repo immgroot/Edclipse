@@ -21,7 +21,7 @@ export type PlatformStaffRole =
 
 export type UserRole = "STUDENT" | "ADMIN" | PlatformStaffRole;
 
-export type AccountStatus = "PENDING" | "ACTIVE" | "SUSPENDED" | "REJECTED";
+export type AccountStatus = "UNVERIFIED" | "PENDING" | "ACTIVE" | "SUSPENDED" | "REJECTED";
 
 export type MembershipType = "NORMAL" | "UNLIMITED";
 

@@ -4428,3 +4428,48 @@ Pursuant to **Founder Directive 78P.2**, Antigravity executed the mandatory Gate
 - **Authoritative Report**: `EDCLIPSE_DIRECTIVE_78P2_STAGING_DEPLOYMENT_REPORT.md` (committed to root, `brain/`, and artifact directory).
 - **Engineering Verdict**: **PREFLIGHT AUDITED — DEPLOYMENT HALTED AT ITEM 2 UNDER DIRECTIVE SAFETY INTERLOCK — AWAITING FOUNDER RESOLUTION CHOICE**.
 - **Status**: **GATE 1 INTERLOCK ENGAGED — ZERO PRODUCTION/STAGING MUTATIONS — STANDDOWN FULLY RE-ENGAGED UNDER MASTER RULE 18**.
+
+---
+
+## Section 128: Complete Staging Decommission, VPS Storage Optimization & Restoration of Original Private Academy Access (Founder Directive 79)
+
+**Date**: November 9, 2026  
+**Governance**: Master Rules 17 & 18  
+**Production Target**: Contabo VPS `169.58.74.10` — Production `v1.28.1` (`057a296`) — 100% HEALTHY & UNTOUCHED  
+**Feature Branch**: `feat/restore-private-academy-access`  
+**Status**: **COMPLETE — STAGING PURGED — 35 GB RECLAIMED — PRIVATE ACCESS RESTORED & VERIFIED (109/109 PASS) — STANDDOWN RE-ENGAGED UNDER MASTER RULE 18**
+
+### 1. Executive Summary & Directive Objectives Achieved
+1. **Part 2 & 3 (Staging Decommission)**: Completely eliminated all staging containers (`edclipse_staging_web`, `edclipse_staging_postgres`), volumes (`edclipse_staging_postgres_data`), networks (`edclipse_staging_internal_net`), and directories (`/home/edclipse/staging`). Restored pure production Caddy baseline (`25a57fc...`) with graceful reload (zero downtime).
+2. **Part 4 (VPS Storage Optimization)**: Pruned staging container images and Docker Buildx cache, freeing **35.96 GB**. Disk utilization dropped from **61% (58 GB) down to 24% (23 GB)**, expanding free available headroom to **74 GB** (+95% expansion). Host running exactly 3 production containers.
+3. **Part 1, 5, 6 (Private Academy Access Restoration)**: Reverted PR #32 / DEC-025 ingress whitelists on `feat/restore-private-academy-access`. Unauthenticated visitors to `/`, `/courses`, and `/courses/[slug]` are redirected to `/login`. APIs fail closed with HTTP 401 Unauthorized for guests and HTTP 403 Forbidden for non-active accounts.
+4. **Part 8 & 9 (Master Roadmap Audit & Deliverables)**: Reconciled all 10 core subsystems, data models, integration hooks, and security capabilities across the four governance ledgers. Authored and mirrored all 5 comprehensive reports.
+
+### 2. Live Host Verification Matrix (Contabo VPS 169.58.74.10)
+- **Active Production Containers**: Exactly 3:
+  * `edclipse_web` (Image: `ghcr.io/immgroot/edclipse-web:v1.28.1-057a296`, Ports: `3000/tcp`, Status: Up >355,000s)
+  * `edclipse_postgres` (Image: `postgres:16-alpine`, Ports: `5432/tcp`, Status: Up >355,000s)
+  * `edclipse_caddy` (Image: `caddy:2-alpine`, Ports: `80/tcp`, `443/tcp`, Status: Up >355,000s)
+- **Staging Infrastructure**: 100% removed (zero containers, zero volumes, zero networks, zero staging files).
+- **Disk Utilization**:
+  * `/dev/sda3`: 99 GB Total | 23 GB Used (24%) | **74 GB Available (Free)**
+- **Production Health**:
+  * `https://edclipse.com/api/health` &rarr; `HTTP/2 200 OK`, database responsive, 0 restarts.
+- **Staging Ingress**:
+  * `https://staging.edclipse.com/` &rarr; Ingress terminated by Caddy. Cloudflare DNS `A` record documented for Founder manual deletion.
+
+### 3. Automated Test Verification Summary
+- `tests/test_directive_79_private_access.ts`: **26/26 PASS (100%)**
+- `tests/test_middleware_routing_dec_025.ts`: **50/50 PASS (100%)**
+- `tests/test_directive_78o_regression.ts`: **33/33 PASS (100%)**
+- Total automated tests: **109/109 PASS (100%)**
+- Production compilation: `cmd.exe /c npx next build` &rarr; **39/39 routes compiled successfully, Exit Code 0**.
+
+### 4. Authoritative Documentation Deliverables
+- Deliverable 1: `EDCLIPSE_DIRECTIVE_79_STAGING_DECOMMISSION_REPORT.md`
+- Deliverable 2: `EDCLIPSE_DIRECTIVE_79_VPS_STORAGE_OPTIMIZATION_REPORT.md`
+- Deliverable 3: `EDCLIPSE_DIRECTIVE_79_PRIVATE_ACCESS_REGRESSION_AUDIT.md`
+- Deliverable 4: `EDCLIPSE_DIRECTIVE_79_PRIVATE_ACCESS_IMPLEMENTATION_REPORT.md`
+- Deliverable 5: `EDCLIPSE_DIRECTIVE_79_COMPLETE_MASTER_ROADMAP_AUDIT.md`
+
+**Master Rule 18 Invariant**: Production remains on `v1.28.1` (`057a296`). Zero production deployments or DB migrations occurred. Standdown fully re-engaged.

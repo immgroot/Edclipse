@@ -12,7 +12,11 @@ export const dynamic = "force-dynamic";
 export default async function CourseCatalogPage() {
   const session = await getSession();
 
-  if (session && !isPlatformStaffRole(session.role) && session.status !== "ACTIVE") {
+  if (!session) {
+    redirect("/login?from=/courses");
+  }
+
+  if (!isPlatformStaffRole(session.role) && session.status !== "ACTIVE") {
     redirect("/account-status");
   }
 

@@ -22,8 +22,17 @@ export async function GET(
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { user, error } = await requireActiveUser();
-  if (error === "ACCOUNT_PENDING" || error === "ACCOUNT_SUSPENDED" || error === "ACCOUNT_REJECTED") {
+  if (
+    error === "ACCOUNT_PENDING" ||
+    error === "ACCOUNT_UNVERIFIED" ||
+    error === "ACCOUNT_SUSPENDED" ||
+    error === "ACCOUNT_REJECTED"
+  ) {
     return NextResponse.json({ error: `Account status restriction: ${error}` }, { status: 403 });
+  }
+
+  if (!user) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
 
   const { slug } = await params;
