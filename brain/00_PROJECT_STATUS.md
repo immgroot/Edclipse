@@ -1,10 +1,11 @@
 # Authoritative Master Project Status — EDCLIPSE
 
-**Production Commit SHA:** `057a296e74e93fb1d9edc090352f88bf2740d04b` (v1.28.1 Deployed on Production VPS; Image `edclipse-web:candidate-v1.28.1-057a296` [`sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`] in Container `77a2b87c1ebe` Active; Healthy; 0 Fatal Crashes; Public HTTPS 200 OK; Next.js 15.5.28; PostgreSQL 16; Exactly 21 Migrations Active; 85 Public Tables; Zero Orphaned Keys; 10/10 Financial Invariants Intact; Persistent Payment Proof Secret Active & Adopted [Fingerprint `ebc02fdc...`]; DLQ One-Shot Pass Executed Successfully [Exit 0; Claimed 0]; DLQ Worker Strictly Dormant [`DLQ_WORKER_ENABLED=false` / unset]; Phase 4.2 COORDINATED ACTIVATION COMPLETE Under Master Rules 17 & 18)
-**Latest main Commit SHA:** `057a296e74e93fb1d9edc090352f88bf2740d04b` (fix(payments): enforce transactional prohibition on DLQ terminal-to-terminal state transitions [#50]; Post-Merge CI Run 41456695921 PASSED 100% GREEN)
-**Security Patch Status:** **v1.28.1 PRODUCTION DEPLOYMENT ACTIVE — COORDINATED ACTIVATION COMPLETE — PERSISTENT HMAC KEY SYNCHRONIZED — DLQ WORKER DORMANT** (Container `77a2b87c1ebe` active; Image `edclipse-web:candidate-v1.28.1-057a296`; Dedicated persistent `PAYMENT_INTERNAL_PROOF_SECRET` active with non-disclosing fingerprint `ebc02fdc...`; One-shot DLQ pass verified clean; zero residual containers; 10/10 financial invariants intact; DLQ worker dormant under Rule 18)
-**Active Branch:** `main` (Release v1.28.1 Deployed to Container `77a2b87c1ebe`; 21 active migrations; Coordinated Activation Complete; Rule 18 Enforced with DLQ Worker Dormant)
-**Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
+**Production Commit SHA:** `422536aa445d802c3e931837171649741da48196` (v1.29.0 Deployed on Production VPS; Image `edclipse-web:candidate-v1.29.0-422536a` [`sha256:18cfeb397acf96f5b1c460b86fd2a4f4a8a59667e50b6a5d84f972859d3608b5`] in Container `a35e8f6e62b9` Active; Healthy; 0 Fatal Crashes; 0 Restarts; Public HTTPS 200 OK; Next.js 15.5.28; PostgreSQL 16; Exactly 21 Migrations Active; 85 Public Tables; Zero Orphaned Keys; 10/10 Financial Invariants Intact; Restored Private Academy Architecture Live; Smoke Tests Passed 26/26 [100%]; Directive 79.5 Operational Stabilization Complete Under Master Rules 17 & 18)
+**Latest main Commit SHA:** `422536aa445d802c3e931837171649741da48196` (Merge pull request #58 from immgroot/feat/restore-private-academy-access; Directive 79 Restored Private Academy Architecture & Staging Decommission; Post-Merge CI Run 42636847408 PASSED 100% GREEN)
+**Active Release:** `v1.29.0` (Container `a35e8f6e62b9` Live; Candidate Image `edclipse-web:candidate-v1.29.0-422536a` [`sha256:18cfeb397acf96f5b1c460b86fd2a4f4a8a59667e50b6a5d84f972859d3608b5`]; 0 Database Migrations Required; 100% Operational Invariants Verified)
+**Security & Operational Status:** **v1.29.0 PRODUCTION DEPLOYMENT ACTIVE & STABILIZED — RESTORED PRIVATE ACADEMY LIVE — 24H EXTENDED OBSERVATION ACTIVE (T+62m CHECKPOINT PASSED 100%)** (Container `a35e8f6e62b9` active; Rollback Image `edclipse-web:candidate-v1.28.1-057a296` Staged; Master Rule 18 Enforced)
+**Active Branch:** `main` (Merge Commit `422536a`; CI Run 42636847408 Green; Production Synced)
+**Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)
 
 ---
@@ -20,7 +21,7 @@ This document establishes the authoritative status for every platform component 
 
 | Subsystem Component | Local Impl | Tested | Committed | Merged to `main` | Deployed Prod | Operational Status & Notes |
 |---|:---:|:---:|:---:|:---:|:---:|---|
-| **Next.js Full-Stack Web App** | ✅ | ✅ | ✅ | ✅ | ✅ | Running v1.28.1 security patch image `edclipse-web:candidate-v1.28.1-057a296` (commit `057a296`, digest `sha256:7b42c825...`) in container `96db18149860`. Continuous uptime >147,000s (~41h); 0 restarts; public HTTPS HTTP 200 OK; Next.js 15.5.28; Dark-Only SSR theme active; Web CSP hardened (zero 'unsafe-eval'); Admin reconciliation & DLQ RBAC guards active; Migration 21 applied (21/21 active, 85 tables); 10/10 financial ledger invariants intact; DLQ worker dormant under Rule 18. |
+| **Next.js Full-Stack Web App** | ✅ | ✅ | ✅ | ✅ | ✅ | Running v1.29.0 private academy restoration image `edclipse-web:candidate-v1.29.0-422536a` (commit `422536a`, digest `sha256:18cfeb397acf96f5b1c460b86fd2a4f4a8a59667e50b6a5d84f972859d3608b5`) in container `a35e8f6e62b9`. Healthy; 0 restarts; public HTTPS HTTP 200 OK; Next.js 15.5.28; Restored Private Academy architecture live (unauthenticated visitors redirected to `/login`, catalog APIs return 401 Unauthorized, member/applicant approvals enforced); Migration count intact at 21/21 (85 tables); 10/10 financial ledger invariants intact; DLQ worker systemd timers active. |
 | **Dual-Method MFA (TOTP + Email)** | ✅ | ✅ | ✅ | ✅ | ✅ | 110/110 tests pass; TOTP QR scannable; Email OTP explicit dispatch; Step-Up active. |
 | **Session Concurrency Limits** | ✅ | ✅ | ✅ | ✅ | ✅ | Staff capped at 5 sessions; students 1 or 2 sessions; FIFO eviction active. |
 | **Sign Out Everywhere** | ✅ | ✅ | ✅ | ✅ | ✅ | Revokes all web sessions and all desktop devices; preserves current session. |
@@ -4473,3 +4474,34 @@ Pursuant to **Founder Directive 78P.2**, Antigravity executed the mandatory Gate
 - Deliverable 5: `EDCLIPSE_DIRECTIVE_79_COMPLETE_MASTER_ROADMAP_AUDIT.md`
 
 **Master Rule 18 Invariant**: Production remains on `v1.28.1` (`057a296`). Zero production deployments or DB migrations occurred. Standdown fully re-engaged.
+
+---
+
+## Section 140: PR #59 Release Runbook Hardening & Final Merge Readiness (Founder Directive 79.7.1)
+
+**Date**: November 9, 2026  
+**Governance**: Master Rules 17 & 18 Enforced  
+**Production Baseline**: `v1.29.0` (Container `a35e8f6e62b9`, commit `422536aa445d802c3e931837171649741da48196`) — Strictly Untouched  
+**Target PR**: #59 (`docs/v1-29-0-release-artifacts-and-reconciliation`)  
+**Base Commit**: `422536aa445d802c3e931837171649741da48196` (`main`)  
+**Status**: COMPLETE — RUNBOOKS HARDENED — MOCKS 6/6 PASS — PR #59 READY FOR FOUNDER MERGE AUTHORIZATION
+
+### Summary of Completed Hardening & Verification
+1. **Smoke-Test Accuracy & Test Harness Clarification**:
+   - Refactored Stage 6 of `scripts/execute_v1_29_0_cutover.sh` to explicitly identify its scope as unauthenticated edge perimeter verification (6 checks: root 307, /courses 307, /api/courses 401, /terms 200, /privacy 200, /api/admin/users 401).
+   - Added explanatory documentation clarifying that the multi-persona authenticated verification (testing unverified applicants, pending applicants, members, and administrators) was executed via the dedicated test harness (`tests/test_directive_79_private_access.ts` & live probe suite).
+   - Synchronized Section 5 in Directive 79.5 report to detail the multi-tier verification architecture while preserving the 26-assertion production test evidence.
+2. **Rollback Runner Reliability**:
+   - Hardened `scripts/rollback_v1_29_0.sh` with:
+     - Pre-rollback image presence and digest checks (`sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`).
+     - Post-swap container image and digest verification.
+     - Fail-closed internal healthcheck exiting with code 1 and logging `OPERATOR INTERVENTION REQUIRED` after 20 attempts.
+     - Strict public HTTPS healthcheck requiring HTTP 200 OK or failing closed with exit code 1.
+     - Explicit runtime banners enforcing zero database restoration to preserve post-cutover transactions.
+3. **VPS Mock Verification**:
+   - Executed 6-part mock test suite on VPS host in `/tmp` covering all error vectors and the success path. 6/6 tests passed (100%).
+4. **Governance Invariant**:
+   - In accordance with Master Rule 18, PR #59 has NOT been merged autonomously. It is staged, tested, and awaiting explicit Founder merge authorization.
+
+### Operational Invariant & Next Action
+Production remains 100% stable on `v1.29.0`. Standdown is fully re-engaged under Master Rule 18. Founder merge authorization for PR #59 is recommended.

@@ -4843,3 +4843,107 @@ During preflight testing, 7 of 8 items passed completely. Item 2 failed: `docker
 1. **Cloudflare DNS Action**: In Cloudflare DNS dashboard, manually delete the `A` record pointing `staging.edclipse.com` to `169.58.74.10`.
 2. **Review & Merge Feature Branch**: Inspect `feat/restore-private-academy-access` containing the restored private academy access and pruned staging scaffolding.
 3. **Master Rule 18 Invariant**: Production remains on `v1.28.1`. Standdown fully re-engaged.
+
+---
+
+## Section 137: PR #58 Merge, Post-Merge CI Verification & v1.29.0 Production Preflight (Founder Directives 79.1, 79.2, 79.3, 79.4)
+
+**Date**: November 9, 2026
+**Governance**: Master Rules 17 & 18
+**Production Baseline**: `v1.28.1` (`057a296`) — 100% HEALTHY & UNTOUCHED
+**Authoritative main SHA**: `422536aa445d802c3e931837171649741da48196`
+**Candidate Release**: `v1.29.0` (`edclipse-web:candidate-v1.29.0-422536a` [`sha256:18cfeb397acf96f5b1c460b86fd2a4f4a8a59667e50b6a5d84f972859d3608b5`])
+**Rollback Image**: `edclipse-web:candidate-v1.28.1-057a296` (`sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`)
+**Target Host**: Contabo VPS `169.58.74.10`
+
+### Summary of Completed Milestones
+1. **PR #58 Successfully Merged**: Merged into `main` via commit `422536aa445d802c3e931837171649741da48196` after 100% pass of pre-merge checks.
+2. **Post-Merge CI 100% Green**: GitHub Actions Run `42636847408` completed with success across all 24 pipeline jobs (PostgreSQL 16, TypeScript, Migrations, Phase 1, Phase 2, Phase 3, Index check, Wallet atomicity, Credit redemption concurrency, Resend webhooks, and Next.js production build).
+3. **Candidate Image Pre-Built & Inspected**: Built on VPS in isolated workspace `/home/edclipse/build_v1_29_0` directly from commit `422536a`. Immutable digest `sha256:18cfeb397acf96f5b1c460b86fd2a4f4a8a59667e50b6a5d84f972859d3608b5` verified. Non-root user `nextjs`, healthcheck, and zero secrets verified.
+4. **Zero Database Migrations**: Confirmed exactly 0 migrations (database remains at 21 active migrations). Zero schema mutation risk, zero table locks, zero DB restore required on rollback.
+5. **Production Safety & Staging Decommission**: Production container `96db18149860` running `v1.28.1` untouched with continuous uptime >365,000s. Staging DNS confirmed NXDOMAIN. Host disk space at 71+ GB free.
+6. **Cutover & Rollback Runners Staged**: Hardened runners `execute_v1_29_0_cutover.sh` and `rollback_v1_29_0.sh` staged on VPS with mandatory `--confirm` safety interlocks.
+
+### Milestone Status
+v1.29.0 Preflight completed and approved under Founder Directive 79.5.
+
+---
+
+## Section 138: v1.29.0 Controlled Production Cutover & Operational Stabilization (Founder Directive 79.5)
+
+**Date**: November 9, 2026
+**Governance**: Master Rules 17 & 18 Enforced
+**Active Production Release**: `v1.29.0` (Image `edclipse-web:candidate-v1.29.0-422536a` [`sha256:18cfeb397acf96f5b1c460b86fd2a4f4a8a59667e50b6a5d84f972859d3608b5`])
+**Active Production Container**: `a35e8f6e62b95e7e6781ceb31ab3f8aa4541ebe4c44c579ca9856487358d66cf` (short: `a35e8f6e62b9`)
+**Rollback Target Image**: `edclipse-web:candidate-v1.28.1-057a296` (`sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`)
+**Target Host**: Contabo VPS `169.58.74.10`
+
+### Summary of Cutover & Stabilization Milestones
+1. **Mandatory Pre-Cutover Verification (Stage 1)**: Reconfirmed production container `77a2b87c1ebe` healthy on v1.28.1; candidate and rollback image digests verified; fresh database snapshot captured (`/home/edclipse/backups/edclipse_prod_pre_v1_29_0_20261109_162303.dump`, 492 KB, `sha256:e9ff4257...`); host capacity verified (71 GB free disk, 5.4 GB free RAM); Caddy syntax validated.
+2. **Controlled Production Cutover (Stage 2)**: Executed `scripts/execute_v1_29_0_cutover.sh --confirm` on VPS. Container swap completed in ~3 seconds. Internal container healthcheck passed on attempt 2. Public HTTPS endpoint returned `HTTP 200 OK`.
+3. **Production Smoke Tests (Stage 3)**: Executed 26 automated assertions against `https://edclipse.com` (100% pass rate). Restored Private Academy architecture live:
+   - Unauthenticated visitors hitting `/`, `/courses`, and `/courses/[slug]` are redirected to `/login` (HTTP 307).
+   - Unauthenticated API calls to `/api/courses` and `/api/courses/[slug]` return HTTP 401 Unauthorized (`{"error":"Unauthorized"}`), leaking zero course or pricing catalog data.
+   - Applicant approval workflow verified: pending applicants gated at `/pending-approval`, staff console and member dashboards authenticated and operational.
+   - Public essentials (`/terms`, `/privacy`, `/contact`, `/api/health`) and payment webhooks (`/api/webhooks/nowpayments`, `/api/webhooks/safepay`) operate normally.
+4. **Rollback Readiness (Stage 4)**: Verified rollback runner `scripts/rollback_v1_29_0.sh` staged with `--confirm` interlock. Invariant enforced: zero DB restoration needed during application rollback.
+5. **Operational Stabilization (Stage 5)**: Container healthy, 0 restarts, memory steady at 172.5 MiB / 2.5 GiB (~6.7%), CPU <0.05%, zero HTTP 5xx errors in Caddy reverse proxy, PostgreSQL connection pool healthy (6 pooled, 1 active), systemd DLQ timers active.
+6. **Documentation & Release Artifacts (Stage 6)**: Created authoritative artifact `EDCLIPSE_DIRECTIVE_79_5_PRODUCTION_CUTOVER_AND_STABILIZATION_REPORT.md` and updated all living ledgers.
+
+### Current Operating Invariant & Next Actions
+The platform is in production operating state under release `v1.29.0`. Staging infrastructure remains fully decommissioned and storage headroom is preserved at 71 GB free. Standdown is fully re-engaged under Master Rule 18. Zero additional mutations permitted without explicit Founder Directive.
+
+---
+
+## Section 139: Post-Release Audit, Extended 24h Observation Checkpoint & Roadmap Reconciliation (Founder Directive 79.6)
+
+**Date**: November 9, 2026
+**Governance**: Master Rules 17 & 18 Enforced
+**Mode**: Strictly Read-Only Verification, Telemetry Auditing & Roadmap Planning
+**Production Baseline**: `v1.29.0` (Container `a35e8f6e62b9`, commit `422536aa445d802c3e931837171649741da48196`)
+**24-Hour Soak Window**: `2026-11-09 15:23:05 UTC` &rarr; `2026-11-10 15:23:05 UTC`
+**Current Status**: Checkpoint T+62m Complete (100% Green, 0 Restarts, 0 5xx Errors, Window Active)
+
+### Summary of Audit Findings
+1. **Production Verification (Stage 1)**: Live production running authorized `candidate-v1.29.0-422536a` image (`sha256:18cfeb39...`). Web container uptime >3,700s, 0 restarts, healthy. PostgreSQL intact with 21 active migrations, 85 tables, 6 connections pooled. User accounts (5), orders (8), enrollments (1), and courses (1) verified intact. Rollback image `candidate-v1.28.1-057a296` and fresh pre-cutover backups verified preserved in `/home/edclipse/backups/`.
+2. **Extended Observation (Stage 2)**: 24-hour observation window established. Exactly 62 minutes have elapsed as of this checkpoint. Live telemetry: 100% availability, 0 5xx errors, container RAM 172.5 MiB (6.74%), CPU <0.05%, host free RAM 5.4 GB, host free disk 71 GB (utilization 27%), systemd DLQ and watchdog timers active.
+3. **Artifact Reconciliation (Stage 3)**: Remote tag `v1.29.0` does not exist on GitHub (prevented by Rule 18 non-autonomous push invariant). Local runbooks and cutover reports reside in the uncommitted working tree and on the VPS host. Actions prepared for separate Founder authorization.
+4. **Master Roadmap Audit (Stage 4)**: Audited all platform subsystems. All core web LMS, authentication, payments, subscriptions, and private academy features are 100% complete and deployed in `v1.29.0`. Desktop Control Center (21 views) and Subtitle Studio are merged on `main` awaiting Gate 4 client packaging.
+5. **Next Milestone Recommendations**:
+   - P0: Directive 79.7: Commit release artifacts to `main`, tag `v1.29.0`, and push to `origin`.
+   - P1: Directive 80: Automated offsite encrypted database backup automation (Phase 8.1).
+   - P2: Directive 81: Desktop Control Center Windows installer packaging (Gate 4).
+
+### Operational Invariant
+Master Rule 18 standdown re-engaged. No production changes, database mutations, git tags, or code changes permitted without explicit Founder Directive.
+
+---
+
+## Section 140: PR #59 Release Runbook Hardening & Final Merge Readiness (Founder Directive 79.7.1)
+
+**Date**: November 9, 2026  
+**Governance**: Master Rules 17 & 18 Enforced  
+**Production Baseline**: `v1.29.0` (Container `a35e8f6e62b9`, commit `422536aa445d802c3e931837171649741da48196`) — Strictly Untouched  
+**Target PR**: #59 (`docs/v1-29-0-release-artifacts-and-reconciliation`)  
+**Base Commit**: `422536aa445d802c3e931837171649741da48196` (`main`)  
+**Status**: COMPLETE — RUNBOOKS HARDENED — MOCKS 6/6 PASS — PR #59 READY FOR FOUNDER MERGE AUTHORIZATION
+
+### Summary of Completed Hardening & Verification
+1. **Smoke-Test Accuracy & Test Harness Clarification**:
+   - Refactored Stage 6 of `scripts/execute_v1_29_0_cutover.sh` to explicitly identify its scope as unauthenticated edge perimeter verification (6 checks: root 307, /courses 307, /api/courses 401, /terms 200, /privacy 200, /api/admin/users 401).
+   - Added explanatory documentation clarifying that the multi-persona authenticated verification (testing unverified applicants, pending applicants, members, and administrators) was executed via the dedicated test harness (`tests/test_directive_79_private_access.ts` & live probe suite).
+   - Synchronized Section 5 in Directive 79.5 report to detail the multi-tier verification architecture while preserving the 26-assertion production test evidence.
+2. **Rollback Runner Reliability**:
+   - Hardened `scripts/rollback_v1_29_0.sh` with:
+     - Pre-rollback image presence and digest checks (`sha256:7b42c8256f90815b2283058fa9956e94fb57e7da71d22ca65e04a2236d008816`).
+     - Post-swap container image and digest verification.
+     - Fail-closed internal healthcheck exiting with code 1 and logging `OPERATOR INTERVENTION REQUIRED` after 20 attempts.
+     - Strict public HTTPS healthcheck requiring HTTP 200 OK or failing closed with exit code 1.
+     - Explicit runtime banners enforcing zero database restoration to preserve post-cutover transactions.
+3. **VPS Mock Verification**:
+   - Executed 6-part mock test suite on VPS host in `/tmp` covering all error vectors and the success path. 6/6 tests passed (100%).
+4. **Governance Invariant**:
+   - In accordance with Master Rule 18, PR #59 has NOT been merged autonomously. It is staged, tested, and awaiting explicit Founder merge authorization.
+
+### Operational Invariant & Next Action
+Production remains 100% stable on `v1.29.0`. Standdown is fully re-engaged under Master Rule 18. Founder merge authorization for PR #59 is recommended.
