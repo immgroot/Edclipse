@@ -4390,3 +4390,41 @@ Pursuant to **Founder Directive 78P.1**, Antigravity resolved the GHCR publishin
 - **Authoritative Report**: `EDCLIPSE_DIRECTIVE_78P1_GHCR_PUBLISHING_COMPLETION_REPORT.md` (committed to root, `brain/`, and artifact directory).
 - **Engineering Verdict**: **GO FOR CONTROLLED STAGING COMPOSE UPGRADE (PENDING FOUNDER DEPLOYMENT AUTHORIZATION)**.
 - **Status**: **CANDIDATE PUBLISHED TO GHCR — ZERO HOST/STAGING/PROD MUTATIONS — STANDDOWN FULLY RE-ENGAGED UNDER MASTER RULE 18**.
+
+---
+
+## 127. Controlled Staging Deployment Preflight Audit & Interlock Engagement (Founder Directive 78P.2)
+
+### 1. Gate 1 Preflight Verification & Interlock Engagement
+Pursuant to **Founder Directive 78P.2**, Antigravity executed the mandatory Gate 1 preflight verification prior to any deployment of candidate release `v1.29.0-rc.2` (`98f141ea42cc1b0584e1128656094636bf2a85e7`) to `edclipse_staging_web`:
+1. **Mandatory Interlock Rule**: The directive strictly mandates: *"STOP if any prerequisite fails."*
+2. **Empirical Gate 1 Results (7/8 Passed)**:
+   - **Item 1 (Health)**: Production `https://edclipse.com/api/health` returned `HTTP/2 200 OK`; staging `https://staging.edclipse.com/` returned `HTTP/2 401 Unauthorized` (Caddy Basic Auth active).
+   - **Item 2 (GHCR Pull)**: `docker pull ghcr.io/immgroot/edclipse-web@sha256:b43330b7026db5696b76a257cd1befa9f8a2664673f5577213ffaf1014c44f78` failed with `Error response from daemon: error from registry: unauthorized`. **Preflight Interlock Engaged — Execution Halted Immediately.**
+   - **Item 3 (Existing Staging Release)**: Active container `edclipse_staging_web` confirmed running `v1.29.0-rc.1` (`ghcr.io/immgroot/edclipse-web@sha256:efcb21757d68ee17a9cac073d2b0667fd79ac2b07c29d147a7ddd947a68bcaa5`), healthy.
+   - **Item 4 (Compose Ownership)**: Confirmed under project `edclipse-staging` in `/home/edclipse/staging`.
+   - **Item 5 (Restricted Backups)**: Permission-restricted backups verified in `/home/edclipse/staging/backups_pre_78p/` (directory `0700`, files `0600`).
+   - **Item 6 (SEC-07 Isolation)**: Confirmed `edclipse_staging_web` dual-network membership (`edclipse_public_net` and `edclipse_staging_internal_net`); database container `edclipse_staging_postgres` connected only to internal net (`Internal: true`). Zero route or bridge to production database network.
+   - **Item 7 (Prisma Migrations)**: Confirmed 0 schema differences between `rc.1` (`803c495`) and `rc.2` (`98f141e`); exactly 0 Prisma migrations required.
+   - **Item 8 (Security Ingress)**: Confirmed Caddy Basic Authentication and trusted Let's Encrypt HTTPS active.
+
+### 2. Root-Cause Analysis of Registry Authorization Boundary
+1. **Private Scope**: GitHub Container Registry package `ghcr.io/immgroot/edclipse-web` is configured as private.
+2. **VPS Credential Isolation**: The Contabo VPS host (`169.58.74.10`) has zero stored Docker credentials (`~/.docker/config.json` absent).
+3. **Historical Precedent (Directive 78J)**: During the initial private staging deployment, the Founder resolved this by authenticating the VPS with an ephemeral read token (`docker login ghcr.io -u <USER> --password-stdin`), pulling images, and purging credentials via `docker logout`.
+
+### 3. Available Candidate Artifacts & Actionable Resolution Paths
+1. **Artifacts Present**:
+   - Remote GHCR: `ghcr.io/immgroot/edclipse-web@sha256:b43330b7026db5696b76a257cd1befa9f8a2664673f5577213ffaf1014c44f78` (built in GitHub Actions Run #42613428118).
+   - Local VPS: `ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.2-98f141e` (`sha256:45a1241fea24222f79e6c9de2cbfa4d442f31609163e785d0aa7db839bc09f0d`, built on host in 78P Gate 1 from pure `98f141e` source stream).
+2. **Actionable Paths for Founder**:
+   - **Path A (Founder Ephemeral GHCR Login — Recommended)**: Founder logs into GHCR on VPS with an ephemeral read-only token, pulls the image by digest, and purges credentials.
+   - **Path B (Deploy VPS-Local Image)**: Authorize deployment of the verified local image (`sha256:45a1241fea24...`), eliminating external registry pulls.
+   - **Path C (Make Package Public)**: Founder updates package visibility to public in GitHub settings.
+
+### 4. Production Stability & Standdown Under Master Rule 18
+- **Zero Production or Staging Changes**: Containers, environment configurations, Caddy, databases, and DNS remain 100% untouched.
+- **Continuous Production Health**: `https://edclipse.com/api/health` uptime >355,000s with 0 restarts.
+- **Authoritative Report**: `EDCLIPSE_DIRECTIVE_78P2_STAGING_DEPLOYMENT_REPORT.md` (committed to root, `brain/`, and artifact directory).
+- **Engineering Verdict**: **PREFLIGHT AUDITED — DEPLOYMENT HALTED AT ITEM 2 UNDER DIRECTIVE SAFETY INTERLOCK — AWAITING FOUNDER RESOLUTION CHOICE**.
+- **Status**: **GATE 1 INTERLOCK ENGAGED — ZERO PRODUCTION/STAGING MUTATIONS — STANDDOWN FULLY RE-ENGAGED UNDER MASTER RULE 18**.

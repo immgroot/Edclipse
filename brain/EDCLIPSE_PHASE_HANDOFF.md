@@ -4762,3 +4762,42 @@ Pursuant to **Founder Directive 78P.1**, Antigravity resolved the GHCR publishin
    - Master Rule 18 standdown fully re-engaged awaiting Founder authorization for Gate 3 Controlled Staging Deployment.
 - **Engineering Verdict**: **GO FOR CONTROLLED STAGING COMPOSE UPGRADE (PENDING FOUNDER DEPLOYMENT AUTHORIZATION)**.
 - **Status**: **CANDIDATE PUBLISHED TO GHCR — ZERO HOST/STAGING/PROD MUTATIONS — STANDDOWN FULLY RE-ENGAGED UNDER MASTER RULE 18**.
+
+---
+
+## 135. Controlled Staging Deployment Preflight Audit & Interlock Engagement (Founder Directive 78P.2)
+
+### Handover State & Objective
+Pursuant to **Founder Directive 78P.2**, Antigravity executed the mandatory Gate 1 preflight verification prior to any deployment of candidate release `v1.29.0-rc.2` (`98f141ea42cc1b0584e1128656094636bf2a85e7`) to `edclipse_staging_web` on Contabo VPS `169.58.74.10`.
+Under Gate 1: *"STOP if any prerequisite fails."*
+During preflight testing, 7 of 8 items passed completely. Item 2 failed: `docker pull ghcr.io/immgroot/edclipse-web@sha256:b43330b7026db5696b76a257cd1befa9f8a2664673f5577213ffaf1014c44f78` returned `unauthorized` because the package is private and the VPS has no stored GHCR credentials. In strict compliance with directive instructions and Master Rule 18, execution was immediately halted. Zero production or staging mutations occurred.
+
+### Key Preflight Results & Validation Matrix
+1. **Production & Staging Health (Item 1 — PASS)**:
+   - Production `https://edclipse.com/api/health` &rarr; `HTTP/2 200 OK`, continuous uptime >355,000s, 0 restarts.
+   - Staging `https://staging.edclipse.com/` &rarr; `HTTP/2 401 Unauthorized`, Caddy Basic Auth active.
+2. **GHCR Registry Pull (Item 2 — BLOCKED)**:
+   - `docker pull ghcr.io/immgroot/edclipse-web@sha256:b43330b...` failed with `error from registry: unauthorized`.
+   - Preflight interlock engaged; execution halted before any container recreation or configuration modification.
+3. **Existing Release & Compose Configuration (Items 3–5 — PASS)**:
+   - Active container `edclipse_staging_web` (`fbdbf2cdb7fd`) confirmed running `v1.29.0-rc.1` (`sha256:efcb21757d68...`), healthy.
+   - Project `edclipse-staging` confirmed active in `/home/edclipse/staging`.
+   - Restricted backups verified in `/home/edclipse/staging/backups_pre_78p/` (`0700` dir, `0600` files).
+4. **SEC-07 Isolation & Prisma Compatibility (Items 6–8 — PASS)**:
+   - Dual-network configuration confirmed: `edclipse_staging_web` isolated from production network; database connected only to internal net (`Internal: true`).
+   - 0 Prisma migrations required (0 schema diffs).
+   - Staging Caddy TLS and Basic Auth active.
+
+### Available Candidate Images & Actionable Paths
+1. **Candidate Artifacts Available**:
+   - Remote GHCR: `ghcr.io/immgroot/edclipse-web@sha256:b43330b7026db5696b76a257cd1befa9f8a2664673f5577213ffaf1014c44f78` (built in GitHub Actions Run #42613428118).
+   - Local VPS: `ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.2-98f141e` (`sha256:45a1241fea24222f79e6c9de2cbfa4d442f31609163e785d0aa7db839bc09f0d`, built on host in 78P Gate 1 from pure `98f141e` source stream).
+2. **Founder Decision Required**:
+   - **Path A (Founder Ephemeral GHCR Login — Recommended)**: Founder executes temporary `docker login` on VPS with a token carrying `read:packages` scope, pulls image by digest, and purges credentials.
+   - **Path B (Deploy Verified VPS-Local Image)**: Founder authorizes deploying verified local image (`sha256:45a1241fea24...`), eliminating external pulls.
+   - **Path C (Make GHCR Package Public)**: Founder sets package visibility to public in GitHub package settings.
+
+### Governance & Reporting
+- **Authoritative Report**: `EDCLIPSE_DIRECTIVE_78P2_STAGING_DEPLOYMENT_REPORT.md` (committed to root, `brain/`, and artifact directory).
+- **Engineering Verdict**: **PREFLIGHT AUDITED — DEPLOYMENT HALTED AT ITEM 2 UNDER DIRECTIVE SAFETY INTERLOCK — AWAITING FOUNDER RESOLUTION CHOICE**.
+- **Status**: **GATE 1 INTERLOCK ENGAGED — ZERO PRODUCTION/STAGING MUTATIONS — STANDDOWN FULLY RE-ENGAGED UNDER MASTER RULE 18**.
