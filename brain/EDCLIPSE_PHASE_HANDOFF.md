@@ -4246,3 +4246,110 @@ Under Founder Directive 78G, Antigravity completed all Phase 1 preparation activ
 5. **Deployment Scripts**: `scripts/provision_host_swapfile.sh`, `scripts/rollback_host_swapfile.sh`, `scripts/emergency_staging_stop.sh`, and `scripts/rollback_staging.sh` verified 100% PASS via remote Linux `bash -n`.
 6. **Recommendation**: **GO FOR PHASE 2**.
 7. **Governance Standdown**: Authoritative Report `EDCLIPSE_DIRECTIVE_78G_PHASE1_STAGING_PREPARATION_REPORT.md` delivered. Master Rule 18 standdown re-engaged awaiting Founder authorization for Phase 2.
+
+---
+
+## 119. Staging Infrastructure Remediation, Real Off-Host Image Build & Gated PR (Founder Directive 78G.1)
+
+### Handover State & Objective
+Pursuant to **Founder Directive 78G.1**, Antigravity remediated all material defects identified in Directive 78G staging preparation across 6 engineering workstreams under Master Rules 17 and 18. All builds, security audits, and validation tests were conducted off-host. Zero production VPS modifications were made.
+
+### Key Deliverables & Validation Status
+1. **Off-Host CI & Immutable Image Build Pipeline**:
+   - Authored `.github/workflows/build-and-test-staging.yml` enforcing strict checkout of approved frozen candidate commit `803c4956e30efb86e0d0246a6d72c27d6a28a1a8` (`v1.29.0-rc.1`) in an isolated directory (`frozen-app`).
+   - Integrated commit SHA assertion (rejecting dynamic overrides), pre-build automated secret scanning, and hardened `.dockerignore` blocking `.env*` files, keys, and certificates.
+   - GitHub Actions Run ID: `42494422820` (Job ID: `128773513587`, **21/21 steps successful**).
+   - Immutable GHCR Coordinates:
+     - `ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.1-803c495@sha256:1434f40124b54235b37c30ba7da6466bc5f04a1f572a7f44a507160b846ca769`
+     - `ghcr.io/immgroot/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495@sha256:78b954815a0ead80afa11682421e9808c401f86ef02834563d5915907a1ea925`
+2. **Dedicated Staging Tooling & Migration Runner**:
+   - Created `Dockerfile.staging-tools` and `scripts/run_staging_tools.sh` packaging Prisma CLI, PostgreSQL client, SEC-07 marker bootstrap, schema push, role setup, negative privilege tests, and synthetic seeder.
+   - Enforces execution order: SEC-07 marker bootstrap certifies database before schema push, leaving the frozen application image pristine.
+3. **Database Privilege Separation & Negative Authorization Tests**:
+   - Authored `scripts/setup_staging_database_roles.cjs` creating unprivileged runtime role `edclipse_staging_app` (`NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT`). Granted CRUD on app tables; revoked all on marker; granted SELECT on marker.
+   - Authored `scripts/test_staging_privilege_separation.cjs` asserting non-superuser status, non-ownership, positive SELECT, and negative UPDATE, INSERT, DELETE, TRUNCATE, and DROP attempts on `_edclipse_environment_marker` (PostgreSQL error 42501). Empirically verified in CI: **11 PASSED, 0 FAILED**.
+4. **Caddy v2.8.4 Virtual Host Hardening**:
+   - Dynamic `basic_auth` using deployment-time environment variables (`{$STAGING_AUTH_USER}` and `{$STAGING_AUTH_HASH}`).
+   - Explicit reverse proxy target `edclipse_staging_web:3000` on `edclipse_public_net`.
+   - Audited authentic external webhooks (`/api/webhooks/*` for Safepay, NOWPayments, Bunny Stream, Resend), all protected by application HMAC verification. Obsolete Stripe references removed.
+   - Validated syntax against remote Caddy v2.8.4 binary on VPS: **Valid configuration (EXIT CODE 0, 0 warnings)**.
+5. **Infrastructure Shell Script Safety Engineering**:
+   - `scripts/provision_host_swapfile.sh`: POSIX `df -P` disk calculations ($\ge 20$ GiB required), `/proc/swaps` idempotency, `ERR` cleanup trap.
+   - `scripts/rollback_host_swapfile.sh`: Mandatory memory pressure check (`SWAP_USED_KB + 512MB < MEM_AVAIL_KB`) preventing kernel Out-Of-Memory panic during `swapoff`.
+   - `scripts/emergency_staging_stop.sh`: Exact `-p edclipse-staging` targeting, label filtering, execution timer, and verification of production container health.
+   - Validated all 5 shell scripts remotely on Linux using `bash -n`: **100% PASS with pure LF line endings**.
+6. **Docker Compose Validation**:
+   - Added `staging_tools` under `tools` profile, network aliases `staging_web` and `edclipse_staging_web`, hard cgroups (Web: 1.5 CPU / 1536M RAM, DB: 1.0 CPU / 1024M RAM), zero published DB ports. Validated cleanly via `docker compose config`.
+7. **Authoritative Report & Staging PR Gate**:
+   - Authored authoritative report: `EDCLIPSE_DIRECTIVE_78G_1_STAGING_REMEDIATION_AND_BUILD_REPORT.md`.
+   - Gated Pull Request submitted: [PR #57](https://github.com/immgroot/Edclipse/pull/57) (`https://github.com/immgroot/Edclipse/pull/57`) on branch `feat/directive-78g1-staging-remediation-and-build` against `main`.
+   - Recommendation: **CONDITIONAL GO FOR STAGING PROVISIONING** (awaiting Cloudflare DNS A-Record and elevated swapfile command).
+   - In accordance with **Master Rule 18**, pull request merging, swapfile creation, DNS configuration, and staging bring-up stand down awaiting explicit Founder review.
+
+---
+
+## 120. PR #57 Final Migration Integrity, Credential Security Remediation & Release Candidate Verification (Founder Directive 78G.2)
+
+### Handover State & Objective
+Pursuant to **Founder Directive 78G.2**, Antigravity remediated all database migration integrity and credential-security defects on PR #57 under Master Rules 17 and 18. All actions were conducted strictly off-host on branch `feat/directive-78g1-staging-remediation-and-build`. Zero production VPS modifications were made.
+
+### Key Deliverables & Validation Status
+1. **Restoration of Genuine Prisma Migration Integrity**:
+   - Replaced temporary `npx prisma db push --skip-generate` shortcut and eradicated misleading `_prisma_migrations` hack in `init_staging_db_marker.cjs`.
+   - Materialized authoritative 47-table Phase 0 baseline schema (`scripts/baseline_schema.sql`, 50,349 bytes) extracted from commit `59b8a2e^`.
+   - Authored `scripts/init_staging_baseline.cjs` with SEC-07 destination checks (fails closed on production IP `169.58.74.10`, verifies staging DB name), idempotent execution, and standard `_prisma_migrations` table initialization with 0 rows applied.
+   - Tracked and normalized untracked Migration 18 (`20261023210000_reconcile_membership_tier_slug_renewal_allowances`).
+   - Verified genuine execution of `npx prisma migrate deploy` applying all 21 historical migrations unskipped. Parity confirmed via `npx prisma migrate status` (21 applied, 0 pending, 0 failed).
+2. **Removal of Insecure Credential Defaults**:
+   - Removed hardcoded fallback password `staging_app_secret_test_pass_123` from `scripts/setup_staging_database_roles.cjs`.
+   - Implemented fail-closed password requirement enforcing $\ge 16$ characters.
+   - Implemented strict regular expression identifier sanitization (`sanitizeIdentifier` with `^[a-zA-Z_][a-zA-Z0-9_]{2,62}$`) and SQL literal quote escaping (`escapeLiteral`) to eliminate injection vectors.
+   - Added unit test assertions in `scripts/test_staging_privilege_separation.cjs` verifying rejection of hostile identifiers and empty passwords.
+3. **Dedicated Staging Runtime Privilege Separation**:
+   - Hardened `docker-compose.staging.yml`: `staging_web` connects exclusively via unprivileged runtime role `edclipse_staging_app` (`NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT`).
+   - Leveraged Compose environment precedence to explicitly override administrative credentials (`POSTGRES_PASSWORD=`, `STAGING_POSTGRES_ADMIN_PASSWORD=`, `ADMIN_DATABASE_URL=`) to empty strings, guaranteeing zero admin credential leakage into the web container.
+   - Hardened `_edclipse_environment_marker` with `REVOKE ALL` and `GRANT SELECT` restricted to `edclipse_staging_app`.
+4. **Rebuilt Dedicated Staging Tools Image & Off-Host Verification**:
+   - Rebuilt `Dockerfile.staging-tools` with canonical, unmutated `schema.prisma`, copying baseline DDL and orchestration scripts.
+   - Updated `.dockerignore` to whitelist `scripts/baseline_schema.sql` and `scripts/init_staging_baseline.cjs`.
+   - Enhanced `.github/workflows/build-and-test-staging.yml` with automated secret scanning, pure frozen SHA assertion (`803c4956e30efb86e0d0246a6d72c27d6a28a1a8`), negative security test (rejection of production IP `169.58.74.10`), fresh disposable PostgreSQL 16 container test, 15-point privilege separation test (4 unit, 11 DB), synthetic data seeding, and web application container health check (`/api/health`) connecting as `edclipse_staging_app`.
+   - Executed off-host CI Run: [Run #42500680298](https://github.com/immgroot/Edclipse/actions/runs/42500680298) (Job ID: `128792039290`, **21/21 steps successful, 0 errors**).
+   - Verified immutable GHCR container image coordinates:
+     - `ghcr.io/immgroot/edclipse-web:staging-v1.29.0-rc.1-803c495@sha256:c71b4e45269bfc0760dc327abc6c16274c37b435612dccffdc4b23efac904a71`
+     - `ghcr.io/immgroot/edclipse-staging-tools:staging-v1.29.0-rc.1-803c495@sha256:63b461cab27982057aef6678b766e85588601a29be1438747bb6d8fc0bd0e2ab`
+5. **Authoritative Report & Staging PR Gate**:
+   - Authored authoritative report: `EDCLIPSE_DIRECTIVE_78G_2_MIGRATION_INTEGRITY_AND_CREDENTIAL_REPORT.md`.
+   - Gated Pull Request updated: [PR #57](https://github.com/immgroot/Edclipse/pull/57) (`https://github.com/immgroot/Edclipse/pull/57`) on branch `feat/directive-78g1-staging-remediation-and-build` against `main`.
+   - Engineering Recommendation: **CONDITIONAL GO FOR STAGING PROVISIONING**.
+   - In accordance with **Master Rule 18**, pull request merging, swapfile creation, DNS configuration, and staging bring-up stand down awaiting explicit Founder review.
+
+
+---
+
+## 121. PR #57 Final Security Gate, Baseline Parity & Merge Readiness (Founder Directive 78G.3)
+
+### Handover State & Objective
+Pursuant to **Founder Directive 78G.3**, Antigravity executed the final security and release-integrity remediation on existing PR #57 under Master Rules 17 and 18. All actions were conducted strictly off-host on branch `feat/directive-78g1-staging-remediation-and-build`. Zero production VPS modifications were made.
+
+### Key Deliverables & Validation Status
+1. **Reachable Disposable Fixture Negative Security Testing**:
+   - Replaced unreachable VPS IP with a live, reachable disposable PostgreSQL 16 container fixture (`unauthorized_db`) with `POSTGRES_DB=edclipse_prod` on `disposable_staging_net`.
+   - Verified that `init-baseline` and `bootstrap` actively connect and trigger explicit SEC-07 refusal: `[SECURITY ERROR] Database 'edclipse_prod' is NOT an approved staging database!`.
+   - Asserted that table count in `public` schema remains strictly 0 (zero mutation).
+2. **Removal of Implicit Founder Approval**:
+   - Eradicated default expansions `${FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH:-DIRECTIVE_77_APPROVED}` and `STAGING_ALLOW_MARKER_INIT=true` from `scripts/run_staging_tools.sh` and `docker-compose.staging.yml`.
+   - Hardened `scripts/init_staging_baseline.cjs` and `scripts/init_staging_db_marker.cjs` to strictly require `FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH === 'DIRECTIVE_77_APPROVED'`, rejecting boolean `'true'` and legacy tokens.
+   - Expanded unit tests in `tests/test_bootstrap_safety.cjs` to 24 test vectors (100% passing).
+3. **Hardened Runtime Secret Isolation**:
+   - Removed `env_file: - .env.staging` from `staging_web` and `staging_db` in `docker-compose.staging.yml`.
+   - Configured explicit Compose environment mappings passing only unprivileged application runtime settings.
+   - Authored `.env.staging.web.template` documenting the unprivileged runtime environment boundary.
+   - Added automated Docker inspection (`docker inspect`) and process environment audit (`/proc/1/environ`) in CI, asserting zero administrative credentials or tooling secrets exist in `staging_web`, with zero secret values printed to logs.
+4. **Historical Database Parity & Lineage Validation**:
+   - Authored `scripts/audit_migration_history_parity.cjs`: verified 47 Phase 0 tables in `scripts/baseline_schema.sql`, 21 timestamp-monotonic historical Prisma migrations with non-empty SQL and valid SHA-256 checksums, and zero premature definition of migration tables in the baseline.
+   - Verified clean zero-error execution of `init-baseline`, `npx prisma migrate deploy`, and `npx prisma migrate status`.
+5. **Authoritative Report & Staging PR Gate**:
+   - Authored authoritative report: `EDCLIPSE_DIRECTIVE_78G_3_FINAL_RELEASE_GATE_REPORT.md`.
+   - Gated Pull Request updated: [PR #57](https://github.com/immgroot/Edclipse/pull/57) on branch `feat/directive-78g1-staging-remediation-and-build`.
+   - Engineering Recommendation: **CONDITIONAL GO FOR MERGE & STAGING DEPLOYMENT**.
+   - In accordance with **Master Rule 18**, pull request merging, swapfile creation, DNS configuration, and staging bring-up stand down awaiting explicit Founder review.

@@ -15,7 +15,13 @@
  * 5. Production IP (169.58.74.10) is actively blocked at the database engine level.
  */
 
-const { PrismaClient } = require('@prisma/client');
+let PrismaClient;
+function getPrismaClient() {
+  if (!PrismaClient) {
+    PrismaClient = require('@prisma/client').PrismaClient;
+  }
+  return PrismaClient;
+}
 const { validateCanonicalMarker } = require('./init_staging_db_marker.cjs');
 
 const APPROVED_STAGING_HOSTS = ['staging_db', 'localhost', '127.0.0.1'];
@@ -97,7 +103,7 @@ async function verifyDatabaseMarker(prisma, currentDb) {
   let tableCheck;
   try {
     tableCheck = await prisma.$queryRawUnsafe(`
-      SELECT to_regclass('public._edclipse_environment_marker') as table_exists;
+      SELECT to_regclass('public._edclipse_environment_marker')::text as table_exists;
     `);
   } catch (err) {
     throw new Error(`[SECURITY ERROR] Failed to query environment marker table: ${err.message}`);
@@ -133,7 +139,8 @@ async function seedStaging() {
   const validation = validateStagingIdentity(dbUrl, process.env);
   console.log(`[STAGING SEED] Preflight validated: Host='${validation.hostname}', DB='${validation.dbName}'.`);
 
-  const prisma = new PrismaClient();
+  const Prisma = getPrismaClient();
+const prisma = new Prisma();
 
   try {
     // 7. Database Self-Identification Assertion (Direct Server Query)
@@ -178,32 +185,36 @@ async function seedStaging() {
         name: 'Alex Rivera (Test Student)',
         role: 'STUDENT',
         status: 'ACTIVE',
-        billingCountry: 'US',
-        billingCurrency: 'USD',
+        pricingRegion: 'GLOBAL',
+        detectedRegistrationCountry: 'US',
+        walletCurrency: 'USD',
       },
       {
         email: 'staff.test@edclipse.com',
         name: 'Morgan Vance (Test Staff)',
         role: 'STAFF',
         status: 'ACTIVE',
-        billingCountry: 'US',
-        billingCurrency: 'USD',
+        pricingRegion: 'GLOBAL',
+        detectedRegistrationCountry: 'US',
+        walletCurrency: 'USD',
       },
       {
         email: 'suspended.test@edclipse.com',
         name: 'Jordan Lee (Suspended Account)',
         role: 'STUDENT',
         status: 'SUSPENDED',
-        billingCountry: 'PK',
-        billingCurrency: 'PKR',
+        pricingRegion: 'PK',
+        detectedRegistrationCountry: 'PK',
+        walletCurrency: 'PKR',
       },
       {
         email: 'reviewer.test@edclipse.com',
         name: 'Casey Quinn (QA Reviewer)',
         role: 'STUDENT',
         status: 'ACTIVE',
-        billingCountry: 'IN',
-        billingCurrency: 'INR',
+        pricingRegion: 'IN',
+        detectedRegistrationCountry: 'IN',
+        walletCurrency: 'INR',
       },
     ];
 
@@ -215,36 +226,40 @@ async function seedStaging() {
           name: u.name,
           role: u.role,
           status: u.status,
-          billingCountry: u.billingCountry,
-          billingCurrency: u.billingCurrency,
+          pricingRegion: u.pricingRegion,
+          detectedRegistrationCountry: u.detectedRegistrationCountry,
+          walletCurrency: u.walletCurrency,
         },
         create: {
           email: u.email,
           name: u.name,
           role: u.role,
           status: u.status,
-          billingCountry: u.billingCountry,
-          billingCurrency: u.billingCurrency,
+          pricingRegion: u.pricingRegion,
+          detectedRegistrationCountry: u.detectedRegistrationCountry,
+          walletCurrency: u.walletCurrency,
         },
       });
     }
 
-    // 2. Synthetic Test Courses & Lectures (for Batch 3 Player & Storefront verification)
+    // 2. Synthetic Test Courses, Sections & Lectures (for Player & Storefront verification)
     console.log('[STAGING SEED] Seeding synthetic course and lecture fixtures...');
     const testCourse1 = await prisma.course.upsert({
       where: { slug: 'staging-course-web-dev' },
       update: {
         title: 'Modern Web Architecture with Next.js',
         description: 'Comprehensive guide to building modern enterprise applications.',
-        price: 49.99,
-        isPublished: true,
+        priceMinor: 4999,
+        currency: 'USD',
+        status: 'PUBLISHED',
       },
       create: {
         title: 'Modern Web Architecture with Next.js',
         slug: 'staging-course-web-dev',
         description: 'Comprehensive guide to building modern enterprise applications.',
-        price: 49.99,
-        isPublished: true,
+        priceMinor: 4999,
+        currency: 'USD',
+        status: 'PUBLISHED',
       },
     });
 
@@ -253,15 +268,34 @@ async function seedStaging() {
       update: {
         title: 'Cloud-Native Systems and Microservices',
         description: 'In-depth exploration of resilient distributed architectures.',
-        price: 79.99,
-        isPublished: true,
+        priceMinor: 7999,
+        currency: 'USD',
+        status: 'PUBLISHED',
       },
       create: {
         title: 'Cloud-Native Systems and Microservices',
         slug: 'staging-course-cloud-native',
         description: 'In-depth exploration of resilient distributed architectures.',
-        price: 79.99,
-        isPublished: true,
+        priceMinor: 7999,
+        currency: 'USD',
+        status: 'PUBLISHED',
+      },
+    });
+
+    const testSection = await prisma.section.upsert({
+      where: { id: 'staging-sec-01' },
+      update: {
+        title: 'Section 1: Architecture Overview',
+        courseId: testCourse1.id,
+        sortOrder: 1,
+        status: 'PUBLISHED',
+      },
+      create: {
+        id: 'staging-sec-01',
+        title: 'Section 1: Architecture Overview',
+        courseId: testCourse1.id,
+        sortOrder: 1,
+        status: 'PUBLISHED',
       },
     });
 
@@ -270,20 +304,22 @@ async function seedStaging() {
       where: { id: 'staging-lec-01-preview' },
       update: {
         title: 'Introduction to Modern Architecture (Free Preview)',
-        slug: 'module-1-introduction',
         duration: 360,
-        isPreview: true,
-        order: 1,
-        courseId: testCourse1.id,
+        sortOrder: 1,
+        sectionId: testSection.id,
+        videoProvider: 'direct',
+        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+        status: 'PUBLISHED',
       },
       create: {
         id: 'staging-lec-01-preview',
         title: 'Introduction to Modern Architecture (Free Preview)',
-        slug: 'module-1-introduction',
         duration: 360,
-        isPreview: true,
-        order: 1,
-        courseId: testCourse1.id,
+        sortOrder: 1,
+        sectionId: testSection.id,
+        videoProvider: 'direct',
+        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+        status: 'PUBLISHED',
       },
     });
 
@@ -291,65 +327,63 @@ async function seedStaging() {
       where: { id: 'staging-lec-02-protected' },
       update: {
         title: 'Deep Dive: State Management and Security (Protected)',
-        slug: 'module-2-security-deep-dive',
         duration: 1200,
-        isPreview: false,
-        order: 2,
-        courseId: testCourse1.id,
+        sortOrder: 2,
+        sectionId: testSection.id,
+        videoProvider: 'direct',
+        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
+        status: 'PUBLISHED',
       },
       create: {
         id: 'staging-lec-02-protected',
         title: 'Deep Dive: State Management and Security (Protected)',
-        slug: 'module-2-security-deep-dive',
         duration: 1200,
-        isPreview: false,
-        order: 2,
-        courseId: testCourse1.id,
+        sortOrder: 2,
+        sectionId: testSection.id,
+        videoProvider: 'direct',
+        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
+        status: 'PUBLISHED',
       },
     });
 
-    // 3. Synthetic Membership Tiers (DEC-030 Allowances: Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5)
+    // 3. Synthetic Membership Tiers (DEC-030 Allowances: Core 2/1, Plus 5/3, Elite 999/5)
     console.log('[STAGING SEED] Seeding DEC-030 compliant membership tiers...');
     const membershipTiers = [
       {
-        slug: 'starter',
-        name: 'Starter Tier',
-        priceMonthly: 0,
-        priceYearly: 0,
-        monthlyAllowance: 1,
-        yearlyAllowance: 1,
-        tierLevel: 0,
-        features: JSON.stringify(['Community Access', '1 Course Credit/mo']),
-      },
-      {
         slug: 'core',
         name: 'Core Tier',
-        priceMonthly: 19.99,
-        priceYearly: 199.99,
-        monthlyAllowance: 2,
-        yearlyAllowance: 1,
-        tierLevel: 1,
-        features: JSON.stringify(['Core Library Access', '2 Course Credits/mo']),
+        priceMinor: 249,
+        currency: 'USD',
+        pricePKRMinor: 40000,
+        durationDays: 30,
+        courseAllowance: 2,
+        renewalAllowance: 1,
+        benefits: JSON.stringify(['Core Library Access', '2 Course Credits/mo']),
+        isActive: true,
       },
       {
         slug: 'plus',
         name: 'Plus Tier',
-        priceMonthly: 39.99,
-        priceYearly: 399.99,
-        monthlyAllowance: 5,
-        yearlyAllowance: 3,
-        tierLevel: 2,
-        features: JSON.stringify(['Full Catalog Access', '5 Course Credits/mo']),
+        priceMinor: 399,
+        currency: 'USD',
+        pricePKRMinor: 69900,
+        durationDays: 30,
+        courseAllowance: 5,
+        renewalAllowance: 3,
+        benefits: JSON.stringify(['Full Catalog Access', '5 Course Credits/mo']),
+        isActive: true,
       },
       {
         slug: 'elite',
         name: 'Elite Tier',
-        priceMonthly: 79.99,
-        priceYearly: 799.99,
-        monthlyAllowance: 8,
-        yearlyAllowance: 5,
-        tierLevel: 3,
-        features: JSON.stringify(['VIP Access', '8 Course Credits/mo', '1-on-1 Mentorship']),
+        priceMinor: 749,
+        currency: 'USD',
+        pricePKRMinor: 149900,
+        durationDays: 30,
+        courseAllowance: 999,
+        renewalAllowance: 5,
+        benefits: JSON.stringify(['VIP Access', 'Unlimited Course Credits', '1-on-1 Mentorship']),
+        isActive: true,
       },
     ];
 
@@ -358,22 +392,26 @@ async function seedStaging() {
         where: { slug: t.slug },
         update: {
           name: t.name,
-          priceMonthly: t.priceMonthly,
-          priceYearly: t.priceYearly,
-          monthlyAllowance: t.monthlyAllowance,
-          yearlyAllowance: t.yearlyAllowance,
-          tierLevel: t.tierLevel,
-          features: t.features,
+          priceMinor: t.priceMinor,
+          currency: t.currency,
+          pricePKRMinor: t.pricePKRMinor,
+          durationDays: t.durationDays,
+          courseAllowance: t.courseAllowance,
+          renewalAllowance: t.renewalAllowance,
+          benefits: t.benefits,
+          isActive: t.isActive,
         },
         create: {
           slug: t.slug,
           name: t.name,
-          priceMonthly: t.priceMonthly,
-          priceYearly: t.priceYearly,
-          monthlyAllowance: t.monthlyAllowance,
-          yearlyAllowance: t.yearlyAllowance,
-          tierLevel: t.tierLevel,
-          features: t.features,
+          priceMinor: t.priceMinor,
+          currency: t.currency,
+          pricePKRMinor: t.pricePKRMinor,
+          durationDays: t.durationDays,
+          courseAllowance: t.courseAllowance,
+          renewalAllowance: t.renewalAllowance,
+          benefits: t.benefits,
+          isActive: t.isActive,
         },
       });
     }

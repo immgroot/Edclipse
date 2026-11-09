@@ -1,0 +1,50 @@
+# ==============================================================================
+# EDCLIPSE — DEDICATED STAGING TOOLING & MIGRATION IMAGE
+# Target: Alpine Linux with Node.js 22, Prisma CLI, pg_isready, and tooling scripts
+# Governance: Master Rules 17 & 18 (Founder Directives 76C, 77, 78G.1, 78G.2)
+# ==============================================================================
+
+FROM node:22-alpine AS staging-tools
+
+WORKDIR /app
+
+# Install postgresql-client (for pg_isready) and libc6-compat (for Prisma engines)
+RUN apk add --no-cache libc6-compat postgresql-client bash
+
+# Create unprivileged runner user
+RUN addgroup --system --gid 1002 stagingtools && \
+    adduser --system --uid 1002 --ingroup stagingtools stagingtools
+
+# Copy package manifests and canonical Prisma schema & migrations
+COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml* package-lock.json* ./
+COPY prisma ./prisma/
+
+# Install dependencies deterministically (including Prisma CLI and pg driver)
+RUN if [ -f pnpm-lock.yaml ]; then \
+      corepack enable && pnpm install --no-frozen-lockfile; \
+    elif [ -f package-lock.json ]; then \
+      npm ci; \
+    else \
+      npm install; \
+    fi
+
+# Generate Prisma Client
+RUN npx prisma generate
+
+# Copy baseline schema DDL and staging orchestration scripts
+COPY scripts/baseline_schema.sql ./scripts/baseline_schema.sql
+COPY scripts/audit_migration_history_parity.cjs ./scripts/audit_migration_history_parity.cjs
+COPY scripts/init_staging_baseline.cjs ./scripts/init_staging_baseline.cjs
+COPY scripts/init_staging_db_marker.cjs ./scripts/init_staging_db_marker.cjs
+COPY scripts/setup_staging_database_roles.cjs ./scripts/setup_staging_database_roles.cjs
+COPY scripts/test_staging_privilege_separation.cjs ./scripts/test_staging_privilege_separation.cjs
+COPY scripts/seed_staging_data.cjs ./scripts/seed_staging_data.cjs
+COPY scripts/run_staging_tools.sh ./scripts/run_staging_tools.sh
+
+RUN chmod +x ./scripts/run_staging_tools.sh && \
+    chown -R stagingtools:stagingtools /app
+
+USER stagingtools
+
+ENTRYPOINT ["/app/scripts/run_staging_tools.sh"]
+CMD ["full-provision"]

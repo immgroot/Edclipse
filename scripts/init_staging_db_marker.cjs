@@ -18,7 +18,13 @@
  * 8. Zero implicit execution: Strictly standalone; never imported or executed implicitly by seeder or app.
  */
 
-const { PrismaClient } = require('@prisma/client');
+let PrismaClient;
+function getPrismaClient() {
+  if (!PrismaClient) {
+    PrismaClient = require('@prisma/client').PrismaClient;
+  }
+  return PrismaClient;
+}
 
 const APPROVED_STAGING_HOSTS = ['staging_db', 'localhost', '127.0.0.1'];
 const APPROVED_STAGING_DB_NAMES = ['edclipse_staging_db', 'edclipse_staging_test'];
@@ -43,8 +49,9 @@ function validateBootstrapPreflight(dbUrl, env = process.env) {
   }
 
   // 3. Explicit Founder Authorization Token Check (Master Rule 18 Invariant)
-  const founderAuth = env.FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH || env.STAGING_FOUNDER_BOOTSTRAP_APPROVED;
-  if (!founderAuth || (founderAuth !== 'DIRECTIVE_77_APPROVED' && founderAuth !== 'true')) {
+  // Rejects missing tokens, invalid tokens, boolean 'true', and unapproved execution contexts.
+  const founderAuth = env.FOUNDER_DIRECTIVE_BOOTSTRAP_AUTH;
+  if (!founderAuth || founderAuth !== 'DIRECTIVE_77_APPROVED') {
     throw new Error(
       `[CRITICAL SECURITY REFUSAL] Founder bootstrap approval token missing or invalid! ` +
       `First-time database marker bootstrap requires explicit Founder authorization under Master Rule 18. ` +
@@ -151,7 +158,8 @@ async function initStagingMarker() {
   const preflight = validateBootstrapPreflight(dbUrl, process.env);
   console.log(`[BOOTSTRAP PREFLIGHT] Target preflight verified: Host='${preflight.hostname}', DB='${preflight.dbName}'.`);
 
-  const prisma = new PrismaClient();
+  const Prisma = getPrismaClient();
+  const prisma = new Prisma();
 
   try {
     // 1. Independent Server Inspection & Production IP Interlock
@@ -187,7 +195,7 @@ async function initStagingMarker() {
 
     // 2. Inspect Existing Marker Table (Part B: Consistency & No Silent Repair)
     const tableCheck = await prisma.$queryRawUnsafe(`
-      SELECT to_regclass('public._edclipse_environment_marker') as table_exists;
+      SELECT to_regclass('public._edclipse_environment_marker')::text as table_exists;
     `);
     const tableExists = tableCheck && tableCheck[0] && tableCheck[0].table_exists !== null;
 
@@ -236,15 +244,18 @@ async function initStagingMarker() {
       REVOKE ALL ON TABLE _edclipse_environment_marker FROM PUBLIC;
     `);
 
-    // If edclipse_staging_user exists, restrict to SELECT only
-    try {
-      await prisma.$executeRawUnsafe(`
-        GRANT SELECT ON TABLE _edclipse_environment_marker TO edclipse_staging_user;
-        REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE _edclipse_environment_marker FROM edclipse_staging_user;
-      `);
-      console.log('[BOOTSTRAP] Granted SELECT-only permission to edclipse_staging_user (mutations strictly revoked).');
-    } catch (e) {
-      console.log('[BOOTSTRAP] Note: Role edclipse_staging_user not yet present or already configured.');
+    // Restrict _edclipse_environment_marker to SELECT only for application roles
+    const appRoles = [process.env.STAGING_APP_USER || 'edclipse_staging_app', 'edclipse_staging_user'];
+    for (const role of Array.from(new Set(appRoles))) {
+      try {
+        await prisma.$executeRawUnsafe(`
+          GRANT SELECT ON TABLE _edclipse_environment_marker TO "${role.replace(/"/g, '""')}";
+          REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE _edclipse_environment_marker FROM "${role.replace(/"/g, '""')}";
+        `);
+        console.log(`[BOOTSTRAP] Granted SELECT-only permission to ${role} (mutations strictly revoked).`);
+      } catch (e) {
+        // Role not yet present
+      }
     }
 
     console.log(`[BOOTSTRAP SUCCESS] Staging identity marker established: DB='${currentDb}', Environment='staging'.`);
