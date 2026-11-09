@@ -7872,3 +7872,46 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Target Surfaces**: Contabo VPS `169.58.74.10`, `/home/edclipse/staging/`, `brain/`, `EDCLIPSE_DIRECTIVE_78I_HOST_PREPARATION_REPORT.md`.
 - **Engineering Verdict**: **CONDITIONAL GO FOR STAGING CONTAINER DEPLOYMENT**
 - **Status**: **`HOST PREPARATION COMPLETE — ARTIFACTS & SECRETS STAGED ON VPS — STANDDOWN FULLY RE-ENGAGED`**
+
+---
+
+### Phase 2.8 Motion 126: Controlled Swap Activation & Private Staging Deployment (Founder Directive 78J)
+- **Scope & Objectives**: Execute controlled deployment and verification of private staging environment (`staging.edclipse.com`, `v1.29.0-rc.1`, frozen candidate `803c4956e30efb86e0d0246a6d72c27d6a28a1a8`) on the existing Contabo VPS (`169.58.74.10`) under Founder Directive 78J and Master Rules 17 & 18:
+  1. Gate 1 Host Swapfile Activation:
+     - Founder manually activated 4.0 GiB swapfile (`sudo bash /home/edclipse/staging/scripts/provision_host_swapfile.sh`).
+     - Independently audited and verified: `/swapfile` (mode `0600`, root:root, 4.0 GiB), persistent in `/etc/fstab` and `/etc/sysctl.d/99-edclipse-swap.conf`, runtime `vm.swappiness=15`, `vm.vfs_cache_pressure=50`. Headroom: 6.1 GiB RAM available, 0 B swap used.
+  2. Gate 2 Staging Configuration Validation:
+     - Verified all 15 staging deployment manifests, templates, and scripts in `/home/edclipse/staging/`.
+     - Audited `.env.staging` and `.env.staging.web` (mode `0600`): verified least-privileged runtime role `edclipse_staging_app`, zero admin credentials in web runtime environment, external sandboxes disabled.
+  3. Gate 3 Dedicated Staging Database Bring-Up:
+     - Started dedicated PostgreSQL 16 container: `cd /home/edclipse/staging && docker compose -p edclipse-staging up -d staging_db`.
+     - Health status verified `healthy` via `pg_isready`. Enforces strict cgroup limits (1.0 CPU, 1024 MB RAM).
+     - Network verified `edclipse_staging_internal_net` (`internal: true`). Zero host-published ports (`docker port` empty).
+  4. Gate 4 Database Schema Provisioning & Seeding:
+     - Ephemeral tooling runner `staging_tools` executed `full-provision` with local image enforcement (`--pull never`):
+       * Verified Phase 0 baseline parity and historical lineage.
+       * Materialized 47-table baseline schema (`scripts/baseline_schema.sql`).
+       * Deployed all 21 historical Prisma migrations (`npx prisma migrate deploy`).
+       * Verified `npx prisma migrate status` synchronized (21 applied, 0 pending, 0 failed, 86 public tables).
+       * Established SEC-07 immutable environment marker table `_edclipse_environment_marker`.
+       * Configured unprivileged application role `edclipse_staging_app` with SELECT-only marker boundary.
+       * Executed empirical negative privilege separation test battery: 15/15 passed (0 failed).
+       * Seeded synthetic mock fixtures (4 users, 2 courses, 2 lectures, 4 membership tiers; zero PII).
+  5. Gate 5 Private Staging Web Deployment:
+     - Started Next.js standalone container using immutable digest `ghcr.io/immgroot/edclipse-web@sha256:efcb2175...` with `--pull never`.
+     - Container status verified `healthy`. Published host ports strictly zero (`docker port` empty).
+     - Cgroup limits enforced: 1.5 CPU, 1536 MB RAM.
+     - Runtime environment verified: connects via `edclipse_staging_app`; zero admin credentials present in `/proc/1/environ` or `printenv`.
+     - Internal health check verified: `wget -qO- http://127.0.0.1:3000/api/health` returned HTTP 200 `{"status":"healthy","database":"connected","uptime":16}`.
+     - Staging DB query verified from web container: 4 mock users retrieved.
+     - Cross-stack isolation verified: staging web container connection to `edclipse_postgres` timed out / failed.
+  6. Resource Headroom & Production Integrity:
+     - Containers: `edclipse_staging_web` 151.5 MiB (9.86% limit), `edclipse_staging_postgres` 35.25 MiB (3.44% limit), `edclipse_web` 227 MiB, `edclipse_postgres` 117.8 MiB, `edclipse_caddy` 46.38 MiB.
+     - Host Memory: 7.8 GiB total, 1.8 GiB used, **5.9 GiB available**, 4.0 GiB swap (**0 B used**). Disk: 41 GB free (58% used).
+     - Production stack: `edclipse_web` (0 restarts, uptime >333,000s), `edclipse_postgres` (0 restarts), `edclipse_caddy` (0 restarts). Live endpoint `https://edclipse.com/api/health` HTTP 200 (time=0.025s).
+  7. Non-Mutation Invariant & Master Rule 18 Standdown:
+     - Zero changes made to active `/home/edclipse/Edclipse/Caddyfile`, zero Caddy reload, zero DNS changes, zero public ingress.
+     - All public staging activation strictly locked awaiting separate Founder authorization.
+- **Target Surfaces**: Contabo VPS `169.58.74.10`, `/home/edclipse/staging/`, `brain/`, `EDCLIPSE_DIRECTIVE_78J_PRIVATE_STAGING_DEPLOYMENT_REPORT.md`.
+- **Engineering Verdict**: **GO FOR PUBLIC INGRESS & HTTPS ACTIVATION (PENDING FOUNDER CLOUDFLARE DNS & CADDY AUTHORIZATION)**
+- **Status**: **`PRIVATE STAGING DEPLOYMENT COMPLETE — GATES 1–5 PASSED (100%) — STANDDOWN FULLY RE-ENGAGED`**

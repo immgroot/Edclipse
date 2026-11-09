@@ -3992,3 +3992,40 @@ Pursuant to **Founder Directive 78I**, Antigravity completed the controlled host
 - Authoritative Report: `EDCLIPSE_DIRECTIVE_78I_HOST_PREPARATION_REPORT.md`.
 - **Engineering Verdict**: **CONDITIONAL GO FOR STAGING CONTAINER DEPLOYMENT**.
 - Status: **HOST PREPARATION COMPLETE — ARTIFACTS & SECRETS STAGED ON VPS — STANDDOWN FULLY RE-ENGAGED**.
+
+
+---
+
+## 116. Controlled Swap Activation & Private Staging Deployment (Founder Directive 78J)
+
+### 1. Verification Gates 1–3 Execution
+Pursuant to **Founder Directive 78J** and the subsequent Founder Authorization, Antigravity executed the controlled deployment of the isolated private staging environment for `v1.29.0-rc.1` on the Contabo VPS (`169.58.74.10`) under Master Rules 17 and 18:
+- **Gate 1 (Host Swap Activation)**: Founder executed `sudo bash /home/edclipse/staging/scripts/provision_host_swapfile.sh`. Verified `/swapfile` (4.0 GiB, mode `0600`), persistent in `/etc/fstab` and `/etc/sysctl.d/99-edclipse-swap.conf`, runtime `vm.swappiness=15`, `vm.vfs_cache_pressure=50`. Host headroom: 6.1 GiB RAM available, 0 B swap used.
+- **Gate 2 (Staging Configuration Validation)**: Verified 15 deployed staging files. Audited `.env.staging` and `.env.staging.web` (mode `0600`), verifying least-privileged runtime role `edclipse_staging_app`, zero admin credentials in web runtime, zero published host ports.
+- **Gate 3 (Dedicated Staging Database Bring-Up)**: Dedicated PostgreSQL 16 container `edclipse_staging_postgres` running (`healthy`) on isolated bridge `edclipse_staging_internal_net` (`internal: true`). Enforces strict cgroup limits (1.0 CPU, 1024 MB RAM) and zero published host ports.
+
+### 2. Gates 4 & 5 Execution (Schema Provisioning & Private Web Deployment)
+- **Gate 4 (Database Schema Provisioning & Seeding)**: Ephemeral tooling runner `staging_tools` executed `full-provision` with local image enforcement (`--pull never`):
+  - Verified 47-table baseline schema parity (`scripts/baseline_schema.sql`).
+  - Applied all 21 historical Prisma migrations cleanly (`npx prisma migrate deploy`).
+  - Confirmed `npx prisma migrate status`: 21 migrations applied, 0 pending, 0 failed, 86 public tables.
+  - Initialized SEC-07 immutable environment marker table `_edclipse_environment_marker`.
+  - Configured unprivileged role `edclipse_staging_app` with SELECT-only marker boundary.
+  - Executed empirical negative privilege separation test battery: **15/15 passed (0 failed)**.
+  - Seeded synthetic mock fixtures: 4 users, 2 courses, 2 lectures, 4 membership tiers (zero PII).
+- **Gate 5 (Private Staging Web Deployment)**: Next.js standalone container `edclipse_staging_web` deployed using immutable digest `edclipse-web@sha256:efcb2175...` with `--pull never`:
+  - Status: `healthy`. Published host ports strictly zero (`docker port` empty).
+  - Cgroup limits: 1.5 CPU, 1536 MB RAM.
+  - Secret boundary: Confirmed zero admin credentials in container environment (`/proc/1/environ`).
+  - Internal health check: `wget -qO- http://127.0.0.1:3000/api/health` returned HTTP 200 `{"status":"healthy","database":"connected","uptime":16}`.
+  - Staging DB query from web: Verified 4 mock users retrieved via runtime role `edclipse_staging_app`.
+  - Cross-stack isolation: Verified staging web container cannot reach production `edclipse_postgres`.
+
+### 3. Resource Headroom & Production Integrity
+- **Host Resources**: Memory 7.8 GiB total, 1.8 GiB used, **5.9 GiB available**, 4.0 GiB swap (**0 B used**). Disk: 41 GB free (58% used).
+- **Container Footprint**: `edclipse_staging_web` 151.5 MiB (9.86% limit), `edclipse_staging_postgres` 35.25 MiB (3.44% limit), `edclipse_web` 227 MiB, `edclipse_postgres` 117.8 MiB, `edclipse_caddy` 46.38 MiB.
+- **Production Stack**: `edclipse_web` (0 restarts, uptime >333,000s), `edclipse_postgres` (0 restarts), `edclipse_caddy` (0 restarts). Live endpoint `https://edclipse.com/api/health` HTTP 200 (time=0.025s).
+- **Master Rule 18 Standdown**: Zero changes to live `/home/edclipse/Edclipse/Caddyfile`, zero Caddy reload, zero DNS changes, zero public ingress. All public activation remains locked awaiting separate Founder authorization.
+- Authoritative Report: `EDCLIPSE_DIRECTIVE_78J_PRIVATE_STAGING_DEPLOYMENT_REPORT.md`.
+- **Engineering Verdict**: **GO FOR PUBLIC INGRESS & HTTPS ACTIVATION (PENDING FOUNDER CLOUDFLARE DNS & CADDY AUTHORIZATION)**.
+- Status: **PRIVATE STAGING DEPLOYMENT COMPLETE — GATES 1–5 PASSED (100%) — STANDDOWN FULLY RE-ENGAGED**.
