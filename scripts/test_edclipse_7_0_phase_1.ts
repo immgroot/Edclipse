@@ -330,11 +330,8 @@ async function runTestSuite() {
   // ============================================================================
   console.log("\n--- TEST SUITE 3: PRIVATE LMS PLATFORM ROUTING POLICY (v1.2.1) ---");
 
-  // 3.1 Public Storefront, Legal, Contact, Auth & Registration Surfaces (Accessible Unauthenticated per DEC-025)
+  // 3.1 Public Legal, Contact, Auth & Registration Surfaces (Accessible Unauthenticated in Private Academy)
   const publicPages = [
-    "/",
-    "/courses",
-    "/courses/foundations-of-software-security",
     "/terms",
     "/privacy",
     "/copyright",
@@ -359,6 +356,24 @@ async function runTestSuite() {
     );
   }
 
+  // 3.1B Private Academy Storefront & Course Pages (Unauthenticated Visitors Redirected to /login per Directive 79)
+  const privateAcademyPages = [
+    { path: "/", target: "/login" },
+    { path: "/courses", target: "/login?from=%2Fcourses" },
+    { path: "/courses/foundations-of-software-security", target: "/login?from=%2Fcourses%2Ffoundations-of-software-security" },
+  ];
+
+  for (const { path: pagePath, target } of privateAcademyPages) {
+    const res = await simulateMiddleware(pagePath, "GET");
+    const location = res.headers.get("location") || "";
+    const isRedirectToLogin = res.status === 307 && (pagePath === "/" ? location.endsWith("/login") : location.includes(target));
+    assert(
+      isRedirectToLogin,
+      `Private academy page ${pagePath} strictly redirects unauthenticated visitor to login`,
+      `Status: ${res.status}, Location: ${location}`
+    );
+  }
+
   // 3.2 Gated Content, Marketing & Subscription Pages (Unauthenticated Visitors Redirected to Login)
   const gatedContentPages = [
     "/subscribe",
@@ -379,14 +394,12 @@ async function runTestSuite() {
     );
   }
 
-  // 3.3 Public API Endpoints (Accessible Unauthenticated for Course Discovery per DEC-025)
+  // 3.3 Public Platform Utility APIs (Health, Contact, Claim, Capabilities)
   const publicApis = [
     "/api/health",
     "/api/contact",
     "/api/admin/owner-claim/status",
     "/api/desktop/capabilities",
-    "/api/courses",
-    "/api/courses/foundations-of-software-security",
   ];
 
   for (const apiPath of publicApis) {
@@ -394,7 +407,22 @@ async function runTestSuite() {
     const isAllowed = res.status === 200 && !res.headers.get("location");
     assert(
       isAllowed,
-      `Unauthenticated access permitted to public API: ${apiPath}`
+      `Unauthenticated access permitted to public utility API: ${apiPath}`
+    );
+  }
+
+  // 3.3B Private Course Catalog & Overview APIs (Unauthenticated Access Blocked with 401 per Directive 79)
+  const privateCourseApis = [
+    "/api/courses",
+    "/api/courses/foundations-of-software-security",
+  ];
+
+  for (const apiPath of privateCourseApis) {
+    const res = await simulateMiddleware(apiPath, "GET");
+    assert(
+      res.status === 401,
+      `Private course API ${apiPath} strictly blocks unauthenticated requests with 401 Unauthorized`,
+      `Status: ${res.status}`
     );
   }
 
@@ -951,27 +979,15 @@ async function runTestSuite() {
 
     // ------------------------------------------------------------------------
     // Persona 1: Guest (Unauthenticated Visitor)
+    // In Private Academy (Directive 79), unauthenticated requests fail closed with 401 Unauthorized
     // ------------------------------------------------------------------------
     setActiveSessionToken(null);
     const guestReq = new Request(`http://localhost:3000/api/courses/${testCourseSlug}`);
     const guestRes = await handleGetCourse(guestReq, { params: Promise.resolve({ slug: testCourseSlug }) });
-    assert(guestRes.status === 200, "Guest fetch of public course returns 200 OK");
+    assert(guestRes.status === 401, "[SECURITY] Guest fetch of course strictly rejected with 401 Unauthorized");
     const guestData = await guestRes.json();
-    assert(guestData.course?.title === testCourseTitle, "Guest receives public course title");
-    assert(guestData.course?.isEnrolled === false, "Guest course.isEnrolled is false");
-
-    const guestLecture = guestData.course?.sections?.[0]?.lectures?.[0];
-    assert(guestLecture !== undefined, "Guest receives published curriculum preview structure");
-    assert(guestLecture.title === "Lecture 1: Memory Safety", "Guest receives published lecture title");
-    assert(guestLecture.duration === 480, "Guest receives published lecture duration");
-    assert(guestLecture.bunnyVideoId === null, "[SECURITY] Guest bunnyVideoId is strictly null");
-    assert(guestLecture.videoUrl === "", "[SECURITY] Guest videoUrl is strictly empty string");
-    assert(guestLecture.embedUrl === "", "[SECURITY] Guest embedUrl is strictly empty string");
-    assert(guestLecture.videoMetadata === null, "[SECURITY] Guest videoMetadata is strictly null");
-    assert(guestLecture.videoProvider === null, "[SECURITY] Guest videoProvider is strictly null");
-    assert(guestLecture.hasBunnySource === false, "[SECURITY] Guest hasBunnySource is strictly false");
-    assert(guestLecture.defaultProvider === null, "[SECURITY] Guest defaultProvider is strictly null");
-    assert(Array.isArray(guestLecture.attachments) && guestLecture.attachments.length === 0, "[SECURITY] Guest attachments array is empty");
+    assert(guestData.error === "Authentication required", "[SECURITY] Guest receives authentication required error message");
+    assert(guestData.course === undefined, "[SECURITY] Guest receives zero course data payload");
 
     // ------------------------------------------------------------------------
     // Persona 2: Authenticated Unenrolled Student
