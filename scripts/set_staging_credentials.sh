@@ -66,10 +66,7 @@ fi
 
 # 4. Secure Bcrypt Generation via Caddy 2.8 (Stdin pipe — zero process arg exposure)
 echo "[+] Generating bcrypt hash via Caddy 2.8..."
-BCRYPT_HASH=$(printf '%s' "$STAGING_PASS" | docker run --rm -i caddy:2.8-alpine caddy hash-password)
-
-# Compute Base64 authorization header for automated cutover verification
-B64_AUTH=$(printf '%s:%s' "$USERNAME" "$STAGING_PASS" | base64 | tr -d '\r\n')
+BCRYPT_HASH=$(printf '%s\n' "$STAGING_PASS" | docker run --rm -i caddy:2.8-alpine caddy hash-password)
 
 # Immediately zero plaintext password from memory
 unset STAGING_PASS
@@ -78,24 +75,25 @@ unset STAGING_PASS
 # Matches $2a$ or $2b$ with cost 04-31 and 53 char base64 alphabet (total 60 chars)
 if [[ ! "$BCRYPT_HASH" =~ ^\$2[ab]\$[0-9]{2}\$[A-Za-z0-9./]{53}$ ]]; then
     echo "[-] ERROR: Generated hash does not match valid Caddy bcrypt format!" >&2
-    unset BCRYPT_HASH B64_AUTH
+    unset BCRYPT_HASH
     exit 1
 fi
 
 # 6. Atomic & Protected File Creation (Mode 0600)
+# Directive 78L.2 Gate 1: ZERO recoverable password or base64 storage. Only username and bcrypt hash.
 STAGING_DIR="$(dirname "$ENV_FILE")"
 mkdir -p "$STAGING_DIR"
 
-TMP_ENV="${ENV_FILE}.tmp.$$"
+RUN_TMP_ID="cred_${$}_$(date +%s%N 2>/dev/null || date +%s)"
+TMP_ENV="${ENV_FILE}.${RUN_TMP_ID}.tmp"
 (
     umask 077
     cat <<EOF > "$TMP_ENV"
 # Edclipse Classic Staging Basic Auth Credentials
 # Generated: $(date -u +"%Y-%m-%d %H:%M:%SZ")
-# Mode: 0600 (Strictly protected; zero plaintext passwords stored)
+# Mode: 0600 (Strictly protected; zero plaintext or recoverable credentials stored)
 STAGING_AUTH_USER="$USERNAME"
 STAGING_AUTH_HASH='$BCRYPT_HASH'
-STAGING_AUTH_B64='$B64_AUTH'
 EOF
     chmod 0600 "$TMP_ENV"
 )
@@ -105,11 +103,11 @@ mv -f "$TMP_ENV" "$ENV_FILE"
 chmod 0600 "$ENV_FILE"
 
 # Zero remaining secrets in shell environment
-unset BCRYPT_HASH B64_AUTH
+unset BCRYPT_HASH
 
 echo "[+] Credentials securely recorded in $ENV_FILE"
 echo "    - Owner permissions: $(stat -c "%a (%A)" "$ENV_FILE")"
 echo "    - User: $USERNAME"
 echo "    - Bcrypt hash format: 60-character standard bcrypt"
-echo "    - Base64 verification token: generated for cutover verification"
+echo "    - Recoverable password storage: ELIMINATED (zero base64 or plaintext tokens stored)"
 echo "[+] Ready for controlled cutover."

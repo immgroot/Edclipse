@@ -11,6 +11,13 @@ PROD_CADDYFILE="/home/edclipse/Edclipse/Caddyfile"
 EXPLICIT_BACKUP="/home/edclipse/Edclipse/Caddyfile.production.v1.28.1.bak"
 EXPECTED_ORIG_SHA="25a57fc268cee55174ae85ef4cb924ddd35806092c9b4bec1a63166e7ef4be74"
 
+PROD_DIR="$(dirname "$PROD_CADDYFILE")"
+ROLLBACK_RUN_ID="rb_${$}_$(date +%s%N 2>/dev/null || date +%s)"
+ROLLBACK_TMP="${PROD_DIR}/.caddy_rollback_${ROLLBACK_RUN_ID}.tmp"
+
+# Exact run-owned cleanup trap (zero wildcards)
+trap 'rm -f "$ROLLBACK_TMP" 2>/dev/null || true' EXIT ERR INT TERM
+
 echo "================================================================="
 echo " EDCLIPSE CLASSIC — CADDY EMERGENCY ROLLBACK"
 echo " Target VPS: 169.58.74.10"
@@ -37,9 +44,6 @@ echo "[+] Backup integrity verified."
 
 # 3. Atomic File Restoration (Staged on same filesystem + mv -f)
 echo "[+] Restoring $PROD_CADDYFILE atomically..."
-PROD_DIR="$(dirname "$PROD_CADDYFILE")"
-ROLLBACK_TMP="${PROD_DIR}/.Caddyfile.rollback.$$"
-
 cp -p "$EXPLICIT_BACKUP" "$ROLLBACK_TMP"
 chmod 0644 "$ROLLBACK_TMP"
 

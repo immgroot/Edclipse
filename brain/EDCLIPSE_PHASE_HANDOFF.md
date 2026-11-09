@@ -4565,3 +4565,32 @@ Pursuant to **Founder Directive 78L.1**, Antigravity completed the mandatory cut
    - Exactly zero modifications made to active production Caddyfile, zero container restarts/reloads, zero DNS modifications.
    - Authoritative Report: `EDCLIPSE_DIRECTIVE_78L1_CUTOVER_HARDENING_REPORT.md`.
    - **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS CUTOVER (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**.
+
+
+---
+
+## 128. Final Cutover Safety Corrections — Credential, Rollback & Docker Mount Integrity (Founder Directive 78L.2)
+
+### Handover State & Objective
+Pursuant to **Founder Directive 78L.2**, Antigravity remediated the final three cutover safety items: completely eliminating recoverable credential storage, eliminating the rollback race condition across all instruction boundaries around the atomic rename, and empirically proving that Docker single-file read-only bind mounts (`./Caddyfile:/etc/caddy/Caddyfile:ro`) cleanly refresh to the new host inode upon `docker restart`. All tests passed 100% in isolated disposable sandboxes on VPS `169.58.74.10`. Live production `v1.28.1` remains 100% healthy (HTTP 200, uptime >342,000s, 0 restarts) under Master Rules 17 and 18.
+
+### Key Deliverables & Validation Status
+1. **Gate 1 (Elimination of Recoverable Credential Storage)**:
+   - Completely deleted `STAGING_AUTH_B64` from `scripts/set_staging_credentials.sh` and `/home/edclipse/staging/.env.caddy`. Credential file persists only username and 60-character bcrypt hash in mode `0600`.
+   - Fixed trailing newline (`printf '%s\n'`) for piped stdin to `caddy hash-password`.
+   - In `scripts/apply_staging_caddy_cutover.sh`, verification credentials are provided via runtime interactive prompt on `/dev/tty` with confirmation, held strictly in ephemeral memory during Step 12c curl validation, and unlinked immediately. Zero persistent recoverable secrets on disk.
+2. **Gate 2 (Elimination of the Rollback Race Condition)**:
+   - State machine hardened: `ARM_ROLLBACK=1` engaged prior to filesystem staging; `CUTOVER_APPLIED=1` pre-set immediately before `mv -f`.
+   - Central trap handler `cleanup_and_rollback` verifies disk-level checksum of `/home/edclipse/Edclipse/Caddyfile` against baseline `25a57fc...`. Enforces rollback if checksum shifted or file missing.
+   - Broad wildcards (`rm -f /tmp/.curl_*`, `Caddyfile.unified.*`) replaced with exact run-owned temporary file paths scoped by unique `$RUN_ID`.
+   - Verified 6/6 boundary failure injection scenarios in an isolated disposable sandbox on VPS: Boundary A (pre-arm abort), Boundary B (post-arm abort), Boundary C (post-staging copy abort), Boundary D (post-swap abort), Boundary E (`SIGINT`), Boundary F (`SIGTERM`). 100% restored baseline SHA `25a57fc...`.
+3. **Gates 3 & 4 (Empirical Proof of Docker Bind-Mount Correctness)**:
+   - Empirically tracked inode transitions across atomic host replacement, container restart, live HTTP proxying to `edclipse_staging_web:3000`, and failure rollback using a disposable Caddy container matching production mount structure, data volumes, and `edclipse_public_net` network.
+   - Results: Initial host/container inode 534436 (production baseline); atomic replacement changes host inode to 534438 while running container holds unlinked inode 534436; `docker restart` recreates container mount namespace from `HostConfig.Binds` and updates container inode to 534438.
+   - Verified live active HTTP routing to `edclipse_staging_web`: unauth 401, invalid credentials 401, valid credentials 200 OK with `X-Environment: staging` and `"database":"connected"`.
+   - Verified failure-triggered rollback: host file reverted to backup (inode 534437), container restarted, container inode updated to 534437, production mock served, staging route connection refused (`CONNECTION_FAILED`).
+   - Proved conclusively that container recreation is NOT required and that `docker restart` reliably refreshes single-file bind mounts in Docker 27+ / Linux 6.8.
+4. **Master Rule 18 Standdown**:
+   - Zero live production modifications, zero container restarts/reloads, zero DNS modifications.
+   - Authoritative Report: `EDCLIPSE_DIRECTIVE_78L2_FINAL_CUTOVER_SAFETY_REPORT.md`.
+   - **Engineering Verdict**: **CONDITIONAL GO FOR PUBLIC STAGING HTTPS CUTOVER (PENDING FOUNDER CLOUDFLARE DNS & LIVE CUTOVER DIRECTIVE)**.

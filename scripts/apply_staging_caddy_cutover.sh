@@ -11,20 +11,31 @@ PROD_CADDYFILE="/home/edclipse/Edclipse/Caddyfile"
 EXPLICIT_BACKUP="/home/edclipse/Edclipse/Caddyfile.production.v1.28.1.bak"
 EXPECTED_ORIG_SHA="25a57fc268cee55174ae85ef4cb924ddd35806092c9b4bec1a63166e7ef4be74"
 ENV_CADDY="/home/edclipse/staging/.env.caddy"
-UNIFIED_TMP="/home/edclipse/staging/Caddyfile.unified.$$"
 PROD_DIR="$(dirname "$PROD_CADDYFILE")"
-STAGED_PROD="${PROD_DIR}/.Caddyfile.staged.$$"
+
+# Exact run-owned temporary file paths (zero wildcards used across lifecycle)
+RUN_ID="run_${$}_$(date +%s%N 2>/dev/null || date +%s)"
+UNIFIED_TMP="/home/edclipse/staging/.caddy_unified_${RUN_ID}.tmp"
+STAGED_PROD="${PROD_DIR}/.caddy_staged_${RUN_ID}.tmp"
+RUN_CURL_INV="/tmp/.curl_inv_${RUN_ID}.cfg"
+RUN_CURL_VAL="/tmp/.curl_val_${RUN_ID}.cfg"
+RUN_CURL_HDRS="/tmp/.curl_hdrs_${RUN_ID}.txt"
 
 MODE="${1:-}"
 
-# State variables for trap and rollback coordination
+# State variables for trap and rollback coordination (Directive 78L.2 Gate 2)
+ARM_ROLLBACK=0
 CUTOVER_APPLIED=0
 IN_ROLLBACK=0
 CUTOVER_SUCCESS=0
 
 # ==============================================================================
-# CENTRAL FAILURE & ROLLBACK HANDLER (Gate 1 & Gate 4)
+# CENTRAL FAILURE & ROLLBACK HANDLER (Directive 78L.2 Gate 2)
 # ==============================================================================
+cleanup_temp_files() {
+    rm -f "$UNIFIED_TMP" "$STAGED_PROD" "$RUN_CURL_INV" "$RUN_CURL_VAL" "$RUN_CURL_HDRS" 2>/dev/null || true
+}
+
 cleanup_and_rollback() {
     local exit_code=$?
     local line_no="${1:-unknown}"
@@ -32,14 +43,33 @@ cleanup_and_rollback() {
     # Disable error traps inside the handler to prevent loops
     trap - EXIT ERR INT TERM
 
-    # If cutover succeeded completely, clean up temp files and exit
+    # If cutover succeeded completely, clean up run-owned temp files and exit
     if [ "$CUTOVER_SUCCESS" -eq 1 ]; then
-        rm -f /home/edclipse/staging/Caddyfile.unified.* "${PROD_DIR}/.Caddyfile.staged.*" /tmp/.curl_test_* 2>/dev/null || true
+        cleanup_temp_files
         exit 0
     fi
 
-    # Failure occurred after the active Caddy configuration was modified
-    if [ "$CUTOVER_APPLIED" -eq 1 ]; then
+    # Gate 2: Condition-based rollback detection
+    # Rollback triggers if:
+    # 1. CUTOVER_APPLIED=1 or ARM_ROLLBACK=1
+    # 2. PROD_CADDYFILE checksum does not match baseline
+    # 3. PROD_CADDYFILE is missing on disk
+    local needs_rollback=0
+    if [ "$CUTOVER_APPLIED" -eq 1 ] || [ "$ARM_ROLLBACK" -eq 1 ]; then
+        needs_rollback=1
+    fi
+
+    if [ -f "$PROD_CADDYFILE" ]; then
+        local current_sha
+        current_sha=$(sha256sum "$PROD_CADDYFILE" 2>/dev/null | awk '{print $1}' || echo "invalid")
+        if [ "$current_sha" != "$EXPECTED_ORIG_SHA" ]; then
+            needs_rollback=1
+        fi
+    else
+        needs_rollback=1
+    fi
+
+    if [ "$needs_rollback" -eq 1 ]; then
         if [ "$IN_ROLLBACK" -eq 1 ]; then
             echo "[-] FATAL: Recursive failure during rollback at line $line_no! Emergency manual intervention required." >&2
             exit 2
@@ -62,8 +92,8 @@ cleanup_and_rollback() {
         echo "[*] Aborted before active configuration was modified (line $line_no, code $exit_code). No rollback needed." >&2
     fi
 
-    # Clean up temporary staged files
-    rm -f /home/edclipse/staging/Caddyfile.unified.* "${PROD_DIR}/.Caddyfile.staged.*" /tmp/.curl_test_* 2>/dev/null || true
+    # Clean up exact run-owned temporary files (zero wildcards)
+    cleanup_temp_files
 
     # Preserve non-zero exit code
     if [ "$exit_code" -eq 0 ]; then
@@ -137,10 +167,9 @@ if [ "$ENV_PERMS" != "600" ]; then
     exit 1
 fi
 
-# Strict extraction without sourcing shell code
+# Strict extraction without sourcing shell code (Directive 78L.2 Gate 1: ZERO recoverable tokens parsed)
 STAGING_AUTH_USER=$(grep -E '^[[:space:]]*STAGING_AUTH_USER=' "$ENV_CADDY" | head -n 1 | cut -d'=' -f2- | tr -d '"'\'' ')
 STAGING_AUTH_HASH=$(grep -E '^[[:space:]]*STAGING_AUTH_HASH=' "$ENV_CADDY" | head -n 1 | cut -d'=' -f2- | tr -d '"'\'' ')
-STAGING_AUTH_B64=$(grep -E '^[[:space:]]*STAGING_AUTH_B64=' "$ENV_CADDY" | head -n 1 | cut -d'=' -f2- | tr -d '"'\'' ')
 
 # Allowlist validation
 if [[ ! "$STAGING_AUTH_USER" =~ ^[a-zA-Z][a-zA-Z0-9_]{2,31}$ ]]; then
@@ -152,12 +181,7 @@ if [[ ! "$STAGING_AUTH_HASH" =~ ^\$2[ab]\$[0-9]{2}\$[A-Za-z0-9./]{53}$ ]]; then
     echo "[-] ERROR: STAGING_AUTH_HASH does not match standard 60-character bcrypt format!" >&2
     exit 1
 fi
-
-if [[ ! "$STAGING_AUTH_B64" =~ ^[A-Za-z0-9+/=]+$ ]]; then
-    echo "[-] ERROR: STAGING_AUTH_B64 does not match valid base64 format!" >&2
-    exit 1
-fi
-echo "    [PASS] Validated credentials for user: $STAGING_AUTH_USER (bcrypt verified, zero plaintext exposed)"
+echo "    [PASS] Validated credentials for user: $STAGING_AUTH_USER (bcrypt verified; recoverable tokens ELIMINATED)"
 
 # Step 4: Verify DNS Resolution for staging.edclipse.com (Gate 4)
 echo "[+] Step 4: Verifying DNS resolution for staging.edclipse.com..."
@@ -289,24 +313,52 @@ fi
 
 echo "[+] Step 7: EXECUTING LIVE CUTOVER..."
 
-# 7a. Stage file on the SAME filesystem as target for atomic swap (Gate 4)
+# 7a. Prompt Founder for ephemeral verification password (Directive 78L.2 Gate 1)
+# NEVER persisted to disk, NEVER written to persistent files, NEVER logged
+STAGING_VERIFY_PASS=""
+if [ -t 0 ]; then
+    echo "[*] Staging Authentication Verification Setup:"
+    read -r -s -p "    Enter Staging Basic Auth Password for live deployment verification: " STAGING_VERIFY_PASS
+    echo ""
+    read -r -s -p "    Confirm Staging Basic Auth Password: " STAGING_VERIFY_PASS_CONFIRM
+    echo ""
+    if [ "$STAGING_VERIFY_PASS" != "$STAGING_VERIFY_PASS_CONFIRM" ]; then
+        echo "[-] ERROR: Passwords do not match!" >&2
+        unset STAGING_VERIFY_PASS STAGING_VERIFY_PASS_CONFIRM
+        exit 1
+    fi
+    unset STAGING_VERIFY_PASS_CONFIRM
+else
+    # Non-interactive / piped input
+    read -r STAGING_VERIFY_PASS
+fi
+
+if [ -z "$STAGING_VERIFY_PASS" ]; then
+    echo "[-] ERROR: Staging verification password cannot be empty!" >&2
+    exit 1
+fi
+
+# 7b. Arm rollback protection BEFORE initiating swap sequence (Directive 78L.2 Gate 2)
+ARM_ROLLBACK=1
+
+# 7c. Stage file on the SAME filesystem as target for atomic swap (Gate 4)
 cp -p "$UNIFIED_TMP" "$STAGED_PROD"
 chmod 0644 "$STAGED_PROD"
 
-# 7b. Final pre-swap baseline check (Gate 4)
+# 7d. Final pre-swap baseline check (Gate 4)
 PRE_SWAP_SHA=$(sha256sum "$PROD_CADDYFILE" | awk '{print $1}')
 if [ "$PRE_SWAP_SHA" != "$EXPECTED_ORIG_SHA" ]; then
     echo "[-] FATAL: Production Caddyfile checksum shifted immediately before swap!" >&2
     exit 1
 fi
 
-# 7c. Atomic rename on same filesystem (POSIX rename() invariant)
+# 7e. Pre-set cutover applied flag immediately before mv -f so interruption at or after rename is 100% captured
+CUTOVER_APPLIED=1
+
+# 7f. Atomic rename on same filesystem (POSIX rename() invariant)
 mv -f "$STAGED_PROD" "$PROD_CADDYFILE"
 chmod 0644 "$PROD_CADDYFILE"
 rm -f "$UNIFIED_TMP"
-
-# Mark that cutover has been applied — all subsequent failures trigger rollback!
-CUTOVER_APPLIED=1
 echo "    [PASS] $PROD_CADDYFILE atomically replaced. Active rollback protection ENGAGED."
 
 # Step 8: Controlled Restart of edclipse_caddy (Gate 1)
@@ -377,36 +429,37 @@ if [ "$UNAUTH_CODE" != "401" ]; then
 fi
 echo "    [PASS] 1. Unauthenticated request returned HTTP 401 Unauthorized."
 
-# 12b. Invalid Credentials -> Must return HTTP 401 (Zero credentials in process args)
-TMP_CURL_INV="/tmp/.curl_test_inv.$$"
-cat <<'EOF' > "$TMP_CURL_INV"
+# 12b. Invalid Credentials -> Must return HTTP 401 (Exact run-owned temp file, zero wildcards)
+cat <<'EOF' > "$RUN_CURL_INV"
 header = "Authorization: Basic d3JvbmdfdXNlcjp3cm9uZ19wYXNzd29yZDEyMyE="
 EOF
-chmod 0600 "$TMP_CURL_INV"
+chmod 0600 "$RUN_CURL_INV"
 
-INV_CODE=$(curl -s -m 5 -o /dev/null -w "%{http_code}" --config "$TMP_CURL_INV" https://staging.edclipse.com/ 2>/dev/null || echo "000")
-rm -f "$TMP_CURL_INV"
+INV_CODE=$(curl -s -m 5 -o /dev/null -w "%{http_code}" --config "$RUN_CURL_INV" https://staging.edclipse.com/ 2>/dev/null || echo "000")
+rm -f "$RUN_CURL_INV"
 if [ "$INV_CODE" != "401" ]; then
     echo "[-] ERROR: Invalid credentials returned HTTP $INV_CODE (expected 401)!" >&2
     exit 1  # Trapped -> triggers rollback
 fi
 echo "    [PASS] 2. Invalid credentials returned HTTP 401 Unauthorized."
 
-# 12c. Valid Credentials -> Must return HTTP 200 with connected DB & staging environment
-TMP_CURL_VAL="/tmp/.curl_test_val.$$"
-cat <<EOF > "$TMP_CURL_VAL"
-header = "Authorization: Basic $STAGING_AUTH_B64"
-EOF
-chmod 0600 "$TMP_CURL_VAL"
+# 12c. Valid Credentials -> Ephemeral base64 generated in-memory and immediately unlinked (Directive 78L.2 Gate 1)
+EPHEMERAL_B64=$(printf '%s:%s' "$STAGING_AUTH_USER" "$STAGING_VERIFY_PASS" | base64 | tr -d '\r\n')
+unset STAGING_VERIFY_PASS
 
-TMP_HDRS="/tmp/.curl_test_hdrs.$$"
-STAGING_RESP=$(curl -s -m 5 -D "$TMP_HDRS" --config "$TMP_CURL_VAL" https://staging.edclipse.com/api/health 2>/dev/null || echo "")
-rm -f "$TMP_CURL_VAL"
+cat <<EOF > "$RUN_CURL_VAL"
+header = "Authorization: Basic $EPHEMERAL_B64"
+EOF
+chmod 0600 "$RUN_CURL_VAL"
+unset EPHEMERAL_B64
+
+STAGING_RESP=$(curl -s -m 5 -D "$RUN_CURL_HDRS" --config "$RUN_CURL_VAL" https://staging.edclipse.com/api/health 2>/dev/null || echo "")
+rm -f "$RUN_CURL_VAL"
 
 # Parse HTTP status code from header file
-STAGING_HTTP_CODE=$(grep -E '^HTTP/' "$TMP_HDRS" 2>/dev/null | tail -n 1 | awk '{print $2}' || echo "000")
-ENV_HEADER=$(grep -i '^X-Environment:' "$TMP_HDRS" 2>/dev/null | tr -d '\r\n ' || echo "")
-rm -f "$TMP_HDRS"
+STAGING_HTTP_CODE=$(grep -E '^HTTP/' "$RUN_CURL_HDRS" 2>/dev/null | tail -n 1 | awk '{print $2}' || echo "000")
+ENV_HEADER=$(grep -i '^X-Environment:' "$RUN_CURL_HDRS" 2>/dev/null | tr -d '\r\n ' || echo "")
+rm -f "$RUN_CURL_HDRS"
 
 if [ "$STAGING_HTTP_CODE" != "200" ]; then
     echo "[-] ERROR: Authenticated health request returned HTTP $STAGING_HTTP_CODE (expected 200)!" >&2
