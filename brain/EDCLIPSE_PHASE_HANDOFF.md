@@ -4702,3 +4702,32 @@ Pursuant to **Founder Directive 78O**, Antigravity completed the root-cause vali
    - All four living governance ledgers synchronized.
    - Strict Master Rule 18 standdown re-engaged awaiting Founder authorization for staging container deployment (`v1.29.0-rc.2`).
 - **Engineering Verdict**: **GO — PHASE 1 REMEDIATION COMPLETE & 100% TESTED IN ISOLATION (AWAITING FOUNDER STAGING DEPLOYMENT DIRECTIVE)**.
+
+
+---
+
+## 133. Staging Deployment Runbook Safety Correction & Real-Browser Acceptance Plan (Founder Directive 78O.1)
+
+### Handover State & Objective
+Pursuant to **Founder Directive 78O.1**, Antigravity audited the exact live configuration of `edclipse_staging_web` on Contabo VPS `169.58.74.10`, replaced the obsolete raw `docker run` deployment procedure with a Compose-native upgrade runbook, established a 9-point real-browser regression acceptance protocol in Chrome Incognito, and recorded transitional private platform invariants under Master Rules 17 & 18. Zero host mutations were performed; production `v1.28.1` remains online, healthy, and untouched (>352,600s uptime).
+
+### Key Deliverables & Validation Status
+1. **Gate 1 (Staging Configuration Audit)**:
+   - Audited live container identity `edclipse_staging_web` running digest `ghcr.io/immgroot/edclipse-web@sha256:efcb21757d68ee17a9cac073d2b0667fd79ac2b07c29d147a7ddd947a68bcaa5`.
+   - Verified ownership by Compose project `edclipse-staging` at `/home/edclipse/staging` using `docker-compose.staging.yml` and unprivileged runtime environment file `.env.staging.web` (mode `0600`).
+   - Audited all 41 environment variable keys with zero secrets disclosed. Verified dual-network attachments (`edclipse_public_net` and `edclipse_staging_internal_net`), aliases (`staging_web`, `edclipse_staging_web`), and SEC-07 isolation from `edclipse_internal_net` (production DB).
+   - Confirmed resource limits (CPU limit 1.50, RAM 1536M; reservations CPU 0.25, RAM 256M), restart policy `unless-stopped`, and container healthchecks.
+2. **Gate 2 (Compose-Native Deployment & Instant Rollback Runbook)**:
+   - Replaced raw `docker run` with native Compose execution: `docker compose -p edclipse-staging -f docker-compose.staging.yml up -d --no-deps staging_web`, ensuring automated label preservation, network bridging, and environment injection.
+   - Formally documented planned 5–10s staging downtime during container restart while maintaining continuous zero downtime on production.
+   - Formulated deterministic rollback runbook restoring previous digest `sha256:efcb21757d68ee17a9cac073d2b0667fd79ac2b07c29d147a7ddd947a68bcaa5` in under 30 seconds.
+3. **Gate 3 (Real-Browser Acceptance Plan)**:
+   - Established 9-step manual verification protocol in Chrome Incognito: single Basic Auth challenge, zero 3–4s popup prompts, authenticated manifest HTTP 200, RSC prefetch HTTP 204 No Content with zero 307 redirects, support widget guest polling suppression, smooth route navigation, authenticated student login, and continuous production health monitoring.
+4. **Gate 4 (Private Platform Transitional Invariants)**:
+   - Explicitly recorded that current public storefront (`/`) and public course catalog endpoints (`/courses`, `/api/courses`) are temporary transitional bridges to ensure continuous end-to-end user journey testing during Phase 1 staging stabilization, to be restricted in Phase 2 before sovereign private academy sign-off.
+5. **Gate 5 (Reporting & Standdown)**:
+   - Authored authoritative report: `EDCLIPSE_DIRECTIVE_78O1_STAGING_DEPLOYMENT_SAFETY_REPORT.md` (root, `brain/`, and artifact directory).
+   - Synchronized all 4 living governance ledgers.
+   - Re-engaged strict Master Rule 18 standdown awaiting Founder directive to build candidate image and execute staging deployment.
+- **Engineering Verdict**: **GO FOR CANDIDATE IMAGE BUILD & STAGING COMPOSE UPGRADE (PENDING FOUNDER AUTHORIZATION)**.
+- **Status**: **STAGING RUNBOOK CORRECTED & AUDITED — ZERO VPS HOST MUTATIONS — STANDDOWN FULLY RE-ENGAGED UNDER MASTER RULE 18**.
