@@ -85,3 +85,8 @@ apps/edclipse-desktop/sidecar/models/
 apps/edclipse-desktop/sidecar/temp/
 *.tsbuildinfo
 tsconfig.tsbuildinfo
+ 
+# Isolated test binaries and scratch clusters
+tests/bin/
+tests/temp_*
+*.dump.age
