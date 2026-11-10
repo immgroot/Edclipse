@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # EDCLIPSE CLASSIC — SECURE ENCRYPTED DATABASE BACKUP PIPELINE
-# Directive: 80.0 / 80.1 (Phase 8.1 Encrypted Offsite Backups)
+# Directive: 80.0 / 80.1 / 80.1.1 (Phase 8.1 Encrypted Offsite Backups)
 # Governance: Master Rules 17 & 18 Enforced
 # Format: PostgreSQL custom archive (-Fc) piped directly into age (X25519)
 # Storage: AWS S3 Standard (Object Lock in Compliance Mode)
@@ -28,6 +28,8 @@ BACKUP_TEMP_DIR="${BACKUP_TEMP_DIR:-/tmp}"
 LOCK_FILE="${LOCK_FILE:-/tmp/edclipse_backup.lock}"
 KEY_PATH="${KEY_PATH:-/home/edclipse/.keys/edclipse_backup.pub}"
 RECIPIENT_KEY="${RECIPIENT_KEY:-}"
+SUCCESS_TIMESTAMP_FILE="${SUCCESS_TIMESTAMP_FILE:-/tmp/edclipse_last_backup_success.timestamp}"
+REQUIRE_OFFSITE_UPLOAD="${REQUIRE_OFFSITE_UPLOAD:-false}"
 
 # Logging helper: structured JSON logging
 log_json() {
@@ -73,11 +75,12 @@ CIPHERTEXT_PATH="${BACKUP_TEMP_DIR}/${CIPHERTEXT_FILE}"
 MANIFEST_FILE="edclipse_${POSTGRES_DB}_${TIMESTAMP}.meta.json"
 MANIFEST_PATH="${BACKUP_TEMP_DIR}/${MANIFEST_FILE}"
 
+BACKUP_COMPLETED_SUCCESSFULLY=false
+
 # Cleanup handler for temporary files
 cleanup() {
     local exit_code=$?
     if [ -f "${CIPHERTEXT_PATH}" ]; then
-        # Overwrite with shred if available, else zero-fill
         if command -v shred >/dev/null 2>&1; then
             shred -u "${CIPHERTEXT_PATH}" 2>/dev/null || rm -f "${CIPHERTEXT_PATH}"
         else
@@ -85,8 +88,8 @@ cleanup() {
         fi
     fi
     rm -f "${MANIFEST_PATH}" 2>/dev/null || true
-    if [ ${exit_code} -ne 0 ]; then
-        log_json "ERROR" "PIPELINE_FAILED" "Backup pipeline terminated abnormally" "exit_code" "${exit_code}"
+    if [ ${exit_code} -ne 0 ] || [ "${BACKUP_COMPLETED_SUCCESSFULLY}" != "true" ]; then
+        log_json "ERROR" "PIPELINE_FAILED" "Backup pipeline terminated abnormally. Success timestamp NOT updated." "exit_code" "${exit_code}"
     fi
 }
 trap cleanup EXIT ERR
@@ -103,7 +106,7 @@ if command -v "${PSQL_CMD}" >/dev/null 2>&1; then
     MIGRATION_COUNT="$(${PSQL_CMD} -h "${POSTGRES_HOST}" -p "${POSTGRES_PORT}" -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -t -A -c "SELECT count(*) FROM _prisma_migrations" 2>/dev/null || echo "unknown")"
 fi
 
-# Step 2: Stream pg_dump directly into age encryption
+# Step 2: Stream pg_dump directly into age encryption with strict pipefail
 log_json "INFO" "STREAM_ENCRYPTION_START" "Streaming pg_dump -Fc directly into age X25519"
 ${PG_DUMP_CMD} -h "${POSTGRES_HOST}" -p "${POSTGRES_PORT}" -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" \
     -Fc --no-owner --no-privileges | ${AGE_CMD} -r "${AGE_RECIPIENT}" > "${CIPHERTEXT_PATH}"
@@ -125,7 +128,7 @@ PUBKEY_FINGERPRINT="$(printf '%s' "${AGE_RECIPIENT}" | sha256sum | awk '{print s
 cat <<EOF > "${MANIFEST_PATH}"
 {
   "backup_version": "1.0.0",
-  "pipeline_directive": "80.1",
+  "pipeline_directive": "80.1.1",
   "database": "${POSTGRES_DB}",
   "timestamp_utc": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
   "timestamp_suffix": "${TIMESTAMP}",
@@ -155,29 +158,38 @@ UPLOAD_SUCCESS=false
 ATTEMPT=1
 VERSION_ID="unversioned"
 
-# Only attempt AWS upload if aws command is present and S3_BUCKET is configured for real or mock upload
-if command -v "${AWS_CMD}" >/dev/null 2>&1 && [ "${S3_BUCKET}" != "skip_upload" ]; then
+# Offsite upload gate
+if [ "${REQUIRE_OFFSITE_UPLOAD}" = "true" ] || (command -v "${AWS_CMD}" >/dev/null 2>&1 && [ "${S3_BUCKET}" != "skip_upload" ]); then
+    if ! command -v "${AWS_CMD}" >/dev/null 2>&1; then
+        log_json "ERROR" "AWS_CLI_MISSING" "AWS CLI executable '${AWS_CMD}' not found"
+        exit 1
+    fi
+
     while [ "${ATTEMPT}" -le "${MAX_RETRIES}" ]; do
         log_json "INFO" "UPLOAD_ATTEMPT" "Uploading encrypted archive to S3" \
             "attempt" "${ATTEMPT}" "target" "${S3_DEST}"
         
+        # Upload ciphertext first
         if ${AWS_CMD} s3 cp "${CIPHERTEXT_PATH}" "${S3_DEST}" "${AWS_EXTRA_ARGS[@]}"; then
-            # Attempt to capture version-id
-            VERSION_ID="$(${AWS_CMD} s3api head-object --bucket "${S3_BUCKET}" --key "${S3_PREFIX}/${CIPHERTEXT_FILE}" "${AWS_EXTRA_ARGS[@]}" --query VersionId --output text 2>/dev/null || echo "null")"
-            
-            # Upload manifest
-            ${AWS_CMD} s3 cp "${MANIFEST_PATH}" "${MANIFEST_DEST}" "${AWS_EXTRA_ARGS[@]}"
-            
-            UPLOAD_SUCCESS=true
-            log_json "INFO" "UPLOAD_VERIFIED" "Encrypted backup and manifest verified in offsite storage" \
-                "version_id" "${VERSION_ID}" "attempt" "${ATTEMPT}"
-            break
-        else
-            log_json "WARN" "UPLOAD_RETRY" "Upload attempt failed, scheduling backoff" \
-                "attempt" "${ATTEMPT}" "backoff_seconds" "$(( RETRY_BASE_SECONDS * ATTEMPT ))"
-            sleep $(( RETRY_BASE_SECONDS * ATTEMPT ))
-            ATTEMPT=$(( ATTEMPT + 1 ))
+            # Verify remote presence and capture VersionId
+            REMOTE_HEAD="$(${AWS_CMD} s3api head-object --bucket "${S3_BUCKET}" --key "${S3_PREFIX}/${CIPHERTEXT_FILE}" "${AWS_EXTRA_ARGS[@]}" 2>/dev/null || echo "")"
+            if [ -n "${REMOTE_HEAD}" ]; then
+                VERSION_ID="$(${AWS_CMD} s3api head-object --bucket "${S3_BUCKET}" --key "${S3_PREFIX}/${CIPHERTEXT_FILE}" "${AWS_EXTRA_ARGS[@]}" --query VersionId --output text 2>/dev/null || echo "unversioned")"
+                
+                # Upload manifest only AFTER ciphertext is confirmed present
+                ${AWS_CMD} s3 cp "${MANIFEST_PATH}" "${MANIFEST_DEST}" "${AWS_EXTRA_ARGS[@]}"
+                
+                UPLOAD_SUCCESS=true
+                log_json "INFO" "UPLOAD_VERIFIED" "Encrypted backup and manifest verified in offsite storage" \
+                    "version_id" "${VERSION_ID}" "attempt" "${ATTEMPT}"
+                break
+            fi
         fi
+
+        log_json "WARN" "UPLOAD_RETRY" "Upload attempt failed, scheduling backoff" \
+            "attempt" "${ATTEMPT}" "backoff_seconds" "$(( RETRY_BASE_SECONDS * ATTEMPT ))"
+        sleep $(( RETRY_BASE_SECONDS * ATTEMPT ))
+        ATTEMPT=$(( ATTEMPT + 1 ))
     done
 
     if [ "${UPLOAD_SUCCESS}" = false ]; then
@@ -189,10 +201,15 @@ else
         "ciphertext_file" "${CIPHERTEXT_FILE}"
 fi
 
+# Step 5: Mark completion and update success timestamp file
+BACKUP_COMPLETED_SUCCESSFULLY=true
+date -u +"%Y-%m-%dT%H:%M:%SZ" > "${SUCCESS_TIMESTAMP_FILE}"
+
 END_TIME=$(date +%s)
 DURATION=$(( END_TIME - START_TIME ))
 
 log_json "INFO" "BACKUP_COMPLETED" "Encrypted database backup workflow completed successfully" \
-    "duration_seconds" "${DURATION}" "size_bytes" "${CIPHERTEXT_SIZE}" "version_id" "${VERSION_ID}"
+    "duration_seconds" "${DURATION}" "size_bytes" "${CIPHERTEXT_SIZE}" "version_id" "${VERSION_ID}" \
+    "success_timestamp_file" "${SUCCESS_TIMESTAMP_FILE}"
 
 exit 0
