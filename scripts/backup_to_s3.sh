@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # EDCLIPSE CLASSIC — SECURE ENCRYPTED DATABASE BACKUP PIPELINE
-# Directive: 80.0 / 80.1 / 80.1.1 (Phase 8.1 Encrypted Offsite Backups)
+# Directive: 80.0 / 80.1 / 80.1.1 / 80.1.2 (Phase 8.1 Encrypted Offsite Backups)
 # Governance: Master Rules 17 & 18 Enforced
 # Format: PostgreSQL custom archive (-Fc) piped directly into age (X25519)
 # Storage: AWS S3 Standard (Object Lock in Compliance Mode)
@@ -10,7 +10,10 @@
 set -euo pipefail
 
 # Configuration with secure defaults
-TIMESTAMP="$(date -u +"%Y%m%d_%H%M%S")"
+SNAPSHOT_TIMESTAMP_UTC="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+TIMESTAMP_SUFFIX="$(date -u +"%Y%m%d_%H%M%S")"
+PID="$$"
+
 POSTGRES_HOST="${POSTGRES_HOST:-localhost}"
 POSTGRES_PORT="${POSTGRES_PORT:-5432}"
 POSTGRES_USER="${POSTGRES_USER:-edclipse_admin}"
@@ -28,7 +31,8 @@ BACKUP_TEMP_DIR="${BACKUP_TEMP_DIR:-/tmp}"
 LOCK_FILE="${LOCK_FILE:-/tmp/edclipse_backup.lock}"
 KEY_PATH="${KEY_PATH:-/home/edclipse/.keys/edclipse_backup.pub}"
 RECIPIENT_KEY="${RECIPIENT_KEY:-}"
-SUCCESS_TIMESTAMP_FILE="${SUCCESS_TIMESTAMP_FILE:-/tmp/edclipse_last_backup_success.timestamp}"
+STATE_DIR="${STATE_DIR:-/var/lib/edclipse/backup}"
+STATE_FILE="${STATE_DIR}/last_success.json"
 REQUIRE_OFFSITE_UPLOAD="${REQUIRE_OFFSITE_UPLOAD:-false}"
 
 # Logging helper: structured JSON logging
@@ -63,6 +67,10 @@ if [[ ! "${AGE_RECIPIENT}" =~ ^age1[a-z0-9]+ ]]; then
     exit 1
 fi
 
+# Ensure persistent state directory exists with secure permissions (0750)
+mkdir -p "${STATE_DIR}"
+chmod 0750 "${STATE_DIR}" 2>/dev/null || true
+
 # Acquire exclusive non-blocking lock to prevent overlapping executions
 exec 200>"${LOCK_FILE}"
 if ! flock -n 200; then
@@ -70,10 +78,11 @@ if ! flock -n 200; then
     exit 0
 fi
 
-CIPHERTEXT_FILE="edclipse_${POSTGRES_DB}_${TIMESTAMP}.dump.age"
+CIPHERTEXT_FILE="edclipse_${POSTGRES_DB}_${TIMESTAMP_SUFFIX}.dump.age"
 CIPHERTEXT_PATH="${BACKUP_TEMP_DIR}/${CIPHERTEXT_FILE}"
-MANIFEST_FILE="edclipse_${POSTGRES_DB}_${TIMESTAMP}.meta.json"
+MANIFEST_FILE="edclipse_${POSTGRES_DB}_${TIMESTAMP_SUFFIX}.meta.json"
 MANIFEST_PATH="${BACKUP_TEMP_DIR}/${MANIFEST_FILE}"
+TMP_STATE_FILE="${STATE_DIR}/last_success.json.tmp.${PID}"
 
 BACKUP_COMPLETED_SUCCESSFULLY=false
 
@@ -87,16 +96,18 @@ cleanup() {
             rm -f "${CIPHERTEXT_PATH}"
         fi
     fi
-    rm -f "${MANIFEST_PATH}" 2>/dev/null || true
+    rm -f "${MANIFEST_PATH}" "${TMP_STATE_FILE}" 2>/dev/null || true
     if [ ${exit_code} -ne 0 ] || [ "${BACKUP_COMPLETED_SUCCESSFULLY}" != "true" ]; then
-        log_json "ERROR" "PIPELINE_FAILED" "Backup pipeline terminated abnormally. Success timestamp NOT updated." "exit_code" "${exit_code}"
+        log_json "ERROR" "PIPELINE_FAILED" "Backup pipeline terminated abnormally. State file NOT updated." "exit_code" "${exit_code}"
     fi
 }
 trap cleanup EXIT ERR
 
-START_TIME=$(date +%s)
+JOB_START_TIME=$(date +%s)
 log_json "INFO" "BACKUP_STARTED" "Initiating encrypted database backup pipeline" \
-    "database" "${POSTGRES_DB}" "timestamp" "${TIMESTAMP}"
+    "database" "${POSTGRES_DB}" \
+    "database_snapshot_timestamp_utc" "${SNAPSHOT_TIMESTAMP_UTC}" \
+    "timestamp_suffix" "${TIMESTAMP_SUFFIX}"
 
 # Step 1: Collect schema metadata before dump
 TABLE_COUNT="unknown"
@@ -128,10 +139,10 @@ PUBKEY_FINGERPRINT="$(printf '%s' "${AGE_RECIPIENT}" | sha256sum | awk '{print s
 cat <<EOF > "${MANIFEST_PATH}"
 {
   "backup_version": "1.0.0",
-  "pipeline_directive": "80.1.1",
+  "pipeline_directive": "80.1.2",
   "database": "${POSTGRES_DB}",
-  "timestamp_utc": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
-  "timestamp_suffix": "${TIMESTAMP}",
+  "database_snapshot_timestamp_utc": "${SNAPSHOT_TIMESTAMP_UTC}",
+  "timestamp_suffix": "${TIMESTAMP_SUFFIX}",
   "ciphertext_file": "${CIPHERTEXT_FILE}",
   "ciphertext_size_bytes": ${CIPHERTEXT_SIZE},
   "ciphertext_sha256": "${CIPHERTEXT_SHA256}",
@@ -145,7 +156,7 @@ cat <<EOF > "${MANIFEST_PATH}"
 }
 EOF
 
-# Step 4: Offsite Upload with Retry & Version-Id capture
+# Step 4: Offsite Upload Remote Commit Protocol
 AWS_EXTRA_ARGS=()
 if [ -n "${AWS_ENDPOINT_URL}" ]; then
     AWS_EXTRA_ARGS+=(--endpoint-url "${AWS_ENDPOINT_URL}")
@@ -158,7 +169,6 @@ UPLOAD_SUCCESS=false
 ATTEMPT=1
 VERSION_ID="unversioned"
 
-# Offsite upload gate
 if [ "${REQUIRE_OFFSITE_UPLOAD}" = "true" ] || (command -v "${AWS_CMD}" >/dev/null 2>&1 && [ "${S3_BUCKET}" != "skip_upload" ]); then
     if ! command -v "${AWS_CMD}" >/dev/null 2>&1; then
         log_json "ERROR" "AWS_CLI_MISSING" "AWS CLI executable '${AWS_CMD}' not found"
@@ -169,20 +179,28 @@ if [ "${REQUIRE_OFFSITE_UPLOAD}" = "true" ] || (command -v "${AWS_CMD}" >/dev/nu
         log_json "INFO" "UPLOAD_ATTEMPT" "Uploading encrypted archive to S3" \
             "attempt" "${ATTEMPT}" "target" "${S3_DEST}"
         
-        # Upload ciphertext first
+        # 4.1 Upload ciphertext
         if ${AWS_CMD} s3 cp "${CIPHERTEXT_PATH}" "${S3_DEST}" "${AWS_EXTRA_ARGS[@]}"; then
-            # Verify remote presence and capture VersionId
+            # 4.2 Query and capture exact VersionId and verify remote presence
             REMOTE_HEAD="$(${AWS_CMD} s3api head-object --bucket "${S3_BUCKET}" --key "${S3_PREFIX}/${CIPHERTEXT_FILE}" "${AWS_EXTRA_ARGS[@]}" 2>/dev/null || echo "")"
             if [ -n "${REMOTE_HEAD}" ]; then
                 VERSION_ID="$(${AWS_CMD} s3api head-object --bucket "${S3_BUCKET}" --key "${S3_PREFIX}/${CIPHERTEXT_FILE}" "${AWS_EXTRA_ARGS[@]}" --query VersionId --output text 2>/dev/null || echo "unversioned")"
                 
-                # Upload manifest only AFTER ciphertext is confirmed present
-                ${AWS_CMD} s3 cp "${MANIFEST_PATH}" "${MANIFEST_DEST}" "${AWS_EXTRA_ARGS[@]}"
-                
-                UPLOAD_SUCCESS=true
-                log_json "INFO" "UPLOAD_VERIFIED" "Encrypted backup and manifest verified in offsite storage" \
-                    "version_id" "${VERSION_ID}" "attempt" "${ATTEMPT}"
-                break
+                # 4.3 Update manifest with confirmed S3 VersionId before uploading manifest
+                sed -i.bak -E "s/\"ciphertext_sha256\": \"[^\"]+\"/\"ciphertext_sha256\": \"${CIPHERTEXT_SHA256}\",\n  \"s3_version_id\": \"${VERSION_ID}\"/" "${MANIFEST_PATH}" 2>/dev/null || true
+                rm -f "${MANIFEST_PATH}.bak" 2>/dev/null || true
+
+                # 4.4 Upload manifest only AFTER ciphertext is confirmed present
+                if ${AWS_CMD} s3 cp "${MANIFEST_PATH}" "${MANIFEST_DEST}" "${AWS_EXTRA_ARGS[@]}"; then
+                    # 4.5 Confirm manifest presence remotely
+                    MANIFEST_HEAD="$(${AWS_CMD} s3api head-object --bucket "${S3_BUCKET}" --key "${S3_PREFIX}/${MANIFEST_FILE}" "${AWS_EXTRA_ARGS[@]}" 2>/dev/null || echo "")"
+                    if [ -n "${MANIFEST_HEAD}" ]; then
+                        UPLOAD_SUCCESS=true
+                        log_json "INFO" "UPLOAD_VERIFIED" "Encrypted backup and manifest verified in offsite storage" \
+                            "version_id" "${VERSION_ID}" "attempt" "${ATTEMPT}"
+                        break
+                    fi
+                fi
             fi
         fi
 
@@ -201,15 +219,40 @@ else
         "ciphertext_file" "${CIPHERTEXT_FILE}"
 fi
 
-# Step 5: Mark completion and update success timestamp file
-BACKUP_COMPLETED_SUCCESSFULLY=true
-date -u +"%Y-%m-%dT%H:%M:%SZ" > "${SUCCESS_TIMESTAMP_FILE}"
+JOB_COMPLETION_TIME_UTC="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+JOB_END_TIME=$(date +%s)
+DURATION=$(( JOB_END_TIME - JOB_START_TIME ))
 
-END_TIME=$(date +%s)
-DURATION=$(( END_TIME - START_TIME ))
+# Step 5: Atomic Persistent State Publication
+cat <<EOF > "${TMP_STATE_FILE}"
+{
+  "status": "SUCCESS",
+  "database": "${POSTGRES_DB}",
+  "database_snapshot_timestamp_utc": "${SNAPSHOT_TIMESTAMP_UTC}",
+  "job_completion_timestamp_utc": "${JOB_COMPLETION_TIME_UTC}",
+  "duration_seconds": ${DURATION},
+  "ciphertext_file": "${CIPHERTEXT_FILE}",
+  "ciphertext_size_bytes": ${CIPHERTEXT_SIZE},
+  "ciphertext_sha256": "${CIPHERTEXT_SHA256}",
+  "s3_version_id": "${VERSION_ID}",
+  "recipient_fingerprint": "${PUBKEY_FINGERPRINT}",
+  "table_count": "${TABLE_COUNT}",
+  "migration_count": "${MIGRATION_COUNT}"
+}
+EOF
+
+# Sync to storage before atomic rename
+sync 2>/dev/null || true
+mv -f "${TMP_STATE_FILE}" "${STATE_FILE}"
+chmod 0640 "${STATE_FILE}" 2>/dev/null || true
+
+BACKUP_COMPLETED_SUCCESSFULLY=true
 
 log_json "INFO" "BACKUP_COMPLETED" "Encrypted database backup workflow completed successfully" \
-    "duration_seconds" "${DURATION}" "size_bytes" "${CIPHERTEXT_SIZE}" "version_id" "${VERSION_ID}" \
-    "success_timestamp_file" "${SUCCESS_TIMESTAMP_FILE}"
+    "duration_seconds" "${DURATION}" \
+    "database_snapshot_timestamp_utc" "${SNAPSHOT_TIMESTAMP_UTC}" \
+    "job_completion_timestamp_utc" "${JOB_COMPLETION_TIME_UTC}" \
+    "state_file" "${STATE_FILE}" \
+    "version_id" "${VERSION_ID}"
 
 exit 0

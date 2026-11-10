@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # EDCLIPSE CLASSIC — ATOMIC ISOLATED DATABASE RESTORATION DRILL & RECOVERY
-# Directive: 80.0 / 80.1 / 80.1.1 (Phase 8.1 Disaster Recovery Verification)
+# Directive: 80.0 / 80.1 / 80.1.1 / 80.1.2 (Phase 8.1 Disaster Recovery Verification)
 # Governance: Master Rules 17 & 18 Enforced
 # Principles:
-# 1. Two-Pass Verification: Pre-authenticate entire ciphertext before touching DB
+# 1. Two-Pass Anti-TOCTOU Verification: Pre-authenticate and pin SHA-256
 # 2. Strict Isolation: Restore ONLY into a fresh disposable scratch database
 # 3. Non-Destructive Invariant: Failed restore cannot damage existing database
 # 4. Forensic Invariant: Assert 85 tables and 21 migrations before completion
@@ -75,11 +75,13 @@ cleanup() {
 trap cleanup EXIT ERR
 
 # ------------------------------------------------------------------------------
-# STAGE 2.1 — PRE-AUTHENTICATION GATE (TWO-PASS DECRYPTION)
-# Authenticate the entire encrypted archive before touching PostgreSQL
+# STAGE 2.1 — PRE-AUTHENTICATION GATE & ARTIFACT PINNING (ANTI-TOCTOU)
 # ------------------------------------------------------------------------------
 log_json "INFO" "PRE_AUTHENTICATION_START" "Pass 1: Verifying AEAD MAC tags on all 64 KiB chunks"
 PREAUTH_ERR="${BACKUP_TEMP_DIR}/preauth_${TIMESTAMP}.err"
+
+# Pin exact SHA-256 before authentication
+PINNED_SHA256="$(sha256sum "${INPUT_CIPHERTEXT}" | awk '{print $1}')"
 
 t0_preauth=$(date +%s)
 if ! ${AGE_CMD} -d -i "${SECRET_KEY_PATH}" < "${INPUT_CIPHERTEXT}" > /dev/null 2>"${PREAUTH_ERR}"; then
@@ -91,16 +93,16 @@ if ! ${AGE_CMD} -d -i "${SECRET_KEY_PATH}" < "${INPUT_CIPHERTEXT}" > /dev/null 2
 fi
 rm -f "${PREAUTH_ERR}"
 t1_preauth=$(date +%s)
-log_json "INFO" "PRE_AUTHENTICATION_PASSED" "Archive AEAD integrity verified. Safe to proceed with isolated restore." \
+log_json "INFO" "PRE_AUTHENTICATION_PASSED" "Archive AEAD integrity verified and pinned" \
+    "pinned_sha256" "${PINNED_SHA256}" \
     "duration_seconds" "$(( t1_preauth - t0_preauth ))"
 
 # Checksum verification against manifest if provided
 if [ -n "${INPUT_MANIFEST}" ] && [ -f "${INPUT_MANIFEST}" ]; then
     EXPECTED_SHA="$(grep '"ciphertext_sha256":' "${INPUT_MANIFEST}" | head -n1 | sed -E 's/.*"ciphertext_sha256": *"([^"]+)".*/\1/')"
-    ACTUAL_SHA="$(sha256sum "${INPUT_CIPHERTEXT}" | awk '{print $1}')"
-    if [ "${EXPECTED_SHA}" != "${ACTUAL_SHA}" ]; then
+    if [ "${EXPECTED_SHA}" != "${PINNED_SHA256}" ]; then
         log_json "ERROR" "CHECKSUM_MISMATCH" "Ciphertext SHA-256 does not match manifest" \
-            "expected" "${EXPECTED_SHA}" "actual" "${ACTUAL_SHA}"
+            "expected" "${EXPECTED_SHA}" "actual" "${PINNED_SHA256}"
         exit 1
     fi
     log_json "INFO" "CHECKSUM_VERIFIED" "Ciphertext SHA-256 matches manifest envelope"
@@ -113,15 +115,29 @@ log_json "INFO" "PROVISION_SCRATCH_DB" "Creating disposable scratch database" "s
 ${CREATEDB_CMD} -h "${POSTGRES_HOST}" -p "${POSTGRES_PORT}" -U "${POSTGRES_USER}" "${SCRATCH_DB}"
 
 # ------------------------------------------------------------------------------
-# STAGE 2.3 — ISOLATED RESTORATION
-# Stream verified archive into the fresh scratch database
+# STAGE 2.3 — ISOLATED RESTORATION WITH SECOND-PASS TOCTOU PINNING
 # ------------------------------------------------------------------------------
+# Re-verify pinned SHA-256 immediately before opening restore stream to prevent TOCTOU
+CURRENT_SHA256="$(sha256sum "${INPUT_CIPHERTEXT}" | awk '{print $1}')"
+if [ "${CURRENT_SHA256}" != "${PINNED_SHA256}" ]; then
+    log_json "ERROR" "TOCTOU_ARTIFACT_TAMPERED" "Ciphertext artifact modified between authentication and restore passes" \
+        "pinned_sha256" "${PINNED_SHA256}" "current_sha256" "${CURRENT_SHA256}"
+    exit 1
+fi
+
 START_RESTORE=$(date +%s)
 log_json "INFO" "STREAM_RESTORE_START" "Streaming verified age stream into pg_restore"
 
+# Execute decryption and restore with strict exit checking
+RESTORE_STATUS=0
 ${AGE_CMD} -d -i "${SECRET_KEY_PATH}" < "${INPUT_CIPHERTEXT}" | \
     ${PG_RESTORE_CMD} -h "${POSTGRES_HOST}" -p "${POSTGRES_PORT}" -U "${POSTGRES_USER}" \
-    -d "${SCRATCH_DB}" --no-owner --no-privileges
+    -d "${SCRATCH_DB}" --no-owner --no-privileges || RESTORE_STATUS=$?
+
+if [ ${RESTORE_STATUS} -ne 0 ]; then
+    log_json "ERROR" "RESTORE_STREAM_FAILED" "Decryption or pg_restore stream failed" "status" "${RESTORE_STATUS}"
+    exit 1
+fi
 
 END_RESTORE=$(date +%s)
 RESTORE_DURATION=$(( END_RESTORE - START_RESTORE ))
